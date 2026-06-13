@@ -20,4 +20,5 @@ export const auth = betterAuth({
   },
   secret: config.betterAuthSecret,
   baseURL: config.betterAuthUrl,
+  trustedOrigins: [config.corsOrigin],
 });
