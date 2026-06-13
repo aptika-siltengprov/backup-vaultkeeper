@@ -8,6 +8,8 @@ import { Flame } from "lucide-react";
 
 export function LoginPage() {
   const { data: session, isPending: isSessionPending } = useSession();
+  const [mode, setMode] = useState<"password" | "full" | null>(null);
+  const [usernameOrEmail, setUsernameOrEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [isLoggingIn, startTransition] = useTransition();
@@ -20,20 +22,67 @@ export function LoginPage() {
     }
   }, [session, navigate]);
 
+  // Fetch auth mode configuration on mount
+  useEffect(() => {
+    let active = true;
+    async function fetchConfig() {
+      try {
+        const res = await fetch("/api/auth/config");
+        if (res.ok) {
+          const data = (await res.json()) as { mode: "password" | "full" };
+          if (active) {
+            setMode(data.mode);
+          }
+        } else {
+          if (active) {
+            setMode("password");
+          }
+        }
+      } catch (err) {
+        if (active) {
+          setMode("password");
+        }
+      }
+    }
+    fetchConfig();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!password) return;
+    if (mode === "full" && !usernameOrEmail) return;
 
     startTransition(async () => {
       setErrorMsg("");
       try {
-        const { error } = await authClient.signIn.email({
-          email: "owner@mail.local",
-          password,
-        });
+        let result;
+        if (mode === "password") {
+          result = await authClient.signIn.email({
+            email: "owner@mail.local",
+            password,
+          });
+        } else {
+          // If input contains '@', treat it as email, otherwise treat as username
+          if (usernameOrEmail.includes("@")) {
+            result = await authClient.signIn.email({
+              email: usernameOrEmail,
+              password,
+            });
+          } else {
+            result = await authClient.signIn.username({
+              username: usernameOrEmail,
+              password,
+            });
+          }
+        }
+
+        const { error } = result;
 
         if (error) {
-          setErrorMsg(error.message || "Failed to sign in. Please check your password.");
+          setErrorMsg(error.message || "Failed to sign in. Please check your credentials.");
         } else {
           navigate("/");
         }
@@ -43,12 +92,16 @@ export function LoginPage() {
     });
   };
 
-  if (isSessionPending) {
+  const isLoading = isSessionPending || mode === null;
+
+  if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <Flame className="h-10 w-10 animate-bounce text-orange-500" />
-          <p className="text-sm text-muted-foreground">Checking session...</p>
+          <p className="text-sm text-muted-foreground">
+            {isSessionPending ? "Checking session..." : "Loading configuration..."}
+          </p>
         </div>
       </div>
     );
@@ -71,11 +124,29 @@ export function LoginPage() {
           <div className="flex flex-col gap-2 text-center">
             <h1 className="text-3xl font-bold tracking-tight font-serif">Welcome Back</h1>
             <p className="text-sm text-muted-foreground">
-              Enter the owner password to access your dashboard.
+              {mode === "password"
+                ? "Enter the owner password to access your dashboard."
+                : "Sign in with your email or username."}
             </p>
           </div>
           
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {mode === "full" ? (
+              <div className="grid gap-2">
+                <Label htmlFor="usernameOrEmail">Email or Username</Label>
+                <Input
+                  id="usernameOrEmail"
+                  type="text"
+                  placeholder="name@example.com or username"
+                  required
+                  value={usernameOrEmail}
+                  onChange={(e) => setUsernameOrEmail(e.target.value)}
+                  disabled={isLoggingIn}
+                  autoFocus
+                />
+              </div>
+            ) : null}
+
             <div className="grid gap-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>
@@ -88,15 +159,15 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoggingIn}
-                autoFocus
+                autoFocus={mode === "password"}
               />
             </div>
 
-            {errorMsg && (
+            {errorMsg ? (
               <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive font-medium border border-destructive/20 animate-in fade-in slide-in-from-top-1 duration-200">
                 {errorMsg}
               </div>
-            )}
+            ) : null}
 
             <Button type="submit" className="w-full cursor-pointer" disabled={isLoggingIn}>
               {isLoggingIn ? "Signing in..." : "Sign in"}

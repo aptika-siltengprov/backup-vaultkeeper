@@ -1,3 +1,4 @@
+process.env.BYPASS_SIGNUP_LIMIT = "true";
 import { createUser } from "../services/create-user-service.js";
 
 function parseArgs(argv: string[]): Record<string, string> {

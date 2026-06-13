@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { Outlet, Link, useLocation } from "react-router-dom";
-import { Flame, Moon, Sun, LogOut, LogIn } from "lucide-react";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import { Flame, Moon, Sun, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useSession, authClient } from "@/lib/auth-client";
@@ -16,6 +16,7 @@ export function RootLayout() {
   });
 
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const root = document.documentElement;
@@ -29,7 +30,13 @@ export function RootLayout() {
   ];
 
   const handleSignOut = async () => {
-    await authClient.signOut();
+    await authClient.signOut({
+      fetchOptions: {
+        onSuccess: () => {
+          navigate("/login");
+        },
+      },
+    });
   };
 
   return (
@@ -56,34 +63,17 @@ export function RootLayout() {
               </Link>
             ))}
 
-            {!isSessionPending && (
-              <>
-                {session ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-2 cursor-pointer text-muted-foreground hover:text-foreground"
-                    onClick={handleSignOut}
-                  >
-                    <LogOut className="h-4 w-4" />
-                    <span className="hidden sm:inline">Sign Out</span>
-                  </Button>
-                ) : (
-                  <Link
-                    to="/login"
-                    className={cn(
-                      "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground flex items-center gap-2",
-                      location.pathname === "/login"
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground"
-                    )}
-                  >
-                    <LogIn className="h-4 w-4" />
-                    <span className="hidden sm:inline">Sign In</span>
-                  </Link>
-                )}
-              </>
-            )}
+            {!isSessionPending && session ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-2 cursor-pointer text-muted-foreground hover:text-foreground"
+                onClick={handleSignOut}
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </Button>
+            ) : null}
 
             <Button
               variant="ghost"
