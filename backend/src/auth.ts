@@ -18,6 +18,14 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
   },
+  user: {
+    additionalFields: {
+      username: {
+        type: "string",
+        required: false,
+      },
+    },
+  },
   secret: config.betterAuthSecret,
   baseURL: config.betterAuthUrl,
   trustedOrigins: [config.corsOrigin],
