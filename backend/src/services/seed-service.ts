@@ -2,7 +2,7 @@ import { auth, db } from "../auth.js";
 import { config } from "../config/index.js";
 import { logger } from "../utils/logger.js";
 
-const OWNER_EMAIL = "owner@local";
+const OWNER_EMAIL = "owner@mail.local";
 
 export async function seedOwner(): Promise<void> {
   const { authOwnerPassword } = config;
