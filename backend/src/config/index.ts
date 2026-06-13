@@ -10,6 +10,10 @@ interface Config {
   rateLimitMaxRequests: number;
   isDev: boolean;
   isProd: boolean;
+  authMode: "password" | "full";
+  betterAuthSecret: string;
+  betterAuthUrl: string;
+  authOwnerPassword?: string;
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -22,6 +26,19 @@ function getEnvVar(key: string, defaultValue?: string): string {
 
 const nodeEnv = getEnvVar("NODE_ENV", "development");
 
+const authMode = getEnvVar("AUTH_MODE", "password");
+if (authMode !== "password" && authMode !== "full") {
+  throw new Error(`Invalid AUTH_MODE: ${authMode}. Must be either "password" or "full".`);
+}
+
+const betterAuthSecret = getEnvVar("BETTER_AUTH_SECRET");
+const betterAuthUrl = getEnvVar("BETTER_AUTH_URL");
+
+const authOwnerPassword = process.env.AUTH_OWNER_PASSWORD;
+if (authMode === "password" && !authOwnerPassword) {
+  throw new Error("Missing required environment variable: AUTH_OWNER_PASSWORD (required when AUTH_MODE is 'password')");
+}
+
 export const config: Config = {
   nodeEnv,
   port: Number(getEnvVar("PORT", "3000")),
@@ -30,4 +47,9 @@ export const config: Config = {
   rateLimitMaxRequests: Number(getEnvVar("RATE_LIMIT_MAX_REQUESTS", "100")),
   isDev: nodeEnv === "development",
   isProd: nodeEnv === "production",
+  authMode,
+  betterAuthSecret,
+  betterAuthUrl,
+  authOwnerPassword,
 };
+

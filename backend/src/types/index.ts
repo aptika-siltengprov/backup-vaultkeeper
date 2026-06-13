@@ -3,3 +3,8 @@ export interface HealthResponse {
   uptime: number;
   timestamp: string;
 }
+
+export interface AuthConfigResponse {
+  mode: "password" | "full";
+}
+

@@ -1,10 +1,24 @@
 import { app } from "./app.js";
 import { config } from "./config/index.js";
 import { logger } from "./utils/logger.js";
+import { seedOwner } from "./services/seed-service.js";
+import type { Server } from "node:http";
 
-const server = app.listen(config.port, () => {
-  logger.info(`Server running on port ${config.port} in ${config.nodeEnv} mode`);
-});
+let server: Server;
+
+async function startServer() {
+  try {
+    // Run the owner seed logic before starting the HTTP server
+    await seedOwner();
+
+    server = app.listen(config.port, () => {
+      logger.info(`Server running on port ${config.port} in ${config.nodeEnv} mode`);
+    });
+  } catch (error) {
+    logger.error("Failed to start server during initialization", error);
+    process.exit(1);
+  }
+}
 
 function gracefulShutdown(signal: string) {
   logger.info(`${signal} received — shutting down gracefully`);
@@ -15,12 +29,20 @@ function gracefulShutdown(signal: string) {
   }, 10000);
   forceExit.unref();
 
-  server.close(() => {
+  if (server) {
+    server.close(() => {
+      clearTimeout(forceExit);
+      logger.info("HTTP server closed");
+      process.exit(0);
+    });
+  } else {
     clearTimeout(forceExit);
-    logger.info("HTTP server closed");
     process.exit(0);
-  });
+  }
 }
 
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+
+startServer();
+
