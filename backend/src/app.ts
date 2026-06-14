@@ -8,18 +8,22 @@ import { errorHandler } from './middlewares/error-handler.js'
 import { notFoundHandler } from './middlewares/not-found-handler.js'
 import { requestLogger } from './middlewares/request-logger.js'
 import { handler } from './services/auth-service.js'
+import { signUpGuard } from './middlewares/signup-guard.js'
 
 const app = express()
 
 // 1. CORS runs first with credentials: true
 app.use(cors({ origin: config.corsOrigin, credentials: true }))
 
-// 2. Better Auth node handler mounted on narrower prefix
+// 2. Sign-up guard blocks public registration in full mode
+app.use('/api/auth/ba', signUpGuard(config.authMode))
+
+// 3. Better Auth node handler mounted on narrower prefix
 app.all('/api/auth/ba/*splat', (req, res) => {
   void handler(req, res)
 })
 
-// 3. Middlewares that apply to all other routes (and auth config)
+// 4. Middlewares that apply to all other routes (and auth config)
 app.use(helmet())
 app.use(express.json({ limit: '10kb' }))
 app.use(express.urlencoded({ extended: true, limit: '10kb' }))
@@ -34,7 +38,7 @@ const limiter = rateLimit({
 })
 app.use(limiter)
 
-// 4. API Router
+// 5. API Router
 app.use('/api', apiRouter)
 
 app.use(notFoundHandler)

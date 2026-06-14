@@ -8,8 +8,16 @@ supporting two operational modes.
 **Auth Mode**:
 The application's authentication configuration: `password` (single-owner,
 password-only login with a fixed account) or `full` (multi-user with
-email/username sign-up, optionally disabled).
+email/username sign-up). In `full` mode, public registration is closed
+by default.
 _Avoid_: Auth type, login mode, auth config
+
+**Closed registration**:
+The policy in `full` mode where public sign-up HTTP routes are blocked.
+Users can only be created server-side (via CLI or programmatic API).
+Registration endpoints return 403. Sign-in and other auth routes are
+unaffected.
+_Avoid_: Signup limit, disabled sign-up, registration block
 
 **Owner**:
 The single pre-seeded user account in password mode, identified by the

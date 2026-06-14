@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import request from 'supertest'
-import { buildApp, withBypass } from '../test-utils/build-app.js'
+import { buildApp } from '../test-utils/build-app.js'
 
 describe('Auth routes — full mode', () => {
   let app: any
@@ -26,20 +26,18 @@ describe('Auth routes — full mode', () => {
         name: 'Someone',
       })
 
-      expect([400, 403]).toContain(res.status)
+      expect(res.status).toBe(403)
     })
   })
 
   describe('Programmatic/server-side sign-up still works', () => {
     it('can register a user programmatically using createUser', async () => {
-      const userId = await withBypass(async () => {
-        const { createUser } = await import('../services/auth-service.js')
-        return createUser({
-          email: `user-${Date.now()}@mail.local`,
-          password: 'password123',
-          name: 'Test Programmatic User',
-          username: `user_${Date.now()}`,
-        })
+      const { createUser } = await import('../services/auth-service.js')
+      const userId = await createUser({
+        email: `user-${Date.now()}@mail.local`,
+        password: 'password123',
+        name: 'Test Programmatic User',
+        username: `user_${Date.now()}`,
       })
 
       expect(userId).toEqual(expect.any(String))
@@ -52,10 +50,8 @@ describe('Auth routes — full mode', () => {
     beforeAll(async () => {
       const uniqueId = Date.now()
       testEmail = `test-email-${uniqueId}@mail.local`
-      await withBypass(async () => {
-        const { createUser } = await import('../services/auth-service.js')
-        await createUser({ email: testEmail, password: 'password123', name: 'Test Email User' })
-      })
+      const { createUser } = await import('../services/auth-service.js')
+      await createUser({ email: testEmail, password: 'password123', name: 'Test Email User' })
     })
 
     it('can sign in with email and password', async () => {
@@ -74,14 +70,12 @@ describe('Auth routes — full mode', () => {
     beforeAll(async () => {
       const uniqueId = Date.now()
       testUsername = `testuser_${uniqueId}`
-      await withBypass(async () => {
-        const { createUser } = await import('../services/auth-service.js')
-        await createUser({
-          email: `test-username-${uniqueId}@mail.local`,
-          password: 'password123',
-          name: 'Test Username User',
-          username: testUsername,
-        })
+      const { createUser } = await import('../services/auth-service.js')
+      await createUser({
+        email: `test-username-${uniqueId}@mail.local`,
+        password: 'password123',
+        name: 'Test Username User',
+        username: testUsername,
       })
     })
 

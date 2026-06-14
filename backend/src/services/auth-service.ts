@@ -18,13 +18,11 @@ if (!fs.existsSync(dataDir)) {
 const db: BetterSqlite3Database = new Database(path.join(dataDir, 'auth.db'))
 
 const isFullMode = config.authMode === 'full'
-const bypassSignUp = process.env.BYPASS_SIGNUP_LIMIT === 'true'
 
 const auth = betterAuth({
   database: db,
   emailAndPassword: {
     enabled: true,
-    disableSignUp: isFullMode && !bypassSignUp ? true : undefined,
   },
   plugins: isFullMode ? [username()] : [],
   user: isFullMode

@@ -18,27 +18,6 @@ export async function buildApp(mode?: 'password' | 'full') {
 }
 
 /**
- * Wraps a callback execution to temporarily bypass the signup limit.
- * Resets the Vitest module registry before and after to ensure service re-evaluates
- * environment variables.
- */
-export async function withBypass<T>(fn: () => Promise<T>): Promise<T> {
-  const original = process.env.BYPASS_SIGNUP_LIMIT
-  process.env.BYPASS_SIGNUP_LIMIT = 'true'
-  vi.resetModules()
-  try {
-    return await fn()
-  } finally {
-    if (original === undefined) {
-      delete process.env.BYPASS_SIGNUP_LIMIT
-    } else {
-      process.env.BYPASS_SIGNUP_LIMIT = original
-    }
-    vi.resetModules()
-  }
-}
-
-/**
  * Queries a user from the test database by email.
  */
 export function queryUser(email: string) {
