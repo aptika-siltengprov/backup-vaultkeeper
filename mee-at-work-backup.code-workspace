@@ -2,23 +2,23 @@
   "folders": [
     {
       "name": "root",
-      "path": "."
+      "path": ".",
     },
     {
       "name": "backend",
-      "path": "backend"
+      "path": "backend",
     },
     {
       "name": "frontend",
-      "path": "frontend"
-    }
+      "path": "frontend",
+    },
   ],
   "settings": {
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
       "source.fixAll.eslint": "explicit",
-      "source.organizeImports": "explicit"
+      "source.organizeImports": "explicit",
     },
     "files.exclude": {
       "**/node_modules": true,
@@ -29,26 +29,27 @@
       ".gitignore": true,
       "mee-at-work-backup.code-workspace": true,
       "skills-lock.json": true,
-      ".vscode": true
+      ".vscode": true,
     },
     "search.exclude": {
       "**/node_modules": true,
       "**/dist": true,
-      "**/package-lock.json": true
+      "**/package-lock.json": true,
     },
     "typescript.tsdk": "frontend/node_modules/typescript/lib",
     "[typescript]": {
-      "editor.defaultFormatter": "esbenp.prettier-vscode"
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
     },
     "[typescriptreact]": {
-      "editor.defaultFormatter": "esbenp.prettier-vscode"
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
     },
     "[json]": {
-      "editor.defaultFormatter": "esbenp.prettier-vscode"
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
     },
     "[jsonc]": {
-      "editor.defaultFormatter": "esbenp.prettier-vscode"
-    }
+      "editor.defaultFormatter": "esbenp.prettier-vscode",
+    },
+    "liveServer.settings.multiRootWorkspaceName": "root",
   },
   "extensions": {
     "recommendations": [
@@ -56,7 +57,7 @@
       "dbaeumer.vscode-eslint",
       "bradlc.vscode-tailwindcss",
       "dsznajder.es7-react-js-snippets",
-      "ms-vscode.vscode-typescript-next"
-    ]
-  }
+      "ms-vscode.vscode-typescript-next",
+    ],
+  },
 }
