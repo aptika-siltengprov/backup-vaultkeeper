@@ -99,6 +99,15 @@ describe('Owner auto-seeding', () => {
     expect(res.body.user.email).toBe('owner@mail.local')
   })
 
+  it('returns error for wrong password', async () => {
+    const res = await request(app)
+      .post('/api/auth/sign-in/email')
+      .send({ email: 'owner@mail.local', password: 'wrong-password' })
+
+    expect(res.status).not.toBe(200)
+    expect(res.body).toHaveProperty('message')
+  })
+
   it('re-seeding does not create a duplicate owner', async () => {
     const { seedOwner } = await import('./services/seed-service.js')
     await seedOwner()

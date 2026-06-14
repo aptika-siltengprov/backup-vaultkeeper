@@ -27,10 +27,13 @@ typecheck-backend:
 typecheck-frontend:
 	cd frontend && npx tsc -b --noEmit
 
-test: test-backend
+test: test-backend test-frontend
 
 test-backend:
 	cd backend && npm run test
+
+test-frontend:
+	cd frontend && npm run test
 
 lint: lint-backend lint-frontend
 
