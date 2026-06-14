@@ -1,4 +1,15 @@
 import dotenv from 'dotenv'
+import path from 'node:path'
+import fs from 'node:fs'
+
+const envNodeEnv = process.env.NODE_ENV || 'development'
+
+if (envNodeEnv === 'test') {
+  const testEnvPath = path.resolve(process.cwd(), '.env.test')
+  if (fs.existsSync(testEnvPath)) {
+    dotenv.config({ path: testEnvPath })
+  }
+}
 
 dotenv.config()
 
@@ -14,6 +25,7 @@ interface Config {
   betterAuthSecret: string
   betterAuthUrl: string
   authOwnerPassword?: string
+  databasePath: string
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -53,4 +65,5 @@ export const config: Config = {
   betterAuthSecret,
   betterAuthUrl,
   authOwnerPassword,
+  databasePath: getEnvVar('DATABASE_PATH', 'data/auth.db'),
 }

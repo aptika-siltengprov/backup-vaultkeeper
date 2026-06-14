@@ -1,8 +1,11 @@
 import { vi } from 'vitest'
 import Database from 'better-sqlite3'
 import path from 'node:path'
+import { config } from '../config/index.js'
 
-const dbPath = path.resolve(process.cwd(), 'data', 'auth.db')
+const dbPath = path.isAbsolute(config.databasePath)
+  ? config.databasePath
+  : path.resolve(process.cwd(), config.databasePath)
 
 /**
  * Builds a fresh instance of the Express app, optionally setting the auth mode.

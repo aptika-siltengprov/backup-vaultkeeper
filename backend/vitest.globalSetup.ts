@@ -3,8 +3,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export async function setup() {
-  const dataDir = path.resolve(process.cwd(), 'data')
-  const dbPath = path.join(dataDir, 'auth.db')
+  // Ensure NODE_ENV is set to test so config/index.js loads the test config correctly
+  process.env.NODE_ENV = 'test'
+
+  // Dynamically import config to get the correct databasePath
+  const { config } = await import('./src/config/index.js')
+
+  const dbPath = path.isAbsolute(config.databasePath)
+    ? config.databasePath
+    : path.resolve(process.cwd(), config.databasePath)
+
+  const dataDir = path.dirname(dbPath)
 
   // Clean up existing test database
   if (fs.existsSync(dbPath)) {
@@ -18,7 +27,6 @@ export async function setup() {
 
   // Run Better Auth migration to create schema
   // We explicitly run it with AUTH_MODE=full so the schema includes the username plugin fields
-  // The migration CLI is interactive, so we pipe "y" to auto-confirm
   try {
     execSync('npx auth@latest migrate --config src/services/auth-service.ts -y', {
       stdio: 'inherit',
@@ -27,9 +35,10 @@ export async function setup() {
       env: {
         ...process.env,
         AUTH_MODE: 'full',
+        DATABASE_PATH: config.databasePath,
       },
     })
-    console.log('✓ Database schema created')
+    console.log('✓ Test database schema created')
   } catch (error) {
     console.error('✗ Failed to create database schema:', error)
     throw error
@@ -38,9 +47,4 @@ export async function setup() {
 
 export async function teardown() {
   // Optional: clean up test database after all tests
-  // Uncomment if you want to clean up after tests
-  // const dbPath = path.join(path.resolve(process.cwd(), "data"), "auth.db");
-  // if (fs.existsSync(dbPath)) {
-  //   fs.unlinkSync(dbPath);
-  // }
 }

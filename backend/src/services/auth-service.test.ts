@@ -17,6 +17,7 @@ const mockConfig = vi.hoisted(() => ({
   betterAuthSecret: 'test-secret-32-chars-minimum-ok',
   betterAuthUrl: 'http://localhost:3000',
   corsOrigin: 'http://localhost:5173',
+  databasePath: 'data/test.db',
 }))
 const mockLogger = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
 

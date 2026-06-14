@@ -10,12 +10,16 @@ import path from 'node:path'
 import { config } from '../config/index.js'
 import { logger } from '../utils/logger.js'
 
-const dataDir = path.resolve(process.cwd(), 'data')
+const dbPath = path.isAbsolute(config.databasePath)
+  ? config.databasePath
+  : path.resolve(process.cwd(), config.databasePath)
+
+const dataDir = path.dirname(dbPath)
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true })
 }
 
-const db: BetterSqlite3Database = new Database(path.join(dataDir, 'auth.db'))
+const db: BetterSqlite3Database = new Database(dbPath)
 
 const isFullMode = config.authMode === 'full'
 
