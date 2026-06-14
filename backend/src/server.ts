@@ -1,48 +1,47 @@
-import { app } from "./app.js";
-import { config } from "./config/index.js";
-import { logger } from "./utils/logger.js";
-import { seedOwner } from "./services/seed-service.js";
-import type { Server } from "node:http";
+import { app } from './app.js'
+import { config } from './config/index.js'
+import { logger } from './utils/logger.js'
+import { seedOwner } from './services/seed-service.js'
+import type { Server } from 'node:http'
 
-let server: Server;
+let server: Server
 
 async function startServer() {
   try {
     // Run the owner seed logic before starting the HTTP server
-    await seedOwner();
+    await seedOwner()
 
     server = app.listen(config.port, () => {
-      logger.info(`Server running on port ${config.port} in ${config.nodeEnv} mode`);
-    });
+      logger.info(`Server running on port ${config.port} in ${config.nodeEnv} mode`)
+    })
   } catch (error) {
-    logger.error("Failed to start server during initialization", error);
-    process.exit(1);
+    logger.error('Failed to start server during initialization', error)
+    process.exit(1)
   }
 }
 
 function gracefulShutdown(signal: string) {
-  logger.info(`${signal} received — shutting down gracefully`);
+  logger.info(`${signal} received — shutting down gracefully`)
 
   const forceExit = setTimeout(() => {
-    logger.error("Forced shutdown after timeout");
-    process.exit(1);
-  }, 10000);
-  forceExit.unref();
+    logger.error('Forced shutdown after timeout')
+    process.exit(1)
+  }, 10000)
+  forceExit.unref()
 
   if (server) {
     server.close(() => {
-      clearTimeout(forceExit);
-      logger.info("HTTP server closed");
-      process.exit(0);
-    });
+      clearTimeout(forceExit)
+      logger.info('HTTP server closed')
+      process.exit(0)
+    })
   } else {
-    clearTimeout(forceExit);
-    process.exit(0);
+    clearTimeout(forceExit)
+    process.exit(0)
   }
 }
 
-process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
+process.on('SIGINT', () => gracefulShutdown('SIGINT'))
 
-startServer();
-
+void startServer()

@@ -1,51 +1,51 @@
-import { resetPassword } from "../services/reset-password-service.js";
+import { resetPassword } from '../services/reset-password-service.js'
 
 function parseArgs(argv: string[]): Record<string, string> {
-  const args: Record<string, string> = {};
+  const args: Record<string, string> = {}
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg.startsWith("--")) {
-      const key = arg.slice(2);
-      const value = argv[i + 1];
-      if (value && !value.startsWith("--")) {
-        args[key] = value;
-        i++;
+    const arg = argv[i]
+    if (arg.startsWith('--')) {
+      const key = arg.slice(2)
+      const value = argv[i + 1]
+      if (value && !value.startsWith('--')) {
+        args[key] = value
+        i++
       }
     }
   }
-  return args;
+  return args
 }
 
 function printUsage(): void {
   console.error(
-    "Usage: npx tsx src/scripts/reset-password.ts --email <email> --new-password <new-password>",
-  );
+    'Usage: npx tsx src/scripts/reset-password.ts --email <email> --new-password <new-password>',
+  )
 }
 
 export async function main(argv: string[]): Promise<void> {
-  const args = parseArgs(argv);
+  const args = parseArgs(argv)
 
-  const email = args.email;
-  const newPassword = args["new-password"];
+  const email = args.email
+  const newPassword = args['new-password']
 
   if (!email || !newPassword) {
-    printUsage();
-    process.exit(1);
-    return;
+    printUsage()
+    process.exit(1)
+    return
   }
 
-  const result = await resetPassword({ email, newPassword });
+  const result = await resetPassword({ email, newPassword })
 
   if (result.ok) {
-    console.log("Password reset successfully");
-    process.exit(0);
+    console.log('Password reset successfully')
+    process.exit(0)
   } else {
-    console.error(`Failed to reset password: ${result.error}`);
-    process.exit(1);
+    console.error(`Failed to reset password: ${result.error}`)
+    process.exit(1)
   }
 }
 
-const isMain = process.argv[1]?.endsWith("reset-password.ts");
+const isMain = process.argv[1]?.endsWith('reset-password.ts')
 if (isMain) {
-  main(process.argv.slice(2));
+  void main(process.argv.slice(2))
 }

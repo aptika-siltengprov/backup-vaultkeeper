@@ -1,0 +1,8 @@
+# Prettier ignore for the whole monorepo
+node_modules
+dist
+build
+.next
+coverage
+*.min.js
+package-lock.json

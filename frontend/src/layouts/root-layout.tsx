@@ -1,47 +1,47 @@
-import { useState, useEffect } from "react";
-import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
-import { Flame, Moon, Sun, LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { useSession, authClient } from "@/lib/auth-client";
+import { Button } from '@/components/ui/button'
+import { authClient, useSession } from '@/lib/auth-client'
+import { cn } from '@/lib/utils'
+import { Flame, LogOut, Moon, Sun } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 export function RootLayout() {
-  const { data: session, isPending: isSessionPending } = useSession();
+  const { data: session, isPending: isSessionPending } = useSession()
   const [dark, setDark] = useState(() => {
-    if (typeof window === "undefined") return false;
+    if (typeof window === 'undefined') return false
     return (
-      localStorage.getItem("theme") === "dark" ||
-      (!localStorage.getItem("theme") && window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
-  });
+      localStorage.getItem('theme') === 'dark' ||
+      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    )
+  })
 
-  const location = useLocation();
-  const navigate = useNavigate();
+  const location = useLocation()
+  const navigate = useNavigate()
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("dark", dark);
-    localStorage.setItem("theme", dark ? "dark" : "light");
-  }, [dark]);
+    const root = document.documentElement
+    root.classList.toggle('dark', dark)
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  }, [dark])
 
   const navLinks = [
-    { to: "/", label: "Home" },
-    { to: "/about", label: "About" },
-  ];
+    { to: '/', label: 'Home' },
+    { to: '/about', label: 'About' },
+  ]
 
   const handleSignOut = async () => {
     await authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
-          navigate("/login");
+          navigate('/login')
         },
       },
-    });
-  };
+    })
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
         <div className="container mx-auto flex h-16 items-center justify-between px-4">
           <Link to="/" className="flex items-center gap-2 font-bold text-xl hover:opacity-80">
             <Flame className="h-6 w-6 text-orange-500" />
@@ -53,10 +53,10 @@ export function RootLayout() {
                 key={to}
                 to={to}
                 className={cn(
-                  "rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground",
+                  'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
                   location.pathname === to
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground"
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-muted-foreground',
                 )}
               >
                 {label}
@@ -98,5 +98,5 @@ export function RootLayout() {
         </div>
       </footer>
     </div>
-  );
+  )
 }

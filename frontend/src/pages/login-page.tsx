@@ -1,98 +1,98 @@
-import { useState, useEffect, useTransition } from "react";
-import { useNavigate } from "react-router-dom";
-import { useSession, authClient } from "@/lib/auth-client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Flame } from "lucide-react";
+import { useState, useEffect, useTransition } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useSession, authClient } from '@/lib/auth-client'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Flame } from 'lucide-react'
 
 export function LoginPage() {
-  const { data: session, isPending: isSessionPending } = useSession();
-  const [mode, setMode] = useState<"password" | "full" | null>(null);
-  const [usernameOrEmail, setUsernameOrEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
-  const [isLoggingIn, startTransition] = useTransition();
-  const navigate = useNavigate();
+  const { data: session, isPending: isSessionPending } = useSession()
+  const [mode, setMode] = useState<'password' | 'full' | null>(null)
+  const [usernameOrEmail, setUsernameOrEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+  const [isLoggingIn, startTransition] = useTransition()
+  const navigate = useNavigate()
 
   // Redirect if already authenticated
   useEffect(() => {
     if (session) {
-      navigate("/");
+      navigate('/')
     }
-  }, [session, navigate]);
+  }, [session, navigate])
 
   // Fetch auth mode configuration on mount
   useEffect(() => {
-    let active = true;
+    let active = true
     async function fetchConfig() {
       try {
-        const res = await fetch("/api/auth/config");
+        const res = await fetch('/api/auth/config')
         if (res.ok) {
-          const data = (await res.json()) as { mode: "password" | "full" };
+          const data = (await res.json()) as { mode: 'password' | 'full' }
           if (active) {
-            setMode(data.mode);
+            setMode(data.mode)
           }
         } else {
           if (active) {
-            setMode("password");
+            setMode('password')
           }
         }
-      } catch (err) {
+      } catch (_err) {
         if (active) {
-          setMode("password");
+          setMode('password')
         }
       }
     }
-    fetchConfig();
+    fetchConfig()
     return () => {
-      active = false;
-    };
-  }, []);
+      active = false
+    }
+  }, [])
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!password) return;
-    if (mode === "full" && !usernameOrEmail) return;
+    e.preventDefault()
+    if (!password) return
+    if (mode === 'full' && !usernameOrEmail) return
 
     startTransition(async () => {
-      setErrorMsg("");
+      setErrorMsg('')
       try {
-        let result;
-        if (mode === "password") {
+        let result
+        if (mode === 'password') {
           result = await authClient.signIn.email({
-            email: "owner@mail.local",
+            email: 'owner@mail.local',
             password,
-          });
+          })
         } else {
           // If input contains '@', treat it as email, otherwise treat as username
-          if (usernameOrEmail.includes("@")) {
+          if (usernameOrEmail.includes('@')) {
             result = await authClient.signIn.email({
               email: usernameOrEmail,
               password,
-            });
+            })
           } else {
             result = await authClient.signIn.username({
               username: usernameOrEmail,
               password,
-            });
+            })
           }
         }
 
-        const { error } = result;
+        const { error } = result
 
         if (error) {
-          setErrorMsg(error.message || "Failed to sign in. Please check your credentials.");
+          setErrorMsg(error.message || 'Failed to sign in. Please check your credentials.')
         } else {
-          navigate("/");
+          navigate('/')
         }
-      } catch (err) {
-        setErrorMsg("An unexpected error occurred. Please try again.");
+      } catch (_err) {
+        setErrorMsg('An unexpected error occurred. Please try again.')
       }
-    });
-  };
+    })
+  }
 
-  const isLoading = isSessionPending || mode === null;
+  const isLoading = isSessionPending || mode === null
 
   if (isLoading) {
     return (
@@ -100,16 +100,16 @@ export function LoginPage() {
         <div className="flex flex-col items-center gap-4">
           <Flame className="h-10 w-10 animate-bounce text-orange-500" />
           <p className="text-sm text-muted-foreground">
-            {isSessionPending ? "Checking session..." : "Loading configuration..."}
+            {isSessionPending ? 'Checking session...' : 'Loading configuration...'}
           </p>
         </div>
       </div>
-    );
+    )
   }
 
   // If already authenticated and navigating away, don't show login form
   if (session) {
-    return null;
+    return null
   }
 
   return (
@@ -124,14 +124,14 @@ export function LoginPage() {
           <div className="flex flex-col gap-2 text-center">
             <h1 className="text-3xl font-bold tracking-tight font-serif">Welcome Back</h1>
             <p className="text-sm text-muted-foreground">
-              {mode === "password"
-                ? "Enter the owner password to access your dashboard."
-                : "Sign in with your email or username."}
+              {mode === 'password'
+                ? 'Enter the owner password to access your dashboard.'
+                : 'Sign in with your email or username.'}
             </p>
           </div>
-          
+
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            {mode === "full" ? (
+            {mode === 'full' ? (
               <div className="grid gap-2">
                 <Label htmlFor="usernameOrEmail">Email or Username</Label>
                 <Input
@@ -159,7 +159,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoggingIn}
-                autoFocus={mode === "password"}
+                autoFocus={mode === 'password'}
               />
             </div>
 
@@ -170,7 +170,7 @@ export function LoginPage() {
             ) : null}
 
             <Button type="submit" className="w-full cursor-pointer" disabled={isLoggingIn}>
-              {isLoggingIn ? "Signing in..." : "Sign in"}
+              {isLoggingIn ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>
         </div>
@@ -191,7 +191,8 @@ export function LoginPage() {
             Manage your personal dashboard with confidence.
           </h2>
           <p className="text-zinc-400 text-lg">
-            A secure full-stack workbench for tracking progress, running services, and orchestrating tools.
+            A secure full-stack workbench for tracking progress, running services, and orchestrating
+            tools.
           </p>
         </div>
         <div className="relative z-20 text-sm text-zinc-500">
@@ -199,5 +200,5 @@ export function LoginPage() {
         </div>
       </div>
     </div>
-  );
+  )
 }

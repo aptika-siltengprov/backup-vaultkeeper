@@ -1,8 +1,8 @@
-import { Router } from "express";
-import { getAuthConfigHandler } from "../controllers/auth-config-controller.js";
+import { Router } from 'express'
+import { getAuthConfigHandler } from '../controllers/auth-config-controller.js'
 
-const router = Router();
+const router = Router()
 
-router.get("/config", getAuthConfigHandler);
+router.get('/config', getAuthConfigHandler)
 
-export { router as authRouter };
+export { router as authRouter }

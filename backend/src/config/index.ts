@@ -1,55 +1,56 @@
-import dotenv from "dotenv";
+import dotenv from 'dotenv'
 
-dotenv.config();
+dotenv.config()
 
 interface Config {
-  nodeEnv: string;
-  port: number;
-  corsOrigin: string;
-  rateLimitWindowMs: number;
-  rateLimitMaxRequests: number;
-  isDev: boolean;
-  isProd: boolean;
-  authMode: "password" | "full";
-  betterAuthSecret: string;
-  betterAuthUrl: string;
-  authOwnerPassword?: string;
+  nodeEnv: string
+  port: number
+  corsOrigin: string
+  rateLimitWindowMs: number
+  rateLimitMaxRequests: number
+  isDev: boolean
+  isProd: boolean
+  authMode: 'password' | 'full'
+  betterAuthSecret: string
+  betterAuthUrl: string
+  authOwnerPassword?: string
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
-  const value = process.env[key] || defaultValue;
+  const value = process.env[key] || defaultValue
   if (!value) {
-    throw new Error(`Missing required environment variable: ${key}`);
+    throw new Error(`Missing required environment variable: ${key}`)
   }
-  return value;
+  return value
 }
 
-const nodeEnv = getEnvVar("NODE_ENV", "development");
+const nodeEnv = getEnvVar('NODE_ENV', 'development')
 
-const authMode = getEnvVar("AUTH_MODE", "password");
-if (authMode !== "password" && authMode !== "full") {
-  throw new Error(`Invalid AUTH_MODE: ${authMode}. Must be either "password" or "full".`);
+const authMode = getEnvVar('AUTH_MODE', 'password')
+if (authMode !== 'password' && authMode !== 'full') {
+  throw new Error(`Invalid AUTH_MODE: ${authMode}. Must be either "password" or "full".`)
 }
 
-const betterAuthSecret = getEnvVar("BETTER_AUTH_SECRET");
-const betterAuthUrl = getEnvVar("BETTER_AUTH_URL");
+const betterAuthSecret = getEnvVar('BETTER_AUTH_SECRET')
+const betterAuthUrl = getEnvVar('BETTER_AUTH_URL')
 
-const authOwnerPassword = process.env.AUTH_OWNER_PASSWORD;
-if (authMode === "password" && !authOwnerPassword) {
-  throw new Error("Missing required environment variable: AUTH_OWNER_PASSWORD (required when AUTH_MODE is 'password')");
+const authOwnerPassword = process.env.AUTH_OWNER_PASSWORD
+if (authMode === 'password' && !authOwnerPassword) {
+  throw new Error(
+    "Missing required environment variable: AUTH_OWNER_PASSWORD (required when AUTH_MODE is 'password')",
+  )
 }
 
 export const config: Config = {
   nodeEnv,
-  port: Number(getEnvVar("PORT", "3000")),
-  corsOrigin: getEnvVar("CORS_ORIGIN", "http://localhost:5173"),
-  rateLimitWindowMs: Number(getEnvVar("RATE_LIMIT_WINDOW_MS", "900000")),
-  rateLimitMaxRequests: Number(getEnvVar("RATE_LIMIT_MAX_REQUESTS", "100")),
-  isDev: nodeEnv === "development",
-  isProd: nodeEnv === "production",
+  port: Number(getEnvVar('PORT', '3000')),
+  corsOrigin: getEnvVar('CORS_ORIGIN', 'http://localhost:5173'),
+  rateLimitWindowMs: Number(getEnvVar('RATE_LIMIT_WINDOW_MS', '900000')),
+  rateLimitMaxRequests: Number(getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100')),
+  isDev: nodeEnv === 'development',
+  isProd: nodeEnv === 'production',
   authMode,
   betterAuthSecret,
   betterAuthUrl,
   authOwnerPassword,
-};
-
+}

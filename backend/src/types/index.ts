@@ -1,10 +1,9 @@
 export interface HealthResponse {
-  status: "ok" | "error";
-  uptime: number;
-  timestamp: string;
+  status: 'ok' | 'error'
+  uptime: number
+  timestamp: string
 }
 
 export interface AuthConfigResponse {
-  mode: "password" | "full";
+  mode: 'password' | 'full'
 }
-

@@ -1,17 +1,15 @@
-import { Flame, Server, Zap } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Link } from "react-router-dom";
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Flame, Server, Zap } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export function HomePage() {
   return (
     <div className="flex flex-col items-center gap-12 py-12">
       <section className="flex flex-col items-center gap-4 text-center">
         <Flame className="h-16 w-16 text-orange-500" />
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-          Grill on Scaffolding
-        </h1>
-        <p className="max-w-[42rem] text-lg text-muted-foreground">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Grill on Scaffolding</h1>
+        <p className="max-w-2xl text-lg text-muted-foreground">
           A production-ready full-stack starter with Express, React, TailwindCSS, and shadcn/ui.
           Batteries included, opinions optional.
         </p>
@@ -83,5 +81,5 @@ export function HomePage() {
         </Card>
       </section>
     </div>
-  );
+  )
 }

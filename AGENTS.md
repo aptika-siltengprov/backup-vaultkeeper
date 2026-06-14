@@ -66,9 +66,26 @@ Project-wide conventions for AI coding agents.
 - **Named exports** preferred. Default export only for `app.tsx`.
 - **File naming**: kebab-case for source files (e.g., `health-controller.ts`). Config/metadata exempt (`.gitignore`, `package.json`, `AGENTS.md`).
 
-## Type Check
+## Make Commands
 
-```
-cd backend && npm run typecheck
-cd frontend && npx tsc -b --noEmit
-```
+All common tasks are exposed via the root `Makefile`. Run from repo root.
+
+| Command | Description |
+|---|---|
+| `make dev` | Run both backend and frontend dev servers in parallel |
+| `make dev-backend` | Backend dev server only (nodemon + tsx) |
+| `make dev-frontend` | Frontend dev server only (Vite) |
+| `make build` | Build both backend and frontend |
+| `make build-backend` | Compile backend TypeScript to `dist/` |
+| `make build-frontend` | Typecheck + Vite production build |
+| `make typecheck` | Typecheck both packages |
+| `make typecheck-backend` | Backend `tsc --noEmit` |
+| `make typecheck-frontend` | Frontend `tsc -b --noEmit` |
+| `make lint` | Run ESLint on both packages |
+| `make lint-backend` | Backend ESLint only |
+| `make lint-frontend` | Frontend ESLint only |
+| `make lint-fix` | ESLint auto-fix on both packages |
+| `make format` | Run Prettier `--write` on both packages |
+| `make format-check` | Prettier `--check` (CI-friendly, no mutations) |
+| `make test` | Run backend Vitest tests |
+| `make install` | `npm install` in both packages |
