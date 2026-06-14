@@ -1,24 +1,17 @@
 import { vi, describe, it, expect, beforeAll } from 'vitest'
 import request from 'supertest'
 
-vi.mock('./config/index.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./config/index.js')>()
-  return {
-    config: {
-      ...original.config,
-      authMode: 'full',
-    },
-  }
+vi.mock('../config/index.js', async (importOriginal) => {
+  const { makeConfigOverride } = await import('../test-utils/build-app.js')
+  return makeConfigOverride('full', await importOriginal())
 })
 
-describe('Express app in full mode (AUTH_MODE=full)', () => {
+describe('Auth routes — full mode', () => {
   let app: any
 
   beforeAll(async () => {
-    // Reset module registry to force app.ts and auth.ts to re-evaluate with the mocked config
-    vi.resetModules()
-    const appModule = await import('./app.js')
-    app = appModule.app
+    const { buildApp } = await import('../test-utils/build-app.js')
+    app = await buildApp()
   })
 
   describe('GET /api/auth/config', () => {
@@ -31,23 +24,23 @@ describe('Express app in full mode (AUTH_MODE=full)', () => {
 
   describe('Public sign-up is blocked in full mode', () => {
     it('responds with 400 or 403 for POST /api/auth/sign-up/email', async () => {
-      const res = await request(app).post('/api/auth/sign-up/email').send({
+      const { buildApp } = await import('../test-utils/build-app.js')
+      const freshApp = await buildApp()
+      const res = await request(freshApp).post('/api/auth/sign-up/email').send({
         email: 'someone@mail.local',
         password: 'password123',
         name: 'Someone',
       })
 
-      // Better-Auth returns 400 (Bad Request) when sign up is disabled
       expect([400, 403]).toContain(res.status)
     })
   })
 
   describe('Programmatic/server-side sign-up still works', () => {
     it('can register a user programmatically using auth.api.signUpEmail', async () => {
-      // Set bypass to allow programmatic creation in the test process
       process.env.BYPASS_SIGNUP_LIMIT = 'true'
       vi.resetModules()
-      const authModule = await import('./auth.js')
+      const authModule = await import('../auth.js')
       const bypassedAuth = authModule.auth
 
       const email = `user-${Date.now()}@mail.local`
@@ -64,7 +57,6 @@ describe('Express app in full mode (AUTH_MODE=full)', () => {
       expect(response.user).toBeDefined()
       expect(response.user.email).toBe(email)
 
-      // Clean up environment variable
       delete process.env.BYPASS_SIGNUP_LIMIT
     })
   })
@@ -76,7 +68,7 @@ describe('Express app in full mode (AUTH_MODE=full)', () => {
       const uniqueId = Date.now()
       process.env.BYPASS_SIGNUP_LIMIT = 'true'
       vi.resetModules()
-      const authModule = await import('./auth.js')
+      const authModule = await import('../auth.js')
       const bypassedAuth = authModule.auth
       testEmail = `test-email-${uniqueId}@mail.local`
       await bypassedAuth.api.signUpEmail({
@@ -86,9 +78,9 @@ describe('Express app in full mode (AUTH_MODE=full)', () => {
     })
 
     it('can sign in with email and password', async () => {
-      vi.resetModules()
-      const appModule = await import('./app.js')
-      const res = await request(appModule.app)
+      const { buildApp } = await import('../test-utils/build-app.js')
+      const freshApp = await buildApp()
+      const res = await request(freshApp)
         .post('/api/auth/sign-in/email')
         .send({ email: testEmail, password: 'password123' })
       expect(res.status).toBe(200)
@@ -103,7 +95,7 @@ describe('Express app in full mode (AUTH_MODE=full)', () => {
       const uniqueId = Date.now()
       process.env.BYPASS_SIGNUP_LIMIT = 'true'
       vi.resetModules()
-      const authModule = await import('./auth.js')
+      const authModule = await import('../auth.js')
       const bypassedAuth = authModule.auth
       testUsername = `testuser_${uniqueId}`
       await bypassedAuth.api.signUpEmail({
@@ -118,9 +110,9 @@ describe('Express app in full mode (AUTH_MODE=full)', () => {
     })
 
     it('can sign in with username and password', async () => {
-      vi.resetModules()
-      const appModule = await import('./app.js')
-      const res = await request(appModule.app)
+      const { buildApp } = await import('../test-utils/build-app.js')
+      const freshApp = await buildApp()
+      const res = await request(freshApp)
         .post('/api/auth/sign-in/username')
         .send({ username: testUsername, password: 'password123' })
       expect(res.status).toBe(200)
