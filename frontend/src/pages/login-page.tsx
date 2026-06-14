@@ -1,6 +1,6 @@
 import { useState, useEffect, useTransition } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useSession, authClient } from '@/lib/auth-client'
+import { useSession, authClient, fetchAuthMode, OWNER_EMAIL } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,26 +25,9 @@ export function LoginPage() {
   // Fetch auth mode configuration on mount
   useEffect(() => {
     let active = true
-    async function fetchConfig() {
-      try {
-        const res = await fetch('/api/auth/config')
-        if (res.ok) {
-          const data = (await res.json()) as { mode: 'password' | 'full' }
-          if (active) {
-            setMode(data.mode)
-          }
-        } else {
-          if (active) {
-            setMode('password')
-          }
-        }
-      } catch (_err) {
-        if (active) {
-          setMode('password')
-        }
-      }
-    }
-    fetchConfig()
+    fetchAuthMode().then((m) => {
+      if (active) setMode(m)
+    })
     return () => {
       active = false
     }
@@ -61,7 +44,7 @@ export function LoginPage() {
         let result
         if (mode === 'password') {
           result = await authClient.signIn.email({
-            email: 'owner@mail.local',
+            email: OWNER_EMAIL,
             password,
           })
         } else {

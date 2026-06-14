@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 const mockSignInEmail = vi.fn()
 const mockSignInUsername = vi.fn()
 const mockUseSession = vi.fn()
+const mockFetchAuthMode = vi.fn()
 
 vi.mock('@/lib/auth-client', () => ({
   useSession: () => mockUseSession(),
@@ -14,6 +15,8 @@ vi.mock('@/lib/auth-client', () => ({
       username: (...args: unknown[]) => mockSignInUsername(...args),
     },
   },
+  fetchAuthMode: () => mockFetchAuthMode(),
+  OWNER_EMAIL: 'owner@mail.local',
 }))
 
 import { LoginPage } from './login-page'
@@ -22,10 +25,7 @@ describe('LoginPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUseSession.mockReturnValue({ data: null, isPending: false })
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ mode: 'password' }),
-    })
+    mockFetchAuthMode.mockResolvedValue('password')
   })
 
   const renderPage = () =>
@@ -44,10 +44,7 @@ describe('LoginPage', () => {
   })
 
   it('renders email/username field in full mode', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ mode: 'full' }),
-    })
+    mockFetchAuthMode.mockResolvedValue('full')
     renderPage()
     await waitFor(() => {
       expect(screen.getByLabelText('Email or Username')).toBeInTheDocument()
@@ -80,7 +77,7 @@ describe('LoginPage', () => {
   })
 
   it('shows loading state while config is being fetched', () => {
-    globalThis.fetch = vi.fn().mockImplementation(() => new Promise(() => {}))
+    mockFetchAuthMode.mockImplementation(() => new Promise(() => {}))
     renderPage()
     expect(screen.getByText('Loading configuration...')).toBeInTheDocument()
   })
@@ -108,10 +105,7 @@ describe('LoginPage', () => {
   })
 
   it('calls signIn.email when input contains @ in full mode', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ mode: 'full' }),
-    })
+    mockFetchAuthMode.mockResolvedValue('full')
     mockSignInEmail.mockResolvedValue({})
     renderPage()
     await waitFor(() => {
@@ -131,10 +125,7 @@ describe('LoginPage', () => {
   })
 
   it('calls signIn.username when input has no @ in full mode', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ mode: 'full' }),
-    })
+    mockFetchAuthMode.mockResolvedValue('full')
     mockSignInUsername.mockResolvedValue({})
     renderPage()
     await waitFor(() => {
