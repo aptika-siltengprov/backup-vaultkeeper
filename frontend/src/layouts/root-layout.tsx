@@ -3,7 +3,7 @@ import { authClient, useSession } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
 import { Flame, LogOut, Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
 
 export function RootLayout() {
   const { data: session, isPending: isSessionPending } = useSession()
@@ -27,13 +27,13 @@ export function RootLayout() {
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/about', label: 'About' },
-  ]
+  ] as const
 
   const handleSignOut = async () => {
     await authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
-          navigate('/login')
+          navigate({ to: '/login' })
         },
       },
     })

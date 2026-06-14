@@ -1,5 +1,5 @@
 import { useState, useEffect, useTransition } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate } from '@tanstack/react-router'
 import { useSession, authClient, fetchAuthMode, OWNER_EMAIL } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,7 @@ export function LoginPage() {
   // Redirect if already authenticated
   useEffect(() => {
     if (session) {
-      navigate('/')
+      navigate({ to: '/' })
     }
   }, [session, navigate])
 
@@ -67,7 +67,7 @@ export function LoginPage() {
         if (error) {
           setErrorMsg(error.message || 'Failed to sign in. Please check your credentials.')
         } else {
-          navigate('/')
+          navigate({ to: '/' })
         }
       } catch (_err) {
         setErrorMsg('An unexpected error occurred. Please try again.')

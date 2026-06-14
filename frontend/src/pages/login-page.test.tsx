@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterProvider,
+  createRootRoute,
+  createRoute,
+} from '@tanstack/react-router'
 
 const mockSignInEmail = vi.fn()
 const mockSignInUsername = vi.fn()
@@ -28,12 +34,34 @@ describe('LoginPage', () => {
     mockFetchAuthMode.mockResolvedValue('password')
   })
 
-  const renderPage = () =>
-    render(
-      <MemoryRouter>
-        <LoginPage />
-      </MemoryRouter>,
-    )
+  const renderPage = (initialRoute = '/login') => {
+    const rootRoute = createRootRoute()
+
+    const loginRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/login',
+      component: LoginPage,
+    })
+
+    const indexRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/',
+      component: () => null,
+    })
+
+    const routeTree = rootRoute.addChildren([loginRoute, indexRoute])
+
+    const history = createMemoryHistory({
+      initialEntries: [initialRoute],
+    })
+
+    const router = createRouter({
+      routeTree,
+      history,
+    })
+
+    return render(<RouterProvider router={router} />)
+  }
 
   it('renders password field and no email field in password mode', async () => {
     renderPage()
@@ -76,16 +104,16 @@ describe('LoginPage', () => {
     })
   })
 
-  it('shows loading state while config is being fetched', () => {
+  it('shows loading state while config is being fetched', async () => {
     mockFetchAuthMode.mockImplementation(() => new Promise(() => {}))
     renderPage()
-    expect(screen.getByText('Loading configuration...')).toBeInTheDocument()
+    expect(await screen.findByText('Loading configuration...')).toBeInTheDocument()
   })
 
-  it('shows pending state while session check is in flight', () => {
+  it('shows pending state while session check is in flight', async () => {
     mockUseSession.mockReturnValue({ data: null, isPending: true })
     renderPage()
-    expect(screen.getByText('Checking session...')).toBeInTheDocument()
+    expect(await screen.findByText('Checking session...')).toBeInTheDocument()
   })
 
   it('calls signIn.email with hardcoded owner email in password mode', async () => {
