@@ -1,22 +1,13 @@
-import { vi, describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import request from 'supertest'
-import Database from 'better-sqlite3'
-import path from 'node:path'
-
-vi.mock('../config/index.js', async (importOriginal) => {
-  const { makeConfigOverride } = await import('../test-utils/build-app.js')
-  return makeConfigOverride('password', await importOriginal())
-})
-
-const testDbDir = path.resolve(process.cwd(), 'data')
+import { buildApp, queryUser, queryUserCount } from '../test-utils/build-app.js'
 
 describe('Auth routes — password mode', () => {
   let app: any
 
   beforeAll(async () => {
-    const { buildApp } = await import('../test-utils/build-app.js')
-    app = await buildApp()
-      const { seedOwner } = await import('../services/auth-service.js')
+    app = await buildApp('password')
+    const { seedOwner } = await import('../services/auth-service.js')
     await seedOwner()
   })
 
@@ -37,16 +28,11 @@ describe('Auth routes — password mode', () => {
 
   describe('Owner auto-seeding', () => {
     it('owner account exists in database after seeding', async () => {
-      const dbPath = path.join(testDbDir, 'auth.db')
-      const db = new Database(dbPath)
-      const owner = db
-        .prepare('SELECT id, email, name FROM user WHERE email = ?')
-        .get('owner@mail.local') as any
-      db.close()
+      const owner = queryUser('owner@mail.local')
 
       expect(owner).toBeDefined()
-      expect(owner.email).toBe('owner@mail.local')
-      expect(owner.name).toBe('Owner')
+      expect(owner?.email).toBe('owner@mail.local')
+      expect(owner?.name).toBe('Owner')
     })
 
     it('owner can sign in via Better Auth API', async () => {
@@ -68,17 +54,12 @@ describe('Auth routes — password mode', () => {
     })
 
     it('re-seeding does not create a duplicate owner', async () => {
-    const { seedOwner } = await import('../services/auth-service.js')
+      const { seedOwner } = await import('../services/auth-service.js')
       await seedOwner()
 
-      const dbPath = path.join(testDbDir, 'auth.db')
-      const db = new Database(dbPath)
-      const count = db
-        .prepare('SELECT COUNT(*) as cnt FROM user WHERE email = ?')
-        .get('owner@mail.local') as any
-      db.close()
+      const count = queryUserCount('owner@mail.local')
 
-      expect(count.cnt).toBe(1)
+      expect(count).toBe(1)
     })
   })
 })
