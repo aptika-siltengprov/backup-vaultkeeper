@@ -16,7 +16,7 @@ describe('Auth routes — password mode', () => {
   beforeAll(async () => {
     const { buildApp } = await import('../test-utils/build-app.js')
     app = await buildApp()
-    const { seedOwner } = await import('../services/seed-service.js')
+      const { seedOwner } = await import('../services/auth-service.js')
     await seedOwner()
   })
 
@@ -68,7 +68,7 @@ describe('Auth routes — password mode', () => {
     })
 
     it('re-seeding does not create a duplicate owner', async () => {
-      const { seedOwner } = await import('../services/seed-service.js')
+    const { seedOwner } = await import('../services/auth-service.js')
       await seedOwner()
 
       const dbPath = path.join(testDbDir, 'auth.db')

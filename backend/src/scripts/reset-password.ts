@@ -1,4 +1,4 @@
-import { resetPassword } from '../services/reset-password-service.js'
+import { resetPassword } from '../services/auth-service.js'
 
 function parseArgs(argv: string[]): Record<string, string> {
   const args: Record<string, string> = {}
@@ -34,13 +34,13 @@ export async function main(argv: string[]): Promise<void> {
     return
   }
 
-  const result = await resetPassword({ email, newPassword })
-
-  if (result.ok) {
+  try {
+    await resetPassword(email, newPassword)
     console.log('Password reset successfully')
     process.exit(0)
-  } else {
-    console.error(`Failed to reset password: ${result.error}`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(`Failed to reset password: ${message}`)
     process.exit(1)
   }
 }

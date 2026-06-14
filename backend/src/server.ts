@@ -1,7 +1,7 @@
 import { app } from './app.js'
 import { config } from './config/index.js'
 import { logger } from './utils/logger.js'
-import { seedOwner } from './services/seed-service.js'
+import { seedOwner } from './services/auth-service.js'
 import type { Server } from 'node:http'
 
 let server: Server

@@ -37,25 +37,21 @@ describe('Auth routes — full mode', () => {
   })
 
   describe('Programmatic/server-side sign-up still works', () => {
-    it('can register a user programmatically using auth.api.signUpEmail', async () => {
+    it('can register a user programmatically using createUser', async () => {
       process.env.BYPASS_SIGNUP_LIMIT = 'true'
       vi.resetModules()
-      const authModule = await import('../auth.js')
-      const bypassedAuth = authModule.auth
+      const { createUser } = await import('../services/auth-service.js')
 
       const email = `user-${Date.now()}@mail.local`
       const usernameVal = `user_${Date.now()}`
-      const response = await bypassedAuth.api.signUpEmail({
-        body: {
-          email,
-          password: 'password123',
-          name: 'Test Programmatic User',
-          username: usernameVal,
-        },
+      const userId = await createUser({
+        email,
+        password: 'password123',
+        name: 'Test Programmatic User',
+        username: usernameVal,
       })
 
-      expect(response.user).toBeDefined()
-      expect(response.user.email).toBe(email)
+      expect(userId).toEqual(expect.any(String))
 
       delete process.env.BYPASS_SIGNUP_LIMIT
     })
@@ -68,12 +64,9 @@ describe('Auth routes — full mode', () => {
       const uniqueId = Date.now()
       process.env.BYPASS_SIGNUP_LIMIT = 'true'
       vi.resetModules()
-      const authModule = await import('../auth.js')
-      const bypassedAuth = authModule.auth
+      const { createUser } = await import('../services/auth-service.js')
       testEmail = `test-email-${uniqueId}@mail.local`
-      await bypassedAuth.api.signUpEmail({
-        body: { email: testEmail, password: 'password123', name: 'Test Email User' },
-      })
+      await createUser({ email: testEmail, password: 'password123', name: 'Test Email User' })
       delete process.env.BYPASS_SIGNUP_LIMIT
     })
 
@@ -95,16 +88,13 @@ describe('Auth routes — full mode', () => {
       const uniqueId = Date.now()
       process.env.BYPASS_SIGNUP_LIMIT = 'true'
       vi.resetModules()
-      const authModule = await import('../auth.js')
-      const bypassedAuth = authModule.auth
+      const { createUser } = await import('../services/auth-service.js')
       testUsername = `testuser_${uniqueId}`
-      await bypassedAuth.api.signUpEmail({
-        body: {
-          email: `test-username-${uniqueId}@mail.local`,
-          password: 'password123',
-          name: 'Test Username User',
-          username: testUsername,
-        },
+      await createUser({
+        email: `test-username-${uniqueId}@mail.local`,
+        password: 'password123',
+        name: 'Test Username User',
+        username: testUsername,
       })
       delete process.env.BYPASS_SIGNUP_LIMIT
     })

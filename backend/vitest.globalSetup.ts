@@ -20,9 +20,8 @@ export async function setup() {
   // We explicitly run it with AUTH_MODE=full so the schema includes the username plugin fields
   // The migration CLI is interactive, so we pipe "y" to auto-confirm
   try {
-    execSync('npx auth@latest migrate', {
-      input: 'y\n',
-      stdio: ['pipe', 'inherit', 'inherit'],
+    execSync('npx auth@latest migrate --config src/services/auth-service.ts -y', {
+      stdio: 'inherit',
       cwd: process.cwd(),
       timeout: 30000,
       env: {

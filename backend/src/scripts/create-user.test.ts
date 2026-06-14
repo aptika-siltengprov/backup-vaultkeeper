@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 const mockCreateUser = vi.hoisted(() => vi.fn())
 
-vi.mock('../services/create-user-service.js', () => ({
+vi.mock('../services/auth-service.js', () => ({
   createUser: mockCreateUser,
 }))
 
@@ -28,7 +28,7 @@ describe('create-user CLI', () => {
   })
 
   it('parses args and calls createUser on success', async () => {
-    mockCreateUser.mockResolvedValue({ ok: true, userId: 'user-123' })
+    mockCreateUser.mockResolvedValue('user-123')
 
     await main([
       '--email',
@@ -52,7 +52,7 @@ describe('create-user CLI', () => {
   })
 
   it('prints error and exits 1 when createUser fails', async () => {
-    mockCreateUser.mockResolvedValue({ ok: false, error: 'User already exists' })
+    mockCreateUser.mockRejectedValue(new Error('User already exists'))
 
     await main(['--email', 'dup@test.com', '--password', 'secret123', '--name', 'Dup'])
 

@@ -7,8 +7,7 @@ import { apiRouter } from './routes/index.js'
 import { errorHandler } from './middlewares/error-handler.js'
 import { notFoundHandler } from './middlewares/not-found-handler.js'
 import { requestLogger } from './middlewares/request-logger.js'
-import { toNodeHandler } from 'better-auth/node'
-import { auth } from './auth.js'
+import { handler } from './services/auth-service.js'
 
 const app = express()
 
@@ -20,7 +19,7 @@ app.all('/api/auth/*splat', (req, res, next) => {
   if (req.path === '/api/auth/config' || req.path === '/api/auth/config/') {
     return next()
   }
-  void toNodeHandler(auth)(req, res)
+    void handler(req, res)
 })
 
 // 3. Middlewares that apply to all other routes (and auth config)

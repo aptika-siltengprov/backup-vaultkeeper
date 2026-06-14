@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 const mockResetPassword = vi.hoisted(() => vi.fn())
 
-vi.mock('../services/reset-password-service.js', () => ({
+vi.mock('../services/auth-service.js', () => ({
   resetPassword: mockResetPassword,
 }))
 
@@ -28,20 +28,17 @@ describe('reset-password CLI', () => {
   })
 
   it('parses args and calls resetPassword on success', async () => {
-    mockResetPassword.mockResolvedValue({ ok: true })
+    mockResetPassword.mockResolvedValue(undefined)
 
     await main(['--email', 'test@test.com', '--new-password', 'new-secret'])
 
-    expect(mockResetPassword).toHaveBeenCalledWith({
-      email: 'test@test.com',
-      newPassword: 'new-secret',
-    })
+    expect(mockResetPassword).toHaveBeenCalledWith('test@test.com', 'new-secret')
     expect(mockLog).toHaveBeenCalledWith('Password reset successfully')
     expect(mockExit).toHaveBeenCalledWith(0)
   })
 
   it('prints error and exits 1 when resetPassword fails', async () => {
-    mockResetPassword.mockResolvedValue({ ok: false, error: 'User not found' })
+    mockResetPassword.mockRejectedValue(new Error('User not found'))
 
     await main(['--email', 'missing@test.com', '--new-password', 'new-secret'])
 

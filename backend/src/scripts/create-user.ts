@@ -1,5 +1,5 @@
 process.env.BYPASS_SIGNUP_LIMIT = 'true'
-import { createUser } from '../services/create-user-service.js'
+import { createUser } from '../services/auth-service.js'
 
 function parseArgs(argv: string[]): Record<string, string> {
   const args: Record<string, string> = {}
@@ -36,18 +36,18 @@ export async function main(argv: string[]): Promise<void> {
     return
   }
 
-  const result = await createUser({
-    email,
-    password,
-    name,
-    username: args.username,
-  })
-
-  if (result.ok) {
-    console.log(`User created successfully (ID: ${result.userId})`)
+  try {
+    const userId = await createUser({
+      email,
+      password,
+      name,
+      username: args.username,
+    })
+    console.log(`User created successfully (ID: ${userId})`)
     process.exit(0)
-  } else {
-    console.error(`Failed to create user: ${result.error}`)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(`Failed to create user: ${message}`)
     process.exit(1)
   }
 }
