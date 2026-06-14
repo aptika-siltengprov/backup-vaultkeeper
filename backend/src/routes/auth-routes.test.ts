@@ -19,9 +19,9 @@ describe('Auth routes — password mode', () => {
     })
   })
 
-  describe('GET /api/auth/ok', () => {
+  describe('GET /api/auth/ba/ok', () => {
     it('responds successfully (Better Auth health check)', async () => {
-      const res = await request(app).get('/api/auth/ok')
+      const res = await request(app).get('/api/auth/ba/ok')
       expect(res.status).toBe(200)
     })
   })
@@ -37,7 +37,7 @@ describe('Auth routes — password mode', () => {
 
     it('owner can sign in via Better Auth API', async () => {
       const res = await request(app)
-        .post('/api/auth/sign-in/email')
+        .post('/api/auth/ba/sign-in/email')
         .send({ email: 'owner@mail.local', password: 'test-owner-password' })
 
       expect(res.status).toBe(200)
@@ -46,7 +46,7 @@ describe('Auth routes — password mode', () => {
 
     it('returns error for wrong password', async () => {
       const res = await request(app)
-        .post('/api/auth/sign-in/email')
+        .post('/api/auth/ba/sign-in/email')
         .send({ email: 'owner@mail.local', password: 'wrong-password' })
 
       expect(res.status).not.toBe(200)

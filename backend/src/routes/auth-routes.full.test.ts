@@ -18,9 +18,9 @@ describe('Auth routes — full mode', () => {
   })
 
   describe('Public sign-up is blocked in full mode', () => {
-    it('responds with 400 or 403 for POST /api/auth/sign-up/email', async () => {
+    it('responds with 400 or 403 for POST /api/auth/ba/sign-up/email', async () => {
       const freshApp = await buildApp('full')
-      const res = await request(freshApp).post('/api/auth/sign-up/email').send({
+      const res = await request(freshApp).post('/api/auth/ba/sign-up/email').send({
         email: 'someone@mail.local',
         password: 'password123',
         name: 'Someone',
@@ -61,7 +61,7 @@ describe('Auth routes — full mode', () => {
     it('can sign in with email and password', async () => {
       const freshApp = await buildApp('full')
       const res = await request(freshApp)
-        .post('/api/auth/sign-in/email')
+        .post('/api/auth/ba/sign-in/email')
         .send({ email: testEmail, password: 'password123' })
       expect(res.status).toBe(200)
       expect(res.body.user.email).toBe(testEmail)
@@ -88,7 +88,7 @@ describe('Auth routes — full mode', () => {
     it('can sign in with username and password', async () => {
       const freshApp = await buildApp('full')
       const res = await request(freshApp)
-        .post('/api/auth/sign-in/username')
+        .post('/api/auth/ba/sign-in/username')
         .send({ username: testUsername, password: 'password123' })
       expect(res.status).toBe(200)
       expect(res.body.user.username).toBe(testUsername)

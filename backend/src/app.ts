@@ -14,12 +14,9 @@ const app = express()
 // 1. CORS runs first with credentials: true
 app.use(cors({ origin: config.corsOrigin, credentials: true }))
 
-// 2. Better Auth node handler with bypass for auth configuration endpoint
-app.all('/api/auth/*splat', (req, res, next) => {
-  if (req.path === '/api/auth/config' || req.path === '/api/auth/config/') {
-    return next()
-  }
-    void handler(req, res)
+// 2. Better Auth node handler mounted on narrower prefix
+app.all('/api/auth/ba/*splat', (req, res) => {
+  void handler(req, res)
 })
 
 // 3. Middlewares that apply to all other routes (and auth config)

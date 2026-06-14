@@ -116,7 +116,8 @@ export async function resetPassword(email: string, newPassword: string): Promise
 
   const hashedPassword = await bcrypt.hash(newPassword, 10)
 
-  db.prepare(
-    "UPDATE account SET password = ? WHERE userId = ? AND providerId = 'credential'",
-  ).run(hashedPassword, user.id)
+  db.prepare("UPDATE account SET password = ? WHERE userId = ? AND providerId = 'credential'").run(
+    hashedPassword,
+    user.id,
+  )
 }

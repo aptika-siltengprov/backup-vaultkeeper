@@ -3,9 +3,12 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 const mockDbGet = vi.hoisted(() => vi.fn())
 const mockDbRun = vi.hoisted(() => vi.fn())
 const mockPrepare = vi.hoisted(() => vi.fn(() => ({ get: mockDbGet, run: mockDbRun })))
-const mockDatabase = vi.hoisted(() => function () {
-  return { prepare: mockPrepare }
-})
+const mockDatabase = vi.hoisted(
+  () =>
+    function () {
+      return { prepare: mockPrepare }
+    },
+)
 const mockBcryptHash = vi.hoisted(() => vi.fn())
 const mockSignUpEmail = vi.hoisted(() => vi.fn())
 const mockConfig = vi.hoisted(() => ({
