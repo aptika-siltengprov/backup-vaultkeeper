@@ -1,0 +1,124 @@
+'use client'
+
+import { useState, useTransition } from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import { authClient, OWNER_EMAIL } from '@/lib/auth-client'
+import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+
+export function LoginForm({
+  mode,
+  className,
+  ...props
+}: {
+  mode: 'password' | 'full'
+} & React.ComponentProps<'div'>) {
+  const [usernameOrEmail, setUsernameOrEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [errorMsg, setErrorMsg] = useState('')
+  const [isLoggingIn, startTransition] = useTransition()
+  const navigate = useNavigate()
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!password) return
+    if (mode === 'full' && !usernameOrEmail) return
+
+    startTransition(async () => {
+      setErrorMsg('')
+      try {
+        let result
+        if (mode === 'password') {
+          result = await authClient.signIn.email({
+            email: OWNER_EMAIL,
+            password,
+          })
+        } else {
+          // If input contains '@', treat it as email, otherwise treat as username
+          if (usernameOrEmail.includes('@')) {
+            result = await authClient.signIn.email({
+              email: usernameOrEmail,
+              password,
+            })
+          } else {
+            result = await authClient.signIn.username({
+              username: usernameOrEmail,
+              password,
+            })
+          }
+        }
+
+        const { error } = result
+
+        if (error) {
+          setErrorMsg(error.message || 'Failed to sign in. Please check your credentials.')
+        } else {
+          navigate({ to: '/' })
+        }
+      } catch (_err) {
+        setErrorMsg('An unexpected error occurred. Please try again.')
+      }
+    })
+  }
+
+  return (
+    <div className={cn('flex flex-col gap-6', className)} {...props}>
+      <form onSubmit={handleSubmit}>
+        <FieldGroup>
+          <div className="flex flex-col items-center gap-2 text-center">
+            <h1 className="text-xl font-bold">Welcome Back</h1>
+            <p className="text-xs text-muted-foreground">
+              {mode === 'password'
+                ? 'Enter the owner password to access your dashboard.'
+                : 'Sign in with your email or username.'}
+            </p>
+          </div>
+
+          {mode === 'full' && (
+            <Field>
+              <FieldLabel htmlFor="usernameOrEmail">Email or Username</FieldLabel>
+              <Input
+                id="usernameOrEmail"
+                type="text"
+                placeholder="name@example.com or username"
+                required
+                value={usernameOrEmail}
+                onChange={(e) => setUsernameOrEmail(e.target.value)}
+                disabled={isLoggingIn}
+                autoFocus
+              />
+            </Field>
+          )}
+
+          <Field>
+            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <Input
+              id="password"
+              type="password"
+              placeholder="••••••••"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={isLoggingIn}
+              autoFocus={mode === 'password'}
+            />
+          </Field>
+
+          {errorMsg && (
+            <div className="rounded-md bg-destructive/15 p-3 text-xs text-destructive font-medium border border-destructive/20 animate-in fade-in slide-in-from-top-1 duration-200">
+              {errorMsg}
+            </div>
+          )}
+
+          <Field>
+            <Button type="submit" className="w-full cursor-pointer" disabled={isLoggingIn}>
+              {isLoggingIn ? 'Signing in...' : 'Sign in'}
+            </Button>
+          </Field>
+        </FieldGroup>
+      </form>
+    </div>
+  )
+}
