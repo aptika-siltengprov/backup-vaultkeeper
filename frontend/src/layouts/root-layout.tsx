@@ -1,102 +1,83 @@
-import { Button } from '@/components/ui/button'
-import { authClient, useSession } from '@/lib/auth-client'
-import { cn } from '@/lib/utils'
-import { Flame, LogOut, Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router'
+import * as React from 'react'
+import { AppSidebar } from '@/components/app-sidebar'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
+import { Separator } from '@/components/ui/separator'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { BreadcrumbProvider, useBreadcrumbs } from '@/hooks/use-breadcrumb'
+import { Outlet, Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
 
-export function RootLayout() {
-  const { data: session, isPending: isSessionPending } = useSession()
-  const [dark, setDark] = useState(() => {
-    if (typeof window === 'undefined') return false
-    return (
-      localStorage.getItem('theme') === 'dark' ||
-      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    )
-  })
+function LayoutBreadcrumbs() {
+  const { breadcrumbs } = useBreadcrumbs()
 
-  const location = useLocation()
-  const navigate = useNavigate()
-
-  useEffect(() => {
-    const root = document.documentElement
-    root.classList.toggle('dark', dark)
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }, [dark])
-
-  const navLinks = [
-    { to: '/', label: 'Home' },
-    { to: '/about', label: 'About' },
-  ] as const
-
-  const handleSignOut = async () => {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          navigate({ to: '/login' })
-        },
-      },
-    })
-  }
+  if (!breadcrumbs.length) return null
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2 font-bold text-xl hover:opacity-80">
-            <Flame className="h-6 w-6 text-orange-500" />
-            Grill on Scaffolding
-          </Link>
-          <nav className="flex items-center gap-1">
-            {navLinks.map(({ to, label }) => (
-              <Link
-                key={to}
-                to={to}
-                className={cn(
-                  'rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
-                  location.pathname === to
-                    ? 'bg-accent text-accent-foreground'
-                    : 'text-muted-foreground',
+    <Breadcrumb>
+      <BreadcrumbList>
+        {breadcrumbs.map((crumb, index) => {
+          const isLast = index === breadcrumbs.length - 1
+          return (
+            <React.Fragment key={index}>
+              <BreadcrumbItem className={!isLast ? 'hidden md:block' : ''}>
+                {isLast || !crumb.href ? (
+                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild>
+                    <Link to={crumb.href}>{crumb.label}</Link>
+                  </BreadcrumbLink>
                 )}
-              >
-                {label}
-              </Link>
-            ))}
-
-            {!isSessionPending && session ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-2 cursor-pointer text-muted-foreground hover:text-foreground"
-                onClick={handleSignOut}
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </Button>
-            ) : null}
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setDark((prev) => !prev)}
-              aria-label="Toggle dark mode"
-              className="cursor-pointer"
-            >
-              {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-            </Button>
-          </nav>
-        </div>
-      </header>
-      <main className="flex-1">
-        <div className="container mx-auto px-4 py-8">
-          <Outlet />
-        </div>
-      </main>
-      <footer className="border-t py-6">
-        <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
-          Built with Express, React, TailwindCSS, and shadcn/ui
-        </div>
-      </footer>
-    </div>
+              </BreadcrumbItem>
+              {!isLast && <BreadcrumbSeparator className="hidden md:block" />}
+            </React.Fragment>
+          )
+        })}
+      </BreadcrumbList>
+    </Breadcrumb>
   )
 }
+
+export function RootLayout() {
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const isDark =
+      localStorage.getItem('theme') === 'dark' ||
+      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    document.documentElement.classList.toggle('dark', isDark)
+  }, [])
+
+  return (
+    <BreadcrumbProvider>
+      <TooltipProvider>
+        <SidebarProvider>
+          <AppSidebar />
+          <SidebarInset>
+            <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+              <div className="flex items-center gap-2">
+                <SidebarTrigger className="-ml-1" />
+                <Separator
+                  orientation="vertical"
+                  className="mr-2 data-[orientation=vertical]:h-4"
+                />
+                <LayoutBreadcrumbs />
+              </div>
+            </header>
+            <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
+              <Outlet />
+            </div>
+          </SidebarInset>
+        </SidebarProvider>
+      </TooltipProvider>
+    </BreadcrumbProvider>
+  )
+}
+
+export default RootLayout

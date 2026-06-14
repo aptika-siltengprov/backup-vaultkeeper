@@ -1,6 +1,9 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useBreadcrumbs } from '@/hooks/use-breadcrumb'
 
 export function AboutPage() {
+  useBreadcrumbs([{ label: 'Home', href: '/' }, { label: 'About' }])
+
   return (
     <div className="flex flex-col items-center gap-8 py-12">
       <section className="max-w-3xl text-center">

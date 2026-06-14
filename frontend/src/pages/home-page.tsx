@@ -2,8 +2,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Flame, Server, Zap } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
+import { useBreadcrumbs } from '@/hooks/use-breadcrumb'
 
 export function HomePage() {
+  useBreadcrumbs([{ label: 'Home', href: '/' }])
+
   return (
     <div className="flex flex-col items-center gap-12 py-12">
       <section className="flex flex-col items-center gap-4 text-center">
