@@ -1,5 +1,10 @@
+import { createFileRoute } from '@tanstack/react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumb'
+
+export const Route = createFileRoute('/_auth/about')({
+  component: AboutPage,
+})
 
 export function AboutPage() {
   useBreadcrumbs([{ label: 'Home', href: '/' }, { label: 'About' }])

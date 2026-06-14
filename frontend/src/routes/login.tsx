@@ -1,8 +1,12 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useSession, fetchAuthMode } from '@/lib/auth-client'
 import { LoginForm } from '@/components/login-form'
 import { Flame } from 'lucide-react'
+
+export const Route = createFileRoute('/login')({
+  component: LoginPage,
+})
 
 export function LoginPage() {
   const { data: session, isPending: isSessionPending } = useSession()

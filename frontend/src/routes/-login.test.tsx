@@ -25,7 +25,7 @@ vi.mock('@/lib/auth-client', () => ({
   OWNER_EMAIL: 'owner@mail.local',
 }))
 
-import { LoginPage } from './login-page'
+import { LoginPage } from './login'
 
 describe('LoginPage', () => {
   beforeEach(() => {

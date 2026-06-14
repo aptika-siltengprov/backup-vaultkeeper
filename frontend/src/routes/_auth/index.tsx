@@ -1,8 +1,13 @@
+import { createFileRoute } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Flame, Server, Zap } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumb'
+
+export const Route = createFileRoute('/_auth/')({
+  component: HomePage,
+})
 
 export function HomePage() {
   useBreadcrumbs([{ label: 'Home', href: '/' }])

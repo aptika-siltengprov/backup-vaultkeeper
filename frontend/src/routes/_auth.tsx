@@ -1,4 +1,6 @@
 import * as React from 'react'
+import { createFileRoute, Outlet, Link, redirect } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { AppSidebar } from '@/components/app-sidebar'
 import {
   Breadcrumb,
@@ -12,8 +14,28 @@ import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { BreadcrumbProvider, useBreadcrumbs } from '@/hooks/use-breadcrumb'
-import { Outlet, Link } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { authClient } from '@/lib/auth-client'
+import { Flame } from 'lucide-react'
+
+export const Route = createFileRoute('/_auth')({
+  beforeLoad: async () => {
+    const session = await authClient.getSession()
+    if (!session?.data) {
+      throw redirect({
+        to: '/login',
+      })
+    }
+  },
+  pendingComponent: () => (
+    <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex flex-col items-center gap-4">
+        <Flame className="h-10 w-10 animate-bounce text-orange-500" />
+        <p className="text-sm text-muted-foreground">Checking session...</p>
+      </div>
+    </div>
+  ),
+  component: RootLayout,
+})
 
 function LayoutBreadcrumbs() {
   const { breadcrumbs } = useBreadcrumbs()
