@@ -4,10 +4,11 @@ import { username } from 'better-auth/plugins'
 import Database from 'better-sqlite3'
 import type { Database as BetterSqlite3Database } from 'better-sqlite3'
 import bcrypt from 'bcryptjs'
-import type { Request, Response } from 'express'
+import type { NextFunction, Request, Response } from 'express'
 import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '../config/index.js'
+import type { UserResponse } from '../types/index.js'
 import { logger } from '../utils/logger.js'
 
 const dbPath = path.isAbsolute(config.databasePath)
@@ -122,4 +123,50 @@ export async function resetPassword(email: string, newPassword: string): Promise
     hashedPassword,
     user.id,
   )
+}
+
+interface UserRow {
+  id: string
+  name: string
+  email: string
+  username: string | null
+  image: string | null
+  emailVerified: number
+  createdAt: string
+  updatedAt: string
+}
+
+export function listUsers(): UserResponse[] {
+  const rows = db
+    .prepare(
+      'SELECT id, name, email, username, image, emailVerified, createdAt, updatedAt FROM user',
+    )
+    .all() as UserRow[]
+
+  return rows.map((row) => ({
+    ...row,
+    emailVerified: row.emailVerified === 1,
+  }))
+}
+
+export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const headers = new Headers()
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (typeof value === 'string') {
+      headers.set(key, value)
+    } else if (Array.isArray(value)) {
+      for (const v of value) {
+        headers.append(key, v)
+      }
+    }
+  }
+
+  const session = await auth.api.getSession({ headers })
+
+  if (!session) {
+    res.status(401).json({ message: 'Unauthorized' })
+    return
+  }
+
+  next()
 }

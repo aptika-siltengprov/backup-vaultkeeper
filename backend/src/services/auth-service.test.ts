@@ -2,7 +2,10 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 const mockDbGet = vi.hoisted(() => vi.fn())
 const mockDbRun = vi.hoisted(() => vi.fn())
-const mockPrepare = vi.hoisted(() => vi.fn(() => ({ get: mockDbGet, run: mockDbRun })))
+const mockDbAll = vi.hoisted(() => vi.fn())
+const mockPrepare = vi.hoisted(() =>
+  vi.fn(() => ({ get: mockDbGet, run: mockDbRun, all: mockDbAll })),
+)
 const mockDatabase = vi.hoisted(
   () =>
     function () {
@@ -11,6 +14,7 @@ const mockDatabase = vi.hoisted(
 )
 const mockBcryptHash = vi.hoisted(() => vi.fn())
 const mockSignUpEmail = vi.hoisted(() => vi.fn())
+const mockGetSession = vi.hoisted(() => vi.fn())
 const mockConfig = vi.hoisted(() => ({
   authMode: 'password' as 'password' | 'full',
   authOwnerPassword: 'test-password' as string | undefined,
@@ -30,7 +34,7 @@ vi.mock('bcryptjs', () => ({
 
 vi.mock('better-auth', () => ({
   betterAuth: vi.fn(() => ({
-    api: { signUpEmail: mockSignUpEmail },
+    api: { signUpEmail: mockSignUpEmail, getSession: mockGetSession },
   })),
 }))
 
@@ -50,7 +54,8 @@ vi.mock('../utils/logger.js', () => ({
   logger: mockLogger,
 }))
 
-import { seedOwner, createUser, resetPassword } from './auth-service.js'
+import { seedOwner, createUser, resetPassword, listUsers, requireAuth } from './auth-service.js'
+import type { UserResponse } from '../types/index.js'
 
 describe('seedOwner', () => {
   beforeEach(() => {
@@ -218,5 +223,117 @@ describe('resetPassword', () => {
     })
 
     await expect(resetPassword('test@test.com', 'new-secret')).rejects.toThrow('Update failed')
+  })
+})
+
+describe('listUsers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('returns an array of users with emailVerified as boolean', () => {
+    mockDbAll.mockReturnValue([
+      {
+        id: 'user-1',
+        name: 'Alice',
+        email: 'alice@test.com',
+        username: 'alice',
+        image: null,
+        emailVerified: 1,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'user-2',
+        name: 'Bob',
+        email: 'bob@test.com',
+        username: null,
+        image: 'https://example.com/bob.png',
+        emailVerified: 0,
+        createdAt: '2025-01-02T00:00:00.000Z',
+        updatedAt: '2025-01-02T00:00:00.000Z',
+      },
+    ])
+
+    const result = listUsers()
+
+    expect(result).toHaveLength(2)
+    expect(result[0]).toEqual<UserResponse>({
+      id: 'user-1',
+      name: 'Alice',
+      email: 'alice@test.com',
+      username: 'alice',
+      image: null,
+      emailVerified: true,
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-01-01T00:00:00.000Z',
+    })
+    expect(result[1]).toEqual<UserResponse>({
+      id: 'user-2',
+      name: 'Bob',
+      email: 'bob@test.com',
+      username: null,
+      image: 'https://example.com/bob.png',
+      emailVerified: false,
+      createdAt: '2025-01-02T00:00:00.000Z',
+      updatedAt: '2025-01-02T00:00:00.000Z',
+    })
+  })
+
+  it('returns an empty array when no users exist', () => {
+    mockDbAll.mockReturnValue([])
+
+    const result = listUsers()
+
+    expect(result).toEqual([])
+  })
+
+  it('queries the user table with all expected columns', () => {
+    mockDbAll.mockReturnValue([])
+
+    listUsers()
+
+    expect(mockDbAll).toHaveBeenCalled()
+    expect(mockPrepare).toHaveBeenCalledWith(
+      'SELECT id, name, email, username, image, emailVerified, createdAt, updatedAt FROM user',
+    )
+  })
+})
+
+describe('requireAuth', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('calls next() when session is valid', async () => {
+    mockGetSession.mockResolvedValue({
+      session: { id: 'session-id', userId: 'user-id' },
+      user: { id: 'user-id', email: 'test@test.com' },
+    })
+
+    const req = { headers: { cookie: 'valid-session-cookie' } } as any
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() } as any
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+
+    expect(mockGetSession).toHaveBeenCalled()
+    expect(mockGetSession.mock.calls[0][0].headers).toBeInstanceOf(Headers)
+    expect(next).toHaveBeenCalled()
+    expect(res.status).not.toHaveBeenCalled()
+  })
+
+  it('responds with 401 when no session', async () => {
+    mockGetSession.mockResolvedValue(null)
+
+    const req = { headers: {} } as any
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() } as any
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+
+    expect(res.status).toHaveBeenCalledWith(401)
+    expect(res.json).toHaveBeenCalledWith({ message: 'Unauthorized' })
+    expect(next).not.toHaveBeenCalled()
   })
 })
