@@ -1,10 +1,7 @@
 'use client'
 
-import * as React from 'react'
-
+import { AppLogo } from '@/components/app-logo'
 import { NavMain } from '@/components/nav-main'
-import { NavProjects } from '@/components/nav-projects'
-import { NavSecondary } from '@/components/nav-secondary'
 import { NavUser } from '@/components/nav-user'
 import {
   Sidebar,
@@ -15,167 +12,56 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import {
-  RiTerminalBoxLine,
-  RiRobotLine,
-  RiBookOpenLine,
-  RiSettingsLine,
-  RiLifebuoyLine,
-  RiSendPlaneLine,
-  RiCropLine,
-  RiPieChartLine,
-  RiMapLine,
-  RiCommandLine,
-} from '@remixicon/react'
+import type { SidebarNavItem } from '@/types'
+import { RiApps2AddLine, RiDashboard2Line, RiKeyboardLine } from '@remixicon/react'
+import type { ComponentProps } from 'react'
 
-const data = {
+const data: {
+  user: {
+    name: string
+    email: string
+    avatar: string
+  }
+  navMain: SidebarNavItem[]
+} = {
   user: {
     name: 'shadcn',
     email: 'm@example.com',
-    avatar: '/avatars/shadcn.jpg',
+    avatar: 'https://api.dicebear.com/10.x/notionists-neutral/svg',
   },
   navMain: [
     {
-      title: 'Playground',
-      url: '#',
-      icon: <RiTerminalBoxLine />,
-      isActive: true,
-      items: [
-        {
-          title: 'History',
-          url: '#',
-        },
-        {
-          title: 'Starred',
-          url: '#',
-        },
-        {
-          title: 'Settings',
-          url: '#',
-        },
-      ],
+      title: 'Dashboard',
+      url: '/',
+      icon: <RiDashboard2Line />,
     },
     {
-      title: 'Models',
+      title: 'Apps',
       url: '#',
-      icon: <RiRobotLine />,
-      items: [
-        {
-          title: 'Genesis',
-          url: '#',
-        },
-        {
-          title: 'Explorer',
-          url: '#',
-        },
-        {
-          title: 'Quantum',
-          url: '#',
-        },
-      ],
+      icon: <RiApps2AddLine />,
     },
     {
-      title: 'Documentation',
-      url: '#',
-      icon: <RiBookOpenLine />,
-      items: [
-        {
-          title: 'Introduction',
-          url: '#',
-        },
-        {
-          title: 'Get Started',
-          url: '#',
-        },
-        {
-          title: 'Tutorials',
-          url: '#',
-        },
-        {
-          title: 'Changelog',
-          url: '#',
-        },
-      ],
-    },
-    {
-      title: 'Settings',
-      url: '#',
-      icon: <RiSettingsLine />,
-      items: [
-        {
-          title: 'General',
-          url: '#',
-        },
-        {
-          title: 'Team',
-          url: '#',
-        },
-        {
-          title: 'Billing',
-          url: '#',
-        },
-        {
-          title: 'Limits',
-          url: '#',
-        },
-      ],
-    },
-  ],
-  navSecondary: [
-    {
-      title: 'Support',
-      url: '#',
-      icon: <RiLifebuoyLine />,
-    },
-    {
-      title: 'Feedback',
-      url: '#',
-      icon: <RiSendPlaneLine />,
-    },
-  ],
-  projects: [
-    {
-      name: 'Design Engineering',
-      url: '#',
-      icon: <RiCropLine />,
-    },
-    {
-      name: 'Sales & Marketing',
-      url: '#',
-      icon: <RiPieChartLine />,
-    },
-    {
-      name: 'Travel',
-      url: '#',
-      icon: <RiMapLine />,
+      title: 'Api Keys',
+      url: '/about',
+      icon: <RiKeyboardLine />,
     },
   ],
 }
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <a href="#">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <RiCommandLine className="size-4" />
-                </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">Acme Inc</span>
-                  <span className="truncate text-xs">Enterprise</span>
-                </div>
-              </a>
+              <AppLogo />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
         <NavMain items={data.navMain} />
-        <NavProjects projects={data.projects} />
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={data.user} />

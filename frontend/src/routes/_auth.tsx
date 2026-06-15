@@ -7,7 +7,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
-import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
@@ -15,7 +14,6 @@ import { authClient } from '@/lib/auth-client'
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
 import { Flame } from 'lucide-react'
 import * as React from 'react'
-import { useEffect } from 'react'
 
 export const Route = createFileRoute('/_auth')({
   beforeLoad: async () => {
@@ -68,14 +66,6 @@ function LayoutBreadcrumbs() {
 }
 
 export function RootLayout() {
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const isDark =
-      localStorage.getItem('theme') === 'dark' ||
-      (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)
-    document.documentElement.classList.toggle('dark', isDark)
-  }, [])
-
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -84,7 +74,6 @@ export function RootLayout() {
           <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
             <div className="flex items-center gap-2">
               <SidebarTrigger className="-ml-1" />
-              <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
               <LayoutBreadcrumbs />
             </div>
           </header>

@@ -1,12 +1,19 @@
 'use client'
 
-import { useState, useTransition } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { authClient, OWNER_EMAIL } from '@/lib/auth-client'
-import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
+import { authClient, OWNER_EMAIL } from '@/lib/auth-client'
+import { cn } from '@/lib/utils'
+import { RiEyeCloseLine, RiEyeLine } from '@remixicon/react'
+import { useNavigate } from '@tanstack/react-router'
+import { useState, useTransition } from 'react'
 
 export function LoginForm({
   mode,
@@ -17,6 +24,7 @@ export function LoginForm({
 } & React.ComponentProps<'div'>) {
   const [usernameOrEmail, setUsernameOrEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [isLoggingIn, startTransition] = useTransition()
   const navigate = useNavigate()
@@ -94,16 +102,29 @@ export function LoginForm({
 
           <Field>
             <FieldLabel htmlFor="password">Password</FieldLabel>
-            <Input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={isLoggingIn}
-              autoFocus={mode === 'password'}
-            />
+            <InputGroup>
+              <InputGroupInput
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={isLoggingIn}
+                autoFocus={mode === 'password'}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  type="button"
+                  aria-label={showPassword ? 'Hide Password' : 'Show Password'}
+                  title={showPassword ? 'Hide Password' : 'Show Password'}
+                  size="icon-xs"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? <RiEyeCloseLine /> : <RiEyeLine />}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
           </Field>
 
           {errorMsg && (
