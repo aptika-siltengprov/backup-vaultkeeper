@@ -1,9 +1,10 @@
-import { Await, createFileRoute } from '@tanstack/react-router'
-import { columns } from '@/components/users/columns'
-import { DataTable } from '@/components/users/data-table'
+import { DataTable } from '@/components/shered/data-table'
 import { Skeleton } from '@/components/ui/skeleton'
+import { columns } from '@/routes/_auth/users/-components/columns'
+import { Await, createFileRoute } from '@tanstack/react-router'
+import type { UserResponse } from '@/types'
 
-export const Route = createFileRoute('/_auth/users')({
+export const Route = createFileRoute('/_auth/users/')({
   staticData: {
     breadcrumb: 'Manage User',
   },
@@ -11,7 +12,7 @@ export const Route = createFileRoute('/_auth/users')({
     // Kick off fetch but don't await — deferred data loading pattern
     const usersPromise = fetch('/api/users').then((res) => {
       if (!res.ok) throw new Error('Failed to fetch users')
-      return res.json() as Promise<import('@/components/users/columns').UserResponse[]>
+      return res.json() as Promise<UserResponse[]>
     })
     return { usersPromise }
   },
@@ -57,7 +58,11 @@ function UsersPage() {
       <h1 className="text-2xl font-bold tracking-tight">Manage User</h1>
       <Await promise={usersPromise} fallback={<UsersLoadingState />}>
         {(users) =>
-          users.length === 0 ? <UsersEmptyState /> : <DataTable columns={columns} data={users} />
+          users.length === 0 ? (
+            <UsersEmptyState />
+          ) : (
+            <DataTable columns={columns} data={users} searchableColumns={['name', 'username']} />
+          )
         }
       </Await>
     </div>

@@ -1,16 +1,16 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import type { UserResponse } from '@/types'
 import {
   createMemoryHistory,
-  createRouter,
-  RouterProvider,
   createRootRoute,
   createRoute,
+  createRouter,
   Outlet,
+  RouterProvider,
 } from '@tanstack/react-router'
-import { Route as authLayoutRoute, RootLayout } from './_auth'
-import { Route as usersRouteConfig } from './_auth/users'
-import type { UserResponse } from '@/components/users/columns'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route as usersRouteConfig } from '.'
+import { Route as authLayoutRoute, RootLayout } from '../../_auth'
 
 // Mock PointerEvent for Radix UI components in jsdom environment
 if (typeof window !== 'undefined' && !window.PointerEvent) {
@@ -172,13 +172,15 @@ describe('Users Route', () => {
 
     // Wait for the page to load and user data to appear
     expect(await screen.findByText('John Doe')).toBeInTheDocument()
-    expect(screen.getByText('johndoe')).toBeInTheDocument()
+    expect(screen.getByText('@johndoe')).toBeInTheDocument()
     expect(screen.getByText('Jane Smith')).toBeInTheDocument()
-    expect(screen.getByText('janesmith')).toBeInTheDocument()
+    expect(screen.getByText('@janesmith')).toBeInTheDocument()
 
     // Should have column headers
     expect(screen.getByText('Name')).toBeInTheDocument()
     expect(screen.getByText('Username')).toBeInTheDocument()
+    expect(screen.getByText('Email')).toBeInTheDocument()
+    expect(screen.getByText('Created At')).toBeInTheDocument()
   })
 
   it('renders empty state when no users exist', async () => {
@@ -240,8 +242,8 @@ describe('Users Route', () => {
 
     expect(await screen.findByText('User 1')).toBeInTheDocument()
 
-    // Click page size trigger (combobox role) to open select dropdown
-    const pageSizeTrigger = screen.getByRole('combobox')
+    // Click page size trigger (combobox role with name) to open select dropdown
+    const pageSizeTrigger = screen.getByRole('combobox', { name: /rows per page/i })
     fireEvent.click(pageSizeTrigger)
 
     // Find and click the "100" option in the portal
@@ -252,5 +254,35 @@ describe('Users Route', () => {
     expect(screen.getByText('User 1')).toBeInTheDocument()
     expect(screen.getByText('User 20')).toBeInTheDocument()
     expect(screen.getByText('Page 1 of 1')).toBeInTheDocument()
+  })
+
+  it('searches users by name and username', async () => {
+    renderUsersRoute({ users: mockUsers })
+
+    // Wait for table to render
+    expect(await screen.findByText('John Doe')).toBeInTheDocument()
+    expect(screen.getByText('Jane Smith')).toBeInTheDocument()
+
+    // Query search input
+    const searchInput = screen.getByPlaceholderText(/search by name, username/i)
+
+    // 1. Search by Name
+    fireEvent.change(searchInput, { target: { value: 'John' } })
+
+    // John Doe should be visible, Jane Smith should be filtered out
+    expect(screen.getByText('John Doe')).toBeInTheDocument()
+    expect(screen.queryByText('Jane Smith')).not.toBeInTheDocument()
+
+    // 2. Search by Username
+    fireEvent.change(searchInput, { target: { value: 'janesmith' } })
+
+    // Jane Smith should be visible, John Doe should be filtered out
+    expect(screen.getByText('Jane Smith')).toBeInTheDocument()
+    expect(screen.queryByText('John Doe')).not.toBeInTheDocument()
+
+    // Clear search
+    fireEvent.change(searchInput, { target: { value: '' } })
+    expect(screen.getByText('John Doe')).toBeInTheDocument()
+    expect(screen.getByText('Jane Smith')).toBeInTheDocument()
   })
 })

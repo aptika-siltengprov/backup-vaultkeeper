@@ -10,3 +10,14 @@ export interface SidebarNavItem {
     url: string
   }[]
 }
+
+export type UserResponse = {
+  id: string
+  name: string
+  email: string
+  username: string | null
+  image: string | null
+  emailVerified: boolean
+  createdAt: string
+  updatedAt: string
+}
