@@ -1,12 +1,9 @@
 import { db } from './auth-service.js'
-import { initDatabase } from './db-init-service.js'
 import { AppError } from '../utils/app-error.js'
+import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
 import fs from 'node:fs'
 import path from 'node:path'
-
-// Ensure tables are initialized when the service is loaded
-initDatabase()
 
 export interface App {
   id: number
@@ -32,6 +29,72 @@ interface AppRow {
   tags_list: string | null
 }
 
+function mapRowToApp(row: AppRow): App {
+  return {
+    id: row.id,
+    name: row.name,
+    url: row.url,
+    description: row.description,
+    status: row.status,
+    logo_path: row.logo_path,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    tags: row.tags_list ? row.tags_list.split(',') : [],
+  }
+}
+
+function syncTags(appId: number, tags: string[]): void {
+  db.prepare('DELETE FROM app_tags WHERE app_id = ?').run(appId)
+  for (const tagName of tags) {
+    const trimmedTag = tagName.trim()
+    if (!trimmedTag) continue
+    db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)').run(trimmedTag)
+    const tag = db.prepare('SELECT id FROM tags WHERE name = ?').get(trimmedTag) as { id: number }
+    db.prepare('INSERT OR IGNORE INTO app_tags (app_id, tag_id) VALUES (?, ?)').run(appId, tag.id)
+  }
+}
+
+function preprocessTags(tagsInput: unknown): string[] | undefined {
+  if (tagsInput === undefined) return undefined
+  if (Array.isArray(tagsInput)) return tagsInput.map((t) => String(t).trim())
+  if (typeof tagsInput === 'string') {
+    const trimmed = tagsInput.trim()
+    if (!trimmed) return []
+    try {
+      const parsed = JSON.parse(trimmed) as unknown
+      if (Array.isArray(parsed)) return parsed.map((t) => String(t).trim())
+    } catch {
+      return trimmed
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+    }
+  }
+  return []
+}
+
+export interface ValidatedAppInput {
+  data: AppValidationInput
+  clearLogo: boolean
+}
+
+export function validateAppInput(body: Record<string, unknown>): ValidatedAppInput {
+  if (body.tags !== undefined) {
+    body.tags = preprocessTags(body.tags)
+  }
+
+  const clearLogo = body.clearLogo === 'true' || body.clearLogo === true
+  delete body.clearLogo
+
+  const parseResult = appValidationSchema.safeParse(body)
+  if (!parseResult.success) {
+    const errorMsg = parseResult.error.issues.map((issue) => issue.message).join(', ')
+    throw new AppError(errorMsg, 400)
+  }
+
+  return { data: parseResult.data, clearLogo }
+}
+
 export function listApps(): App[] {
   const rows = db
     .prepare(
@@ -46,17 +109,7 @@ export function listApps(): App[] {
     )
     .all() as AppRow[]
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    url: row.url,
-    description: row.description,
-    status: row.status,
-    logo_path: row.logo_path,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-    tags: row.tags_list ? row.tags_list.split(',') : [],
-  }))
+  return rows.map(mapRowToApp)
 }
 
 export function getAppById(id: number): App | null {
@@ -75,17 +128,7 @@ export function getAppById(id: number): App | null {
 
   if (!row) return null
 
-  return {
-    id: row.id,
-    name: row.name,
-    url: row.url,
-    description: row.description,
-    status: row.status,
-    logo_path: row.logo_path,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-    tags: row.tags_list ? row.tags_list.split(',') : [],
-  }
+  return mapRowToApp(row)
 }
 
 export function createApp(data: AppValidationInput, logoFile?: Express.Multer.File): App {
@@ -116,17 +159,8 @@ export function createApp(data: AppValidationInput, logoFile?: Express.Multer.Fi
   )
   const appId = result.lastInsertRowid as number
 
-  // Sync tags
   if (data.tags && Array.isArray(data.tags)) {
-    for (const tagName of data.tags) {
-      const trimmedTag = tagName.trim()
-      if (!trimmedTag) continue
-      // Insert tag if it doesn't exist
-      db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)').run(trimmedTag)
-      const tag = db.prepare('SELECT id FROM tags WHERE name = ?').get(trimmedTag) as { id: number }
-      // Link tag to app
-      db.prepare('INSERT OR IGNORE INTO app_tags (app_id, tag_id) VALUES (?, ?)').run(appId, tag.id)
-    }
+    syncTags(appId, data.tags)
   }
 
   return getAppById(appId)!
@@ -189,16 +223,8 @@ export function updateApp(
     id,
   )
 
-  // Sync tags: delete old ones and insert new ones
   if (data.tags && Array.isArray(data.tags)) {
-    db.prepare('DELETE FROM app_tags WHERE app_id = ?').run(id)
-    for (const tagName of data.tags) {
-      const trimmedTag = tagName.trim()
-      if (!trimmedTag) continue
-      db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)').run(trimmedTag)
-      const tag = db.prepare('SELECT id FROM tags WHERE name = ?').get(trimmedTag) as { id: number }
-      db.prepare('INSERT OR IGNORE INTO app_tags (app_id, tag_id) VALUES (?, ?)').run(id, tag.id)
-    }
+    syncTags(id, data.tags)
   }
 
   return getAppById(id)!

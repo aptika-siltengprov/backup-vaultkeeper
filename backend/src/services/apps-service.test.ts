@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import { db } from './auth-service.js'
+import { initDatabase } from './db-init-service.js'
 import {
   createApp,
   updateApp,
@@ -12,6 +13,10 @@ import {
 } from './apps-service.js'
 
 describe('apps-service', () => {
+  beforeAll(() => {
+    initDatabase()
+  })
+
   beforeEach(() => {
     db.prepare('DELETE FROM app_tags').run()
     db.prepare('DELETE FROM tags').run()

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import type { App } from '@/types'
+import { submitApp } from '@/services/submit-app'
 import {
   Dialog,
   DialogContent,
@@ -101,37 +102,17 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       setIsSubmitting(true)
       setServerError(null)
       try {
-        const url = mode === 'create' ? '/api/apps' : `/api/apps/${app?.id}`
-        const method = mode === 'create' ? 'POST' : 'PUT'
-
-        const hasFile = selectedFile instanceof File
-        const headers: Record<string, string> = {}
-        let body: BodyInit
-
-        if (hasFile || logoCleared) {
-          const formData = new FormData()
-          if (hasFile) formData.append('logo', selectedFile)
-          if (logoCleared) formData.append('clearLogo', 'true')
-          formData.append('name', value.name)
-          formData.append('url', value.url)
-          if (value.description) formData.append('description', value.description)
-          formData.append('status', value.status)
-          formData.append('tags', JSON.stringify(value.tags))
-          body = formData
-        } else {
-          headers['Content-Type'] = 'application/json'
-          body = JSON.stringify(value)
-        }
-
-        const response = await fetch(url, {
-          method,
-          headers,
-          body,
+        const result = await submitApp({
+          mode,
+          appId: app?.id,
+          values: value,
+          file: selectedFile,
+          clearLogo: logoCleared,
         })
 
-        if (!response.ok) {
-          const errData = (await response.json()) as { message?: string }
-          throw new Error(errData.message || 'Something went wrong')
+        if (!result.success) {
+          setServerError(result.error)
+          return
         }
 
         await router.invalidate()
