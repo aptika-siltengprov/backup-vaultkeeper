@@ -23,6 +23,16 @@ import {
 } from '@/components/ui/select'
 import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
 
+const MAX_FILE_SIZE = 500 * 1024
+
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/svg+xml',
+])
+
 const appFormSchema = z.object({
   name: z
     .string()
@@ -54,6 +64,23 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
   const router = useRouter()
   const [serverError, setServerError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
+  const [fileError, setFileError] = React.useState<string | null>(null)
+  const [currentName, setCurrentName] = React.useState(app?.name ?? '')
+  const [objectUrl, setObjectUrl] = React.useState<string | null>(null)
+  const objectUrlRef = React.useRef<string | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current)
+      }
+    }
+  }, [])
+
+  const identiconUrl = `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(currentName || '')}`
+  const previewSrc =
+    objectUrl ?? (mode === 'edit' && app?.logoPath ? `/${app.logoPath}` : identiconUrl)
 
   const form = useForm({
     defaultValues: {
@@ -71,12 +98,28 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       try {
         const url = mode === 'create' ? '/api/apps' : `/api/apps/${app?.id}`
         const method = mode === 'create' ? 'POST' : 'PUT'
+
+        const hasFile = selectedFile instanceof File
+        const headers: Record<string, string> = {}
+        let body: BodyInit
+
+        if (hasFile) {
+          const formData = new FormData()
+          formData.append('logo', selectedFile)
+          formData.append('name', value.name)
+          formData.append('url', value.url)
+          if (value.description) formData.append('description', value.description)
+          formData.append('status', value.status)
+          body = formData
+        } else {
+          headers['Content-Type'] = 'application/json'
+          body = JSON.stringify(value)
+        }
+
         const response = await fetch(url, {
           method,
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(value),
+          headers,
+          body,
         })
 
         if (!response.ok) {
@@ -93,6 +136,36 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       }
     },
   })
+
+  function handleFileChange(file: File | null) {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current)
+      objectUrlRef.current = null
+    }
+
+    setFileError(null)
+
+    if (!file) {
+      setSelectedFile(null)
+      setObjectUrl(null)
+      return
+    }
+
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setFileError('Only PNG, JPG, WebP, and SVG images are allowed')
+      return
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setFileError('File size must be under 500 KB')
+      return
+    }
+
+    const url = URL.createObjectURL(file)
+    objectUrlRef.current = url
+    setSelectedFile(file)
+    setObjectUrl(url)
+  }
 
   return (
     <form
@@ -120,7 +193,10 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
                 name={field.name}
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  field.handleChange(e.target.value)
+                  setCurrentName(e.target.value)
+                }}
                 placeholder="My Awesome App"
               />
             </FieldContent>
@@ -192,6 +268,36 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
           </Field>
         )}
       />
+
+      <Field>
+        <FieldLabel htmlFor="logo">Logo</FieldLabel>
+        <FieldContent>
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 shrink-0 overflow-hidden border bg-card">
+              <img src={previewSrc} alt="Logo preview" className="h-full w-full object-cover" />
+            </div>
+            <Input
+              id="logo"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/svg+xml"
+              className="flex-1"
+              onChange={(e) => {
+                handleFileChange(e.target.files?.[0] ?? null)
+              }}
+            />
+          </div>
+          {selectedFile && mode === 'edit' ? (
+            <button
+              type="button"
+              onClick={() => handleFileChange(null)}
+              className="mt-1 text-xs text-muted-foreground underline hover:text-foreground"
+            >
+              Remove logo
+            </button>
+          ) : null}
+          <FieldError errors={fileError ? [{ message: fileError }] : undefined} />
+        </FieldContent>
+      </Field>
 
       <DialogFooter className="pt-2 gap-2 sm:gap-0">
         <DialogClose asChild>

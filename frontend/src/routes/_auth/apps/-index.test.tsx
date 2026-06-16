@@ -609,4 +609,136 @@ describe('Apps Route', () => {
     // Check error display
     expect(await screen.findByText('App name must be unique')).toBeInTheDocument()
   })
+
+  describe('logo upload', () => {
+    it('shows validation error for non-image file type', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      expect(screen.getByText('Add App')).toBeInTheDocument()
+
+      const fileInput = screen.getByLabelText(/logo/i)
+      const textFile = new File(['text content'], 'file.txt', { type: 'text/plain' })
+      fireEvent.change(fileInput, { target: { files: [textFile] } })
+
+      expect(
+        await screen.findByText('Only PNG, JPG, WebP, and SVG images are allowed'),
+      ).toBeInTheDocument()
+    })
+
+    it('shows validation error for oversized file', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const fileInput = screen.getByLabelText(/logo/i)
+      const largeFile = new File(['x'.repeat(600 * 1024)], 'large.png', { type: 'image/png' })
+      fireEvent.change(fileInput, { target: { files: [largeFile] } })
+
+      expect(await screen.findByText('File size must be under 500 KB')).toBeInTheDocument()
+    })
+
+    it('submits form as multipart/form-data when logo file is selected', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const nameInput = screen.getByLabelText(/name/i)
+      const urlInput = screen.getByLabelText(/url/i)
+      fireEvent.change(nameInput, { target: { value: 'Logo App' } })
+      fireEvent.change(urlInput, { target: { value: 'https://logoapp.com' } })
+
+      const fileInput = screen.getByLabelText(/logo/i)
+      const logoFile = new File(['fake-image'], 'logo.png', { type: 'image/png' })
+      fireEvent.change(fileInput, { target: { files: [logoFile] } })
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const method = init?.method || 'GET'
+        if (typeof input === 'string') {
+          if (input === '/api/apps' && method === 'POST') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 3,
+                  name: 'Logo App',
+                  url: 'https://logoapp.com',
+                  description: null,
+                  status: 'active',
+                  logo_path: 'uploads/logos/logo.png',
+                  tags: [],
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                }),
+            } as Response)
+          }
+          if (input === '/api/apps' && method === 'GET') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(mockAppsRaw),
+            } as Response)
+          }
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+      })
+
+      const saveBtn = screen.getByRole('button', { name: /save app/i })
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Add App')).not.toBeInTheDocument()
+      })
+
+      const [, options] = fetchSpy.mock.calls.find(
+        ([url, init]) => url === '/api/apps' && init?.method === 'POST',
+      )!
+
+      expect(options?.method).toBe('POST')
+      expect(options?.body).toBeInstanceOf(FormData)
+      expect(options?.headers).toEqual({})
+    })
+
+    it('displays existing logo preview in edit mode', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionButtons[1], { button: 0 })
+
+      const editBtn = await screen.findByText('Edit')
+      fireEvent.click(editBtn)
+
+      expect(screen.getByText('Edit App')).toBeInTheDocument()
+
+      const previewImg = screen.getByAltText('Logo preview') as HTMLImageElement
+      expect(previewImg.src).toContain('/uploads/logos/apptwo.png')
+    })
+
+    it('shows live identicon preview based on name field value', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const nameInput = screen.getByLabelText(/name/i)
+      fireEvent.change(nameInput, { target: { value: 'MyCustomApp' } })
+
+      const previewImg = screen.getByAltText('Logo preview') as HTMLImageElement
+      expect(previewImg.src).toContain('api.dicebear.com')
+      expect(previewImg.src).toContain('seed=MyCustomApp')
+    })
+  })
 })
