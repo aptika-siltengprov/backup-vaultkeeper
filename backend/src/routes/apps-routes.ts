@@ -11,41 +11,41 @@ import {
   validateAppInput,
 } from '../services/apps-service.js'
 import { AppError } from '../utils/app-error.js'
+import { wrap } from '../utils/wrap.js'
 
 const router = Router()
 
 router.use(requireAuth)
 
-router.get('/', (_req, res, next) => {
-  try {
+router.get(
+  '/',
+  wrap((_req, res) => {
     const apps = listApps()
     res.status(200).json(apps)
-  } catch (error) {
-    next(error)
-  }
-})
+  }),
+)
 
-router.post('/', uploadLogo, (req, res, next) => {
-  try {
+router.post(
+  '/',
+  uploadLogo,
+  wrap((req, res) => {
     const { data } = validateAppInput(req.body as Record<string, unknown>)
     const app = createApp(data, req.file)
     res.status(201).json(app)
-  } catch (error) {
-    next(error)
-  }
-})
+  }),
+)
 
-router.get('/tags', (_req, res, next) => {
-  try {
+router.get(
+  '/tags',
+  wrap((_req, res) => {
     const tags = listAllTags()
     res.status(200).json(tags)
-  } catch (error) {
-    next(error)
-  }
-})
+  }),
+)
 
-router.get('/:id', (req, res, next) => {
-  try {
+router.get(
+  '/:id',
+  wrap((req, res) => {
     const id = Number(req.params.id)
     if (isNaN(id)) {
       throw new AppError('Invalid app ID', 400)
@@ -57,13 +57,13 @@ router.get('/:id', (req, res, next) => {
     }
 
     res.status(200).json(app)
-  } catch (error) {
-    next(error)
-  }
-})
+  }),
+)
 
-router.put('/:id', uploadLogo, (req, res, next) => {
-  try {
+router.put(
+  '/:id',
+  uploadLogo,
+  wrap((req, res) => {
     const id = Number(req.params.id)
     if (isNaN(id)) {
       throw new AppError('Invalid app ID', 400)
@@ -72,13 +72,12 @@ router.put('/:id', uploadLogo, (req, res, next) => {
     const { data, clearLogo } = validateAppInput(req.body as Record<string, unknown>)
     const app = updateApp(id, data, req.file, clearLogo)
     res.status(200).json(app)
-  } catch (error) {
-    next(error)
-  }
-})
+  }),
+)
 
-router.delete('/:id', (req, res, next) => {
-  try {
+router.delete(
+  '/:id',
+  wrap((req, res) => {
     const id = Number(req.params.id)
     if (isNaN(id)) {
       throw new AppError('Invalid app ID', 400)
@@ -91,9 +90,7 @@ router.delete('/:id', (req, res, next) => {
 
     deleteApp(id)
     res.status(204).end()
-  } catch (error) {
-    next(error)
-  }
-})
+  }),
+)
 
 export { router as appsRouter }

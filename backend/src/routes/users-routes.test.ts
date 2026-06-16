@@ -54,6 +54,7 @@ describe('GET /api/users', () => {
   it('does not affect existing public routes', async () => {
     const healthRes = await request(app).get('/api/health')
     expect(healthRes.status).toBe(200)
+    expect(healthRes.body.status).toBe('ok')
 
     const configRes = await request(app).get('/api/auth/config')
     expect(configRes.status).toBe(200)

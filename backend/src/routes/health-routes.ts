@@ -1,8 +1,14 @@
 import { Router } from 'express'
-import { getHealth } from '../controllers/health-controller.js'
+import { wrap } from '../utils/wrap.js'
+import { getHealthStatus } from '../services/health-service.js'
 
 const router = Router()
 
-router.get('/', getHealth)
+router.get(
+  '/',
+  wrap((_req, res) => {
+    res.json(getHealthStatus())
+  }),
+)
 
 export { router as healthRouter }
