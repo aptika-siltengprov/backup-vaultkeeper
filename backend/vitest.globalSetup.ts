@@ -38,6 +38,8 @@ export async function setup() {
         DATABASE_PATH: config.databasePath,
       },
     })
+    const { initDatabase } = await import('./src/services/db-init-service.js')
+    initDatabase()
     console.log('✓ Test database schema created')
   } catch (error) {
     console.error('✗ Failed to create database schema:', error)
