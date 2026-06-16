@@ -14,6 +14,7 @@ import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AuthIndexRouteImport } from './routes/_auth/index'
 import { Route as AuthAboutRouteImport } from './routes/_auth/about'
 import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
+import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -39,17 +40,24 @@ const AuthUsersIndexRoute = AuthUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthAppsIndexRoute = AuthAppsIndexRouteImport.update({
+  id: '/apps/',
+  path: '/apps/',
+  getParentRoute: () => AuthRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthIndexRoute
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
+  '/apps/': typeof AuthAppsIndexRoute
   '/users/': typeof AuthUsersIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
   '/': typeof AuthIndexRoute
+  '/apps': typeof AuthAppsIndexRoute
   '/users': typeof AuthUsersIndexRoute
 }
 export interface FileRoutesById {
@@ -58,19 +66,21 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_auth/about': typeof AuthAboutRoute
   '/_auth/': typeof AuthIndexRoute
+  '/_auth/apps/': typeof AuthAppsIndexRoute
   '/_auth/users/': typeof AuthUsersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/about' | '/users/'
+  fullPaths: '/' | '/login' | '/about' | '/apps/' | '/users/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/about' | '/' | '/users'
+  to: '/login' | '/about' | '/' | '/apps' | '/users'
   id:
     | '__root__'
     | '/_auth'
     | '/login'
     | '/_auth/about'
     | '/_auth/'
+    | '/_auth/apps/'
     | '/_auth/users/'
   fileRoutesById: FileRoutesById
 }
@@ -116,18 +126,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUsersIndexRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/apps/': {
+      id: '/_auth/apps/'
+      path: '/apps'
+      fullPath: '/apps/'
+      preLoaderRoute: typeof AuthAppsIndexRouteImport
+      parentRoute: typeof AuthRoute
+    }
   }
 }
 
 interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute
   AuthIndexRoute: typeof AuthIndexRoute
+  AuthAppsIndexRoute: typeof AuthAppsIndexRoute
   AuthUsersIndexRoute: typeof AuthUsersIndexRoute
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
   AuthAboutRoute: AuthAboutRoute,
   AuthIndexRoute: AuthIndexRoute,
+  AuthAppsIndexRoute: AuthAppsIndexRoute,
   AuthUsersIndexRoute: AuthUsersIndexRoute,
 }
 

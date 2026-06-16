@@ -37,7 +37,7 @@ const data: {
     },
     {
       title: 'Apps',
-      url: '#',
+      url: '/apps',
       icon: <RiApps2AddLine />,
     },
     {

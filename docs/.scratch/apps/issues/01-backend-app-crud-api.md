@@ -1,6 +1,6 @@
 # Backend — App CRUD API, file uploads, and tag endpoints
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -33,20 +33,20 @@ The complete backend for the Apps feature. This is the foundation slice — all 
 
 ## Acceptance criteria
 
-- [ ] `apps`, `tags`, and `app_tags` tables are created in the database
-- [ ] `GET /api/apps` returns all apps with tags, requires auth
-- [ ] `POST /api/apps` creates an app with optional logo file, validates all fields, enforces name uniqueness
-- [ ] `GET /api/apps/:id` returns a single app with tags
-- [ ] `PUT /api/apps/:id` updates an app, replaces old logo file if new one provided
-- [ ] `DELETE /api/apps/:id` hard deletes the app, removes logo file from disk, cleans up app_tags
-- [ ] `GET /api/apps/tags` returns all distinct tag names
-- [ ] `uploads/logos/` directory is gitignored
-- [ ] Express serves `uploads/` at `/uploads/` via static middleware
-- [ ] File upload rejects non-image types and files over 500 KB
-- [ ] Name uniqueness is enforced — duplicate name returns a clear error
-- [ ] All endpoints return 401/403 for unauthenticated requests
-- [ ] Backend integration tests cover the full CRUD lifecycle including file upload and auth guard
-- [ ] Backend service unit tests cover tag management and file cleanup logic
+- [x] `apps`, `tags`, and `app_tags` tables are created in the database
+- [x] `GET /api/apps` returns all apps with tags, requires auth
+- [x] `POST /api/apps` creates an app with optional logo file, validates all fields, enforces name uniqueness
+- [x] `GET /api/apps/:id` returns a single app with tags
+- [x] `PUT /api/apps/:id` updates an app, replaces old logo file if new one provided
+- [x] `DELETE /api/apps/:id` hard deletes the app, removes logo file from disk, cleans up app_tags
+- [x] `GET /api/apps/tags` returns all distinct tag names
+- [x] `uploads/logos/` directory is gitignored
+- [x] Express serves `uploads/` at `/uploads/` via static middleware
+- [x] File upload rejects non-image types and files over 500 KB
+- [x] Name uniqueness is enforced — duplicate name returns a clear error
+- [x] All endpoints return 401/403 for unauthenticated requests
+- [x] Backend integration tests cover the full CRUD lifecycle including file upload and auth guard
+- [x] Backend service unit tests cover tag management and file cleanup logic
 
 ## Blocked by
 
