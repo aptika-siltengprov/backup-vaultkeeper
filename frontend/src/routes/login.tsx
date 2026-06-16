@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useSession, fetchAuthMode } from '@/lib/auth-client'
 import { LoginForm } from '@/components/login-form'
-import { Flame } from 'lucide-react'
+import { RiFireLine } from '@remixicon/react'
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -37,7 +37,7 @@ export function LoginPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
-          <Flame className="h-10 w-10 animate-bounce text-orange-500" />
+          <RiFireLine className="h-10 w-10 animate-bounce text-orange-500" />
           <p className="text-sm text-muted-foreground">
             {isSessionPending ? 'Checking session...' : 'Loading configuration...'}
           </p>

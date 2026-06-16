@@ -1,8 +1,8 @@
-import { DataTable } from '@/components/shered/data-table'
+import { DataTable } from '@/components/shared/data-table'
 import { Skeleton } from '@/components/ui/skeleton'
 import { columns } from '@/routes/_auth/users/-components/columns'
-import { Await, createFileRoute } from '@tanstack/react-router'
 import type { UserResponse } from '@/types'
+import { Await, createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_auth/users/')({
   staticData: {
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/_auth/users/')({
     return { usersPromise }
   },
   component: UsersPage,
+  errorComponent: UsersErrorState,
 })
 
 function UsersLoadingState() {
@@ -50,12 +51,20 @@ function UsersEmptyState() {
   )
 }
 
+function UsersErrorState() {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12">
+      <p className="text-sm text-muted-foreground">Failed to load users. Please try again.</p>
+    </div>
+  )
+}
+
 function UsersPage() {
   const { usersPromise } = Route.useLoaderData()
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold tracking-tight">Manage User</h1>
+    <div className="space-y-6 pt-4">
+      <h1 className="text-xl font-bold tracking-tight">Manage User</h1>
       <Await promise={usersPromise} fallback={<UsersLoadingState />}>
         {(users) =>
           users.length === 0 ? (

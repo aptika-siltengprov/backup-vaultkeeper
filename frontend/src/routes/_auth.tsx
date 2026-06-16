@@ -12,7 +12,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { authClient } from '@/lib/auth-client'
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
-import { Flame } from 'lucide-react'
+import { RiFireLine } from '@remixicon/react'
 import * as React from 'react'
 
 export const Route = createFileRoute('/_auth')({
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_auth')({
   pendingComponent: () => (
     <div className="flex min-h-screen items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-4">
-        <Flame className="h-10 w-10 animate-bounce text-orange-500" />
+        <RiFireLine className="h-10 w-10 animate-bounce text-orange-500" />
         <p className="text-sm text-muted-foreground">Checking session...</p>
       </div>
     </div>
