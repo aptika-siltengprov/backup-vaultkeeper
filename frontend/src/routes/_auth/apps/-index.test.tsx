@@ -85,23 +85,31 @@ function renderAppsRoute({
 }: { apps?: AppResponse[]; delay?: number; shouldFail?: boolean } = {}) {
   // Mock fetch for /api/apps
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
-    if (typeof input === 'string' && input === '/api/apps') {
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          if (shouldFail) {
-            resolve({
-              ok: false,
-              status: 500,
-              statusText: 'Internal Server Error',
-            } as Response)
-          } else {
-            resolve({
-              ok: true,
-              json: () => Promise.resolve(apps),
-            } as Response)
-          }
-        }, delay)
-      })
+    if (typeof input === 'string') {
+      if (input === '/api/apps') {
+        return new Promise((resolve) => {
+          setTimeout(() => {
+            if (shouldFail) {
+              resolve({
+                ok: false,
+                status: 500,
+                statusText: 'Internal Server Error',
+              } as Response)
+            } else {
+              resolve({
+                ok: true,
+                json: () => Promise.resolve(apps),
+              } as Response)
+            }
+          }, delay)
+        })
+      }
+      if (input === '/api/apps/tags') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(['tag1', 'tag2']),
+        } as Response)
+      }
     }
     return Promise.reject(new Error(`Unexpected fetch: ${input}`))
   })
@@ -198,6 +206,11 @@ describe('Apps Route', () => {
     expect(screen.getByText('URL')).toBeInTheDocument()
     expect(screen.getByText('Status')).toBeInTheDocument()
     expect(screen.getByText('Description')).toBeInTheDocument()
+    expect(screen.getByText('Tags')).toBeInTheDocument()
+
+    // Assert tag badges
+    expect(screen.getByText('tag1')).toBeInTheDocument()
+    expect(screen.getByText('tag2')).toBeInTheDocument()
 
     // Custom logo path image check
     const logo2 = screen.getByAltText('App Two') as HTMLImageElement
@@ -240,13 +253,13 @@ describe('Apps Route', () => {
     expect(screen.getByText('App 16')).toBeInTheDocument()
   })
 
-  it('searches apps by name and description', async () => {
+  it('searches apps by name, description, and tags', async () => {
     renderAppsRoute({ apps: mockAppsRaw })
 
     expect(await screen.findByText('App One')).toBeInTheDocument()
     expect(screen.getByText('App Two')).toBeInTheDocument()
 
-    const searchInput = screen.getByPlaceholderText(/search by name, description/i)
+    const searchInput = screen.getByPlaceholderText(/search by name, description, tags/i)
 
     // Filter by name
     fireEvent.change(searchInput, { target: { value: 'One' } })
@@ -257,6 +270,11 @@ describe('Apps Route', () => {
     fireEvent.change(searchInput, { target: { value: 'Second' } })
     expect(screen.getByText('App Two')).toBeInTheDocument()
     expect(screen.queryByText('App One')).not.toBeInTheDocument()
+
+    // Filter by tag
+    fireEvent.change(searchInput, { target: { value: 'tag1' } })
+    expect(screen.getByText('App One')).toBeInTheDocument()
+    expect(screen.queryByText('App Two')).not.toBeInTheDocument()
 
     // Clear search
     fireEvent.change(searchInput, { target: { value: '' } })
@@ -376,6 +394,7 @@ describe('Apps Route', () => {
           url: 'https://appthree.com',
           description: 'Third description',
           status: 'active',
+          tags: [],
         }),
       }),
     )
@@ -438,6 +457,12 @@ describe('Apps Route', () => {
             json: () => Promise.resolve(mockAppsRaw),
           } as Response)
         }
+        if (input === '/api/apps/tags') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(['tag1', 'tag2']),
+          } as Response)
+        }
       }
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
@@ -464,6 +489,7 @@ describe('Apps Route', () => {
           url: 'http://appone.com',
           description: 'First description',
           status: 'active',
+          tags: ['tag1'],
         }),
       }),
     )

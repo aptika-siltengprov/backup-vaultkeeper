@@ -129,7 +129,7 @@ function AppsPage() {
             <DataTable
               columns={getColumns(handleEdit, handleDelete)}
               data={apps}
-              searchableColumns={['name', 'description']}
+              searchableColumns={['name', 'description', 'tags']}
             />
           )
         }

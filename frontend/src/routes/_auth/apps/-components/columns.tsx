@@ -104,6 +104,24 @@ export const getColumns = (
     },
   },
   {
+    accessorKey: 'tags',
+    header: 'Tags',
+    enableSorting: false,
+    cell: ({ row }) => {
+      const tags = row.original.tags
+      if (!tags || tags.length === 0) return <span className="text-muted-foreground">-</span>
+      return (
+        <div className="flex flex-wrap gap-1">
+          {tags.map((tag) => (
+            <Badge key={tag} variant="secondary" size="sm">
+              {tag}
+            </Badge>
+          ))}
+        </div>
+      )
+    },
+  },
+  {
     id: 'actions',
     enableSorting: false,
     cell: ({ row }) => <RowActions app={row.original} onEdit={onEdit} onDelete={onDelete} />,

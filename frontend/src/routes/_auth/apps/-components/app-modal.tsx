@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
+import { TagInput } from '@/components/shared/tag-input'
 
 const MAX_FILE_SIZE = 500 * 1024
 
@@ -42,6 +43,7 @@ const appFormSchema = z.object({
   url: z.string().trim().min(1, 'URL is required').url('Invalid URL format'),
   description: z.string().max(500, 'Description must not exceed 500 characters'),
   status: z.enum(['active', 'inactive']),
+  tags: z.array(z.string().min(1).max(30)),
 })
 
 function getFieldErrors(errors: unknown[]) {
@@ -88,6 +90,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       url: app?.url ?? '',
       description: app?.description ?? '',
       status: app?.status ?? 'active',
+      tags: app?.tags ?? [],
     },
     validators: {
       onChange: appFormSchema,
@@ -110,6 +113,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
           formData.append('url', value.url)
           if (value.description) formData.append('description', value.description)
           formData.append('status', value.status)
+          formData.append('tags', JSON.stringify(value.tags))
           body = formData
         } else {
           headers['Content-Type'] = 'application/json'
@@ -263,6 +267,24 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
                   <SelectItem value="inactive">Inactive</SelectItem>
                 </SelectContent>
               </Select>
+            </FieldContent>
+            <FieldError errors={getFieldErrors(field.state.meta.errors)} />
+          </Field>
+        )}
+      />
+
+      <form.Field
+        name="tags"
+        children={(field) => (
+          <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+            <FieldLabel htmlFor={field.name}>Tags</FieldLabel>
+            <FieldContent>
+              <TagInput
+                value={field.state.value}
+                onChange={field.handleChange}
+                suggestionsUrl="/api/apps/tags"
+                placeholder="Type a tag and press Enter..."
+              />
             </FieldContent>
             <FieldError errors={getFieldErrors(field.state.meta.errors)} />
           </Field>
