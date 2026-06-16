@@ -1,6 +1,6 @@
 # Frontend — Create and edit apps via modal form
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -34,17 +34,17 @@ The modal title changes based on mode: "Add App" or "Edit App".
 
 ## Acceptance criteria
 
-- [ ] `@tanstack/react-form`, `@tanstack/zod-adapter`, and `zod` are installed
-- [ ] shadcn/ui Dialog and Badge primitives are added to the UI library
-- [ ] "New App" button in page header opens the modal in create mode
-- [ ] Row actions dropdown has Edit item that opens modal in edit mode with pre-filled data
-- [ ] Form validates name (required, 1–100 chars), URL (required, valid format), description (optional, max 500), status (required, active/inactive)
-- [ ] Submit creates an app via POST and refreshes the table
-- [ ] Submit updates an app via PUT and refreshes the table
-- [ ] Duplicate name error from server is displayed in the form
-- [ ] Modal closes on successful create or edit
-- [ ] `router.invalidate()` is called after successful mutation to refresh table data
-- [ ] Frontend tests cover modal open/close, form validation, and submission
+- [x] `@tanstack/react-form`, `@tanstack/zod-adapter`, and `zod` are installed
+- [x] shadcn/ui Dialog and Badge primitives are added to the UI library
+- [x] "New App" button in page header opens the modal in create mode
+- [x] Row actions dropdown has Edit item that opens modal in edit mode with pre-filled data
+- [x] Form validates name (required, 1–100 chars), URL (required, valid format), description (optional, max 500), status (required, active/inactive)
+- [x] Submit creates an app via POST and refreshes the table
+- [x] Submit updates an app via PUT and refreshes the table
+- [x] Duplicate name error from server is displayed in the form
+- [x] Modal closes on successful create or edit
+- [x] `router.invalidate()` is called after successful mutation to refresh table data
+- [x] Frontend tests cover modal open/close, form validation, and submission
 
 ## Blocked by
 

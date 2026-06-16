@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as appsRouteConfig } from '.'
 import { Route as authLayoutRoute, RootLayout } from '../../_auth'
@@ -262,5 +262,351 @@ describe('Apps Route', () => {
     fireEvent.change(searchInput, { target: { value: '' } })
     expect(screen.getByText('App One')).toBeInTheDocument()
     expect(screen.getByText('App Two')).toBeInTheDocument()
+  })
+
+  it('opens modal in create mode and validates fields', async () => {
+    renderAppsRoute({ apps: mockAppsRaw })
+
+    // Wait for the page to load
+    expect(await screen.findByText('App One')).toBeInTheDocument()
+
+    // Click "New App" button
+    const newAppBtn = screen.getByRole('button', { name: /new app/i })
+    fireEvent.click(newAppBtn)
+
+    // Verify modal is open in create mode
+    expect(screen.getByText('Add App')).toBeInTheDocument()
+
+    // Trigger validation by clicking save
+    const saveBtn = screen.getByRole('button', { name: /save app/i })
+    fireEvent.click(saveBtn)
+
+    // Check validation errors
+    expect(await screen.findByText('Name is required')).toBeInTheDocument()
+    expect(screen.getByText('URL is required')).toBeInTheDocument()
+
+    // Enter invalid URL
+    const urlInput = screen.getByLabelText(/url/i)
+    fireEvent.change(urlInput, { target: { value: 'invalid-url' } })
+    fireEvent.click(saveBtn)
+
+    expect(await screen.findByText('Invalid URL format')).toBeInTheDocument()
+
+    // Cancel modal
+    const cancelBtn = screen.getByRole('button', { name: /cancel/i })
+    fireEvent.click(cancelBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByText('Add App')).not.toBeInTheDocument()
+    })
+  })
+
+  it('submits create app form successfully', async () => {
+    renderAppsRoute({ apps: mockAppsRaw })
+
+    // Wait for the page to load
+    expect(await screen.findByText('App One')).toBeInTheDocument()
+
+    // Click "New App" button
+    const newAppBtn = screen.getByRole('button', { name: /new app/i })
+    fireEvent.click(newAppBtn)
+
+    // Fill form
+    const nameInput = screen.getByLabelText(/name/i)
+    const urlInput = screen.getByLabelText(/url/i)
+    const descInput = screen.getByLabelText(/description/i)
+
+    fireEvent.change(nameInput, { target: { value: 'App Three' } })
+    fireEvent.change(urlInput, { target: { value: 'https://appthree.com' } })
+    fireEvent.change(descInput, { target: { value: 'Third description' } })
+
+    // Mock successful creation response
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/apps') {
+          if (method === 'POST') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 3,
+                  name: 'App Three',
+                  url: 'https://appthree.com',
+                  description: 'Third description',
+                  status: 'active',
+                  logo_path: null,
+                  tags: [],
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                }),
+            } as Response)
+          }
+          if (method === 'GET') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(mockAppsRaw),
+            } as Response)
+          }
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    // Click save
+    const saveBtn = screen.getByRole('button', { name: /save app/i })
+    fireEvent.click(saveBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByText('Add App')).not.toBeInTheDocument()
+    })
+
+    // Assert fetch was called with correct arguments
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/apps',
+      expect.objectContaining({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'App Three',
+          url: 'https://appthree.com',
+          description: 'Third description',
+          status: 'active',
+        }),
+      }),
+    )
+  })
+
+  it('pre-fills and submits edit app form successfully', async () => {
+    renderAppsRoute({ apps: mockAppsRaw })
+
+    // Wait for the page to load
+    expect(await screen.findByText('App One')).toBeInTheDocument()
+
+    // Click row actions button
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    // Click Edit item
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    // Verify modal is open in edit mode with pre-filled details
+    expect(screen.getByText('Edit App')).toBeInTheDocument()
+
+    const nameInput = screen.getByLabelText(/name/i) as HTMLInputElement
+    const urlInput = screen.getByLabelText(/url/i) as HTMLInputElement
+    const descInput = screen.getByLabelText(/description/i) as HTMLTextAreaElement
+
+    expect(nameInput.value).toBe('App One')
+    expect(urlInput.value).toBe('http://appone.com')
+    expect(descInput.value).toBe('First description')
+
+    // Change Name
+    fireEvent.change(nameInput, { target: { value: 'App One Edited' } })
+
+    // Mock successful edit response
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/apps/1') {
+          if (method === 'PUT') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 1,
+                  name: 'App One Edited',
+                  url: 'http://appone.com',
+                  description: 'First description',
+                  status: 'active',
+                  logo_path: null,
+                  tags: ['tag1'],
+                  created_at: mockAppsRaw[0].created_at,
+                  updated_at: new Date().toISOString(),
+                }),
+            } as Response)
+          }
+        }
+        if (input === '/api/apps' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockAppsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    // Click save
+    const saveBtn = screen.getByRole('button', { name: /save app/i })
+    fireEvent.click(saveBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByText('Edit App')).not.toBeInTheDocument()
+    })
+
+    // Assert fetch was called with correct arguments
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/apps/1',
+      expect.objectContaining({
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'App One Edited',
+          url: 'http://appone.com',
+          description: 'First description',
+          status: 'active',
+        }),
+      }),
+    )
+  })
+
+  describe('delete confirmation', () => {
+    it('opens delete confirmation dialog when clicking Delete in row actions', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      // Click row actions button
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+      // Click Delete item
+      const menuDeleteBtn = await screen.findByText('Delete')
+      fireEvent.click(menuDeleteBtn)
+
+      // Verify dialog is open with correct content
+      expect(screen.getByText('Delete App')).toBeInTheDocument()
+      expect(
+        screen.getByText('Are you sure you want to delete App One? This cannot be undone.'),
+      ).toBeInTheDocument()
+    })
+
+    it('sends DELETE request on confirm and closes dialog', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      // Open dropdown and click Delete
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+      const menuDeleteBtn = await screen.findByText('Delete')
+      fireEvent.click(menuDeleteBtn)
+
+      // Verify dialog opened
+      expect(screen.getByText('Delete App')).toBeInTheDocument()
+
+      // Mock DELETE and subsequent GET (from router.invalidate)
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const method = init?.method || 'GET'
+        if (typeof input === 'string') {
+          if (input === '/api/apps/1' && method === 'DELETE') {
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response)
+          }
+          if (input === '/api/apps' && method === 'GET') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(mockAppsRaw),
+            } as Response)
+          }
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+      })
+
+      // Click Delete in confirmation dialog
+      const confirmBtn = screen.getByRole('button', { name: /^delete$/i })
+      fireEvent.click(confirmBtn)
+
+      // Wait for dialog to close
+      await waitFor(() => {
+        expect(screen.queryByText('Delete App')).not.toBeInTheDocument()
+      })
+
+      // Assert DELETE was called with correct URL
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/apps/1',
+        expect.objectContaining({ method: 'DELETE' }),
+      )
+    })
+
+    it('closes dialog when cancelling', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      // Open dropdown and click Delete
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+      const menuDeleteBtn = await screen.findByText('Delete')
+      fireEvent.click(menuDeleteBtn)
+
+      // Verify dialog opened
+      expect(screen.getByText('Delete App')).toBeInTheDocument()
+
+      // Click Cancel
+      const cancelBtn = screen.getByRole('button', { name: /cancel/i })
+      fireEvent.click(cancelBtn)
+
+      // Wait for dialog to close
+      await waitFor(() => {
+        expect(screen.queryByText('Delete App')).not.toBeInTheDocument()
+      })
+    })
+  })
+
+  it('displays server-side validation errors', async () => {
+    renderAppsRoute({ apps: mockAppsRaw })
+
+    // Wait for page load
+    expect(await screen.findByText('App One')).toBeInTheDocument()
+
+    // Click "New App" button
+    const newAppBtn = screen.getByRole('button', { name: /new app/i })
+    fireEvent.click(newAppBtn)
+
+    // Fill form
+    const nameInput = screen.getByLabelText(/name/i)
+    const urlInput = screen.getByLabelText(/url/i)
+
+    fireEvent.change(nameInput, { target: { value: 'Duplicate App' } })
+    fireEvent.change(urlInput, { target: { value: 'https://duplicate.com' } })
+
+    // Mock 400 response from server
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/apps' && method === 'POST') {
+          return Promise.resolve({
+            ok: false,
+            status: 400,
+            json: () => Promise.resolve({ status: 'error', message: 'App name must be unique' }),
+          } as Response)
+        }
+        if (input === '/api/apps' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockAppsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    // Click save
+    const saveBtn = screen.getByRole('button', { name: /save app/i })
+    fireEvent.click(saveBtn)
+
+    // Check error display
+    expect(await screen.findByText('App name must be unique')).toBeInTheDocument()
   })
 })

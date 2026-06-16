@@ -27,12 +27,12 @@ The confirm button uses the destructive variant (red styling) by default since t
 
 ## Acceptance criteria
 
-- [ ] shadcn/ui AlertDialog primitive is added to the UI library
-- [ ] Shared `ConfirmDialog` component exists and is reusable (accepts title, description, callbacks, button text)
-- [ ] Row actions "Delete" item opens the ConfirmDialog
-- [ ] Confirming sends DELETE request and refreshes the table
-- [ ] Cancelling or dismissing the dialog does nothing
-- [ ] ConfirmDialog tests cover rendering, confirm callback, cancel callback, and dismiss behavior
+- [x] shadcn/ui AlertDialog primitive is added to the UI library
+- [x] Shared `ConfirmDialog` component exists and is reusable (accepts title, description, callbacks, button text)
+- [x] Row actions "Delete" item opens the ConfirmDialog
+- [x] Confirming sends DELETE request and refreshes the table
+- [x] Cancelling or dismissing the dialog does nothing
+- [x] ConfirmDialog tests cover rendering, confirm callback, cancel callback, and dismiss behavior
 
 ## Blocked by
 

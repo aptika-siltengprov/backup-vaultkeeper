@@ -2,8 +2,44 @@ import { DataTableColumnHeader } from '@/components/shared/data-table-column-hea
 import { Badge } from '@/components/ui/badge'
 import type { App } from '@/types'
 import type { ColumnDef } from '@tanstack/react-table'
+import { RiMoreFill } from '@remixicon/react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
 
-export const columns: ColumnDef<App>[] = [
+function RowActions({
+  app,
+  onEdit,
+  onDelete,
+}: {
+  app: App
+  onEdit: (app: App) => void
+  onDelete: (app: App) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-xs" className="h-6 w-6">
+          <RiMoreFill className="size-4" />
+          <span className="sr-only">Open menu</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-24">
+        <DropdownMenuItem onClick={() => onEdit(app)}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => onDelete(app)}>Delete</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export const getColumns = (
+  onEdit: (app: App) => void,
+  onDelete: (app: App) => void,
+): ColumnDef<App>[] => [
   {
     accessorKey: 'logoPath',
     header: 'Logo',
@@ -66,5 +102,10 @@ export const columns: ColumnDef<App>[] = [
         </span>
       )
     },
+  },
+  {
+    id: 'actions',
+    enableSorting: false,
+    cell: ({ row }) => <RowActions app={row.original} onEdit={onEdit} onDelete={onDelete} />,
   },
 ]

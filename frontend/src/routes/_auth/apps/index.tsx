@@ -1,8 +1,12 @@
 import { DataTable } from '@/components/shared/data-table'
 import { Skeleton } from '@/components/ui/skeleton'
-import { columns } from '@/routes/_auth/apps/-components/columns'
+import { getColumns } from '@/routes/_auth/apps/-components/columns'
 import type { App, AppResponse } from '@/types'
-import { Await, createFileRoute } from '@tanstack/react-router'
+import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { AppModal } from './-components/app-modal'
+import * as React from 'react'
 
 export const Route = createFileRoute('/_auth/apps/')({
   staticData: {
@@ -73,19 +77,73 @@ export function AppsErrorState() {
 
 function AppsPage() {
   const { appsPromise } = Route.useLoaderData()
+  const router = useRouter()
+  const [isOpen, setIsOpen] = React.useState(false)
+  const [mode, setMode] = React.useState<'create' | 'edit'>('create')
+  const [selectedApp, setSelectedApp] = React.useState<App | undefined>(undefined)
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
+  const [appToDelete, setAppToDelete] = React.useState<App | undefined>(undefined)
+
+  const handleCreate = () => {
+    setMode('create')
+    setSelectedApp(undefined)
+    setIsOpen(true)
+  }
+
+  const handleEdit = (app: App) => {
+    setMode('edit')
+    setSelectedApp(app)
+    setIsOpen(true)
+  }
+
+  const handleDelete = (app: App) => {
+    setAppToDelete(app)
+    setDeleteOpen(true)
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!appToDelete) return
+    const response = await fetch(`/api/apps/${appToDelete.id}`, { method: 'DELETE' })
+    if (!response.ok) {
+      const errData = (await response.json()) as { message?: string }
+      throw new Error(errData.message || 'Failed to delete app')
+    }
+    await router.invalidate()
+    setDeleteOpen(false)
+    setAppToDelete(undefined)
+  }
 
   return (
     <div className="space-y-6 pt-4">
-      <h1 className="text-xl font-bold tracking-tight">Apps</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold tracking-tight">Apps</h1>
+        <Button onClick={handleCreate} size="sm">
+          New App
+        </Button>
+      </div>
       <Await promise={appsPromise} fallback={<AppsLoadingState />}>
         {(apps) =>
           apps.length === 0 ? (
             <AppsEmptyState />
           ) : (
-            <DataTable columns={columns} data={apps} searchableColumns={['name', 'description']} />
+            <DataTable
+              columns={getColumns(handleEdit, handleDelete)}
+              data={apps}
+              searchableColumns={['name', 'description']}
+            />
           )
         }
       </Await>
+      <AppModal isOpen={isOpen} onOpenChange={setIsOpen} mode={mode} app={selectedApp} />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete App"
+        description={`Are you sure you want to delete ${appToDelete?.name}? This cannot be undone.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   )
 }
