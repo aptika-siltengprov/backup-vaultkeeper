@@ -89,3 +89,17 @@ All common tasks are exposed via the root `Makefile`. Run from repo root.
 | `make format-check` | Prettier `--check` (CI-friendly, no mutations) |
 | `make test` | Run backend Vitest tests |
 | `make install` | `npm install` in both packages |
+
+## Agent skills
+
+### Issue tracker
+
+Issues and PRDs live as markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical triage roles mapped 1:1 to their label names (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context — one `CONTEXT.md` at root plus `docs/adr/` for architectural decisions. See `docs/agents/domain.md`.
