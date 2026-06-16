@@ -24,8 +24,6 @@
     "@tanstack/react-form": "^1.33.0",
     "@tanstack/react-router": "^1.170.15",
     "@tanstack/react-table": "^8.21.3",
-    "@tanstack/zod-adapter": "^1.167.0",
-    "@tanstack/zod-form-adapter": "^0.42.1",
     "better-auth": "^1.6.18",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

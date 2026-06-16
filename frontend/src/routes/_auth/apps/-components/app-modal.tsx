@@ -70,6 +70,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
   const [fileError, setFileError] = React.useState<string | null>(null)
   const [currentName, setCurrentName] = React.useState(app?.name ?? '')
   const [objectUrl, setObjectUrl] = React.useState<string | null>(null)
+  const [logoCleared, setLogoCleared] = React.useState(false)
   const objectUrlRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
@@ -82,7 +83,8 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
 
   const identiconUrl = `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(currentName || '')}`
   const previewSrc =
-    objectUrl ?? (mode === 'edit' && app?.logoPath ? `/${app.logoPath}` : identiconUrl)
+    objectUrl ??
+    (mode === 'edit' && app?.logoPath && !logoCleared ? `/${app.logoPath}` : identiconUrl)
 
   const form = useForm({
     defaultValues: {
@@ -106,9 +108,10 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
         const headers: Record<string, string> = {}
         let body: BodyInit
 
-        if (hasFile) {
+        if (hasFile || logoCleared) {
           const formData = new FormData()
-          formData.append('logo', selectedFile)
+          if (hasFile) formData.append('logo', selectedFile)
+          if (logoCleared) formData.append('clearLogo', 'true')
           formData.append('name', value.name)
           formData.append('url', value.url)
           if (value.description) formData.append('description', value.description)
@@ -152,8 +155,13 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
     if (!file) {
       setSelectedFile(null)
       setObjectUrl(null)
+      if (mode === 'edit' && app?.logoPath && !logoCleared) {
+        setLogoCleared(true)
+      }
       return
     }
+
+    setLogoCleared(false)
 
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
       setFileError('Only PNG, JPG, WebP, and SVG images are allowed')
@@ -308,7 +316,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
               }}
             />
           </div>
-          {selectedFile && mode === 'edit' ? (
+          {mode === 'edit' && (selectedFile || (app?.logoPath && !logoCleared)) ? (
             <button
               type="button"
               onClick={() => handleFileChange(null)}

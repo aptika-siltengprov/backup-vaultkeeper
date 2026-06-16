@@ -187,6 +187,39 @@ describe('Apps API Endpoints', () => {
       expect(res.body.name).toBe('New App Name')
       expect(res.body.status).toBe('inactive')
     })
+
+    it('clears logo when clearLogo=true is sent via multipart', async () => {
+      // Create an app with a logo file
+      const logoBuffer = Buffer.from('fake-logo-data')
+      const createRes = await request(app)
+        .post('/api/apps')
+        .set('Cookie', sessionCookie)
+        .field('name', 'App With Logo')
+        .field('url', 'https://localhost:3000')
+        .field('status', 'active')
+        .attach('logo', logoBuffer, { filename: 'logo.png', contentType: 'image/png' })
+
+      expect(createRes.status).toBe(201)
+      expect(createRes.body.logo_path).toBeDefined()
+      const logoPath = path.resolve(process.cwd(), createRes.body.logo_path)
+      expect(fs.existsSync(logoPath)).toBe(true)
+
+      const id = createRes.body.id
+
+      // Now update with clearLogo=true to remove the logo
+      const updateRes = await request(app)
+        .put(`/api/apps/${id}`)
+        .set('Cookie', sessionCookie)
+        .field('name', 'App With Logo')
+        .field('url', 'https://localhost:3000')
+        .field('status', 'active')
+        .field('clearLogo', 'true')
+
+      expect(updateRes.status).toBe(200)
+      expect(updateRes.body.logo_path).toBeNull()
+      // Logo file should be removed from disk
+      expect(fs.existsSync(logoPath)).toBe(false)
+    })
   })
 
   describe('DELETE /api/apps/:id', () => {

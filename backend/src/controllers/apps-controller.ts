@@ -91,13 +91,17 @@ export function updateAppHandler(req: Request, res: Response, next: NextFunction
       body.tags = preprocessTags(body.tags)
     }
 
+    // Extract clearLogo flag before Zod validation (not part of the schema)
+    const clearLogo = body.clearLogo === 'true' || body.clearLogo === true
+    delete body.clearLogo
+
     const parseResult = appValidationSchema.safeParse(body)
     if (!parseResult.success) {
       const errorMsg = parseResult.error.issues.map((issue) => issue.message).join(', ')
       throw new AppError(errorMsg, 400)
     }
 
-    const app = updateApp(id, parseResult.data, req.file)
+    const app = updateApp(id, parseResult.data, req.file, clearLogo)
     res.status(200).json(app)
   } catch (error) {
     next(error)

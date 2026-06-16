@@ -136,6 +136,7 @@ export function updateApp(
   id: number,
   data: AppValidationInput,
   logoFile?: Express.Multer.File,
+  clearLogo?: boolean,
 ): App {
   const existingApp = getAppById(id)
   if (!existingApp) {
@@ -162,6 +163,13 @@ export function updateApp(
       }
     }
     logoPath = `uploads/logos/${logoFile.filename}`
+  } else if (clearLogo && existingApp.logo_path) {
+    // Explicitly clear logo without uploading a new one
+    const oldFilePath = path.resolve(process.cwd(), existingApp.logo_path)
+    if (fs.existsSync(oldFilePath)) {
+      fs.unlinkSync(oldFilePath)
+    }
+    logoPath = null
   }
 
   // Update app fields

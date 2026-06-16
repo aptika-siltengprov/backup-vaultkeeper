@@ -1,6 +1,6 @@
 # Frontend — App list page
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 

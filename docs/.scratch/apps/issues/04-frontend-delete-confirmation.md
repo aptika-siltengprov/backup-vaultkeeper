@@ -1,6 +1,6 @@
 # Frontend — Delete confirmation dialog
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 

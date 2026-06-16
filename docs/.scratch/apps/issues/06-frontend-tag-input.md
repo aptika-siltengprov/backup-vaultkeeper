@@ -1,6 +1,6 @@
 # Frontend — Tag input and display
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -29,18 +29,18 @@ Behavior:
 
 ## Acceptance criteria
 
-- [ ] Shared `TagInput` component exists and is reusable
-- [ ] TagInput adds a tag on Enter key press
-- [ ] TagInput removes a tag on chip X click
-- [ ] TagInput fetches and displays suggestions from the provided URL
-- [ ] TagInput filters out already-selected tags from suggestions
-- [ ] TagInput rejects empty tags and tags over 30 chars
-- [ ] TagInput prevents duplicate tags within the same input
-- [ ] Tags field is present in the create/edit modal form
-- [ ] Tags are submitted as part of create and update requests
-- [ ] Tags column in the DataTable displays tags as badges
-- [ ] DataTable search matches against tag names
-- [ ] TagInput tests cover add, remove, suggestions, and validation behavior
+- [x] Shared `TagInput` component exists and is reusable
+- [x] TagInput adds a tag on Enter key press
+- [x] TagInput removes a tag on chip X click
+- [x] TagInput fetches and displays suggestions from the provided URL
+- [x] TagInput filters out already-selected tags from suggestions
+- [x] TagInput rejects empty tags and tags over 30 chars
+- [x] TagInput prevents duplicate tags within the same input
+- [x] Tags field is present in the create/edit modal form
+- [x] Tags are submitted as part of create and update requests
+- [x] Tags column in the DataTable displays tags as badges
+- [x] DataTable search matches against tag names
+- [x] TagInput tests cover add, remove, suggestions, and validation behavior
 
 ## Blocked by
 
