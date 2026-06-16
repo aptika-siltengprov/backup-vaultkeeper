@@ -1,6 +1,6 @@
 # Frontend — Logo upload UI
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -22,14 +22,14 @@ Add file upload capability to the create/edit modal form and display logos prope
 
 ## Acceptance criteria
 
-- [ ] File input in modal accepts only image types (png, jpg, webp, svg)
-- [ ] Client-side validation rejects files over 500 KB with a clear error message
-- [ ] Create submits as multipart/form-data when a logo file is selected
-- [ ] Update submits as multipart/form-data when a new logo file is selected
-- [ ] In edit mode, current logo (or identicon) is displayed with option to replace
-- [ ] Logo preview updates in the form based on selected file or current name
-- [ ] Table continues to render logo thumbnails with identicon fallback
-- [ ] Frontend tests cover file validation and multipart submission
+- [x] File input in modal accepts only image types (png, jpg, webp, svg)
+- [x] Client-side validation rejects files over 500 KB with a clear error message
+- [x] Create submits as multipart/form-data when a logo file is selected
+- [x] Update submits as multipart/form-data when a new logo file is selected
+- [x] In edit mode, current logo (or identicon) is displayed with option to replace
+- [x] Logo preview updates in the form based on selected file or current name
+- [x] Table continues to render logo thumbnails with identicon fallback
+- [x] Frontend tests cover file validation and multipart submission
 
 ## Blocked by
 
