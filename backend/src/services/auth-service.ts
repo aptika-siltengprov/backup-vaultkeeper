@@ -20,7 +20,7 @@ if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true })
 }
 
-const db: BetterSqlite3Database = new Database(dbPath)
+export const db: BetterSqlite3Database = new Database(dbPath)
 
 const isFullMode = config.authMode === 'full'
 

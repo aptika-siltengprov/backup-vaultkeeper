@@ -28,7 +28,7 @@ export async function setup() {
   // Run Better Auth migration to create schema
   // We explicitly run it with AUTH_MODE=full so the schema includes the username plugin fields
   try {
-    execSync('npx auth@latest migrate --config src/services/auth-service.ts -y', {
+    execSync('npx -y auth@latest migrate --config src/services/auth-service.ts -y', {
       stdio: 'inherit',
       cwd: process.cwd(),
       timeout: 30000,

@@ -9,8 +9,16 @@ import { notFoundHandler } from './middlewares/not-found-handler.js'
 import { requestLogger } from './middlewares/request-logger.js'
 import { handler } from './services/auth-service.js'
 import { signUpGuard } from './middlewares/signup-guard.js'
+import { initDatabase } from './services/db-init-service.js'
+import path from 'node:path'
+
+// Initialize database schema
+initDatabase()
 
 const app = express()
+
+// Serve uploads directory statically
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
 
 // 1. CORS runs first with credentials: true
 app.use(cors({ origin: config.corsOrigin, credentials: true }))
