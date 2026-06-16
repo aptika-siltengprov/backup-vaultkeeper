@@ -34,18 +34,18 @@ The read-only Apps list page. This is the first frontend slice — it establishe
 
 ## Acceptance criteria
 
-- [ ] Route renders at `/apps` under the auth layout
-- [ ] DataTable displays apps with logo thumbnails (identicon fallback when no logo)
-- [ ] Name and URL columns are sortable
-- [ ] Status displays as a colored badge (active/inactive)
-- [ ] Search filters by name and description
-- [ ] Pagination works with 15 rows default
-- [ ] Loading skeleton displays while data is fetching
-- [ ] Empty state displays when no apps exist
-- [ ] Error state displays when fetch fails
-- [ ] Sidebar "Apps" link navigates to `/apps`
-- [ ] App type is defined in frontend types
-- [ ] Frontend route tests cover loading, empty, data, and error states
+- [x] Route renders at `/apps` under the auth layout
+- [x] DataTable displays apps with logo thumbnails (identicon fallback when no logo)
+- [x] Name and URL columns are sortable
+- [x] Status displays as a colored badge (active/inactive)
+- [x] Search filters by name and description
+- [x] Pagination works with 15 rows default
+- [x] Loading skeleton displays while data is fetching
+- [x] Empty state displays when no apps exist
+- [x] Error state displays when fetch fails
+- [x] Sidebar "Apps" link navigates to `/apps`
+- [x] App type is defined in frontend types
+- [x] Frontend route tests cover loading, empty, data, and error states
 
 ## Blocked by
 
