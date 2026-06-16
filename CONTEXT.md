@@ -24,3 +24,10 @@ The single pre-seeded user account in password mode, identified by the
 fixed email `owner@mail.local`. Created automatically at server startup
 if `AUTH_OWNER_PASSWORD` is set.
 _Avoid_: Admin, root user, default user
+
+**App**:
+A registered self-hosted service that reports its backup activity to
+this monitoring system. Each app has its own identity and can push
+backup events, logs, and files via API. All apps are either open-source
+(modifiable) or custom-built, self-hosted by the operator.
+_Avoid_: Application, service, client, target

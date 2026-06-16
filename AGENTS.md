@@ -94,7 +94,7 @@ All common tasks are exposed via the root `Makefile`. Run from repo root.
 
 ### Issue tracker
 
-Issues and PRDs live as markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+Issues and PRDs live as markdown files under `docs/.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
