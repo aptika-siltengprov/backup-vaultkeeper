@@ -45,3 +45,25 @@ export interface AppResponse {
   created_at: string
   updated_at: string
 }
+
+export function mapAppResponse(app: AppResponse): App {
+  return {
+    id: app.id,
+    name: app.name,
+    url: app.url,
+    description: app.description,
+    status: app.status,
+    logoPath: app.logo_path,
+    tags: app.tags || [],
+    createdAt: app.created_at,
+    updatedAt: app.updated_at,
+  }
+}
+
+export interface AppInput {
+  name: string
+  url: string
+  description?: string
+  status: 'active' | 'inactive'
+  tags: string[]
+}

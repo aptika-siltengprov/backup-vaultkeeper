@@ -382,22 +382,20 @@ describe('Apps Route', () => {
     })
 
     // Assert fetch was called with correct arguments
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/apps',
-      expect.objectContaining({
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: 'App Three',
-          url: 'https://appthree.com',
-          description: 'Third description',
-          status: 'active',
-          tags: [],
-        }),
-      }),
-    )
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/apps' && init?.method === 'POST',
+    )!
+
+    expect(options?.method).toBe('POST')
+    expect(options?.body).toBeInstanceOf(FormData)
+    expect(options?.headers).toBeUndefined()
+
+    const formData = options?.body as FormData
+    expect(formData.get('name')).toBe('App Three')
+    expect(formData.get('url')).toBe('https://appthree.com')
+    expect(formData.get('description')).toBe('Third description')
+    expect(formData.get('status')).toBe('active')
+    expect(formData.get('tags')).toBe('[]')
   })
 
   it('pre-fills and submits edit app form successfully', async () => {
@@ -477,22 +475,20 @@ describe('Apps Route', () => {
     })
 
     // Assert fetch was called with correct arguments
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/apps/1',
-      expect.objectContaining({
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: 'App One Edited',
-          url: 'http://appone.com',
-          description: 'First description',
-          status: 'active',
-          tags: ['tag1'],
-        }),
-      }),
-    )
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/apps/1' && init?.method === 'PUT',
+    )!
+
+    expect(options?.method).toBe('PUT')
+    expect(options?.body).toBeInstanceOf(FormData)
+    expect(options?.headers).toBeUndefined()
+
+    const formData = options?.body as FormData
+    expect(formData.get('name')).toBe('App One Edited')
+    expect(formData.get('url')).toBe('http://appone.com')
+    expect(formData.get('description')).toBe('First description')
+    expect(formData.get('status')).toBe('active')
+    expect(formData.get('tags')).toBe('["tag1"]')
   })
 
   describe('delete confirmation', () => {
@@ -731,7 +727,7 @@ describe('Apps Route', () => {
 
       expect(options?.method).toBe('POST')
       expect(options?.body).toBeInstanceOf(FormData)
-      expect(options?.headers).toEqual({})
+      expect(options?.headers).toBeUndefined()
     })
 
     it('displays existing logo preview in edit mode', async () => {

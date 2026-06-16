@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import type { App } from '@/types'
-import { submitApp } from '@/services/submit-app'
+import { createApp } from '@/services/create-app'
+import { updateApp } from '@/services/update-app'
 import {
   Dialog,
   DialogContent,
@@ -66,19 +67,21 @@ interface AppFormProps {
 function AppForm({ mode, app, onSuccess }: AppFormProps) {
   const router = useRouter()
   const [serverError, setServerError] = React.useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [serverFieldErrors, setServerFieldErrors] = React.useState<Record<string, string[]>>({})
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null)
   const [fileError, setFileError] = React.useState<string | null>(null)
   const [currentName, setCurrentName] = React.useState(app?.name ?? '')
   const [objectUrl, setObjectUrl] = React.useState<string | null>(null)
   const [logoCleared, setLogoCleared] = React.useState(false)
   const objectUrlRef = React.useRef<string | null>(null)
+  const abortControllerRef = React.useRef<AbortController | null>(null)
 
   React.useEffect(() => {
     return () => {
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current)
       }
+      abortControllerRef.current?.abort()
     }
   }, [])
 
@@ -86,6 +89,16 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
   const previewSrc =
     objectUrl ??
     (mode === 'edit' && app?.logoPath && !logoCleared ? `/${app.logoPath}` : identiconUrl)
+
+  function clearServerError(fieldName: string) {
+    if (serverFieldErrors[fieldName]) {
+      setServerFieldErrors((prev) => {
+        const copy = { ...prev }
+        delete copy[fieldName]
+        return copy
+      })
+    }
+  }
 
   const form = useForm({
     defaultValues: {
@@ -99,29 +112,36 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       onChange: appFormSchema,
     },
     onSubmit: async ({ value }) => {
-      setIsSubmitting(true)
       setServerError(null)
-      try {
-        const result = await submitApp({
-          mode,
-          appId: app?.id,
-          values: value,
-          file: selectedFile,
-          clearLogo: logoCleared,
-        })
+      setServerFieldErrors({})
 
-        if (!result.success) {
-          setServerError(result.error)
-          return
+      abortControllerRef.current = new AbortController()
+      const result =
+        mode === 'create'
+          ? await createApp({
+              values: value,
+              file: selectedFile,
+              signal: abortControllerRef.current.signal,
+            })
+          : await updateApp({
+              appId: app!.id,
+              values: value,
+              file: selectedFile,
+              clearLogo: logoCleared,
+              signal: abortControllerRef.current.signal,
+            })
+      abortControllerRef.current = null
+
+      if (!result.success) {
+        setServerError(result.error)
+        if (result.fieldErrors) {
+          setServerFieldErrors(result.fieldErrors)
         }
-
-        await router.invalidate()
-        onSuccess()
-      } catch (err: unknown) {
-        setServerError(err instanceof Error ? err.message : 'An error occurred')
-      } finally {
-        setIsSubmitting(false)
+        return
       }
+
+      await router.invalidate()
+      onSuccess()
     },
   })
 
@@ -169,7 +189,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       }}
       className="space-y-4"
     >
-      {serverError ? (
+      {serverError && Object.keys(serverFieldErrors).length === 0 ? (
         <div role="alert" className="text-xs font-normal text-destructive bg-destructive/10 p-2.5">
           {serverError}
         </div>
@@ -178,7 +198,11 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="name"
         children={(field) => (
-          <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+          <Field
+            data-invalid={
+              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
+            }
+          >
             <FieldLabel htmlFor={field.name}>Name</FieldLabel>
             <FieldContent>
               <Input
@@ -189,11 +213,17 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
                 onChange={(e) => {
                   field.handleChange(e.target.value)
                   setCurrentName(e.target.value)
+                  clearServerError(field.name)
                 }}
                 placeholder="My Awesome App"
               />
             </FieldContent>
-            <FieldError errors={getFieldErrors(field.state.meta.errors)} />
+            <FieldError
+              errors={[
+                ...getFieldErrors(field.state.meta.errors),
+                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+              ]}
+            />
           </Field>
         )}
       />
@@ -201,7 +231,11 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="url"
         children={(field) => (
-          <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+          <Field
+            data-invalid={
+              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
+            }
+          >
             <FieldLabel htmlFor={field.name}>URL</FieldLabel>
             <FieldContent>
               <Input
@@ -209,11 +243,19 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
                 name={field.name}
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  field.handleChange(e.target.value)
+                  clearServerError(field.name)
+                }}
                 placeholder="https://example.com"
               />
             </FieldContent>
-            <FieldError errors={getFieldErrors(field.state.meta.errors)} />
+            <FieldError
+              errors={[
+                ...getFieldErrors(field.state.meta.errors),
+                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+              ]}
+            />
           </Field>
         )}
       />
@@ -221,7 +263,11 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="description"
         children={(field) => (
-          <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+          <Field
+            data-invalid={
+              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
+            }
+          >
             <FieldLabel htmlFor={field.name}>Description</FieldLabel>
             <FieldContent>
               <Textarea
@@ -229,11 +275,19 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
                 name={field.name}
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  field.handleChange(e.target.value)
+                  clearServerError(field.name)
+                }}
                 placeholder="App description..."
               />
             </FieldContent>
-            <FieldError errors={getFieldErrors(field.state.meta.errors)} />
+            <FieldError
+              errors={[
+                ...getFieldErrors(field.state.meta.errors),
+                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+              ]}
+            />
           </Field>
         )}
       />
@@ -241,12 +295,19 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="status"
         children={(field) => (
-          <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+          <Field
+            data-invalid={
+              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
+            }
+          >
             <FieldLabel htmlFor={field.name}>Status</FieldLabel>
             <FieldContent>
               <Select
                 value={field.state.value}
-                onValueChange={(val: 'active' | 'inactive') => field.handleChange(val)}
+                onValueChange={(val: 'active' | 'inactive') => {
+                  field.handleChange(val)
+                  clearServerError(field.name)
+                }}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue />
@@ -257,7 +318,12 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
                 </SelectContent>
               </Select>
             </FieldContent>
-            <FieldError errors={getFieldErrors(field.state.meta.errors)} />
+            <FieldError
+              errors={[
+                ...getFieldErrors(field.state.meta.errors),
+                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+              ]}
+            />
           </Field>
         )}
       />
@@ -265,17 +331,29 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="tags"
         children={(field) => (
-          <Field data-invalid={field.state.meta.errors.length > 0 || undefined}>
+          <Field
+            data-invalid={
+              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
+            }
+          >
             <FieldLabel htmlFor={field.name}>Tags</FieldLabel>
             <FieldContent>
               <TagInput
                 value={field.state.value}
-                onChange={field.handleChange}
+                onChange={(tags) => {
+                  field.handleChange(tags)
+                  clearServerError(field.name)
+                }}
                 suggestionsUrl="/api/apps/tags"
                 placeholder="Type a tag and press Enter..."
               />
             </FieldContent>
-            <FieldError errors={getFieldErrors(field.state.meta.errors)} />
+            <FieldError
+              errors={[
+                ...getFieldErrors(field.state.meta.errors),
+                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+              ]}
+            />
           </Field>
         )}
       />
@@ -316,8 +394,8 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : 'Save App'}
+        <Button type="submit" disabled={form.state.isSubmitting}>
+          {form.state.isSubmitting ? 'Saving...' : 'Save App'}
         </Button>
       </DialogFooter>
     </form>

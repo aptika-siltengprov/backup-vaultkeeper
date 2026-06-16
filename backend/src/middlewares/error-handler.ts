@@ -8,6 +8,7 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
     res.status(err.statusCode).json({
       status: 'error',
       message: err.message,
+      ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}),
     })
     return
   }

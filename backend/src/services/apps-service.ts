@@ -88,8 +88,15 @@ export function validateAppInput(body: Record<string, unknown>): ValidatedAppInp
 
   const parseResult = appValidationSchema.safeParse(body)
   if (!parseResult.success) {
-    const errorMsg = parseResult.error.issues.map((issue) => issue.message).join(', ')
-    throw new AppError(errorMsg, 400)
+    const fieldErrors: Record<string, string[]> = {}
+    for (const issue of parseResult.error.issues) {
+      const field = issue.path.join('.')
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = []
+      }
+      fieldErrors[field].push(issue.message)
+    }
+    throw new AppError('Validation failed', 400, true, fieldErrors)
   }
 
   return { data: parseResult.data, clearLogo }
@@ -139,7 +146,7 @@ export function createApp(data: AppValidationInput, logoFile?: Express.Multer.Fi
     | { id: number }
     | undefined
   if (existing) {
-    throw new AppError('App name must be unique', 400)
+    throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
   }
 
   // Insert app
@@ -182,7 +189,7 @@ export function updateApp(
     .prepare('SELECT id FROM apps WHERE name = ? AND id != ?')
     .get(data.name, id) as { id: number } | undefined
   if (existingWithName) {
-    throw new AppError('App name must be unique', 400)
+    throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
   }
 
   const now = new Date().toISOString()

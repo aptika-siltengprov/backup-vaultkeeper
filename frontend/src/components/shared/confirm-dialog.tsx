@@ -19,6 +19,7 @@ interface ConfirmDialogProps {
   cancelText?: string
   onConfirm: () => void
   onCancel?: () => void
+  error?: string | null
 }
 
 export function ConfirmDialog({
@@ -30,6 +31,7 @@ export function ConfirmDialog({
   cancelText = 'Cancel',
   onConfirm,
   onCancel,
+  error,
 }: ConfirmDialogProps) {
   const handleCancel = () => {
     onCancel?.()
@@ -47,6 +49,11 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {error ? (
+          <p role="alert" className="px-6 text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
             <Button variant="outline" onClick={handleCancel}>
