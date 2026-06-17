@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## What to build
 
@@ -38,14 +38,14 @@ Since there are no ingest endpoints yet, create a temporary test-only route prot
 
 ## Acceptance criteria
 
-- [ ] `requireAppKey` middleware exported from `auth-service.ts`
-- [ ] Valid key + active App → request proceeds with `appId` attached
-- [ ] Missing/malformed/invalid/revoked key → 401 with generic message
-- [ ] Valid key + inactive App → 401
-- [ ] Valid key + soft-deleted App → 401
-- [ ] `last_used_at` updated on successful auth
-- [ ] All error responses return identical body (no information leakage)
-- [ ] All specified tests pass
+- [x] `requireAppKey` middleware exported from `auth-service.ts`
+- [x] Valid key + active App → request proceeds with `appId` attached
+- [x] Missing/malformed/invalid/revoked key → 401 with generic message
+- [x] Valid key + inactive App → 401
+- [x] Valid key + soft-deleted App → 401
+- [x] `last_used_at` updated on successful auth
+- [x] All error responses return identical body (no information leakage)
+- [x] All specified tests pass
 
 ## Blocked by
 
