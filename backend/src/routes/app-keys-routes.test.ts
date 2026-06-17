@@ -3,7 +3,7 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../services/auth-service.js'
-import type { AppKeyRow } from '../types/index.js'
+import type { AppKeyRow, AppKeyMetadataResponse, GlobalAppKeyResponse } from '../types/index.js'
 
 describe('App Keys API Endpoints', () => {
   let app: Express
@@ -159,6 +159,240 @@ describe('App Keys API Endpoints', () => {
       expect(res.body.status).toBe('error')
       expect(res.body.message).toContain('unique')
       expect(res.body.fieldErrors.label).toBeDefined()
+    })
+  })
+
+  describe('GET /api/apps/:appId/keys', () => {
+    it('returns 401 when unauthenticated', async () => {
+      const res = await request(app).get('/api/apps/1/keys')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 404 if app does not exist', async () => {
+      const res = await request(app).get('/api/apps/99999/keys').set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 404 if app is soft-deleted', async () => {
+      const insertRes = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at, deleted_at)
+        VALUES ('Deleted App for Route', 'http://localhost:3000', 'active', 'now', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId = insertRes.lastInsertRowid
+
+      const res = await request(app).get(`/api/apps/${appId}/keys`).set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 200 and keys metadata list (no raw key, no key_hash)', async () => {
+      const insertRes = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('App For Route List', 'http://localhost:3000', 'active', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId = insertRes.lastInsertRowid
+
+      // Create two keys
+      db.prepare(
+        `
+        INSERT INTO app_keys (app_id, label, key_hash, key_prefix, created_at)
+        VALUES (?, 'Route Key A', 'hasha', 'prefa', '2026-06-17T10:00:00.000Z'),
+               (?, 'Route Key B', 'hashb', 'prefb', '2026-06-17T11:00:00.000Z')
+      `,
+      ).run(appId, appId)
+
+      const res = await request(app).get(`/api/apps/${appId}/keys`).set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      const keys = res.body as AppKeyMetadataResponse[]
+      expect(keys).toHaveLength(2)
+
+      const keyA = keys.find((k) => k.label === 'Route Key A')
+      expect(keyA).toBeDefined()
+      expect(keyA!.id).toBeDefined()
+      expect(keyA!.key_prefix).toBe('prefa')
+      expect(keyA).not.toHaveProperty('key')
+      expect(keyA).not.toHaveProperty('key_hash')
+    })
+  })
+
+  describe('DELETE /api/apps/:appId/keys/:keyId', () => {
+    it('returns 401 when unauthenticated', async () => {
+      const res = await request(app).delete('/api/apps/1/keys/1')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 404 if app does not exist', async () => {
+      const res = await request(app).delete('/api/apps/99999/keys/1').set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 404 if app is soft-deleted', async () => {
+      const insertRes = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at, deleted_at)
+        VALUES ('Deleted App for Del Route', 'http://localhost:3000', 'active', 'now', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId = insertRes.lastInsertRowid
+
+      const res = await request(app)
+        .delete(`/api/apps/${appId}/keys/1`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 404 if key does not exist', async () => {
+      const insertRes = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('App For Route Del Missing', 'http://localhost:3000', 'active', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId = insertRes.lastInsertRowid
+
+      const res = await request(app)
+        .delete(`/api/apps/${appId}/keys/99999`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 404 if key belongs to a different app', async () => {
+      const app1Res = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('App Del 1', 'http://localhost:3000', 'active', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId1 = app1Res.lastInsertRowid
+
+      const app2Res = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('App Del 2', 'http://localhost:3000', 'active', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId2 = app2Res.lastInsertRowid
+
+      const keyRes = db
+        .prepare(
+          `
+        INSERT INTO app_keys (app_id, label, key_hash, key_prefix, created_at)
+        VALUES (?, 'Key belonging to app 2', 'hashapp2', 'prefapp2', 'now')
+      `,
+        )
+        .run(appId2)
+      const keyId = keyRes.lastInsertRowid
+
+      // Try deleting keyId under appId1 route
+      const res = await request(app)
+        .delete(`/api/apps/${appId1}/keys/${keyId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 204 and revokes key successfully', async () => {
+      const insertRes = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('App For Route Del Success', 'http://localhost:3000', 'active', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId = insertRes.lastInsertRowid
+
+      const keyRes = db
+        .prepare(
+          `
+        INSERT INTO app_keys (app_id, label, key_hash, key_prefix, created_at)
+        VALUES (?, 'Key to revoke', 'hashrevoke', 'prefrev', 'now')
+      `,
+        )
+        .run(appId)
+      const keyId = keyRes.lastInsertRowid
+
+      const res = await request(app)
+        .delete(`/api/apps/${appId}/keys/${keyId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(204)
+
+      // Verify db is updated
+      const dbRow = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(keyId) as {
+        revoked_at: string | null
+      }
+      expect(dbRow.revoked_at).not.toBeNull()
+    })
+  })
+
+  describe('GET /api/app-keys', () => {
+    it('returns 401 when unauthenticated', async () => {
+      const res = await request(app).get('/api/app-keys')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 200 with all keys joined with app name (ignoring keys of deleted apps)', async () => {
+      const app1Res = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('Active App 1', 'http://localhost:3000', 'active', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId1 = app1Res.lastInsertRowid
+
+      const app2Res = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at, deleted_at)
+        VALUES ('Deleted App 2', 'http://localhost:3000', 'active', 'now', 'now', 'now')
+      `,
+        )
+        .run()
+      const appId2 = app2Res.lastInsertRowid
+
+      // Create a key for each app
+      db.prepare(
+        `
+        INSERT INTO app_keys (app_id, label, key_hash, key_prefix, created_at)
+        VALUES (?, 'Active Key 1', 'hashactive1', 'prefactive1', '2026-06-17T10:00:00.000Z'),
+               (?, 'Deleted Key 2', 'hashdeleted2', 'prefdeleted2', '2026-06-17T11:00:00.000Z')
+      `,
+      ).run(appId1, appId2)
+
+      const res = await request(app).get('/api/app-keys').set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      const keys = res.body as GlobalAppKeyResponse[]
+      expect(keys).toHaveLength(1)
+      expect(keys[0].label).toBe('Active Key 1')
+      expect(keys[0].app_name).toBe('Active App 1')
+      expect(keys[0].app_id).toBe(Number(appId1))
+      expect(keys[0]).not.toHaveProperty('key')
+      expect(keys[0]).not.toHaveProperty('key_hash')
     })
   })
 })

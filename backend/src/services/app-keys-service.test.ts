@@ -1,11 +1,29 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createAppKey, generateKey, hashKey } from './app-keys-service.js'
+import {
+  createAppKey,
+  generateKey,
+  hashKey,
+  listKeysByApp,
+  listAllKeys,
+  revokeKey,
+} from './app-keys-service.js'
 import { createApp } from './apps-service.js'
 import { db } from './auth-service.js'
 import { initDatabase } from './db-init-service.js'
 import type { AppKeyRow } from '../types/index.js'
 
 describe('app-keys-service', () => {
+  beforeAll(() => {
+    initDatabase()
+  })
+
+  beforeEach(() => {
+    db.prepare('DELETE FROM app_tags').run()
+    db.prepare('DELETE FROM tags').run()
+    db.prepare('DELETE FROM app_keys').run()
+    db.prepare('DELETE FROM apps').run()
+  })
+
   describe('generateKey', () => {
     it('generates a key with the mw_ prefix followed by 64 hex characters (67 total)', () => {
       const key = generateKey()
@@ -34,17 +52,6 @@ describe('app-keys-service', () => {
   })
 
   describe('createAppKey', () => {
-    beforeAll(() => {
-      initDatabase()
-    })
-
-    beforeEach(() => {
-      db.prepare('DELETE FROM app_tags').run()
-      db.prepare('DELETE FROM tags').run()
-      db.prepare('DELETE FROM app_keys').run()
-      db.prepare('DELETE FROM apps').run()
-    })
-
     it('throws 404 AppError if the App does not exist', () => {
       expect(() => createAppKey(99999, 'Test Label')).toThrowError(
         expect.objectContaining({
@@ -190,6 +197,163 @@ describe('app-keys-service', () => {
       // Convert dbRow to string to do a raw search on all text in the row
       const rowString = JSON.stringify(dbRow)
       expect(rowString).not.toContain(result.key)
+    })
+  })
+
+  describe('listKeysByApp', () => {
+    it('throws 404 AppError if the App does not exist', () => {
+      expect(() => listKeysByApp(99999)).toThrowError(
+        expect.objectContaining({
+          message: 'App not found',
+          statusCode: 404,
+        }),
+      )
+    })
+
+    it('throws 404 AppError if the App is soft-deleted', () => {
+      const app = createApp({
+        name: 'Soft Deleted App for List',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      db.prepare('UPDATE apps SET deleted_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        app.id,
+      )
+
+      expect(() => listKeysByApp(app.id)).toThrowError(
+        expect.objectContaining({
+          message: 'App not found',
+          statusCode: 404,
+        }),
+      )
+    })
+
+    it('returns all keys for a given App metadata only ordered by created_at desc', () => {
+      const app = createApp({
+        name: 'Keys List App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+
+      const key1 = createAppKey(app.id, 'Key One')
+      db.prepare("UPDATE app_keys SET created_at = '2026-06-17T10:00:00.000Z' WHERE id = ?").run(
+        key1.id,
+      )
+
+      const key2 = createAppKey(app.id, 'Key Two')
+      db.prepare("UPDATE app_keys SET created_at = '2026-06-17T11:00:00.000Z' WHERE id = ?").run(
+        key2.id,
+      )
+
+      const keys = listKeysByApp(app.id)
+
+      expect(keys).toHaveLength(2)
+      expect(keys[0].id).toBe(key2.id)
+      expect(keys[0].label).toBe('Key Two')
+      expect(keys[0].key_prefix).toBe(key2.key_prefix)
+      expect(keys[0]).not.toHaveProperty('key')
+      expect(keys[0]).not.toHaveProperty('key_hash')
+
+      expect(keys[1].id).toBe(key1.id)
+      expect(keys[1].label).toBe('Key One')
+    })
+  })
+
+  describe('listAllKeys', () => {
+    it('returns all keys for active apps, joined with app name, ignoring soft-deleted apps', () => {
+      const app1 = createApp({
+        name: 'Active App One',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      const app2 = createApp({
+        name: 'Active App Two',
+        url: 'http://localhost:3001',
+        status: 'active',
+      })
+      const deletedApp = createApp({
+        name: 'Deleted App for Keys',
+        url: 'http://localhost:3002',
+        status: 'active',
+      })
+
+      const key1 = createAppKey(app1.id, 'Key 1')
+      db.prepare("UPDATE app_keys SET created_at = '2026-06-17T10:00:00.000Z' WHERE id = ?").run(
+        key1.id,
+      )
+
+      const key2 = createAppKey(app2.id, 'Key 2')
+      db.prepare("UPDATE app_keys SET created_at = '2026-06-17T11:00:00.000Z' WHERE id = ?").run(
+        key2.id,
+      )
+
+      const key3 = createAppKey(deletedApp.id, 'Key 3')
+      db.prepare("UPDATE app_keys SET created_at = '2026-06-17T12:00:00.000Z' WHERE id = ?").run(
+        key3.id,
+      )
+
+      // Manually soft delete the deletedApp
+      db.prepare('UPDATE apps SET deleted_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        deletedApp.id,
+      )
+
+      const keys = listAllKeys()
+
+      expect(keys).toHaveLength(2)
+
+      expect(keys[0].id).toBe(key2.id)
+      expect(keys[0].label).toBe('Key 2')
+      expect(keys[0].app_id).toBe(app2.id)
+      expect(keys[0].app_name).toBe('Active App Two')
+      expect(keys[0]).not.toHaveProperty('key')
+      expect(keys[0]).not.toHaveProperty('key_hash')
+
+      expect(keys[1].id).toBe(key1.id)
+      expect(keys[1].label).toBe('Key 1')
+      expect(keys[1].app_id).toBe(app1.id)
+      expect(keys[1].app_name).toBe('Active App One')
+    })
+  })
+
+  describe('revokeKey', () => {
+    it('throws 404 AppError if the key does not exist', () => {
+      expect(() => revokeKey(99999)).toThrowError(
+        expect.objectContaining({
+          message: 'Key not found',
+          statusCode: 404,
+        }),
+      )
+    })
+
+    it('sets revoked_at timestamp on the key and is idempotent', () => {
+      const app = createApp({
+        name: 'Revocation App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      const key = createAppKey(app.id, 'My Revocable Key')
+
+      const initialDbRow = db
+        .prepare('SELECT revoked_at FROM app_keys WHERE id = ?')
+        .get(key.id) as { revoked_at: string | null }
+      expect(initialDbRow.revoked_at).toBeNull()
+
+      revokeKey(key.id)
+
+      const dbRow1 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key.id) as {
+        revoked_at: string | null
+      }
+      expect(dbRow1.revoked_at).not.toBeNull()
+      expect(() => new Date(dbRow1.revoked_at!)).not.toThrow()
+
+      expect(() => revokeKey(key.id)).not.toThrow()
+
+      const dbRow2 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key.id) as {
+        revoked_at: string | null
+      }
+      expect(dbRow2.revoked_at).not.toBeNull()
     })
   })
 })

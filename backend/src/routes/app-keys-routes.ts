@@ -1,5 +1,12 @@
 import { Router } from 'express'
-import { createAppKey } from '../services/app-keys-service.js'
+import {
+  createAppKey,
+  listAllKeys,
+  listKeysByApp,
+  revokeKey,
+  verifyKeyBelongsToApp,
+} from '../services/app-keys-service.js'
+import { requireAuth } from '../services/auth-service.js'
 import { createAppKeySchema } from '../types/app-keys-schemas.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
@@ -35,4 +42,50 @@ router.post(
   }),
 )
 
+router.get(
+  '/',
+  wrap((req, res) => {
+    const appId = Number(req.params.appId)
+    if (isNaN(appId)) {
+      throw new AppError('Invalid app ID', 400)
+    }
+
+    const keys = listKeysByApp(appId)
+    res.status(200).json(keys)
+  }),
+)
+
+router.delete(
+  '/:keyId',
+  wrap((req, res) => {
+    const appId = Number(req.params.appId)
+    const keyId = Number(req.params.keyId)
+    if (isNaN(appId)) {
+      throw new AppError('Invalid app ID', 400)
+    }
+    if (isNaN(keyId)) {
+      throw new AppError('Invalid key ID', 400)
+    }
+
+    verifyKeyBelongsToApp(keyId, appId)
+
+    revokeKey(keyId)
+    res.status(204).end()
+  }),
+)
+
 export { router as appKeysRouter }
+
+const globalRouter = Router()
+
+globalRouter.use(requireAuth)
+
+globalRouter.get(
+  '/',
+  wrap((_req, res) => {
+    const keys = listAllKeys()
+    res.status(200).json(keys)
+  }),
+)
+
+export { globalRouter as globalAppKeysRouter }

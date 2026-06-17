@@ -37,3 +37,23 @@ export interface CreateAppKeyResponse {
   key_prefix: string
   created_at: string
 }
+
+export interface AppKeyMetadataResponse {
+  id: number
+  label: string
+  key_prefix: string
+  last_used_at: string | null
+  revoked_at: string | null
+  created_at: string
+}
+
+export interface GlobalAppKeyResponse {
+  id: number
+  label: string
+  key_prefix: string
+  last_used_at: string | null
+  revoked_at: string | null
+  created_at: string
+  app_id: number
+  app_name: string
+}
