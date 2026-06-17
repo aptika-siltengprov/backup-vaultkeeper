@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## What to build
 
@@ -18,10 +18,10 @@ The `getColumns` function signature may need to accept an additional callback or
 
 ## Acceptance criteria
 
-- [ ] "Manage Keys" item added to the App list row action dropdown
-- [ ] Clicking "Manage Keys" navigates to `/apps/:id`
-- [ ] Action available for all App statuses
-- [ ] All specified tests pass
+- [x] "Manage Keys" item added to the App list row action dropdown
+- [x] Clicking "Manage Keys" navigates to `/apps/:id`
+- [x] Action available for all App statuses
+- [x] All specified tests pass
 
 ## Blocked by
 

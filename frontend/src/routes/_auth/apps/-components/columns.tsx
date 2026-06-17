@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { useNavigate } from '@tanstack/react-router'
 
 function RowActions({
   app,
@@ -20,6 +21,8 @@ function RowActions({
   onEdit: (app: App) => void
   onDelete: (app: App) => void
 }) {
+  const navigate = useNavigate()
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -28,7 +31,12 @@ function RowActions({
           <span className="sr-only">Open menu</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-24">
+      <DropdownMenuContent align="end" className="w-36">
+        <DropdownMenuItem
+          onClick={() => navigate({ to: '/apps/$appId', params: { appId: String(app.id) } })}
+        >
+          Manage Keys
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => onEdit(app)}>Edit</DropdownMenuItem>
         <DropdownMenuItem onClick={() => onDelete(app)}>Delete</DropdownMenuItem>
       </DropdownMenuContent>

@@ -1,4 +1,4 @@
-import type { App, AppResponse } from '@/types'
+import type { App, AppKeyMetadata, AppResponse } from '@/types'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -10,6 +10,7 @@ import {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as appsRouteConfig } from '.'
+import { Route as appDetailRouteConfig } from './$appId'
 import { Route as authLayoutRoute, RootLayout } from '../../_auth'
 
 // Mock PointerEvent for Radix UI components in jsdom environment
@@ -150,13 +151,32 @@ function renderAppsRoute({
     errorComponent: AppsErrorComponent,
   })
 
+  const appDetailLoader = appDetailRouteConfig.options.loader as () => Promise<{
+    appPromise: Promise<App>
+    keysPromise: Promise<AppKeyMetadata[]>
+  }>
+
+  const AppDetailComponent = appDetailRouteConfig.options.component as never
+  const AppDetailErrorComponent = appDetailRouteConfig.options.errorComponent as never
+
+  const appDetailTestRoute = createRoute({
+    getParentRoute: () => authRoute,
+    path: '/apps/$appId',
+    loader: appDetailLoader,
+    component: AppDetailComponent,
+    errorComponent: AppDetailErrorComponent,
+  })
+
   const loginRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/login',
     component: () => <div>Login Page</div>,
   })
 
-  const routeTree = rootRoute.addChildren([authRoute.addChildren([appsTestRoute]), loginRoute])
+  const routeTree = rootRoute.addChildren([
+    authRoute.addChildren([appsTestRoute, appDetailTestRoute]),
+    loginRoute,
+  ])
 
   const history = createMemoryHistory({
     initialEntries: ['/apps'],
@@ -583,6 +603,73 @@ describe('Apps Route', () => {
       await waitFor(() => {
         expect(screen.queryByText('Delete App')).not.toBeInTheDocument()
       })
+    })
+  })
+
+  describe('Manage Keys row action', () => {
+    it('dropdown contains Manage Keys alongside Edit and Delete', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+      expect(await screen.findByText('Manage Keys')).toBeInTheDocument()
+      expect(screen.getByText('Edit')).toBeInTheDocument()
+      expect(screen.getByText('Delete')).toBeInTheDocument()
+    })
+
+    it('clicking Manage Keys navigates to the app detail page', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+        const url = typeof input === 'string' ? input : ''
+        if (url === '/api/apps') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockAppsRaw),
+          } as Response)
+        }
+        if (url === '/api/apps/1') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockAppsRaw[0]),
+          } as Response)
+        }
+        if (url === '/api/apps/1/keys') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
+          } as Response)
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+      })
+
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+      const manageKeysBtn = await screen.findByText('Manage Keys')
+      fireEvent.click(manageKeysBtn)
+
+      expect(await screen.findByText('Create Key')).toBeInTheDocument()
+    })
+
+    it('Manage Keys is available for active and inactive apps', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+
+      fireEvent.pointerDown(actionButtons[0], { button: 0 })
+      expect(await screen.findByText('Manage Keys')).toBeInTheDocument()
+      fireEvent.click(document.body)
+
+      fireEvent.pointerDown(actionButtons[1], { button: 0 })
+      expect(await screen.findByText('Manage Keys')).toBeInTheDocument()
     })
   })
 
