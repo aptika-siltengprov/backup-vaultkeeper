@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## What to build
 
@@ -39,13 +39,13 @@ Register this router in the routes index, mounted under the existing apps router
 
 ## Acceptance criteria
 
-- [ ] `app-keys-service.ts` created with key generation, hashing, and creation functions
-- [ ] `POST /api/apps/:appId/keys` endpoint returns raw key + metadata on success
-- [ ] Label validation (required, unique among active keys per App) enforced
-- [ ] App existence and non-deleted status validated before key creation
-- [ ] Route registered behind `requireAuth` middleware
-- [ ] Raw key value is never persisted in the database
-- [ ] All specified tests pass
+- [x] `app-keys-service.ts` created with key generation, hashing, and creation functions
+- [x] `POST /api/apps/:appId/keys` endpoint returns raw key + metadata on success
+- [x] Label validation (required, unique among active keys per App) enforced
+- [x] App existence and non-deleted status validated before key creation
+- [x] Route registered behind `requireAuth` middleware
+- [x] Raw key value is never persisted in the database
+- [x] All specified tests pass
 
 ## Blocked by
 

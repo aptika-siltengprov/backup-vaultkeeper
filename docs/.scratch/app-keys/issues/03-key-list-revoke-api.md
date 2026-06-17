@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## What to build
 
@@ -32,13 +32,13 @@ Build the backend API endpoints for listing and revoking App Keys, plus the glob
 
 ## Acceptance criteria
 
-- [ ] `listKeysByApp` returns all keys for an App (metadata only, no raw values)
-- [ ] `listAllKeys` returns all keys across all Apps joined with App name
-- [ ] `revokeKey` sets `revoked_at` timestamp on the key
-- [ ] `GET /api/apps/:appId/keys` endpoint works behind `requireAuth`
-- [ ] `DELETE /api/apps/:appId/keys/:keyId` endpoint works behind `requireAuth`
-- [ ] `GET /api/app-keys` global endpoint works behind `requireAuth`
-- [ ] All specified tests pass
+- [x] `listKeysByApp` returns all keys for an App (metadata only, no raw values)
+- [x] `listAllKeys` returns all keys across all Apps joined with App name
+- [x] `revokeKey` sets `revoked_at` timestamp on the key
+- [x] `GET /api/apps/:appId/keys` endpoint works behind `requireAuth`
+- [x] `DELETE /api/apps/:appId/keys/:keyId` endpoint works behind `requireAuth`
+- [x] `GET /api/app-keys` global endpoint works behind `requireAuth`
+- [x] All specified tests pass
 
 ## Blocked by
 

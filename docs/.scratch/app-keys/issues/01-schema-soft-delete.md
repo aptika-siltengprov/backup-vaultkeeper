@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## What to build
 
@@ -30,13 +30,13 @@ All existing App queries (`listApps`, `getAppById`, name uniqueness check in `cr
 
 ## Acceptance criteria
 
-- [ ] `app_keys` table created in DB init service with all specified columns and constraints
-- [ ] `deleted_at` column added to `apps` table via idempotent ALTER TABLE
-- [ ] `deleteApp` performs soft delete (sets `deleted_at`) and cascade-revokes active keys
-- [ ] `listApps`, `getAppById`, and name uniqueness checks filter out soft-deleted Apps
-- [ ] Creating a new App with a soft-deleted App's name succeeds
-- [ ] All existing App CRUD tests still pass after query changes
-- [ ] New tests cover soft delete, cascade revocation, and name reuse
+- [x] `app_keys` table created in DB init service with all specified columns and constraints
+- [x] `deleted_at` column added to `apps` table via idempotent ALTER TABLE
+- [x] `deleteApp` performs soft delete (sets `deleted_at`) and cascade-revokes active keys
+- [x] `listApps`, `getAppById`, and name uniqueness checks filter out soft-deleted Apps
+- [x] Creating a new App with a soft-deleted App's name succeeds
+- [x] All existing App CRUD tests still pass after query changes
+- [x] New tests cover soft delete, cascade revocation, and name reuse
 
 ## Blocked by
 
