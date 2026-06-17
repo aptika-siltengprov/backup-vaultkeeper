@@ -42,7 +42,7 @@ const data: {
     },
     {
       title: 'Api Keys',
-      url: '/about',
+      url: '/app-keys',
       icon: <RiKeyboardLine />,
     },
     {

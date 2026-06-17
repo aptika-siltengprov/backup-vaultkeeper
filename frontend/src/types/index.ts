@@ -97,6 +97,41 @@ export function mapAppKeyResponse(key: AppKeyMetadataResponse): AppKeyMetadata {
   }
 }
 
+export interface GlobalAppKeyResponse {
+  id: number
+  label: string
+  key_prefix: string
+  last_used_at: string | null
+  revoked_at: string | null
+  created_at: string
+  app_id: number
+  app_name: string
+}
+
+export interface GlobalAppKey {
+  id: number
+  label: string
+  keyPrefix: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
+  appId: number
+  appName: string
+}
+
+export function mapGlobalAppKeyResponse(key: GlobalAppKeyResponse): GlobalAppKey {
+  return {
+    id: key.id,
+    label: key.label,
+    keyPrefix: key.key_prefix,
+    lastUsedAt: key.last_used_at,
+    revokedAt: key.revoked_at,
+    createdAt: key.created_at,
+    appId: key.app_id,
+    appName: key.app_name,
+  }
+}
+
 export interface CreateAppKeyApiResponse {
   id: number
   label: string
