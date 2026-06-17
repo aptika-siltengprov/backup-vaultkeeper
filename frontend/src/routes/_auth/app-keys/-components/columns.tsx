@@ -91,6 +91,7 @@ export const getColumns = (onRevoke?: (key: GlobalAppKey) => void): ColumnDef<Gl
           size="sm"
           className="h-6 text-xs text-destructive hover:text-destructive"
           onClick={() => onRevoke?.(key)}
+          aria-label={`Revoke key: ${key.label}`}
         >
           Revoke
         </Button>

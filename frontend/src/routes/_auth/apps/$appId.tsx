@@ -41,7 +41,7 @@ function AppDetailLoadingState() {
   return (
     <div className="space-y-6 pt-4">
       <Skeleton className="h-8 w-48 rounded-none" />
-      <div className="border p-6 space-y-4">
+      <div className="rounded-md border p-6 space-y-4">
         <div className="flex items-center gap-4">
           <Skeleton className="h-12 w-12 rounded-none" />
           <div className="space-y-2">
@@ -53,7 +53,7 @@ function AppDetailLoadingState() {
         <Skeleton className="h-4 w-3/4 rounded-none" />
       </div>
       <Skeleton className="h-10 w-28 rounded-none" />
-      <div className="border">
+      <div className="rounded-md border">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="border-b p-4 last:border-b-0">
             <Skeleton className="h-4 w-full rounded-none" />
@@ -66,7 +66,7 @@ function AppDetailLoadingState() {
 
 function AppDetailErrorState() {
   return (
-    <div className="flex flex-col items-center justify-center border border-dashed py-12 pt-4">
+    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12 pt-4">
       <p className="text-sm text-muted-foreground">Failed to load app details. Please try again.</p>
     </div>
   )
@@ -74,7 +74,7 @@ function AppDetailErrorState() {
 
 function KeysEmptyState() {
   return (
-    <div className="flex flex-col items-center justify-center border border-dashed py-12">
+    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12">
       <p className="text-sm text-muted-foreground">No keys yet</p>
     </div>
   )
@@ -88,7 +88,7 @@ function AppInfoSection({ app }: { app: App }) {
     : `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(app.name)}`
 
   return (
-    <div className="border p-6 space-y-4">
+    <div className="rounded-md border p-6 space-y-4">
       <div className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center border bg-card overflow-hidden">
           <img src={logoUrl} alt={app.name} className="h-full w-full object-cover" />

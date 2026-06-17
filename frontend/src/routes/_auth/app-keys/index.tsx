@@ -9,7 +9,7 @@ import { getColumns } from './-components/columns'
 
 export const Route = createFileRoute('/_auth/app-keys/')({
   staticData: {
-    breadcrumb: 'Api Keys',
+    breadcrumb: 'App Keys',
   },
   loader: async () => {
     const keysPromise = fetch('/api/app-keys').then((res) => {
@@ -54,7 +54,7 @@ function AppKeysLoadingState() {
 function AppKeysEmptyState() {
   return (
     <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12 pt-4">
-      <p className="text-sm text-muted-foreground">No API keys found</p>
+      <p className="text-sm text-muted-foreground">No App Keys found</p>
     </div>
   )
 }
@@ -62,7 +62,7 @@ function AppKeysEmptyState() {
 function AppKeysErrorState() {
   return (
     <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12 pt-4">
-      <p className="text-sm text-muted-foreground">Failed to load API keys. Please try again.</p>
+      <p className="text-sm text-muted-foreground">Failed to load App Keys. Please try again.</p>
     </div>
   )
 }
@@ -86,7 +86,7 @@ function AppKeysPage() {
 
   return (
     <div className="space-y-6 pt-4">
-      <h1 className="text-xl font-bold tracking-tight">Api Keys</h1>
+      <h1 className="text-xl font-bold tracking-tight">App Keys</h1>
       <Await promise={keysPromise} fallback={<AppKeysLoadingState />}>
         {(keys) => {
           const appKeys = keys as GlobalAppKey[]

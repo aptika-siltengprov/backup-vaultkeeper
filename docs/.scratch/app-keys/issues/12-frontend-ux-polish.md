@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -32,19 +32,19 @@ Polish pass on the App Keys frontend to fix naming inconsistencies, UX gaps, acc
 
 ## Acceptance criteria
 
-- [ ] "Api Keys" → "App Keys" renamed in sidebar, headings, and breadcrumbs
-- [ ] `router.invalidate()` only fires on dialog close if key was created
-- [ ] Warning banner uses dark-mode-aware Tailwind classes
-- [ ] Clipboard copy has fallback (select text + message)
-- [ ] Per-app key table uses shared `formatTimeAgo()` utility
-- [ ] Sidebar uses a key-appropriate icon (not keyboard)
-- [ ] Border-radius consistent between detail and global pages
-- [ ] "Manage Keys" uses `<Link>` instead of `useNavigate()`
-- [ ] Revoke buttons have contextual `aria-label`
-- [ ] AbortController race fixed in revocation handlers
-- [ ] `response.json()` guarded by `response.ok` check in service functions
-- [ ] Request timeout added to service function calls
-- [ ] All existing tests pass
+- [x] "Api Keys" → "App Keys" renamed in sidebar, headings, and breadcrumbs
+- [x] `router.invalidate()` only fires on dialog close if key was created
+- [x] Warning banner uses dark-mode-aware Tailwind classes
+- [x] Clipboard copy has fallback (select text + message)
+- [x] Per-app key table uses shared `formatTimeAgo()` utility
+- [x] Sidebar uses a key-appropriate icon (not keyboard)
+- [x] Border-radius consistent between detail and global pages
+- [x] "Manage Keys" uses `<Link>` instead of `useNavigate()`
+- [x] Revoke buttons have contextual `aria-label`
+- [x] AbortController race fixed in revocation handlers
+- [x] `response.json()` guarded by `response.ok` check in service functions
+- [x] Request timeout added to service function calls
+- [x] All existing tests pass
 
 ## Blocked by
 

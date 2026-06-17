@@ -173,7 +173,7 @@ describe('App Keys Route', () => {
   it('renders loading state while fetching keys', async () => {
     renderAppKeysRoute({ delay: 1000 })
 
-    const heading = await screen.findByRole('heading', { name: 'Api Keys' })
+    const heading = await screen.findByRole('heading', { name: 'App Keys' })
     expect(heading).toBeInTheDocument()
 
     const skeletons = document.querySelectorAll('[data-slot="skeleton"]')
@@ -228,14 +228,14 @@ describe('App Keys Route', () => {
   it('renders empty state when no keys exist', async () => {
     renderAppKeysRoute({ keys: [] })
 
-    expect(await screen.findByText('No API keys found')).toBeInTheDocument()
+    expect(await screen.findByText('No App Keys found')).toBeInTheDocument()
   })
 
   it('renders error state when fetch fails', async () => {
     renderAppKeysRoute({ shouldFail: true })
 
     expect(
-      await screen.findByText('Failed to load API keys. Please try again.'),
+      await screen.findByText('Failed to load App Keys. Please try again.'),
     ).toBeInTheDocument()
   })
 

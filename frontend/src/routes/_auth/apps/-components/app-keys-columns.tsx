@@ -1,27 +1,9 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { formatTimeAgo } from '@/lib/date'
 import type { AppKeyMetadata } from '@/types'
 import type { ColumnDef } from '@tanstack/react-table'
-
-function timeAgo(dateStr: string | null): string {
-  if (!dateStr) return 'Never'
-
-  const now = Date.now()
-  const then = new Date(dateStr).getTime()
-  const diffMs = now - then
-  const diffSeconds = Math.floor(diffMs / 1000)
-
-  if (diffSeconds < 60) return 'Just now'
-  const diffMinutes = Math.floor(diffSeconds / 60)
-  if (diffMinutes < 60) return `${diffMinutes}m ago`
-  const diffHours = Math.floor(diffMinutes / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
-  const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 30) return `${diffDays}d ago`
-  const diffMonths = Math.floor(diffDays / 30)
-  return `${diffMonths}mo ago`
-}
 
 function formatDate(dateStr: string): string {
   return new Intl.DateTimeFormat('en-US', {
@@ -64,7 +46,12 @@ export const getColumns = (
     enableSorting: false,
     cell: ({ row }) => {
       const lastUsed = row.original.lastUsedAt
-      return <span className="text-muted-foreground text-xs">{timeAgo(lastUsed)}</span>
+      if (!lastUsed) return <span className="text-xs text-muted-foreground">Never</span>
+      return (
+        <span title={lastUsed} className="text-xs text-muted-foreground">
+          {formatTimeAgo(lastUsed)}
+        </span>
+      )
     },
   },
   {
@@ -88,6 +75,7 @@ export const getColumns = (
           size="sm"
           className="h-6 text-xs text-destructive hover:text-destructive"
           onClick={() => onRevoke?.(key)}
+          aria-label={`Revoke key: ${key.label}`}
         >
           Revoke
         </Button>

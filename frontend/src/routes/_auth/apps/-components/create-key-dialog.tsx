@@ -159,15 +159,21 @@ interface RevealBodyProps {
 }
 
 function RevealBody({ rawKey }: RevealBodyProps) {
-  const [copied, setCopied] = React.useState(false)
+  const [copiedStatus, setCopiedStatus] = React.useState<'idle' | 'success' | 'fallback'>('idle')
+  const inputRef = React.useRef<HTMLInputElement>(null)
 
   async function handleCopy() {
     try {
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        throw new Error('Clipboard API not supported')
+      }
       await navigator.clipboard.writeText(rawKey)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setCopiedStatus('success')
+      setTimeout(() => setCopiedStatus('idle'), 2000)
     } catch {
-      /* clipboard unavailable */
+      inputRef.current?.select()
+      setCopiedStatus('fallback')
+      setTimeout(() => setCopiedStatus('idle'), 4000)
     }
   }
 
@@ -175,19 +181,31 @@ function RevealBody({ rawKey }: RevealBodyProps) {
     <div className="space-y-4">
       <div
         role="alert"
-        className="text-xs font-medium text-amber-600 bg-amber-50 p-2.5 border border-amber-200"
+        className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-900 p-2.5"
       >
         Copy this key now. You won't be able to see it again.
       </div>
-      <Input
-        value={rawKey}
-        readOnly
-        onFocus={(e) => e.target.select()}
-        className="font-mono text-xs"
-      />
+      <div className="space-y-1">
+        <Input
+          ref={inputRef}
+          value={rawKey}
+          readOnly
+          onFocus={(e) => e.target.select()}
+          className="font-mono text-xs"
+        />
+        {copiedStatus === 'fallback' && (
+          <p className="text-[10px] text-destructive font-medium">
+            Failed to copy automatically. Please copy the selected text manually (Ctrl+C / Cmd+C).
+          </p>
+        )}
+      </div>
       <DialogFooter className="gap-2 sm:gap-0">
         <Button onClick={handleCopy} variant="outline">
-          {copied ? 'Copied!' : 'Copy to clipboard'}
+          {copiedStatus === 'success'
+            ? 'Copied!'
+            : copiedStatus === 'fallback'
+              ? 'Copy manually'
+              : 'Copy to clipboard'}
         </Button>
         <DialogClose asChild>
           <Button type="button">Done</Button>
@@ -207,12 +225,18 @@ export function CreateKeyDialog({ appId, open, onOpenChange }: CreateKeyDialogPr
   const router = useRouter()
   const [mode, setMode] = React.useState<'input' | 'reveal'>('input')
   const [rawKey, setRawKey] = React.useState<string | null>(null)
+  const keyCreatedRef = React.useRef(false)
 
   function handleOpenChange(newOpen: boolean) {
     if (!newOpen) {
+      if (keyCreatedRef.current) {
+        router.invalidate()
+        keyCreatedRef.current = false
+      }
       setRawKey(null)
       setMode('input')
-      router.invalidate()
+    } else {
+      keyCreatedRef.current = false
     }
     onOpenChange(newOpen)
   }
@@ -220,6 +244,7 @@ export function CreateKeyDialog({ appId, open, onOpenChange }: CreateKeyDialogPr
   function handleKeyCreated(key: string) {
     setRawKey(key)
     setMode('reveal')
+    keyCreatedRef.current = true
   }
 
   return (

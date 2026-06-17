@@ -186,6 +186,36 @@ describe('CreateKeyDialog', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(mockRawKey)
   })
 
+  it('handles copy to clipboard failure by showing fallback instructions', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('Blocked')) },
+      writable: true,
+      configurable: true,
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockCreateResponse),
+    } as Response)
+
+    renderDialog()
+
+    const input = screen.getByPlaceholderText('Production Key')
+    fireEvent.change(input, { target: { value: 'Production Key' } })
+    fireEvent.click(screen.getByRole('button', { name: /create key/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /copy to clipboard/i })).toBeInTheDocument()
+    })
+
+    const copyBtn = screen.getByRole('button', { name: /copy to clipboard/i })
+    fireEvent.click(copyBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText(/Failed to copy automatically/i)).toBeInTheDocument()
+    })
+  })
+
   it('shows error message and stays in input state on API error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,
@@ -206,7 +236,7 @@ describe('CreateKeyDialog', () => {
     expect(screen.queryByDisplayValue(mockRawKey)).not.toBeInTheDocument()
   })
 
-  it('clears raw key and calls router.invalidate() when dialog is dismissed', async () => {
+  it('clears raw key and calls router.invalidate() when dialog is dismissed after key creation', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: () => Promise.resolve(mockCreateResponse),
@@ -233,5 +263,18 @@ describe('CreateKeyDialog', () => {
 
     expect(screen.getByPlaceholderText('Production Key')).toBeInTheDocument()
     expect(screen.queryByDisplayValue(mockRawKey)).not.toBeInTheDocument()
+  })
+
+  it('does not call router.invalidate() when dialog is dismissed without creating a key', async () => {
+    const { onOpenChange } = renderDialog()
+
+    const cancelButton = screen.getByRole('button', { name: /cancel/i })
+    fireEvent.click(cancelButton)
+
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    expect(mockInvalidate).not.toHaveBeenCalled()
   })
 })

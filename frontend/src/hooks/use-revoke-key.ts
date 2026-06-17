@@ -26,6 +26,9 @@ export function useRevokeKey<T extends { id: number; label: string }>({
 
     setRevokeError(null)
     setLoading(true)
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+    }
     abortControllerRef.current = new AbortController()
 
     try {
