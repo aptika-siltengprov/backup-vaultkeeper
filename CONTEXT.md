@@ -31,3 +31,10 @@ this monitoring system. Each app has its own identity and can push
 backup events, logs, and files via API. All apps are either open-source
 (modifiable) or custom-built, self-hosted by the operator.
 _Avoid_: Application, service, client, target
+
+**App Key**:
+A secret token issued to an App, used to authenticate that App's API
+requests to the monitoring system. Generated once, shown to the operator
+exactly once, stored only as a hash. Each App can have multiple active
+keys, individually revocable.
+_Avoid_: API key, app token, app secret
