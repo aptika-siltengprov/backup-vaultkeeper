@@ -8,17 +8,86 @@ export function initDatabase(): void {
     // Enable foreign keys support
     db.exec('PRAGMA foreign_keys = ON;')
 
-    // Create apps table
+    // Migrate existing apps table if it contains the column-level UNIQUE constraint on name
+    const appsTableSql = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='apps'")
+      .get() as { sql: string } | undefined
+    if (
+      appsTableSql &&
+      (appsTableSql.sql.includes('UNIQUE') || appsTableSql.sql.includes('unique'))
+    ) {
+      logger.info('Migrating apps table to support soft delete name reuse...')
+      db.transaction(() => {
+        db.exec('PRAGMA foreign_keys = OFF;')
+
+        db.exec(`
+          CREATE TABLE apps_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            description TEXT,
+            status TEXT NOT NULL DEFAULT 'active',
+            logo_path TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            deleted_at TEXT
+          );
+        `)
+
+        const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
+        const hasDeletedAt = columns.some((col) => col.name === 'deleted_at')
+
+        if (hasDeletedAt) {
+          db.exec(`
+            INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
+            SELECT id, name, url, description, status, logo_path, created_at, updated_at, deleted_at FROM apps;
+          `)
+        } else {
+          db.exec(`
+            INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
+            SELECT id, name, url, description, status, logo_path, created_at, updated_at, NULL FROM apps;
+          `)
+        }
+
+        db.exec('DROP TABLE apps;')
+        db.exec('ALTER TABLE apps_new RENAME TO apps;')
+        db.exec('PRAGMA foreign_keys = ON;')
+      })()
+      logger.info('Apps table migrated successfully')
+    }
+
+    // Create apps table without column-level UNIQUE constraint
     db.exec(`
       CREATE TABLE IF NOT EXISTS apps (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
         url TEXT NOT NULL,
         description TEXT,
         status TEXT NOT NULL DEFAULT 'active',
         logo_path TEXT,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+    `)
+
+    // Create partial unique index for active apps' name uniqueness
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_apps_name_active ON apps(name) WHERE deleted_at IS NULL;
+    `)
+
+    // Create app_keys table
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS app_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        app_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        key_hash TEXT UNIQUE NOT NULL,
+        key_prefix TEXT NOT NULL,
+        last_used_at TEXT,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE
       );
     `)
 

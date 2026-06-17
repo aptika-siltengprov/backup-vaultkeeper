@@ -6,6 +6,7 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     globalSetup: ['./vitest.globalSetup.ts'],
+    fileParallelism: false,
     env: {
       NODE_ENV: 'test',
       BETTER_AUTH_SECRET: 'test-integration-secret-key-at-least-32-chars',

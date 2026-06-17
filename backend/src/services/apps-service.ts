@@ -15,6 +15,7 @@ export interface App {
   created_at: string
   updated_at: string
   tags: string[]
+  deleted_at: string | null
 }
 
 interface AppRow {
@@ -27,6 +28,7 @@ interface AppRow {
   created_at: string
   updated_at: string
   tags_list: string | null
+  deleted_at: string | null
 }
 
 function mapRowToApp(row: AppRow): App {
@@ -40,6 +42,7 @@ function mapRowToApp(row: AppRow): App {
     created_at: row.created_at,
     updated_at: row.updated_at,
     tags: row.tags_list ? row.tags_list.split(',') : [],
+    deleted_at: row.deleted_at,
   }
 }
 
@@ -110,6 +113,7 @@ export function listApps(): App[] {
     FROM apps a
     LEFT JOIN app_tags at ON a.id = at.app_id
     LEFT JOIN tags t ON t.id = at.tag_id
+    WHERE a.deleted_at IS NULL
     GROUP BY a.id
     ORDER BY a.created_at DESC
   `,
@@ -127,7 +131,7 @@ export function getAppById(id: number): App | null {
     FROM apps a
     LEFT JOIN app_tags at ON a.id = at.app_id
     LEFT JOIN tags t ON t.id = at.tag_id
-    WHERE a.id = ?
+    WHERE a.id = ? AND a.deleted_at IS NULL
     GROUP BY a.id
   `,
     )
@@ -142,9 +146,9 @@ export function createApp(data: AppValidationInput, logoFile?: Express.Multer.Fi
   const now = new Date().toISOString()
 
   // Enforce name uniqueness
-  const existing = db.prepare('SELECT id FROM apps WHERE name = ?').get(data.name) as
-    | { id: number }
-    | undefined
+  const existing = db
+    .prepare('SELECT id FROM apps WHERE name = ? AND deleted_at IS NULL')
+    .get(data.name) as { id: number } | undefined
   if (existing) {
     throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
   }
@@ -186,7 +190,7 @@ export function updateApp(
 
   // Enforce name uniqueness (excluding current app)
   const existingWithName = db
-    .prepare('SELECT id FROM apps WHERE name = ? AND id != ?')
+    .prepare('SELECT id FROM apps WHERE name = ? AND id != ? AND deleted_at IS NULL')
     .get(data.name, id) as { id: number } | undefined
   if (existingWithName) {
     throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
@@ -254,8 +258,16 @@ export function deleteApp(id: number): void {
   // Delete app tags association
   db.prepare('DELETE FROM app_tags WHERE app_id = ?').run(id)
 
-  // Delete app row
-  db.prepare('DELETE FROM apps WHERE id = ?').run(id)
+  const now = new Date().toISOString()
+
+  // Update apps table to set deleted_at and clear logo_path
+  db.prepare('UPDATE apps SET deleted_at = ?, logo_path = NULL WHERE id = ?').run(now, id)
+
+  // Cascade soft-revocation: set revoked_at to same timestamp for all active keys (revoked_at IS NULL)
+  db.prepare('UPDATE app_keys SET revoked_at = ? WHERE app_id = ? AND revoked_at IS NULL').run(
+    now,
+    id,
+  )
 }
 
 export function listAllTags(): string[] {
