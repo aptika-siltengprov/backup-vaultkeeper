@@ -4,7 +4,6 @@ import {
   listAllKeys,
   listKeysByApp,
   revokeKey,
-  verifyKeyBelongsToApp,
 } from '../services/app-keys-service.js'
 import { requireAuth } from '../services/auth-service.js'
 import { createAppKeySchema } from '../types/app-keys-schemas.js'
@@ -69,9 +68,7 @@ router.delete(
       throw new AppError('Invalid key ID', 400)
     }
 
-    verifyKeyBelongsToApp(keyId, appId)
-
-    revokeKey(keyId)
+    revokeKey(keyId, appId)
     res.status(204).end()
   }),
 )

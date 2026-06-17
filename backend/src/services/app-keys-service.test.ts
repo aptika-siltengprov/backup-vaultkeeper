@@ -6,6 +6,7 @@ import {
   listKeysByApp,
   listAllKeys,
   revokeKey,
+  revokeAllKeysForApp,
 } from './app-keys-service.js'
 import { createApp } from './apps-service.js'
 import { db } from './auth-service.js'
@@ -319,7 +320,42 @@ describe('app-keys-service', () => {
 
   describe('revokeKey', () => {
     it('throws 404 AppError if the key does not exist', () => {
-      expect(() => revokeKey(99999)).toThrowError(
+      const app = createApp({
+        name: 'Revocation App NotFound',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      expect(() => revokeKey(99999, app.id)).toThrowError(
+        expect.objectContaining({
+          message: 'Key not found',
+          statusCode: 404,
+        }),
+      )
+    })
+
+    it('throws 404 AppError if the app does not exist', () => {
+      expect(() => revokeKey(1, 99999)).toThrowError(
+        expect.objectContaining({
+          message: 'App not found',
+          statusCode: 404,
+        }),
+      )
+    })
+
+    it('throws 404 AppError if the key belongs to a different app', () => {
+      const app1 = createApp({
+        name: 'Revocation App Owner',
+        url: 'http://localhost:3001',
+        status: 'active',
+      })
+      const app2 = createApp({
+        name: 'Revocation App Other',
+        url: 'http://localhost:3002',
+        status: 'active',
+      })
+      const key = createAppKey(app1.id, 'App1 Key')
+
+      expect(() => revokeKey(key.id, app2.id)).toThrowError(
         expect.objectContaining({
           message: 'Key not found',
           statusCode: 404,
@@ -340,7 +376,7 @@ describe('app-keys-service', () => {
         .get(key.id) as { revoked_at: string | null }
       expect(initialDbRow.revoked_at).toBeNull()
 
-      revokeKey(key.id)
+      revokeKey(key.id, app.id)
 
       const dbRow1 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key.id) as {
         revoked_at: string | null
@@ -352,12 +388,71 @@ describe('app-keys-service', () => {
       const pastDate = '2026-06-17T10:00:00.000Z'
       db.prepare('UPDATE app_keys SET revoked_at = ? WHERE id = ?').run(pastDate, key.id)
 
-      expect(() => revokeKey(key.id)).not.toThrow()
+      expect(() => revokeKey(key.id, app.id)).not.toThrow()
 
       const dbRow2 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key.id) as {
         revoked_at: string | null
       }
       expect(dbRow2.revoked_at).toBe(pastDate)
+    })
+  })
+
+  describe('revokeAllKeysForApp', () => {
+    it('revokes all active keys for the given app with the provided timestamp', () => {
+      const app = createApp({
+        name: 'RevokeAll App',
+        url: 'http://localhost:3100',
+        status: 'active',
+      })
+      const key1 = createAppKey(app.id, 'Key One')
+      const key2 = createAppKey(app.id, 'Key Two')
+
+      const timestamp = '2025-06-01T12:00:00.000Z'
+      revokeAllKeysForApp(app.id, timestamp)
+
+      const row1 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key1.id) as {
+        revoked_at: string | null
+      }
+      const row2 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key2.id) as {
+        revoked_at: string | null
+      }
+      expect(row1.revoked_at).toBe(timestamp)
+      expect(row2.revoked_at).toBe(timestamp)
+    })
+
+    it('does not overwrite already-revoked keys', () => {
+      const app = createApp({
+        name: 'RevokeAll Preserve',
+        url: 'http://localhost:3101',
+        status: 'active',
+      })
+      const activeKey = createAppKey(app.id, 'Active Key')
+      const revokedKey = createAppKey(app.id, 'Already Revoked')
+
+      // Revoke one key first with a past date
+      const pastDate = '2025-01-01T00:00:00.000Z'
+      db.prepare('UPDATE app_keys SET revoked_at = ? WHERE id = ?').run(pastDate, revokedKey.id)
+
+      const cascadeTimestamp = '2025-06-01T12:00:00.000Z'
+      revokeAllKeysForApp(app.id, cascadeTimestamp)
+
+      const activeRow = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(activeKey.id) as {
+        revoked_at: string | null
+      }
+      const revokedRow = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(revokedKey.id) as {
+        revoked_at: string | null
+      }
+      expect(activeRow.revoked_at).toBe(cascadeTimestamp)
+      expect(revokedRow.revoked_at).toBe(pastDate)
+    })
+
+    it('does nothing when the app has no keys', () => {
+      const app = createApp({
+        name: 'RevokeAll Empty',
+        url: 'http://localhost:3102',
+        status: 'active',
+      })
+      expect(() => revokeAllKeysForApp(app.id, '2025-06-01T12:00:00.000Z')).not.toThrow()
     })
   })
 })

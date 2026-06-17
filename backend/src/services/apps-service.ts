@@ -1,4 +1,5 @@
 import { db } from './auth-service.js'
+import { revokeAllKeysForApp } from './app-keys-service.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
@@ -261,11 +262,8 @@ export function deleteApp(id: number): void {
     // Update apps table to set deleted_at and clear logo_path
     db.prepare('UPDATE apps SET deleted_at = ?, logo_path = NULL WHERE id = ?').run(now, id)
 
-    // Cascade soft-revocation: set revoked_at to same timestamp for all active keys (revoked_at IS NULL)
-    db.prepare('UPDATE app_keys SET revoked_at = ? WHERE app_id = ? AND revoked_at IS NULL').run(
-      now,
-      id,
-    )
+    // Cascade soft-revocation: revoke all active keys for this app
+    revokeAllKeysForApp(id, now)
   })()
 }
 

@@ -86,8 +86,15 @@ export function listAllKeys(): GlobalAppKeyResponse[] {
     .all() as GlobalAppKeyResponse[]
 }
 
-export function revokeKey(keyId: number): void {
-  const key = db.prepare('SELECT id FROM app_keys WHERE id = ?').get(keyId)
+export function revokeKey(keyId: number, appId: number): void {
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  const key = db.prepare('SELECT id FROM app_keys WHERE id = ? AND app_id = ?').get(keyId, appId) as
+    | { id: number }
+    | undefined
   if (!key) {
     throw new AppError('Key not found', 404)
   }
@@ -99,16 +106,9 @@ export function revokeKey(keyId: number): void {
   )
 }
 
-export function verifyKeyBelongsToApp(keyId: number, appId: number): void {
-  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
-  if (!app) {
-    throw new AppError('App not found', 404)
-  }
-
-  const key = db.prepare('SELECT id, app_id FROM app_keys WHERE id = ?').get(keyId) as
-    | { id: number; app_id: number }
-    | undefined
-  if (!key || key.app_id !== appId) {
-    throw new AppError('Key not found', 404)
-  }
+export function revokeAllKeysForApp(appId: number, revokedAt: string): void {
+  db.prepare('UPDATE app_keys SET revoked_at = ? WHERE app_id = ? AND revoked_at IS NULL').run(
+    revokedAt,
+    appId,
+  )
 }
