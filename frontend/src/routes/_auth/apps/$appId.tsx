@@ -3,7 +3,7 @@ import { DataTable } from '@/components/shared/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getColumns } from '@/routes/_auth/apps/-components/app-keys-columns'
+import { getBaseKeyColumns } from '@/components/shared/app-key-columns'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
 import type { App, AppKeyMetadata, AppKeyMetadataResponse, AppResponse } from '@/types'
 import { mapAppKeyResponse, mapAppResponse } from '@/types'
@@ -174,7 +174,7 @@ function AppDetailPage() {
                     <KeysEmptyState />
                   ) : (
                     <DataTable
-                      columns={getColumns((key) => {
+                      columns={getBaseKeyColumns<AppKeyMetadata>((key) => {
                         initiateRevoke(key)
                       })}
                       data={appKeys}

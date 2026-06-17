@@ -25,3 +25,11 @@ export function formatTimeAgo(date: string | Date): string {
   const years = Math.floor(months / 12)
   return formatUnit('year', years)
 }
+
+export function formatDate(dateStr: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(dateStr))
+}
