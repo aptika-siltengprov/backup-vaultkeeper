@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -26,14 +26,14 @@ Hardening pass on the backend App Keys implementation to fix transaction atomici
 
 ## Acceptance criteria
 
-- [ ] `deleteApp` wrapped in `db.transaction()` with atomic 3-statement execution
-- [ ] `createAppKey` label uniqueness check + INSERT wrapped in `db.transaction()`
-- [ ] `db-init-service.ts` migration ensures `foreign_keys = ON` via `try/finally`
-- [ ] `appKeysRouter` includes its own `router.use(requireAuth)` guard
-- [ ] `requireAppKey` returns 401 early on empty Bearer token
-- [ ] `revokeKey` only sets `revoked_at` if currently NULL (preserves audit trail)
-- [ ] `deleteApp` no longer deletes `app_tags` rows
-- [ ] All existing tests pass
+- [x] `deleteApp` wrapped in `db.transaction()` with atomic 3-statement execution
+- [x] `createAppKey` label uniqueness check + INSERT wrapped in `db.transaction()`
+- [x] `db-init-service.ts` migration ensures `foreign_keys = ON` via `try/finally`
+- [x] `appKeysRouter` includes its own `router.use(requireAuth)` guard
+- [x] `requireAppKey` returns 401 early on empty Bearer token
+- [x] `revokeKey` only sets `revoked_at` if currently NULL (preserves audit trail)
+- [x] `deleteApp` no longer deletes `app_tags` rows
+- [x] All existing tests pass
 
 ## Blocked by
 

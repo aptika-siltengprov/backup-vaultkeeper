@@ -16,31 +16,33 @@ export function createAppKey(appId: number, label: string): CreateAppKeyResponse
     throw new AppError('App not found', 404)
   }
 
-  // Check label uniqueness among active keys per App
-  const existingKey = db
-    .prepare('SELECT id FROM app_keys WHERE app_id = ? AND label = ? AND revoked_at IS NULL')
-    .get(appId, label)
-  if (existingKey) {
-    throw new AppError('Key label must be unique for this app', 400, true, {
-      label: ['Key label must be unique for this app'],
-    })
-  }
-
   const rawKey = generateKey()
   const keyPrefix = rawKey.slice(0, 8)
   const keyHash = hashKey(rawKey)
   const now = new Date().toISOString()
 
-  const result = db
-    .prepare(
-      `
-    INSERT INTO app_keys (app_id, label, key_hash, key_prefix, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `,
-    )
-    .run(appId, label, keyHash, keyPrefix, now)
+  const id = db.transaction(() => {
+    // Check label uniqueness among active keys per App
+    const existingKey = db
+      .prepare('SELECT id FROM app_keys WHERE app_id = ? AND label = ? AND revoked_at IS NULL')
+      .get(appId, label)
+    if (existingKey) {
+      throw new AppError('Key label must be unique for this app', 400, true, {
+        label: ['Key label must be unique for this app'],
+      })
+    }
 
-  const id = result.lastInsertRowid as number
+    const result = db
+      .prepare(
+        `
+      INSERT INTO app_keys (app_id, label, key_hash, key_prefix, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `,
+      )
+      .run(appId, label, keyHash, keyPrefix, now)
+
+    return result.lastInsertRowid as number
+  })()
 
   return {
     id,
@@ -91,7 +93,10 @@ export function revokeKey(keyId: number): void {
   }
 
   const now = new Date().toISOString()
-  db.prepare('UPDATE app_keys SET revoked_at = ? WHERE id = ?').run(now, keyId)
+  db.prepare('UPDATE app_keys SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL').run(
+    now,
+    keyId,
+  )
 }
 
 export function verifyKeyBelongsToApp(keyId: number, appId: number): void {

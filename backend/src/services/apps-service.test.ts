@@ -216,9 +216,9 @@ describe('apps-service', () => {
     expect(getAppById(created.id)).toBeNull()
     expect(fs.existsSync(logoFilePath)).toBe(false)
 
-    // Verify tag associations clean up
+    // Verify tag associations are NOT deleted
     const joinRows = db.prepare('SELECT * FROM app_tags WHERE app_id = ?').all(created.id)
-    expect(joinRows).toHaveLength(0)
+    expect(joinRows).toHaveLength(1)
   })
 
   it('listAllTags returns all distinct tag names sorted alphabetically', () => {

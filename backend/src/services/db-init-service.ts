@@ -18,40 +18,43 @@ export function initDatabase(): void {
     ) {
       logger.info('Migrating apps table to support soft delete name reuse...')
       db.transaction(() => {
-        db.exec('PRAGMA foreign_keys = OFF;')
+        try {
+          db.exec('PRAGMA foreign_keys = OFF;')
 
-        db.exec(`
-          CREATE TABLE apps_new (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            url TEXT NOT NULL,
-            description TEXT,
-            status TEXT NOT NULL DEFAULT 'active',
-            logo_path TEXT,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL,
-            deleted_at TEXT
-          );
-        `)
-
-        const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
-        const hasDeletedAt = columns.some((col) => col.name === 'deleted_at')
-
-        if (hasDeletedAt) {
           db.exec(`
-            INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
-            SELECT id, name, url, description, status, logo_path, created_at, updated_at, deleted_at FROM apps;
+            CREATE TABLE apps_new (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              url TEXT NOT NULL,
+              description TEXT,
+              status TEXT NOT NULL DEFAULT 'active',
+              logo_path TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL,
+              deleted_at TEXT
+            );
           `)
-        } else {
-          db.exec(`
-            INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
-            SELECT id, name, url, description, status, logo_path, created_at, updated_at, NULL FROM apps;
-          `)
+
+          const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
+          const hasDeletedAt = columns.some((col) => col.name === 'deleted_at')
+
+          if (hasDeletedAt) {
+            db.exec(`
+              INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
+              SELECT id, name, url, description, status, logo_path, created_at, updated_at, deleted_at FROM apps;
+            `)
+          } else {
+            db.exec(`
+              INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
+              SELECT id, name, url, description, status, logo_path, created_at, updated_at, NULL FROM apps;
+            `)
+          }
+
+          db.exec('DROP TABLE apps;')
+          db.exec('ALTER TABLE apps_new RENAME TO apps;')
+        } finally {
+          db.exec('PRAGMA foreign_keys = ON;')
         }
-
-        db.exec('DROP TABLE apps;')
-        db.exec('ALTER TABLE apps_new RENAME TO apps;')
-        db.exec('PRAGMA foreign_keys = ON;')
       })()
       logger.info('Apps table migrated successfully')
     }

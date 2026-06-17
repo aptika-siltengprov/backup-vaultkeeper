@@ -348,12 +348,16 @@ describe('app-keys-service', () => {
       expect(dbRow1.revoked_at).not.toBeNull()
       expect(() => new Date(dbRow1.revoked_at!)).not.toThrow()
 
+      // Set to a specific past date to verify subsequent call is idempotent and preserves the original timestamp
+      const pastDate = '2026-06-17T10:00:00.000Z'
+      db.prepare('UPDATE app_keys SET revoked_at = ? WHERE id = ?').run(pastDate, key.id)
+
       expect(() => revokeKey(key.id)).not.toThrow()
 
       const dbRow2 = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(key.id) as {
         revoked_at: string | null
       }
-      expect(dbRow2.revoked_at).not.toBeNull()
+      expect(dbRow2.revoked_at).toBe(pastDate)
     })
   })
 })

@@ -13,6 +13,8 @@ import { wrap } from '../utils/wrap.js'
 
 const router = Router({ mergeParams: true })
 
+router.use(requireAuth)
+
 router.post(
   '/',
   wrap((req, res) => {

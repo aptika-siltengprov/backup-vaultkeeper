@@ -187,6 +187,10 @@ export function requireAppKey(req: Request, res: Response, next: NextFunction): 
   }
 
   const token = authHeader.slice(7)
+  if (!token) {
+    res.status(401).json({ message: 'Unauthorized' })
+    return
+  }
   const keyHash = hashKey(token)
 
   const keyRow = db
