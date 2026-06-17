@@ -8,8 +8,15 @@ import type { NextFunction, Request, Response } from 'express'
 import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '../config/index.js'
+import { hashKey } from '../utils/crypto.js'
 import type { UserResponse } from '../types/index.js'
 import { logger } from '../utils/logger.js'
+
+declare module 'express-serve-static-core' {
+  interface Request {
+    appId?: number
+  }
+}
 
 const dbPath = path.isAbsolute(config.databasePath)
   ? config.databasePath
@@ -167,6 +174,43 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
+
+  next()
+}
+
+export function requireAppKey(req: Request, res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ message: 'Unauthorized' })
+    return
+  }
+
+  const token = authHeader.slice(7)
+  const keyHash = hashKey(token)
+
+  const keyRow = db
+    .prepare('SELECT id, app_id FROM app_keys WHERE key_hash = ? AND revoked_at IS NULL')
+    .get(keyHash) as { id: number; app_id: number } | undefined
+
+  if (!keyRow) {
+    res.status(401).json({ message: 'Unauthorized' })
+    return
+  }
+
+  const appRow = db
+    .prepare("SELECT id FROM apps WHERE id = ? AND status = 'active' AND deleted_at IS NULL")
+    .get(keyRow.app_id) as { id: number } | undefined
+
+  if (!appRow) {
+    res.status(401).json({ message: 'Unauthorized' })
+    return
+  }
+
+  req.appId = keyRow.app_id
+
+  const now = new Date().toISOString()
+  db.prepare('UPDATE app_keys SET last_used_at = ? WHERE id = ?').run(now, keyRow.id)
 
   next()
 }

@@ -1,20 +1,14 @@
-import crypto from 'node:crypto'
 import { db } from './auth-service.js'
+import { generateKey, hashKey } from '../utils/crypto.js'
 import { AppError } from '../utils/app-error.js'
+
+// Re-export for consumers that import these from this module
+export { generateKey, hashKey }
 import type {
   CreateAppKeyResponse,
   AppKeyMetadataResponse,
   GlobalAppKeyResponse,
 } from '../types/index.js'
-
-export function generateKey(): string {
-  const randomHex = crypto.randomBytes(32).toString('hex')
-  return `mw_${randomHex}`
-}
-
-export function hashKey(key: string): string {
-  return crypto.createHash('sha256').update(key).digest('hex')
-}
 
 export function createAppKey(appId: number, label: string): CreateAppKeyResponse {
   const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
