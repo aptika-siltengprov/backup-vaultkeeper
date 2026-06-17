@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## What to build
 
@@ -30,14 +30,14 @@ Create a service function (e.g., `revoke-app-key.ts`) following the existing pat
 
 ## Acceptance criteria
 
-- [ ] Revoke button rendered for active keys in the actions column
-- [ ] Clicking revoke opens `ConfirmDialog` with correct messaging
-- [ ] Confirming calls `DELETE /api/apps/:appId/keys/:keyId`
-- [ ] On success: dialog closes and table refreshes
-- [ ] Error handling displays errors in the dialog
-- [ ] Revoked keys do not show a revoke action
-- [ ] Frontend service function created for the API call
-- [ ] All specified tests pass
+- [X] Revoke button rendered for active keys in the actions column
+- [X] Clicking revoke opens `ConfirmDialog` with correct messaging
+- [X] Confirming calls `DELETE /api/apps/:appId/keys/:keyId`
+- [X] On success: dialog closes and table refreshes
+- [X] Error handling displays errors in the dialog
+- [X] Revoked keys do not show a revoke action
+- [X] Frontend service function created for the API call
+- [X] All specified tests pass
 
 ## Blocked by
 
