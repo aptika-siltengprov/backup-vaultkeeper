@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -26,11 +26,11 @@ Add `frontend/src/services/revoke-app-key.test.ts` with unit tests covering: DEL
 
 ## Acceptance criteria
 
-- [ ] `ConfirmDialog` has a `loading` prop that disables confirm button and shows a spinner
-- [ ] `useRevokeKey` hook extracted and used in both `$appId.tsx` and `app-keys/index.tsx`
-- [ ] `revoke-app-key.ts` uses a proper `RevokeAppKeyResult` type (no `as never` cast)
-- [ ] `revoke-app-key.test.ts` created with unit tests for all response paths
-- [ ] All existing tests pass
+- [x] `ConfirmDialog` has a `loading` prop that disables confirm button and shows a spinner
+- [x] `useRevokeKey` hook extracted and used in both `$appId.tsx` and `app-keys/index.tsx`
+- [x] `revoke-app-key.ts` uses a proper `RevokeAppKeyResult` type (no `as never` cast)
+- [x] `revoke-app-key.test.ts` created with unit tests for all response paths
+- [x] All existing tests pass
 
 ## Blocked by
 
