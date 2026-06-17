@@ -96,3 +96,29 @@ export function mapAppKeyResponse(key: AppKeyMetadataResponse): AppKeyMetadata {
     createdAt: key.created_at,
   }
 }
+
+export interface CreateAppKeyApiResponse {
+  id: number
+  label: string
+  key: string
+  key_prefix: string
+  created_at: string
+}
+
+export interface AppKeyCreateResponse {
+  id: number
+  label: string
+  key: string
+  keyPrefix: string
+  createdAt: string
+}
+
+export function mapAppKeyCreateResponse(r: CreateAppKeyApiResponse): AppKeyCreateResponse {
+  return {
+    id: r.id,
+    label: r.label,
+    key: r.key,
+    keyPrefix: r.key_prefix,
+    createdAt: r.created_at,
+  }
+}

@@ -1,8 +1,10 @@
+import * as React from 'react'
 import { DataTable } from '@/components/shared/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getColumns } from '@/routes/_auth/apps/-components/app-keys-columns'
+import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
 import type { App, AppKeyMetadata, AppKeyMetadataResponse, AppResponse } from '@/types'
 import { mapAppKeyResponse, mapAppResponse } from '@/types'
 import { Await, createFileRoute } from '@tanstack/react-router'
@@ -123,6 +125,8 @@ function AppDetailPage() {
     appPromise: Promise<App>
     keysPromise: Promise<AppKeyMetadata[]>
   }
+  const { appId } = Route.useParams()
+  const [createOpen, setCreateOpen] = React.useState(false)
 
   return (
     <div className="space-y-6 pt-4">
@@ -131,7 +135,14 @@ function AppDetailPage() {
           <>
             <AppInfoSection app={app as App} />
             <div className="space-y-4">
-              <Button size="sm">Create Key</Button>
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                Create Key
+              </Button>
+              <CreateKeyDialog
+                appId={Number(appId)}
+                open={createOpen}
+                onOpenChange={setCreateOpen}
+              />
               <Await promise={keysPromise} fallback={<AppDetailLoadingState />}>
                 {(keys) => {
                   const appKeys = keys as AppKeyMetadata[]
