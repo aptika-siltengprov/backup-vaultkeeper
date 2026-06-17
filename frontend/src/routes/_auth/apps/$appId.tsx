@@ -7,7 +7,9 @@ import { getColumns } from '@/routes/_auth/apps/-components/app-keys-columns'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
 import type { App, AppKeyMetadata, AppKeyMetadataResponse, AppResponse } from '@/types'
 import { mapAppKeyResponse, mapAppResponse } from '@/types'
-import { Await, createFileRoute } from '@tanstack/react-router'
+import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { revokeAppKey } from '@/services/revoke-app-key'
 
 export const Route = createFileRoute('/_auth/apps/$appId')({
   staticData: {
@@ -121,12 +123,51 @@ function AppInfoSection({ app }: { app: App }) {
 }
 
 function AppDetailPage() {
+  const router = useRouter()
   const { appPromise, keysPromise } = Route.useLoaderData() as {
     appPromise: Promise<App>
     keysPromise: Promise<AppKeyMetadata[]>
   }
   const { appId } = Route.useParams()
   const [createOpen, setCreateOpen] = React.useState(false)
+  const [revokeTarget, setRevokeTarget] = React.useState<AppKeyMetadata | null>(null)
+  const [revokeError, setRevokeError] = React.useState<string | null>(null)
+  const abortControllerRef = React.useRef<AbortController | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort()
+    }
+  }, [])
+
+  async function handleRevokeConfirm() {
+    if (!revokeTarget) return
+
+    setRevokeError(null)
+    abortControllerRef.current = new AbortController()
+
+    const result = await revokeAppKey({
+      appId: Number(appId),
+      keyId: revokeTarget.id,
+      signal: abortControllerRef.current.signal,
+    })
+    abortControllerRef.current = null
+
+    if (!result.success) {
+      setRevokeError(result.error)
+      return
+    }
+
+    setRevokeTarget(null)
+    await router.invalidate()
+  }
+
+  function handleRevokeDialogOpenChange(open: boolean) {
+    if (!open) {
+      setRevokeTarget(null)
+      setRevokeError(null)
+    }
+  }
 
   return (
     <div className="space-y-6 pt-4">
@@ -143,6 +184,15 @@ function AppDetailPage() {
                 open={createOpen}
                 onOpenChange={setCreateOpen}
               />
+              <ConfirmDialog
+                open={revokeTarget !== null}
+                onOpenChange={handleRevokeDialogOpenChange}
+                title="Revoke Key"
+                description={`Are you sure you want to revoke the key labeled '${revokeTarget?.label ?? ''}'? The App using this key will no longer be able to authenticate.`}
+                confirmText="Revoke"
+                onConfirm={handleRevokeConfirm}
+                error={revokeError}
+              />
               <Await promise={keysPromise} fallback={<AppDetailLoadingState />}>
                 {(keys) => {
                   const appKeys = keys as AppKeyMetadata[]
@@ -150,7 +200,10 @@ function AppDetailPage() {
                     <KeysEmptyState />
                   ) : (
                     <DataTable
-                      columns={getColumns()}
+                      columns={getColumns((key) => {
+                        setRevokeTarget(key)
+                        setRevokeError(null)
+                      })}
                       data={appKeys}
                       searchableColumns={['label']}
                     />

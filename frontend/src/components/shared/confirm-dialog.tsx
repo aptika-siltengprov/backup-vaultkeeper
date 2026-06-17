@@ -6,7 +6,6 @@ import {
   AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogCancel,
-  AlertDialogAction,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 
@@ -60,11 +59,9 @@ export function ConfirmDialog({
               {cancelText}
             </Button>
           </AlertDialogCancel>
-          <AlertDialogAction asChild>
-            <Button variant="destructive" onClick={handleConfirm}>
-              {confirmText}
-            </Button>
-          </AlertDialogAction>
+          <Button variant="destructive" onClick={handleConfirm}>
+            {confirmText}
+          </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

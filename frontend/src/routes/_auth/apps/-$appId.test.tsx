@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as appDetailRouteConfig } from './$appId'
 import { Route as authLayoutRoute, RootLayout } from '../../_auth'
@@ -84,14 +84,22 @@ function renderAppDetailRoute({
   keys = mockKeysRaw,
   delay = 0,
   shouldFail = false,
+  customFetch,
 }: {
   app?: AppResponse
   keys?: AppKeyMetadataResponse[]
   delay?: number
   shouldFail?: boolean
+  customFetch?: (input: string, init?: RequestInit) => Promise<Response> | null
 } = {}) {
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = typeof input === 'string' ? input : ''
+
+    if (customFetch) {
+      const result = customFetch(url, init)
+      if (result) return result
+    }
+
     if (url === '/api/apps/1') {
       return new Promise((resolve) => {
         setTimeout(() => {
@@ -270,5 +278,84 @@ describe('App Detail Route', () => {
     expect(await screen.findByText('Key 1')).toBeInTheDocument()
     expect(screen.getByText('Rows per page')).toBeInTheDocument()
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+  })
+
+  describe('Key Revocation', () => {
+    it('opens confirmation dialog when revoke is clicked on an active key', async () => {
+      renderAppDetailRoute()
+
+      expect(await screen.findByText('Production Key')).toBeInTheDocument()
+
+      const revokeButton = screen.getByRole('button', { name: /revoke/i })
+      fireEvent.click(revokeButton)
+
+      expect(screen.getByText('Revoke Key')).toBeInTheDocument()
+      expect(
+        screen.getByText(/Are you sure you want to revoke the key labeled 'Production Key'/),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Revoke$/ })).toBeInTheDocument()
+    })
+
+    it('calls DELETE endpoint on confirm', async () => {
+      renderAppDetailRoute({
+        customFetch: (url, init) => {
+          if (url === '/api/apps/1/keys/1' && init?.method === 'DELETE') {
+            return Promise.resolve({
+              ok: true,
+              status: 204,
+              json: () => Promise.resolve({}),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      expect(await screen.findByText('Production Key')).toBeInTheDocument()
+
+      const revokeButton = screen.getByRole('button', { name: /revoke/i })
+      fireEvent.click(revokeButton)
+
+      const confirmButton = screen.getByRole('button', { name: /^Revoke$/ })
+      fireEvent.click(confirmButton)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Revoke Key')).not.toBeInTheDocument()
+      })
+    })
+
+    it('displays error message in dialog on failure', async () => {
+      renderAppDetailRoute({
+        customFetch: (url, init) => {
+          if (url === '/api/apps/1/keys/1' && init?.method === 'DELETE') {
+            return Promise.resolve({
+              ok: false,
+              status: 500,
+              json: () => Promise.resolve({ message: 'Failed to revoke key' }),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      expect(await screen.findByText('Production Key')).toBeInTheDocument()
+
+      const revokeButton = screen.getByRole('button', { name: /revoke/i })
+      fireEvent.click(revokeButton)
+
+      const confirmButton = screen.getByRole('button', { name: /^Revoke$/ })
+      fireEvent.click(confirmButton)
+
+      expect(await screen.findByText('Failed to revoke key')).toBeInTheDocument()
+      expect(screen.getByText('Revoke Key')).toBeInTheDocument()
+    })
+
+    it('revoked keys do not show a revoke button', async () => {
+      renderAppDetailRoute()
+
+      expect(await screen.findByText('Staging Key')).toBeInTheDocument()
+
+      const revokeButtons = screen.getAllByRole('button', { name: /revoke/i })
+      expect(revokeButtons).toHaveLength(1)
+    })
   })
 })
