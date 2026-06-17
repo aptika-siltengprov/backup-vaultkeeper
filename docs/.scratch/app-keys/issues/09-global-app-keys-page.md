@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## What to build
 
@@ -46,15 +46,15 @@ Update the existing "Api Keys" sidebar entry in `app-sidebar.tsx` to point to th
 
 ## Acceptance criteria
 
-- [ ] New global App Keys route renders all keys across all Apps
-- [ ] Table columns: App name (clickable), label, prefix, status, last used, created, actions
-- [ ] Search works on App name and key label
-- [ ] Revoke action with confirmation dialog works for active keys
-- [ ] No "Create Key" button on this page
-- [ ] App name click navigates to `/apps/:id`
-- [ ] Sidebar "Api Keys" entry updated to point to the new route
-- [ ] Loading skeleton, empty state, and error state implemented
-- [ ] All specified tests pass
+- [x] New global App Keys route renders all keys across all Apps
+- [x] Table columns: App name (clickable), label, prefix, status, last used, created, actions
+- [x] Search works on App name and key label
+- [x] Revoke action with confirmation dialog works for active keys
+- [x] No "Create Key" button on this page
+- [x] App name click navigates to `/apps/:id`
+- [x] Sidebar "Api Keys" entry updated to point to the new route
+- [x] Loading skeleton, empty state, and error state implemented
+- [x] All specified tests pass
 
 ## Blocked by
 
