@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 ## What to build
 
@@ -42,13 +42,13 @@ The page should be reachable via the browser URL and will be linked from the App
 
 ## Acceptance criteria
 
-- [ ] New route at `/apps/:id` renders App info section and keys table
-- [ ] Route loader fetches App data and keys as deferred data
-- [ ] Keys table displays label, prefix, status, last used, created columns
-- [ ] Loading skeleton, empty state, and error state implemented
-- [ ] "Create Key" button rendered above the table
-- [ ] Revoke action column rendered for active keys
-- [ ] All specified tests pass
+- [x] New route at `/apps/:id` renders App info section and keys table
+- [x] Route loader fetches App data and keys as deferred data
+- [x] Keys table displays label, prefix, status, last used, created columns
+- [x] Loading skeleton, empty state, and error state implemented
+- [x] "Create Key" button rendered above the table
+- [x] Revoke action column rendered for active keys
+- [x] All specified tests pass
 
 ## Blocked by
 
