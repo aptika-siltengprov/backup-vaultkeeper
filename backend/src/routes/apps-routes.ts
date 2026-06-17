@@ -12,6 +12,7 @@ import {
 } from '../services/apps-service.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
+import { appKeysRouter } from './app-keys-routes.js'
 
 const router = Router()
 
@@ -92,5 +93,7 @@ router.delete(
     res.status(204).end()
   }),
 )
+
+router.use('/:appId/keys', appKeysRouter)
 
 export { router as appsRouter }
