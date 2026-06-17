@@ -8,7 +8,7 @@ import type { NextFunction, Request, Response } from 'express'
 import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '../config/index.js'
-import { hashKey } from '../utils/crypto.js'
+import { authenticateAppKey } from './app-keys-service.js'
 import type { UserResponse } from '../types/index.js'
 import { logger } from '../utils/logger.js'
 
@@ -191,30 +191,13 @@ export function requireAppKey(req: Request, res: Response, next: NextFunction): 
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
-  const keyHash = hashKey(token)
 
-  const keyRow = db
-    .prepare('SELECT id, app_id FROM app_keys WHERE key_hash = ? AND revoked_at IS NULL')
-    .get(keyHash) as { id: number; app_id: number } | undefined
-
-  if (!keyRow) {
+  const result = authenticateAppKey(token)
+  if (!result) {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
 
-  const appRow = db
-    .prepare("SELECT id FROM apps WHERE id = ? AND status = 'active' AND deleted_at IS NULL")
-    .get(keyRow.app_id) as { id: number } | undefined
-
-  if (!appRow) {
-    res.status(401).json({ message: 'Unauthorized' })
-    return
-  }
-
-  req.appId = keyRow.app_id
-
-  const now = new Date().toISOString()
-  db.prepare('UPDATE app_keys SET last_used_at = ? WHERE id = ?').run(now, keyRow.id)
-
+  req.appId = result.appId
   next()
 }

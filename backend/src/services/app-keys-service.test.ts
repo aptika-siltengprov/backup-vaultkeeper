@@ -7,6 +7,7 @@ import {
   listAllKeys,
   revokeKey,
   revokeAllKeysForApp,
+  authenticateAppKey,
 } from './app-keys-service.js'
 import { createApp } from './apps-service.js'
 import { db } from './auth-service.js'
@@ -453,6 +454,98 @@ describe('app-keys-service', () => {
         status: 'active',
       })
       expect(() => revokeAllKeysForApp(app.id, '2025-06-01T12:00:00.000Z')).not.toThrow()
+    })
+  })
+
+  describe('authenticateAppKey', () => {
+    it('returns { appId } for a valid key belonging to an active app', () => {
+      const app = createApp({
+        name: 'Auth Valid App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      const key = createAppKey(app.id, 'Valid Auth Key')
+
+      const result = authenticateAppKey(key.key)
+
+      expect(result).toEqual({ appId: app.id })
+    })
+
+    it('updates last_used_at on successful authentication', () => {
+      const app = createApp({
+        name: 'Auth LastUsed App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      const key = createAppKey(app.id, 'LastUsed Auth Key')
+
+      const before = db.prepare('SELECT last_used_at FROM app_keys WHERE id = ?').get(key.id) as {
+        last_used_at: string | null
+      }
+      expect(before.last_used_at).toBeNull()
+
+      authenticateAppKey(key.key)
+
+      const after = db.prepare('SELECT last_used_at FROM app_keys WHERE id = ?').get(key.id) as {
+        last_used_at: string | null
+      }
+      expect(after.last_used_at).not.toBeNull()
+      expect(() => new Date(after.last_used_at!)).not.toThrow()
+    })
+
+    it('returns null when the key hash does not match any row', () => {
+      const result = authenticateAppKey('mw_nonexistentkeyhash12345678901234567890')
+
+      expect(result).toBeNull()
+    })
+
+    it('returns null when the key has been revoked', () => {
+      const app = createApp({
+        name: 'Auth Revoked App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      const key = createAppKey(app.id, 'Revoked Auth Key')
+
+      db.prepare('UPDATE app_keys SET revoked_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        key.id,
+      )
+
+      const result = authenticateAppKey(key.key)
+
+      expect(result).toBeNull()
+    })
+
+    it('returns null when the associated app is inactive', () => {
+      const app = createApp({
+        name: 'Auth Inactive App',
+        url: 'http://localhost:3000',
+        status: 'inactive',
+      })
+      const key = createAppKey(app.id, 'Inactive Auth Key')
+
+      const result = authenticateAppKey(key.key)
+
+      expect(result).toBeNull()
+    })
+
+    it('returns null when the associated app is soft-deleted', () => {
+      const app = createApp({
+        name: 'Auth Deleted App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      const key = createAppKey(app.id, 'Deleted Auth Key')
+
+      db.prepare('UPDATE apps SET deleted_at = ? WHERE id = ?').run(
+        new Date().toISOString(),
+        app.id,
+      )
+
+      const result = authenticateAppKey(key.key)
+
+      expect(result).toBeNull()
     })
   })
 })

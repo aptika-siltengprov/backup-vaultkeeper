@@ -112,3 +112,24 @@ export function revokeAllKeysForApp(appId: number, revokedAt: string): void {
     appId,
   )
 }
+
+export function authenticateAppKey(rawToken: string): { appId: number } | null {
+  const keyHash = hashKey(rawToken)
+
+  const keyRow = db
+    .prepare('SELECT id, app_id FROM app_keys WHERE key_hash = ? AND revoked_at IS NULL')
+    .get(keyHash) as { id: number; app_id: number } | undefined
+
+  if (!keyRow) return null
+
+  const appRow = db
+    .prepare("SELECT id FROM apps WHERE id = ? AND status = 'active' AND deleted_at IS NULL")
+    .get(keyRow.app_id) as { id: number } | undefined
+
+  if (!appRow) return null
+
+  const now = new Date().toISOString()
+  db.prepare('UPDATE app_keys SET last_used_at = ? WHERE id = ?').run(now, keyRow.id)
+
+  return { appId: keyRow.app_id }
+}
