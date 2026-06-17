@@ -92,9 +92,9 @@ export function revokeKey(keyId: number, appId: number): void {
     throw new AppError('App not found', 404)
   }
 
-  const key = db.prepare('SELECT id FROM app_keys WHERE id = ? AND app_id = ?').get(keyId, appId) as
-    | { id: number }
-    | undefined
+  const key = db
+    .prepare('SELECT id FROM app_keys WHERE id = ? AND app_id = ?')
+    .get(keyId, appId) as { id: number } | undefined
   if (!key) {
     throw new AppError('Key not found', 404)
   }

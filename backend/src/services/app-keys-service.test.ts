@@ -437,10 +437,14 @@ describe('app-keys-service', () => {
       const cascadeTimestamp = '2025-06-01T12:00:00.000Z'
       revokeAllKeysForApp(app.id, cascadeTimestamp)
 
-      const activeRow = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(activeKey.id) as {
+      const activeRow = db
+        .prepare('SELECT revoked_at FROM app_keys WHERE id = ?')
+        .get(activeKey.id) as {
         revoked_at: string | null
       }
-      const revokedRow = db.prepare('SELECT revoked_at FROM app_keys WHERE id = ?').get(revokedKey.id) as {
+      const revokedRow = db
+        .prepare('SELECT revoked_at FROM app_keys WHERE id = ?')
+        .get(revokedKey.id) as {
         revoked_at: string | null
       }
       expect(activeRow.revoked_at).toBe(cascadeTimestamp)
