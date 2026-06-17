@@ -67,3 +67,32 @@ export interface AppInput {
   status: 'active' | 'inactive'
   tags: string[]
 }
+
+export interface AppKeyMetadata {
+  id: number
+  label: string
+  keyPrefix: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
+}
+
+export interface AppKeyMetadataResponse {
+  id: number
+  label: string
+  key_prefix: string
+  last_used_at: string | null
+  revoked_at: string | null
+  created_at: string
+}
+
+export function mapAppKeyResponse(key: AppKeyMetadataResponse): AppKeyMetadata {
+  return {
+    id: key.id,
+    label: key.label,
+    keyPrefix: key.key_prefix,
+    lastUsedAt: key.last_used_at,
+    revokedAt: key.revoked_at,
+    createdAt: key.created_at,
+  }
+}

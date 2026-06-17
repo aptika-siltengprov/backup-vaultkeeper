@@ -1,0 +1,274 @@
+import type { App, AppKeyMetadataResponse, AppResponse } from '@/types'
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route as appDetailRouteConfig } from './$appId'
+import { Route as authLayoutRoute, RootLayout } from '../../_auth'
+
+if (typeof window !== 'undefined' && !window.PointerEvent) {
+  class MockPointerEvent extends Event {
+    button: number
+    ctrlKey: boolean
+    constructor(type: string, props: Record<string, unknown> = {}) {
+      super(type, props)
+      this.button = (props.button as number) || 0
+      this.ctrlKey = (props.ctrlKey as boolean) || false
+    }
+  }
+  window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
+}
+
+if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = vi.fn()
+}
+
+const mockGetSession = vi.fn()
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    getSession: () => mockGetSession(),
+    signOut: () => Promise.resolve(),
+  },
+  useSession: () => ({ data: null, isPending: false }),
+}))
+
+const mockAppResponse: AppResponse = {
+  id: 1,
+  name: 'Test App',
+  url: 'https://testapp.com',
+  description: 'A test app description',
+  status: 'active',
+  logo_path: null,
+  tags: ['tag1', 'tag2'],
+  created_at: '2026-06-16T12:00:00.000Z',
+  updated_at: '2026-06-16T12:00:00.000Z',
+}
+
+const mockKeysRaw: AppKeyMetadataResponse[] = [
+  {
+    id: 1,
+    label: 'Production Key',
+    key_prefix: 'mw_7f3a',
+    last_used_at: '2026-06-17T08:00:00.000Z',
+    revoked_at: null,
+    created_at: '2026-06-10T12:00:00.000Z',
+  },
+  {
+    id: 2,
+    label: 'Staging Key',
+    key_prefix: 'mw_a1b2',
+    last_used_at: null,
+    revoked_at: '2026-06-15T10:00:00.000Z',
+    created_at: '2026-06-05T12:00:00.000Z',
+  },
+]
+
+const manyMockKeysRaw: AppKeyMetadataResponse[] = Array.from({ length: 20 }, (_, i) => ({
+  id: i + 1,
+  label: `Key ${i + 1}`,
+  key_prefix: `mw_${i.toString(16).padStart(4, '0')}`,
+  last_used_at: i % 2 === 0 ? '2026-06-17T00:00:00.000Z' : null,
+  revoked_at: i % 3 === 0 ? '2026-06-15T00:00:00.000Z' : null,
+  created_at: new Date(2026, 0, i + 1).toISOString(),
+}))
+
+function renderAppDetailRoute({
+  app = mockAppResponse,
+  keys = mockKeysRaw,
+  delay = 0,
+  shouldFail = false,
+}: {
+  app?: AppResponse
+  keys?: AppKeyMetadataResponse[]
+  delay?: number
+  shouldFail?: boolean
+} = {}) {
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = typeof input === 'string' ? input : ''
+    if (url === '/api/apps/1') {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          if (shouldFail) {
+            resolve({
+              ok: false,
+              status: 500,
+              statusText: 'Internal Server Error',
+            } as Response)
+          } else {
+            resolve({
+              ok: true,
+              json: () => Promise.resolve(app),
+            } as Response)
+          }
+        }, delay)
+      })
+    }
+    if (url === '/api/apps/1/keys') {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            ok: true,
+            json: () => Promise.resolve(keys),
+          } as Response)
+        }, delay)
+      })
+    }
+    return Promise.reject(new Error(`Unexpected fetch: ${url}`))
+  })
+
+  mockGetSession.mockResolvedValue({
+    data: {
+      session: { id: 'session-id' },
+      user: { name: 'Test User', email: 'test@example.com' },
+    },
+  })
+
+  const rootRoute = createRootRoute({
+    component: Outlet,
+  })
+
+  const authRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    id: 'auth',
+    beforeLoad: authLayoutRoute.options.beforeLoad,
+    pendingComponent: authLayoutRoute.options.pendingComponent,
+    component: RootLayout,
+  })
+
+  const appDetailLoader = appDetailRouteConfig.options.loader as () => Promise<{
+    appPromise: Promise<App>
+    keysPromise: Promise<AppKeyMetadataResponse[]>
+  }>
+
+  const AppDetailComponent = appDetailRouteConfig.options.component as never
+  const AppDetailErrorComponent = appDetailRouteConfig.options.errorComponent as never
+
+  const appDetailTestRoute = createRoute({
+    getParentRoute: () => authRoute,
+    path: '/apps/$appId',
+    loader: appDetailLoader,
+    component: AppDetailComponent,
+    errorComponent: AppDetailErrorComponent,
+  })
+
+  const loginRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/login',
+    component: () => <div>Login Page</div>,
+  })
+
+  const routeTree = rootRoute.addChildren([authRoute.addChildren([appDetailTestRoute]), loginRoute])
+
+  const history = createMemoryHistory({
+    initialEntries: ['/apps/1'],
+  })
+
+  const router = createRouter({
+    routeTree,
+    history,
+  })
+
+  return render(<RouterProvider router={router} />)
+}
+
+describe('App Detail Route', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it('renders loading state while fetching', async () => {
+    renderAppDetailRoute({ delay: 1000 })
+
+    await waitFor(() => {
+      const skeletons = document.querySelectorAll('[data-slot="skeleton"]')
+      expect(skeletons.length).toBeGreaterThan(0)
+    })
+  })
+
+  it('renders app information correctly', async () => {
+    renderAppDetailRoute()
+
+    expect(await screen.findByText('Test App')).toBeInTheDocument()
+    expect(screen.getByText('https://testapp.com')).toBeInTheDocument()
+    expect(screen.getByText('A test app description')).toBeInTheDocument()
+    expect(screen.getByText('active')).toBeInTheDocument()
+    expect(screen.getByText('tag1')).toBeInTheDocument()
+    expect(screen.getByText('tag2')).toBeInTheDocument()
+
+    const logo = screen.getByAltText('Test App') as HTMLImageElement
+    expect(logo.src).toContain('api.dicebear.com')
+    expect(logo.src).toContain('seed=Test%20App')
+  })
+
+  it('renders keys table with correct columns and data', async () => {
+    renderAppDetailRoute()
+
+    expect(await screen.findByText('Production Key')).toBeInTheDocument()
+    expect(screen.getByText('Staging Key')).toBeInTheDocument()
+
+    const keyPrefixes = screen.getAllByText(/mw_/)
+    expect(keyPrefixes.length).toBeGreaterThan(0)
+
+    expect(screen.getByText('Active')).toBeInTheDocument()
+    expect(screen.getByText('Revoked')).toBeInTheDocument()
+
+    expect(screen.getByText('Label')).toBeInTheDocument()
+    expect(screen.getByText('Key Prefix')).toBeInTheDocument()
+    expect(screen.getByText('Status')).toBeInTheDocument()
+    expect(screen.getByText('Last Used')).toBeInTheDocument()
+    expect(screen.getByText('Created')).toBeInTheDocument()
+  })
+
+  it('renders empty state when app has no keys', async () => {
+    renderAppDetailRoute({ keys: [] })
+
+    expect(await screen.findByText('No keys yet')).toBeInTheDocument()
+    expect(screen.getByText('Test App')).toBeInTheDocument()
+  })
+
+  it('renders error state on fetch failure', async () => {
+    renderAppDetailRoute({ shouldFail: true })
+
+    expect(
+      await screen.findByText('Failed to load app details. Please try again.'),
+    ).toBeInTheDocument()
+  })
+
+  it('renders Create Key button', async () => {
+    renderAppDetailRoute()
+
+    expect(await screen.findByRole('button', { name: /create key/i })).toBeInTheDocument()
+  })
+
+  it('displays Active and Revoked status badges correctly', async () => {
+    renderAppDetailRoute()
+
+    expect(await screen.findByText('Active')).toBeInTheDocument()
+    expect(screen.getByText('Revoked')).toBeInTheDocument()
+  })
+
+  it('does not show revoke button for revoked keys', async () => {
+    renderAppDetailRoute()
+
+    expect(await screen.findByText('Staging Key')).toBeInTheDocument()
+
+    const revokeButtons = screen.getAllByRole('button', { name: /revoke/i })
+    expect(revokeButtons).toHaveLength(1)
+  })
+
+  it('renders pagination when many keys exist', async () => {
+    renderAppDetailRoute({ keys: manyMockKeysRaw })
+
+    expect(await screen.findByText('Key 1')).toBeInTheDocument()
+    expect(screen.getByText('Rows per page')).toBeInTheDocument()
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+  })
+})
