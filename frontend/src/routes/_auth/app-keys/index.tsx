@@ -1,8 +1,7 @@
-import * as React from 'react'
 import { DataTable } from '@/components/shared/data-table'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { revokeAppKey } from '@/services/revoke-app-key'
+import { useRevokeKey } from '@/hooks/use-revoke-key'
 import type { GlobalAppKey, GlobalAppKeyResponse } from '@/types'
 import { mapGlobalAppKeyResponse } from '@/types'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
@@ -73,44 +72,17 @@ function AppKeysPage() {
   const { keysPromise } = Route.useLoaderData() as {
     keysPromise: Promise<GlobalAppKey[]>
   }
-  const [revokeTarget, setRevokeTarget] = React.useState<GlobalAppKey | null>(null)
-  const [revokeError, setRevokeError] = React.useState<string | null>(null)
-  const abortControllerRef = React.useRef<AbortController | null>(null)
-
-  React.useEffect(() => {
-    return () => {
-      abortControllerRef.current?.abort()
-    }
-  }, [])
-
-  async function handleRevokeConfirm() {
-    if (!revokeTarget) return
-
-    setRevokeError(null)
-    abortControllerRef.current = new AbortController()
-
-    const result = await revokeAppKey({
-      appId: revokeTarget.appId,
-      keyId: revokeTarget.id,
-      signal: abortControllerRef.current.signal,
-    })
-    abortControllerRef.current = null
-
-    if (!result.success) {
-      setRevokeError(result.error)
-      return
-    }
-
-    setRevokeTarget(null)
-    await router.invalidate()
-  }
-
-  function handleRevokeDialogOpenChange(open: boolean) {
-    if (!open) {
-      setRevokeTarget(null)
-      setRevokeError(null)
-    }
-  }
+  const {
+    revokeTarget,
+    revokeError,
+    loading,
+    initiateRevoke,
+    handleRevokeConfirm,
+    handleRevokeDialogOpenChange,
+  } = useRevokeKey<GlobalAppKey>({
+    onSuccess: () => router.invalidate(),
+    getAppId: (key) => key.appId,
+  })
 
   return (
     <div className="space-y-6 pt-4">
@@ -124,8 +96,7 @@ function AppKeysPage() {
             <>
               <DataTable
                 columns={getColumns((key) => {
-                  setRevokeTarget(key)
-                  setRevokeError(null)
+                  initiateRevoke(key)
                 })}
                 data={appKeys}
                 searchableColumns={['appName', 'label']}
@@ -138,6 +109,7 @@ function AppKeysPage() {
                 confirmText="Revoke"
                 onConfirm={handleRevokeConfirm}
                 error={revokeError}
+                loading={loading}
               />
             </>
           )

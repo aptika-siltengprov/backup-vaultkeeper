@@ -69,4 +69,16 @@ describe('ConfirmDialog', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it('renders spinner and disables confirm button when loading is true', () => {
+    const onConfirm = vi.fn()
+    render(<ConfirmDialog {...defaultProps} onConfirm={onConfirm} loading={true} />)
+
+    const confirmButton = screen.getByRole('button', { name: 'Confirm' })
+    expect(confirmButton).toBeDisabled()
+    expect(confirmButton.querySelector('.animate-spin')).toBeInTheDocument()
+
+    fireEvent.click(confirmButton)
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
 })

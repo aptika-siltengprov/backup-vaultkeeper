@@ -12,3 +12,15 @@ export interface AppError {
 }
 
 export type AppResult = AppSuccess | AppError
+
+export interface RevokeAppKeySuccess {
+  success: true
+  data: { message: string }
+}
+
+export interface RevokeAppKeyError {
+  success: false
+  error: string
+}
+
+export type RevokeAppKeyResult = RevokeAppKeySuccess | RevokeAppKeyError

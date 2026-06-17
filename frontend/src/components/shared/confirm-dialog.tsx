@@ -7,6 +7,7 @@ import {
   AlertDialogDescription,
   AlertDialogCancel,
 } from '@/components/ui/alert-dialog'
+import { RiLoader2Line } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 
 interface ConfirmDialogProps {
@@ -19,6 +20,7 @@ interface ConfirmDialogProps {
   onConfirm: () => void
   onCancel?: () => void
   error?: string | null
+  loading?: boolean
 }
 
 export function ConfirmDialog({
@@ -31,18 +33,21 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   error,
+  loading = false,
 }: ConfirmDialogProps) {
   const handleCancel = () => {
+    if (loading) return
     onCancel?.()
     onOpenChange(false)
   }
 
   const handleConfirm = () => {
+    if (loading) return
     onConfirm()
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={loading ? undefined : onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -55,12 +60,19 @@ export function ConfirmDialog({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
-            <Button variant="outline" onClick={handleCancel}>
+            <Button variant="outline" onClick={handleCancel} disabled={loading}>
               {cancelText}
             </Button>
           </AlertDialogCancel>
-          <Button variant="destructive" onClick={handleConfirm}>
-            {confirmText}
+          <Button variant="destructive" onClick={handleConfirm} disabled={loading}>
+            {loading ? (
+              <>
+                <RiLoader2Line className="animate-spin" />
+                {confirmText}
+              </>
+            ) : (
+              confirmText
+            )}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

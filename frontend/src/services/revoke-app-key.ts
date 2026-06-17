@@ -1,4 +1,4 @@
-import type { AppResult } from '@/services/types'
+import type { RevokeAppKeyResult } from '@/services/types'
 
 interface RevokeAppKeyOptions {
   appId: number
@@ -6,7 +6,7 @@ interface RevokeAppKeyOptions {
   signal?: AbortSignal
 }
 
-export async function revokeAppKey(options: RevokeAppKeyOptions): Promise<AppResult> {
+export async function revokeAppKey(options: RevokeAppKeyOptions): Promise<RevokeAppKeyResult> {
   const { appId, keyId, signal } = options
 
   try {
@@ -20,7 +20,7 @@ export async function revokeAppKey(options: RevokeAppKeyOptions): Promise<AppRes
       return { success: false, error: errData.message || 'Failed to revoke key' }
     }
 
-    return { success: true, data: { id: appId } as never }
+    return { success: true, data: { message: 'Key revoked successfully' } }
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return { success: false, error: 'Request was cancelled' }
