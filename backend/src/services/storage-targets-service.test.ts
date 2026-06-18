@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import { db } from '../db.js'
 import { initDatabase } from '../db-init-service.js'
-import { listStorageTargets } from './storage-targets-service.js'
+import {
+  listStorageTargets,
+  createStorageTarget,
+  getStorageTargetById,
+} from './storage-targets-service.js'
 
 describe('storage-targets-service', () => {
   beforeAll(() => {
@@ -107,5 +111,38 @@ describe('storage-targets-service', () => {
     // Assert
     expect(targets).toHaveLength(1)
     expect(targets[0].name).toBe('Local Active')
+  })
+
+  describe('createStorageTarget', () => {
+    it('creates a local storage target successfully', () => {
+      // Arrange
+      const input = {
+        name: 'My Local Backup',
+        type: 'local' as const,
+        description: 'A local test storage target',
+        status: 'active' as const,
+        local_path: '/var/backups/local',
+      }
+
+      // Act
+      const created = createStorageTarget(input)
+
+      // Assert
+      expect(created.id).toBeDefined()
+      expect(created.name).toBe(input.name)
+      expect(created.type).toBe(input.type)
+      expect(created.description).toBe(input.description)
+      expect(created.status).toBe(input.status)
+      expect(created.local_path).toBe(input.local_path)
+      expect(created.created_at).toBeDefined()
+      expect(created.updated_at).toBeDefined()
+      expect(created.deleted_at).toBeNull()
+
+      // Verify it was persisted to database
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
+      expect(row).toBeDefined()
+      expect(row.name).toBe(input.name)
+      expect(row.local_path).toBe(input.local_path)
+    })
   })
 })

@@ -1,6 +1,6 @@
 # Backend — Create local storage target
 
-Status: ready-for-agent
+Status: completed
 
 ## Parent
 
@@ -34,14 +34,15 @@ The create endpoint, initially supporting only the `local` type. This is the sim
 
 ## Acceptance criteria
 
-- [ ] `POST /api/storage-targets` creates a local target with valid data
-- [ ] Name uniqueness enforced
-- [ ] `local_path` required for type=`local`
-- [ ] S3/SFTP types rejected (not yet supported)
-- [ ] Returns 201 with created target (secrets omitted)
-- [ ] Returns 401 for unauthenticated requests
-- [ ] Backend integration tests pass
+- [x] `POST /api/storage-targets` creates a local target with valid data
+- [x] Name uniqueness enforced
+- [x] `local_path` required for type=`local`
+- [x] S3/SFTP types rejected (not yet supported)
+- [x] Returns 201 with created target (secrets omitted)
+- [x] Returns 401 for unauthenticated requests
+- [x] Backend integration tests pass
 
 ## Blocked by
+
 
 - [01-backend-list-storage-targets](./01-backend-list-storage-targets.md)
