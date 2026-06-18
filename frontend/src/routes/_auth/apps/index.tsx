@@ -4,8 +4,8 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/place
 import { Button } from '@/components/ui/button'
 import { getColumns } from '@/routes/_auth/apps/-components/columns'
 import { deleteApp } from '@/services/delete-app'
-import type { App, AppResponse } from '@/types'
-import { mapAppResponse } from '@/types'
+import { fetchApps } from '@/services/fetch-apps'
+import type { App } from '@/types'
 import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
@@ -16,11 +16,7 @@ export const Route = createFileRoute('/_auth/apps/')({
     breadcrumb: 'Apps',
   },
   loader: async () => {
-    // Kick off fetch but don't await — deferred data loading pattern
-    const appsPromise = fetch('/api/apps').then((res) => {
-      if (!res.ok) throw new Error('Failed to fetch apps')
-      return res.json().then((data: AppResponse[]) => data.map(mapAppResponse)) as Promise<App[]>
-    })
+    const appsPromise = fetchApps()
     return { appsPromise }
   },
   component: AppsPage,

@@ -2,8 +2,8 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
-import type { GlobalAppKey, GlobalAppKeyResponse } from '@/types'
-import { mapGlobalAppKeyResponse } from '@/types'
+import { fetchGlobalKeys } from '@/services/fetch-app-keys'
+import type { GlobalAppKey } from '@/types'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import { getColumns } from './-components/columns'
 
@@ -12,14 +12,7 @@ export const Route = createFileRoute('/_auth/app-keys/')({
     breadcrumb: 'App Keys',
   },
   loader: async () => {
-    const keysPromise = fetch('/api/app-keys').then((res) => {
-      if (!res.ok) throw new Error('Failed to fetch app keys')
-      return res
-        .json()
-        .then((data: GlobalAppKeyResponse[]) => data.map(mapGlobalAppKeyResponse)) as Promise<
-        GlobalAppKey[]
-      >
-    })
+    const keysPromise = fetchGlobalKeys()
     return { keysPromise }
   },
   component: AppKeysPage,

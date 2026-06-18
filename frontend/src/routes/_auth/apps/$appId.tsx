@@ -7,8 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
-import type { App, AppKeyMetadata, AppKeyMetadataResponse, AppResponse } from '@/types'
-import { mapAppKeyResponse, mapAppResponse } from '@/types'
+import { fetchApp } from '@/services/fetch-apps'
+import { fetchAppKeys } from '@/services/fetch-app-keys'
+import type { App, AppKeyMetadata } from '@/types'
 import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
@@ -21,18 +22,9 @@ export const Route = createFileRoute('/_auth/apps/$appId')({
     },
   },
   loader: async ({ params: { appId } }) => {
-    const appPromise = fetch(`/api/apps/${appId}`).then((res) => {
-      if (!res.ok) throw new Error('Failed to fetch app')
-      return res.json().then((data: AppResponse) => mapAppResponse(data)) as Promise<App>
-    })
-    const keysPromise = fetch(`/api/apps/${appId}/keys`).then((res) => {
-      if (!res.ok) throw new Error('Failed to fetch keys')
-      return res
-        .json()
-        .then((data: AppKeyMetadataResponse[]) => data.map(mapAppKeyResponse)) as Promise<
-        AppKeyMetadata[]
-      >
-    })
+    const id = Number(appId)
+    const appPromise = fetchApp(id)
+    const keysPromise = fetchAppKeys(id)
     return { appPromise, keysPromise }
   },
   component: AppDetailPage,
