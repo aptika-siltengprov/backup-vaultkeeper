@@ -8,6 +8,7 @@ import {
   deleteStorageTarget,
   validateStorageTargetInput,
   validateStorageTargetUpdateInput,
+  testStorageTargetConnection,
 } from '../services/storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
@@ -59,6 +60,15 @@ router.delete(
     const id = Number(req.params.id)
     deleteStorageTarget(id)
     res.status(204).end()
+  }),
+)
+
+router.post(
+  '/:id/test',
+  wrap((req, res) => {
+    const id = Number(req.params.id)
+    const result = testStorageTargetConnection(id)
+    res.status(200).json(result)
   }),
 )
 

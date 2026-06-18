@@ -4,6 +4,7 @@ import { initDatabase } from '../db-init-service.js'
 import {
   listStorageTargets,
   createStorageTarget,
+  testStorageTargetConnection,
   validateStorageTargetInput,
 } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
@@ -205,6 +206,51 @@ describe('storage-targets-service', () => {
       const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
       expect(row.sftp_private_key).toBe(input.sftp_private_key)
       expect(row.sftp_port).toBe(22)
+    })
+  })
+
+  describe('testStorageTargetConnection', () => {
+    it('returns fake success for an existing active target', () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Local Target', 'local', 'active', now, now, '/tmp/test')
+
+      const result = testStorageTargetConnection(lastInsertRowid as number)
+
+      expect(result).toEqual({
+        success: true,
+        message: 'Connection successful',
+      })
+    })
+
+    it('throws AppError(404) for non-existent target', () => {
+      expect(() => testStorageTargetConnection(9999)).toThrow(AppError)
+      try {
+        testStorageTargetConnection(9999)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+      }
+    })
+
+    it('throws AppError(404) for soft-deleted target', () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Deleted Target', 'local', 'inactive', now, now, now, '/tmp/deleted')
+
+      expect(() => testStorageTargetConnection(lastInsertRowid as number)).toThrow(AppError)
+      try {
+        testStorageTargetConnection(lastInsertRowid as number)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+      }
     })
   })
 

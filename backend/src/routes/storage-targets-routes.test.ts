@@ -65,6 +65,11 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app).delete('/api/storage-targets/1')
       expect(res.status).toBe(401)
     })
+
+    it('returns 401 for POST /api/storage-targets/:id/test when unauthenticated', async () => {
+      const res = await request(app).post('/api/storage-targets/1/test')
+      expect(res.status).toBe(401)
+    })
   })
 
   describe('GET /api/storage-targets', () => {
@@ -857,6 +862,60 @@ describe('Storage Targets API Endpoints', () => {
       // Assert
       expect(createRes.status).toBe(201)
       expect(createRes.body.name).toBe('Reusable Name')
+    })
+  })
+
+  describe('POST /api/storage-targets/:id/test', () => {
+    it('returns 200 with fake success for existing target', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Test Target', 'local', 'active', now, now, '/tmp/test')
+
+      // Act
+      const res = await request(app)
+        .post(`/api/storage-targets/${lastInsertRowid}/test`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({
+        success: true,
+        message: 'Connection successful',
+      })
+    })
+
+    it('returns 404 for non-existent target', async () => {
+      // Act
+      const res = await request(app)
+        .post('/api/storage-targets/9999/test')
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 404 for soft-deleted target', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Deleted Target', 'local', 'inactive', now, now, now, '/tmp/deleted')
+
+      // Act
+      const res = await request(app)
+        .post(`/api/storage-targets/${lastInsertRowid}/test`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(404)
     })
   })
 })

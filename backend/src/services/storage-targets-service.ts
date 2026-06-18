@@ -250,6 +250,18 @@ export function validateStorageTargetUpdateInput(
  * Secrets are preserved in the database.
  * Throws AppError(404) if target does not exist or is already deleted.
  */
+export function testStorageTargetConnection(id: number): { success: boolean; message: string } {
+  const target = db
+    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as { id: number } | undefined
+
+  if (!target) {
+    throw new AppError('Storage target not found', 404)
+  }
+
+  return { success: true, message: 'Connection successful' }
+}
+
 export function deleteStorageTarget(id: number): void {
   const target = db
     .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')

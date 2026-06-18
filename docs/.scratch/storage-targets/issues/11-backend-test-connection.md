@@ -1,6 +1,6 @@
 # Backend — Test connection endpoint
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -31,10 +31,10 @@ The test connection endpoint that returns a fake success response. After this sl
 
 ## Acceptance criteria
 
-- [ ] `POST /api/storage-targets/:id/test` returns fake success
-- [ ] Returns 404 for non-existent or soft-deleted targets
-- [ ] Returns 401 for unauthenticated requests
-- [ ] Backend integration tests pass
+- [x] `POST /api/storage-targets/:id/test` returns fake success
+- [x] Returns 404 for non-existent or soft-deleted targets
+- [x] Returns 401 for unauthenticated requests
+- [x] Backend integration tests pass
 
 ## Blocked by
 
