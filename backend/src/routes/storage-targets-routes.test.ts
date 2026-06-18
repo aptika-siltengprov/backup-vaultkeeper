@@ -50,6 +50,16 @@ describe('Storage Targets API Endpoints', () => {
       // Assert
       expect(res.status).toBe(401)
     })
+
+    it('returns 401 for GET /api/storage-targets/:id when unauthenticated', async () => {
+      const res = await request(app).get('/api/storage-targets/1')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 401 for PUT /api/storage-targets/:id when unauthenticated', async () => {
+      const res = await request(app).put('/api/storage-targets/1').send({ name: 'x' })
+      expect(res.status).toBe(401)
+    })
   })
 
   describe('GET /api/storage-targets', () => {
@@ -140,6 +150,124 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.status).toBe(200)
       expect(res.body).toHaveLength(1)
       expect(res.body[0].name).toBe('Local Active')
+    })
+  })
+
+  describe('GET /api/storage-targets/:id', () => {
+    it('returns 200 with target and masked secrets for S3 type', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'S3 Detail',
+        's3',
+        'active',
+        now,
+        now,
+        'https://s3.amazonaws.com',
+        'us-east-1',
+        'my-bucket',
+        'MY_ACCESS_KEY_123',
+        'MY_SECRET_KEY_XYZ',
+        'prefix/',
+      )
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('S3 Detail') as any
+
+      // Act
+      const res = await request(app)
+        .get(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(200)
+      expect(res.body.id).toBe(target.id)
+      expect(res.body.name).toBe('S3 Detail')
+      expect(res.body.type).toBe('s3')
+      expect(res.body.s3_access_key).toBe('*************_123')
+      expect(res.body.s3_secret_key).toBe('••••••••')
+      expect(res.body.s3_endpoint).toBe('https://s3.amazonaws.com')
+    })
+
+    it('returns 404 for soft-deleted target', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Deleted Target', 'local', 'inactive', now, now, now, '/tmp/deleted')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Deleted Target') as any
+
+      // Act
+      const res = await request(app)
+        .get(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Storage target not found')
+    })
+
+    it('returns 404 for non-existent target', async () => {
+      // Act
+      const res = await request(app).get('/api/storage-targets/99999').set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Storage target not found')
+    })
+
+    it('returns 200 with masked private key for SFTP type', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'SFTP Detail',
+        'sftp',
+        'active',
+        now,
+        now,
+        'sftp.example.com',
+        22,
+        'backup_user',
+        '-----BEGIN OPENSSH PRIVATE KEY-----\nblobcontent\n-----END OPENSSH PRIVATE KEY-----',
+        '/remote/path',
+      )
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('SFTP Detail') as any
+
+      // Act
+      const res = await request(app)
+        .get(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(200)
+      expect(res.body.id).toBe(target.id)
+      expect(res.body.type).toBe('sftp')
+      expect(res.body.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
+      expect(res.body.s3_access_key).toBeUndefined()
     })
   })
 
@@ -353,6 +481,218 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.body.fieldErrors.sftp_username).toBeDefined()
       expect(res.body.fieldErrors.sftp_private_key).toBeDefined()
       expect(res.body.fieldErrors.sftp_path).toBeDefined()
+    })
+  })
+
+  describe('PUT /api/storage-targets/:id', () => {
+    it('updates non-secret fields on a local target', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Original Name', 'local', 'active', now, now, '/tmp/original')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Original Name') as any
+
+      // Act
+      const res = await request(app)
+        .put(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          name: 'Updated Name',
+          description: 'Updated description',
+          status: 'inactive',
+        })
+
+      // Assert
+      expect(res.status).toBe(200)
+      expect(res.body.id).toBe(target.id)
+      expect(res.body.name).toBe('Updated Name')
+      expect(res.body.description).toBe('Updated description')
+      expect(res.body.status).toBe('inactive')
+      // Unchanged fields should persist
+      expect(res.body.local_path).toBe('/tmp/original')
+      expect(res.body.type).toBe('local')
+    })
+
+    it('preserves secrets when blank/omitted in the request', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          s3_endpoint, s3_bucket, s3_access_key, s3_secret_key
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'S3 Secret Preserve',
+        's3',
+        'active',
+        now,
+        now,
+        'https://s3.amazonaws.com',
+        'my-bucket',
+        'original-access-key',
+        'original-secret-key',
+      )
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('S3 Secret Preserve') as any
+
+      // Act — update name only, omit secrets
+      const res = await request(app)
+        .put(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Renamed S3' })
+
+      // Assert — secrets unchanged
+      expect(res.status).toBe(200)
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
+      expect(row.s3_access_key).toBe('original-access-key')
+      expect(row.s3_secret_key).toBe('original-secret-key')
+      expect(row.name).toBe('Renamed S3')
+    })
+
+    it('overwrites secrets when new value provided', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          s3_endpoint, s3_bucket, s3_access_key, s3_secret_key
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'S3 Secret Overwrite',
+        's3',
+        'active',
+        now,
+        now,
+        'https://s3.amazonaws.com',
+        'my-bucket',
+        'old-key',
+        'old-secret',
+      )
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('S3 Secret Overwrite') as any
+
+      // Act — update secrets
+      const res = await request(app)
+        .put(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ s3_access_key: 'new-key', s3_secret_key: 'new-secret' })
+
+      // Assert
+      expect(res.status).toBe(200)
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
+      expect(row.s3_access_key).toBe('new-key')
+      expect(row.s3_secret_key).toBe('new-secret')
+    })
+
+    it('rejects type change with 400', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Local Target', 'local', 'active', now, now, '/tmp/local')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Local Target') as any
+
+      // Act — try to change type to s3
+      const res = await request(app)
+        .put(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ type: 's3' })
+
+      // Assert
+      expect(res.status).toBe(400)
+      expect(res.body.fieldErrors.type).toContain('Storage target type cannot be changed')
+    })
+
+    it('enforces name uniqueness excluding self', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Target A', 'local', 'active', now, now, '/tmp/a')
+
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Target B', 'local', 'active', now, now, '/tmp/b')
+
+      const targetA = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Target A') as any
+
+      // Act — try to rename A to B's name
+      const res = await request(app)
+        .put(`/api/storage-targets/${targetA.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Target B' })
+
+      // Assert
+      expect(res.status).toBe(400)
+      expect(res.body.fieldErrors.name).toContain('Storage target name must be unique')
+    })
+
+    it('sets updated_at to a newer timestamp', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Time Test', 'local', 'active', now, now, '/tmp/time')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Time Test') as any
+
+      await new Promise((r) => setTimeout(r, 10))
+
+      // Act
+      const res = await request(app)
+        .put(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Time Test Updated' })
+
+      // Assert
+      expect(res.status).toBe(200)
+      expect(new Date(res.body.updated_at).getTime()).toBeGreaterThan(new Date(now).getTime())
+    })
+
+    it('returns 404 when updating a non-existent target', async () => {
+      // Act
+      const res = await request(app)
+        .put('/api/storage-targets/99999')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Ghost' })
+
+      // Assert
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Storage target not found')
     })
   })
 })

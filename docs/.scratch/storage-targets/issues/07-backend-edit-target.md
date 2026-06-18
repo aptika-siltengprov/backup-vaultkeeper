@@ -1,6 +1,6 @@
 # Backend — Edit target + secret preservation
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -39,15 +39,15 @@ The detail (GET by ID) and update (PUT) endpoints. After this slice, the operato
 
 ## Acceptance criteria
 
-- [ ] `GET /api/storage-targets/:id` returns target with secrets masked
-- [ ] Returns 404 for soft-deleted or non-existent targets
-- [ ] `PUT /api/storage-targets/:id` updates fields correctly
-- [ ] Blank/omitted secrets preserved in DB
-- [ ] New secret values overwrite existing
-- [ ] Type change rejected
-- [ ] Name uniqueness enforced (excluding self)
-- [ ] Both return 401 for unauthenticated requests
-- [ ] Backend integration tests pass
+- [x] `GET /api/storage-targets/:id` returns target with secrets masked
+- [x] Returns 404 for soft-deleted or non-existent targets
+- [x] `PUT /api/storage-targets/:id` updates fields correctly
+- [x] Blank/omitted secrets preserved in DB
+- [x] New secret values overwrite existing
+- [x] Type change rejected
+- [x] Name uniqueness enforced (excluding self)
+- [x] Both return 401 for unauthenticated requests
+- [x] Backend integration tests pass
 
 ## Blocked by
 

@@ -121,4 +121,42 @@ export const storageTargetValidationSchema = z
     }
   })
 
+export const storageTargetUpdateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    .max(100, 'Name must not exceed 100 characters')
+    .optional(),
+  type: z
+    .enum(['local', 's3', 'sftp'], {
+      message: "Type must be 'local', 's3', or 'sftp'",
+    })
+    .optional(),
+  description: z
+    .string()
+    .max(500, 'Description must not exceed 500 characters')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
+  status: z
+    .enum(['active', 'inactive'], {
+      message: "Status must be either 'active' or 'inactive'",
+    })
+    .optional(),
+  local_path: z.string().trim().optional().nullable(),
+  s3_endpoint: z.string().trim().optional().nullable(),
+  s3_region: z.string().trim().optional().nullable(),
+  s3_bucket: z.string().trim().optional().nullable(),
+  s3_access_key: z.string().trim().optional().nullable(),
+  s3_secret_key: z.string().trim().optional().nullable(),
+  s3_path: z.string().trim().optional().nullable(),
+  sftp_host: z.string().trim().optional().nullable(),
+  sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
+  sftp_username: z.string().trim().optional().nullable(),
+  sftp_private_key: z.string().trim().optional().nullable(),
+  sftp_path: z.string().trim().optional().nullable(),
+})
+
 export type StorageTargetValidationInput = z.infer<typeof storageTargetValidationSchema>
+export type StorageTargetUpdateInput = z.infer<typeof storageTargetUpdateSchema>

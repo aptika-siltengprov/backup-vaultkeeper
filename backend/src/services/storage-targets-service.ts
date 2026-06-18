@@ -1,8 +1,14 @@
 import { db } from '../db.js'
 import type { StorageTargetResponse } from '../types/index.js'
 import { AppError } from '../utils/app-error.js'
-import { storageTargetValidationSchema } from '../types/storage-targets-schemas.js'
-import type { StorageTargetValidationInput } from '../types/storage-targets-schemas.js'
+import {
+  storageTargetValidationSchema,
+  storageTargetUpdateSchema,
+} from '../types/storage-targets-schemas.js'
+import type {
+  StorageTargetValidationInput,
+  StorageTargetUpdateInput,
+} from '../types/storage-targets-schemas.js'
 
 /**
  * Helper to mask secret strings.
@@ -208,4 +214,106 @@ export function createStorageTarget(data: StorageTargetValidationInput): Storage
 
   const targetId = result.lastInsertRowid as number
   return getStorageTargetById(targetId)!
+}
+
+/**
+ * Validates request payload for updating a storage target.
+ * All fields are optional — only provided fields are validated.
+ */
+export function validateStorageTargetUpdateInput(
+  body: Record<string, unknown>,
+): StorageTargetUpdateInput {
+  const parseResult = storageTargetUpdateSchema.safeParse(body)
+  if (!parseResult.success) {
+    const fieldErrors: Record<string, string[]> = {}
+    for (const issue of parseResult.error.issues) {
+      const field = issue.path.join('.')
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = []
+      }
+      fieldErrors[field].push(issue.message)
+    }
+    throw new AppError('Validation failed', 400, true, fieldErrors)
+  }
+
+  return parseResult.data
+}
+
+/**
+ * Updates a storage target and returns it with masked secrets.
+ * - Type is immutable: rejected if provided and different
+ * - Secret fields: blank/omitted → keep existing; provided → overwrite
+ * - Name uniqueness enforced among non-deleted targets (excluding self)
+ */
+export function updateStorageTarget(
+  id: number,
+  body: StorageTargetUpdateInput,
+): StorageTargetResponse {
+  const current = db
+    .prepare('SELECT * FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as Record<string, unknown> | undefined
+
+  if (!current) {
+    throw new AppError('Storage target not found', 404)
+  }
+
+  if (body.type && body.type !== current.type) {
+    throw new AppError('Storage target type cannot be changed', 400, true, {
+      type: ['Storage target type cannot be changed'],
+    })
+  }
+
+  if (body.name && body.name !== current.name) {
+    const existing = db
+      .prepare('SELECT id FROM storage_targets WHERE name = ? AND deleted_at IS NULL AND id != ?')
+      .get(body.name, id) as { id: number } | undefined
+    if (existing) {
+      throw new AppError('Storage target name must be unique', 400, true, {
+        name: ['Storage target name must be unique'],
+      })
+    }
+  }
+
+  const now = new Date().toISOString()
+
+  const setClauses: string[] = ['updated_at = ?']
+  const values: unknown[] = [now]
+
+  const nonSecretFields = [
+    'name',
+    'description',
+    'status',
+    'local_path',
+    's3_endpoint',
+    's3_region',
+    's3_bucket',
+    's3_path',
+    'sftp_host',
+    'sftp_port',
+    'sftp_username',
+    'sftp_path',
+  ] as const
+
+  const secretFields = ['s3_access_key', 's3_secret_key', 'sftp_private_key'] as const
+
+  for (const key of nonSecretFields) {
+    if (key in body) {
+      setClauses.push(`${key} = ?`)
+      values.push((body as Record<string, unknown>)[key] ?? null)
+    }
+  }
+
+  for (const key of secretFields) {
+    const val = (body as Record<string, unknown>)[key]
+    if (typeof val === 'string' && val.trim() !== '') {
+      setClauses.push(`${key} = ?`)
+      values.push(val)
+    }
+  }
+
+  values.push(id)
+
+  db.prepare(`UPDATE storage_targets SET ${setClauses.join(', ')} WHERE id = ?`).run(...values)
+
+  return getStorageTargetById(id)!
 }
