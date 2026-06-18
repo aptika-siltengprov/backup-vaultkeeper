@@ -49,14 +49,17 @@ const mockTargetsRaw: StorageTargetResponse[] = [
     created_at: '2026-06-18T10:00:00.000Z',
     updated_at: '2026-06-18T10:00:00.000Z',
     deleted_at: null,
-    s3_endpoint: 's3.us-east-1.amazonaws.com',
+    s3_endpoint: 'https://s3.us-east-1.amazonaws.com',
     s3_region: 'us-east-1',
     s3_bucket: 'prod-backups',
+    s3_access_key: '****AKIA',
+    s3_secret_key: '****secret',
     s3_path: '/db',
     local_path: null,
     sftp_host: null,
     sftp_port: null,
     sftp_username: null,
+    sftp_private_key: null,
     sftp_path: null,
   },
   {
@@ -95,6 +98,7 @@ const mockTargetsRaw: StorageTargetResponse[] = [
     sftp_host: 'sftp.secure.com',
     sftp_port: 2222,
     sftp_username: 'backup_user',
+    sftp_private_key: '****PEM',
     sftp_path: 'var/backups',
   },
 ]
@@ -754,5 +758,277 @@ describe('Create Storage Target Modal', () => {
       sftp_private_key: 'PEM private key',
       sftp_path: '/var/www',
     })
+  })
+})
+
+describe('Edit Storage Target Modal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it('opens edit modal pre-filled with target data when clicking Edit row action', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    const nameInput = screen.getByLabelText(/^name$/i) as HTMLInputElement
+    expect(nameInput.value).toBe('Production S3')
+  })
+
+  it('disables type selector in edit mode', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    expect(typeSelectTrigger).toBeDisabled()
+  })
+
+  it('shows masked placeholders for S3 secret fields in edit mode', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    const accessKeyInput = screen.getByLabelText(/access key/i)
+    expect(accessKeyInput).toHaveAttribute('placeholder', '****AKIA')
+    expect(accessKeyInput).toHaveValue('')
+
+    const secretKeyInput = screen.getByLabelText(/secret key/i)
+    expect(secretKeyInput).toHaveAttribute('placeholder', '****secret')
+    expect(secretKeyInput).toHaveValue('')
+  })
+
+  it('shows masked placeholder for SFTP private key in edit mode', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Offsite SFTP')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[2], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    const privateKeyInput = screen.getByLabelText(/private key/i)
+    expect(privateKeyInput).toHaveAttribute('placeholder', '****PEM')
+    expect(privateKeyInput).toHaveValue('')
+  })
+
+  it('submits edit with blank secrets preserving existing values', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    const nameInput = screen.getByLabelText(/^name$/i) as HTMLInputElement
+    fireEvent.change(nameInput, { target: { value: 'Renamed S3' } })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets/1') {
+        if (method === 'PUT') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 1,
+                name: 'Renamed S3',
+                type: 's3',
+                status: 'active',
+                description: 'Main production backups bucket',
+                created_at: '2026-06-18T10:00:00.000Z',
+                updated_at: '2026-06-18T10:00:00.000Z',
+                deleted_at: null,
+                s3_endpoint: 's3.us-east-1.amazonaws.com',
+                s3_region: 'us-east-1',
+                s3_bucket: 'prod-backups',
+                s3_path: '/db',
+                local_path: null,
+                sftp_host: null,
+                sftp_port: null,
+                sftp_username: null,
+                sftp_private_key: null,
+                sftp_path: null,
+              }),
+          } as Response)
+        }
+      }
+      if (input === '/api/storage-targets' && method === 'GET') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockTargetsRaw),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Edit Target' })).not.toBeInTheDocument()
+    })
+
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets/1' && init?.method === 'PUT',
+    )!
+
+    const body = JSON.parse(options?.body as string)
+    expect(body.name).toBe('Renamed S3')
+    expect(body.s3_access_key).toBeUndefined()
+    expect(body.s3_secret_key).toBeUndefined()
+  })
+
+  it('submits edit with new secret values overwriting existing', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    const accessKeyInput = screen.getByLabelText(/access key/i)
+    fireEvent.change(accessKeyInput, { target: { value: 'new-access-key' } })
+
+    const secretKeyInput = screen.getByLabelText(/secret key/i)
+    fireEvent.change(secretKeyInput, { target: { value: 'new-secret-key' } })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets/1') {
+        if (method === 'PUT') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 1,
+                name: 'Production S3',
+                type: 's3',
+                status: 'active',
+                description: 'Main production backups bucket',
+                created_at: '2026-06-18T10:00:00.000Z',
+                updated_at: '2026-06-18T10:00:00.000Z',
+                deleted_at: null,
+                s3_endpoint: 's3.us-east-1.amazonaws.com',
+                s3_region: 'us-east-1',
+                s3_bucket: 'prod-backups',
+                s3_path: '/db',
+                local_path: null,
+                sftp_host: null,
+                sftp_port: null,
+                sftp_username: null,
+                sftp_private_key: null,
+                sftp_path: null,
+              }),
+          } as Response)
+        }
+      }
+      if (input === '/api/storage-targets' && method === 'GET') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockTargetsRaw),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Edit Target' })).not.toBeInTheDocument()
+    })
+
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets/1' && init?.method === 'PUT',
+    )!
+
+    const body = JSON.parse(options?.body as string)
+    expect(body.s3_access_key).toBe('new-access-key')
+    expect(body.s3_secret_key).toBe('new-secret-key')
+  })
+
+  it('displays error state on failed update', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const editBtn = await screen.findByText('Edit')
+    fireEvent.click(editBtn)
+
+    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets/1') {
+        if (method === 'PUT') {
+          return Promise.resolve({
+            ok: false,
+            status: 400,
+            json: () =>
+              Promise.resolve({
+                message: 'Storage target name must be unique',
+                fieldErrors: {
+                  name: ['Storage target name must be unique'],
+                },
+              }),
+          } as Response)
+        }
+      }
+      if (input === '/api/storage-targets' && method === 'GET') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockTargetsRaw),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    expect(await screen.findByText('Storage target name must be unique')).toBeInTheDocument()
   })
 })

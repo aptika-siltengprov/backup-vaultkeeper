@@ -27,12 +27,26 @@ function StorageTargetsPage() {
     targetsPromise: Promise<StorageTarget[]>
   }
   const [isModalOpen, setIsModalOpen] = React.useState(false)
+  const [mode, setMode] = React.useState<'create' | 'edit'>('create')
+  const [selectedTarget, setSelectedTarget] = React.useState<StorageTarget | undefined>(undefined)
+
+  const handleCreate = () => {
+    setMode('create')
+    setSelectedTarget(undefined)
+    setIsModalOpen(true)
+  }
+
+  const handleEdit = (target: StorageTarget) => {
+    setMode('edit')
+    setSelectedTarget(target)
+    setIsModalOpen(true)
+  }
 
   return (
     <div className="space-y-6 pt-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold tracking-tight">Storage Targets</h1>
-        <Button onClick={() => setIsModalOpen(true)}>Add Target</Button>
+        <Button onClick={handleCreate}>Add Target</Button>
       </div>
 
       <Await
@@ -51,11 +65,18 @@ function StorageTargetsPage() {
               />
             )
           }
-          return <DataTable columns={getColumns()} data={list} searchableColumns={['name']} />
+          return (
+            <DataTable columns={getColumns(handleEdit)} data={list} searchableColumns={['name']} />
+          )
         }}
       </Await>
 
-      <StorageTargetModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} mode="create" />
+      <StorageTargetModal
+        isOpen={isModalOpen}
+        onOpenChange={setIsModalOpen}
+        mode={mode}
+        target={selectedTarget}
+      />
     </div>
   )
 }

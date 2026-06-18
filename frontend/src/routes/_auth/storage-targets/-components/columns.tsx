@@ -5,7 +5,38 @@ import type { StorageTarget } from '@/types'
 import { RiDeleteBinLine, RiEditLine, RiLinksLine } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 
-export const getColumns = (): ColumnDef<StorageTarget>[] => [
+function RowActions({
+  target,
+  onEdit,
+}: {
+  target: StorageTarget
+  onEdit: (target: StorageTarget) => void
+}) {
+  return (
+    <ActionMenu
+      items={[
+        {
+          label: 'Edit',
+          icon: RiEditLine,
+          onClick: () => onEdit(target),
+        },
+        {
+          label: 'Delete',
+          icon: RiDeleteBinLine,
+          onClick: () => {},
+          variant: 'destructive',
+        },
+        {
+          label: 'Test Connection',
+          icon: RiLinksLine,
+          onClick: () => {},
+        },
+      ]}
+    />
+  )
+}
+
+export const getColumns = (onEdit: (target: StorageTarget) => void): ColumnDef<StorageTarget>[] => [
   {
     accessorKey: 'name',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
@@ -82,29 +113,8 @@ export const getColumns = (): ColumnDef<StorageTarget>[] => [
   {
     id: 'actions',
     enableSorting: false,
-    cell: () => {
-      return (
-        <ActionMenu
-          items={[
-            {
-              label: 'Edit',
-              icon: RiEditLine,
-              onClick: () => {},
-            },
-            {
-              label: 'Delete',
-              icon: RiDeleteBinLine,
-              onClick: () => {},
-              variant: 'destructive',
-            },
-            {
-              label: 'Test Connection',
-              icon: RiLinksLine,
-              onClick: () => {},
-            },
-          ]}
-        />
-      )
+    cell: ({ row }) => {
+      return <RowActions target={row.original} onEdit={onEdit} />
     },
   },
 ]

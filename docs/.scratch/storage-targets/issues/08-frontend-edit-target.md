@@ -1,6 +1,6 @@
 # Frontend — Edit target modal
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -35,14 +35,14 @@ Wire the edit flow into the existing modal. After this slice, the operator can c
 
 ## Acceptance criteria
 
-- [ ] "Edit" row action opens modal in edit mode
-- [ ] Modal pre-filled with target data
-- [ ] Type selector disabled in edit mode
-- [ ] Secret fields show masked placeholders, empty inputs
-- [ ] Blank secrets = keep current, new values = overwrite
-- [ ] Successful update closes modal, refreshes table
-- [ ] Frontend service functions created (update, fetch detail)
-- [ ] All specified tests pass
+- [x] "Edit" row action opens modal in edit mode
+- [x] Modal pre-filled with target data
+- [x] Type selector disabled in edit mode
+- [x] Secret fields show masked placeholders, empty inputs
+- [x] Blank secrets = keep current, new values = overwrite
+- [x] Successful update closes modal, refreshes table
+- [x] Frontend service functions created (update, fetch detail)
+- [x] All specified tests pass
 
 ## Blocked by
 
