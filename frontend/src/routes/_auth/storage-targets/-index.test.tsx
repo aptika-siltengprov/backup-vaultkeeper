@@ -446,4 +446,313 @@ describe('Create Storage Target Modal', () => {
     // Check error display
     expect(await screen.findByText('Storage target name must be unique')).toBeInTheDocument()
   })
+
+  it('renders type selector first and toggles fields conditionally', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Verify type select is present
+    const typeLabel = screen.getByText('Type', { selector: 'label' })
+    expect(typeLabel).toBeInTheDocument()
+
+    // By default, type is Local, so Path field should be visible
+    expect(screen.getByLabelText(/path/i)).toBeInTheDocument()
+    // S3/SFTP fields should not be visible initially
+    expect(screen.queryByLabelText(/endpoint/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/host/i)).not.toBeInTheDocument()
+
+    // Toggle Type selector to S3
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+
+    const s3Option = await screen.findByRole('option', { name: 'S3' })
+    fireEvent.click(s3Option)
+
+    // Verify S3 fields are visible, and Local field is gone
+    expect(await screen.findByLabelText(/endpoint/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/bucket/i)).toBeInTheDocument()
+
+    // Sensitive fields should be type="password"
+    const accessKeyInput = screen.getByLabelText(/access key/i)
+    const secretKeyInput = screen.getByLabelText(/secret key/i)
+    expect(accessKeyInput).toHaveAttribute('type', 'password')
+    expect(secretKeyInput).toHaveAttribute('type', 'password')
+
+    // Toggle Type selector to SFTP
+    const s3TypeTrigger = await screen.findByRole('combobox', { name: /type/i })
+    fireEvent.click(s3TypeTrigger)
+
+    const sftpOption = await screen.findByRole('option', { name: 'SFTP' })
+    fireEvent.click(sftpOption)
+
+    // Verify SFTP fields are visible
+    expect(await screen.findByLabelText(/host/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/port/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
+
+    const privateKeyInput = screen.getByLabelText(/private key/i)
+    expect(privateKeyInput.tagName.toLowerCase()).toBe('textarea')
+  })
+
+  it('resets fields when changing storage target type', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    const pathInput = screen.getByLabelText(/path/i)
+    fireEvent.change(pathInput, { target: { value: '/mnt/some-path' } })
+    expect(pathInput).toHaveValue('/mnt/some-path')
+
+    // Change type to S3
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+    const s3Option = await screen.findByRole('option', { name: 'S3' })
+    fireEvent.click(s3Option)
+
+    // Change type back to Local
+    const s3TypeTrigger = await screen.findByRole('combobox', { name: /type/i })
+    fireEvent.click(s3TypeTrigger)
+    const localOption = await screen.findByRole('option', { name: 'Local' })
+    fireEvent.click(localOption)
+
+    // Path input should be empty now
+    const resetPathInput = screen.getByLabelText(/path/i)
+    expect(resetPathInput).toHaveValue('')
+  })
+
+  it('validates S3 required fields', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Change type to S3
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+    const s3Option = await screen.findByRole('option', { name: 'S3' })
+    fireEvent.click(s3Option)
+
+    // Submit the form
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    // Should see S3 validation errors
+    expect(await screen.findByText('Name is required')).toBeInTheDocument()
+    expect(screen.getByText('Endpoint is required')).toBeInTheDocument()
+    expect(screen.getByText('Bucket is required')).toBeInTheDocument()
+    expect(screen.getByText('Access Key is required')).toBeInTheDocument()
+    expect(screen.getByText('Secret Key is required')).toBeInTheDocument()
+
+    // Test invalid URL validation for endpoint
+    const endpointInput = screen.getByLabelText(/endpoint/i)
+    fireEvent.change(endpointInput, { target: { value: 'not-a-url' } })
+    expect(await screen.findByText('Endpoint must be a valid URL')).toBeInTheDocument()
+  })
+
+  it('validates SFTP required fields', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Change type to SFTP
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+    const sftpOption = await screen.findByRole('option', { name: 'SFTP' })
+    fireEvent.click(sftpOption)
+
+    // Submit form
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    // Should see SFTP validation errors
+    expect(await screen.findByText('Name is required')).toBeInTheDocument()
+    expect(screen.getByText('Host is required')).toBeInTheDocument()
+    expect(screen.getByText('Username is required')).toBeInTheDocument()
+    expect(screen.getByText('Private Key is required')).toBeInTheDocument()
+    expect(screen.getByText('Path is required')).toBeInTheDocument()
+
+    // Test invalid port validation
+    const portInput = screen.getByLabelText(/port/i)
+    fireEvent.change(portInput, { target: { value: '999999' } })
+    expect(
+      await screen.findByText('Port must be a valid integer between 1 and 65535'),
+    ).toBeInTheDocument()
+  })
+
+  it('submits create S3 storage target form successfully', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Change type to S3
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+    const s3Option = await screen.findByRole('option', { name: 'S3' })
+    fireEvent.click(s3Option)
+
+    // Fill the fields
+    const nameInput = await screen.findByLabelText(/^name$/i)
+    const endpointInput = screen.getByLabelText(/endpoint/i)
+    const bucketInput = screen.getByLabelText(/bucket/i)
+    const accessKeyInput = screen.getByLabelText(/access key/i)
+    const secretKeyInput = screen.getByLabelText(/secret key/i)
+
+    fireEvent.change(nameInput, { target: { value: 'New S3 Target' } })
+    fireEvent.change(endpointInput, { target: { value: 'https://s3.custom.com' } })
+    fireEvent.change(bucketInput, { target: { value: 'my-custom-bucket' } })
+    fireEvent.change(accessKeyInput, { target: { value: 'my-access-key' } })
+    fireEvent.change(secretKeyInput, { target: { value: 'my-secret-key' } })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets') {
+        if (method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 5,
+                name: 'New S3 Target',
+                type: 's3',
+                status: 'active',
+                description: '',
+                s3_endpoint: 'https://s3.custom.com',
+                s3_bucket: 'my-custom-bucket',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                deleted_at: null,
+              }),
+          } as Response)
+        }
+        if (method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Add Target' })).not.toBeInTheDocument()
+    })
+
+    // Verify correct payload was posted
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets' && init?.method === 'POST',
+    )!
+
+    expect(options?.method).toBe('POST')
+    expect(JSON.parse(options?.body as string)).toEqual({
+      name: 'New S3 Target',
+      type: 's3',
+      status: 'active',
+      description: '',
+      s3_endpoint: 'https://s3.custom.com',
+      s3_bucket: 'my-custom-bucket',
+      s3_access_key: 'my-access-key',
+      s3_secret_key: 'my-secret-key',
+    })
+  })
+
+  it('submits create SFTP storage target form successfully', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Change type to SFTP
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+    const sftpOption = await screen.findByRole('option', { name: 'SFTP' })
+    fireEvent.click(sftpOption)
+
+    // Fill the fields
+    const nameInput = await screen.findByLabelText(/^name$/i)
+    const hostInput = screen.getByLabelText(/host/i)
+    const usernameInput = screen.getByLabelText(/username/i)
+    const privateKeyInput = screen.getByLabelText(/private key/i)
+    const pathInput = screen.getByLabelText(/path/i)
+
+    fireEvent.change(nameInput, { target: { value: 'New SFTP Target' } })
+    fireEvent.change(hostInput, { target: { value: 'sftp.server.com' } })
+    fireEvent.change(usernameInput, { target: { value: 'sftpuser' } })
+    fireEvent.change(privateKeyInput, { target: { value: 'PEM private key' } })
+    fireEvent.change(pathInput, { target: { value: '/var/www' } })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets') {
+        if (method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 6,
+                name: 'New SFTP Target',
+                type: 'sftp',
+                status: 'active',
+                description: '',
+                sftp_host: 'sftp.server.com',
+                sftp_port: 22,
+                sftp_username: 'sftpuser',
+                sftp_path: '/var/www',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                deleted_at: null,
+              }),
+          } as Response)
+        }
+        if (method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Add Target' })).not.toBeInTheDocument()
+    })
+
+    // Verify correct payload was posted
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets' && init?.method === 'POST',
+    )!
+
+    expect(options?.method).toBe('POST')
+    expect(JSON.parse(options?.body as string)).toEqual({
+      name: 'New SFTP Target',
+      type: 'sftp',
+      status: 'active',
+      description: '',
+      sftp_host: 'sftp.server.com',
+      sftp_port: 22,
+      sftp_username: 'sftpuser',
+      sftp_private_key: 'PEM private key',
+      sftp_path: '/var/www',
+    })
+  })
 })

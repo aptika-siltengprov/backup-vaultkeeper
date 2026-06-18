@@ -253,4 +253,17 @@ export interface StorageTargetInput {
   status: 'active' | 'inactive'
   description?: string
   localPath?: string
+  // S3
+  s3Endpoint?: string
+  s3Region?: string
+  s3Bucket?: string
+  s3AccessKey?: string
+  s3SecretKey?: string
+  s3Path?: string
+  // SFTP
+  sftpHost?: string
+  sftpPort?: number
+  sftpUsername?: string
+  sftpPrivateKey?: string
+  sftpPath?: string
 }

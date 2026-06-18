@@ -1,6 +1,6 @@
 # Frontend — Create S3/SFTP targets + conditional fields
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -33,13 +33,13 @@ Extend the create modal with a type selector and conditional field groups for al
 
 ## Acceptance criteria
 
-- [ ] Type selector renders first in the modal
-- [ ] Conditional field groups show/hide based on selected type
-- [ ] S3 fields: endpoint, region, bucket, access key, secret key, path
-- [ ] SFTP fields: host, port, username, private key (textarea), path
-- [ ] Type-conditional validation works
-- [ ] Creating S3 and SFTP targets works end-to-end
-- [ ] All specified tests pass
+- [x] Type selector renders first in the modal
+- [x] Conditional field groups show/hide based on selected type
+- [x] S3 fields: endpoint, region, bucket, access key, secret key, path
+- [x] SFTP fields: host, port, username, private key (textarea), path
+- [x] Type-conditional validation works
+- [x] Creating S3 and SFTP targets works end-to-end
+- [x] All specified tests pass
 
 ## Blocked by
 
