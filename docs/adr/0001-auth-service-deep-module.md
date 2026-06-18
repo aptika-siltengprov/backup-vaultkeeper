@@ -3,9 +3,10 @@
 auth.ts was a thin configuration seam that re-exported Better Auth's instance and
 a raw SQLite handle, letting callers bypass Better Auth with ad-hoc SQL. We refactored
 it into auth-service.ts — a deep module that owns all auth operations (seed, create user,
-reset password, HTTP handler) and is the sole importer of better-auth, better-sqlite3,
-and bcryptjs. Callers use a narrow four-function interface; raw SQL for password reset
-remains as a private implementation detail rather than leaking across the seam.
+reset password, list users, HTTP handler, session and App Key guards) and is the sole
+importer of better-auth, better-sqlite3, and bcryptjs. Callers use a narrow interface;
+raw SQL for password reset remains as a private implementation detail rather than leaking
+across the seam.
 
 ## Considered Options
 
@@ -18,7 +19,7 @@ remains as a private implementation detail rather than leaking across the seam.
 ## Consequences
 
 - auth-service.ts is the only file that imports from better-auth or better-auth/*
-- The three service files (seed, create-user, reset-password) are deleted
+- The business logic from the three original service files (seed, create-user, reset-password) was merged into auth-service.ts; thin CLI script wrappers remain in `scripts/` that delegate to auth-service functions
 - Unit tests mock at the library boundary (better-sqlite3, better-auth, bcryptjs)
 
 ## Addendum — db.ts extraction (2026-06-18)

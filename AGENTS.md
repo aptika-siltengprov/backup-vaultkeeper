@@ -9,12 +9,15 @@ Project-wide conventions for AI coding agents.
 ├── backend/
 │   ├── src/
 │   │   ├── config/            # Typed env config (dotenv)
-│   │   ├── controllers/       # Route handlers → delegate to services
-│   │   ├── middlewares/       # Error, 404, request log
+│   │   ├── middlewares/       # Error, 404, request log, signup-guard, upload
 │   │   ├── routes/            # Express Router defs
+│   │   ├── scripts/           # CLI entry points (delegate to services)
 │   │   ├── services/          # Biz logic (pure fns, no HTTP)
-│   │   ├── types/             # Shared interfaces & types
-│   │   ├── utils/             # Logger (Winston), AppError class
+│   │   ├── test-utils/        # Test helpers (buildApp, query helpers)
+│   │   ├── types/             # Shared interfaces, Zod schemas
+│   │   ├── utils/             # Logger (Winston), AppError, wrap(), crypto
+│   │   ├── db.ts              # SQLite connection (sole better-sqlite3 importer)
+│   │   ├── db-init-service.ts # Schema creation + migrations
 │   │   ├── app.ts             # Express app assembly (middleware chain)
 │   │   └── server.ts          # Entry point + graceful shutdown
 ...
@@ -43,12 +46,12 @@ Project-wide conventions for AI coding agents.
 
 ### Backend
 
-- **Layered**: Routes → Controllers → Services. Controllers handle HTTP (req/res). Services handle logic (pure, testable).
+- **Two-layer**: Routes → Services. Routes handle HTTP concerns (param parsing, status codes, middleware). Services handle logic (pure fns, testable, no Express types). Routes call services directly, wrapped in `wrap()` from `utils/wrap.ts` which catches sync throws and forwards to Express error handling via `next(error)`.
 - **Error handling**: Throw `AppError` from `utils/app-error.ts`. Global handler catches unknown.
 - **Logging**: Shared `logger` from `utils/logger.ts`. No `console.log`. Winston: colorized in dev, JSON in prod.
 - **Env vars**: Read in `config/index.ts` via `getEnvVar()`. Add new vars there w/ default or required.
 - **File extensions**: Use `.js` in import paths (e.g., `import { foo } from "./bar.js"`) — NodeNext req.
-- **New routes**: Controller in `controllers/`, service in `services/`, register router in `routes/index.ts`.
+- **New routes**: Service in `services/`, route in `routes/`, register router in `routes/index.ts`. Use `wrap()` for handlers.
 
 ### Frontend
 
@@ -64,7 +67,7 @@ Project-wide conventions for AI coding agents.
 - **TypeScript strict**: Both apps. No `any` unless justified.
 - **No console.log** in backend — Winston. Frontend OK for debug.
 - **Named exports** preferred. Default export only for `app.tsx`.
-- **File naming**: kebab-case for source files (e.g., `health-controller.ts`). Config/metadata exempt (`.gitignore`, `package.json`, `AGENTS.md`).
+- **File naming**: kebab-case for source files (e.g., `apps-service.ts`). Config/metadata exempt (`.gitignore`, `package.json`, `AGENTS.md`).
 
 ## Make Commands
 

@@ -38,3 +38,25 @@ requests to the monitoring system. Generated once, shown to the operator
 exactly once, stored only as a hash. Each App can have multiple active
 keys, individually revocable.
 _Avoid_: API key, app token, app secret
+
+**Key prefix**:
+The first 8 characters of an App Key (e.g. `mw_a1b2c3`), stored in
+plaintext for display purposes. Since the full key is shown only once
+at creation, the prefix lets operators identify which key is which in
+listings. Not a secret — it carries no authentication value.
+_Avoid_: Key ID, key name, key label
+
+**Tag**:
+A freeform label that operators attach to Apps for grouping and
+filtering. Tags are created implicitly when first assigned (no separate
+creation step). Multiple Apps can share the same tag. Stored in a
+dedicated `tags` table with a many-to-many join through `app_tags`.
+_Avoid_: Category, label, group
+
+**Soft-delete**:
+The deletion policy for Apps where records are not physically removed
+from the database. Instead, `deleted_at` is set to a timestamp and the
+logo is cleared. Soft-deleted apps are excluded from all listings and
+lookups, but their App Keys and history remain intact. Hard-delete is
+not implemented.
+_Avoid_: Archive, deactivate, remove

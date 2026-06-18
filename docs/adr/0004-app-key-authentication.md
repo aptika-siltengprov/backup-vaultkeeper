@@ -23,3 +23,14 @@ avoids a ~100ms penalty per API call that bcrypt would impose. The
 `requireAppKey` middleware lives in `auth-service.ts` alongside
 `requireAuth`, extending the deep module pattern (ADR-0001) to cover
 all authentication in one place.
+
+## Addendum — authenticateAppKey extraction (2026-06-19)
+
+The authentication *logic* (hash lookup, key validation, `last_used_at`
+update, app status checks) was extracted from `auth-service.ts` into
+`app-keys-service.ts` — a dedicated domain service for App Keys CRUD
+and authentication. The `requireAppKey` Express middleware remains in
+`auth-service.ts` as a thin HTTP adapter that delegates to
+`authenticateAppKey()` in `app-keys-service.ts`. This follows the
+two-layer convention (ADR-0003): HTTP concerns stay in the auth module,
+domain logic lives in the service.
