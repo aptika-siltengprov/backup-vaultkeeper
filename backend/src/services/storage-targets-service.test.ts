@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import { db } from '../db.js'
 import { initDatabase } from '../db-init-service.js'
-import { listStorageTargets, createStorageTarget } from './storage-targets-service.js'
+import {
+  listStorageTargets,
+  createStorageTarget,
+  validateStorageTargetInput,
+} from './storage-targets-service.js'
+import { AppError } from '../utils/app-error.js'
 
 describe('storage-targets-service', () => {
   beforeAll(() => {
@@ -139,6 +144,135 @@ describe('storage-targets-service', () => {
       expect(row).toBeDefined()
       expect(row.name).toBe(input.name)
       expect(row.local_path).toBe(input.local_path)
+    })
+
+    it('creates an S3 storage target successfully with masked secrets returned', () => {
+      const input = {
+        name: 'My S3 Backup',
+        type: 's3' as const,
+        description: 'An S3 test storage target',
+        status: 'active' as const,
+        s3_endpoint: 'https://s3.amazonaws.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'MY_ACCESS_KEY_123',
+        s3_secret_key: 'MY_SECRET_KEY_XYZ',
+        s3_region: 'us-east-1',
+        s3_path: '/backups',
+      }
+
+      const created = createStorageTarget(input)
+
+      expect(created.id).toBeDefined()
+      expect(created.name).toBe(input.name)
+      expect(created.type).toBe(input.type)
+      expect(created.s3_endpoint).toBe(input.s3_endpoint)
+      expect(created.s3_bucket).toBe(input.s3_bucket)
+      // access key is 17 chars: "MY_ACCESS_KEY_123". Masked: 13 stars + "_123"
+      expect(created.s3_access_key).toBe('*************_123')
+      expect(created.s3_secret_key).toBe('••••••••')
+      expect(created.sftp_private_key).toBeUndefined()
+
+      // Verify db contains unmasked secrets
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
+      expect(row.s3_access_key).toBe('MY_ACCESS_KEY_123')
+      expect(row.s3_secret_key).toBe('MY_SECRET_KEY_XYZ')
+    })
+
+    it('creates an SFTP storage target successfully with defaulted port and masked private key', () => {
+      const input = {
+        name: 'My SFTP Backup',
+        type: 'sftp' as const,
+        status: 'active' as const,
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'backup_user',
+        sftp_private_key:
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nblobofkeycontenthere\n-----END OPENSSH PRIVATE KEY-----',
+        sftp_path: '/remote/backups',
+      }
+
+      const created = createStorageTarget(input)
+
+      expect(created.id).toBeDefined()
+      expect(created.name).toBe(input.name)
+      expect(created.type).toBe(input.type)
+      expect(created.sftp_host).toBe(input.sftp_host)
+      expect(created.sftp_port).toBe(22) // defaulted
+      expect(created.sftp_username).toBe(input.sftp_username)
+      expect(created.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
+      expect(created.s3_access_key).toBeUndefined()
+
+      // Verify db contains unmasked secrets
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
+      expect(row.sftp_private_key).toBe(input.sftp_private_key)
+      expect(row.sftp_port).toBe(22)
+    })
+  })
+
+  describe('validation', () => {
+    it('throws AppError with fieldErrors for S3 missing required fields', () => {
+      const input = {
+        name: 'S3 Test',
+        type: 's3',
+      }
+      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      try {
+        validateStorageTargetInput(input)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.fieldErrors.s3_endpoint).toContain('s3_endpoint is required for s3 type')
+        expect(err.fieldErrors.s3_bucket).toContain('s3_bucket is required for s3 type')
+        expect(err.fieldErrors.s3_access_key).toContain('s3_access_key is required for s3 type')
+        expect(err.fieldErrors.s3_secret_key).toContain('s3_secret_key is required for s3 type')
+      }
+    })
+
+    it('throws AppError when s3_endpoint is not a valid URL', () => {
+      const input = {
+        name: 'S3 Test',
+        type: 's3',
+        s3_endpoint: 'not-a-url',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'key',
+        s3_secret_key: 'secret',
+      }
+      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      try {
+        validateStorageTargetInput(input)
+      } catch (err: any) {
+        expect(err.fieldErrors.s3_endpoint).toContain('s3_endpoint must be a valid URL')
+      }
+    })
+
+    it('throws AppError with fieldErrors for SFTP missing required fields', () => {
+      const input = {
+        name: 'SFTP Test',
+        type: 'sftp',
+      }
+      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      try {
+        validateStorageTargetInput(input)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.fieldErrors.sftp_host).toContain('sftp_host is required for sftp type')
+        expect(err.fieldErrors.sftp_username).toContain('sftp_username is required for sftp type')
+        expect(err.fieldErrors.sftp_private_key).toContain(
+          'sftp_private_key is required for sftp type',
+        )
+        expect(err.fieldErrors.sftp_path).toContain('sftp_path is required for sftp type')
+      }
+    })
+
+    it('throws AppError when sftp_port is invalid', () => {
+      const input = {
+        name: 'SFTP Test',
+        type: 'sftp',
+        sftp_host: 'host',
+        sftp_username: 'user',
+        sftp_private_key: 'key',
+        sftp_path: '/path',
+        sftp_port: 99999,
+      }
+      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
     })
   })
 })

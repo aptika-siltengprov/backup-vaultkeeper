@@ -266,34 +266,93 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.body.fieldErrors.local_path).toContain('local_path is required for local type')
     })
 
-    it('returns 400 when type is s3 or sftp (not supported in this slice)', async () => {
-      const payloadS3 = {
-        name: 'S3 Target Unsupported',
+    it('creates an S3 storage target successfully with masked secrets in response', async () => {
+      const payload = {
+        name: 'My S3 Target',
+        type: 's3',
+        s3_endpoint: 'https://s3.amazonaws.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'MY_ACCESS_KEY',
+        s3_secret_key: 'MY_SECRET_KEY',
+      }
+
+      const res = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .send(payload)
+
+      expect(res.status).toBe(201)
+      expect(res.body.id).toBeDefined()
+      expect(res.body.name).toBe(payload.name)
+      expect(res.body.type).toBe(payload.type)
+      expect(res.body.s3_endpoint).toBe(payload.s3_endpoint)
+      expect(res.body.s3_bucket).toBe(payload.s3_bucket)
+      expect(res.body.s3_access_key).toBe('*********_KEY')
+      expect(res.body.s3_secret_key).toBe('••••••••')
+      expect(res.body.sftp_private_key).toBeUndefined()
+    })
+
+    it('creates an SFTP storage target successfully defaulting port to 22', async () => {
+      const payload = {
+        name: 'My SFTP Target',
+        type: 'sftp',
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'backup_user',
+        sftp_private_key:
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nblob\n-----END OPENSSH PRIVATE KEY-----',
+        sftp_path: '/remote/path',
+      }
+
+      const res = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .send(payload)
+
+      expect(res.status).toBe(201)
+      expect(res.body.id).toBeDefined()
+      expect(res.body.name).toBe(payload.name)
+      expect(res.body.type).toBe(payload.type)
+      expect(res.body.sftp_host).toBe(payload.sftp_host)
+      expect(res.body.sftp_port).toBe(22)
+      expect(res.body.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
+    })
+
+    it('returns 400 when S3 required fields are missing', async () => {
+      const payload = {
+        name: 'Missing S3 Fields',
         type: 's3',
       }
 
-      const resS3 = await request(app)
+      const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
-        .send(payloadS3)
+        .send(payload)
 
-      expect(resS3.status).toBe(400)
-      expect(resS3.body.fieldErrors).toBeDefined()
-      expect(resS3.body.fieldErrors.type).toContain("Type 's3' is not yet supported")
+      expect(res.status).toBe(400)
+      expect(res.body.fieldErrors).toBeDefined()
+      expect(res.body.fieldErrors.s3_endpoint).toBeDefined()
+      expect(res.body.fieldErrors.s3_bucket).toBeDefined()
+      expect(res.body.fieldErrors.s3_access_key).toBeDefined()
+      expect(res.body.fieldErrors.s3_secret_key).toBeDefined()
+    })
 
-      const payloadSFTP = {
-        name: 'SFTP Target Unsupported',
+    it('returns 400 when SFTP required fields are missing', async () => {
+      const payload = {
+        name: 'Missing SFTP Fields',
         type: 'sftp',
       }
 
-      const resSFTP = await request(app)
+      const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
-        .send(payloadSFTP)
+        .send(payload)
 
-      expect(resSFTP.status).toBe(400)
-      expect(resSFTP.body.fieldErrors).toBeDefined()
-      expect(resSFTP.body.fieldErrors.type).toContain("Type 'sftp' is not yet supported")
+      expect(res.status).toBe(400)
+      expect(res.body.fieldErrors).toBeDefined()
+      expect(res.body.fieldErrors.sftp_host).toBeDefined()
+      expect(res.body.fieldErrors.sftp_username).toBeDefined()
+      expect(res.body.fieldErrors.sftp_private_key).toBeDefined()
+      expect(res.body.fieldErrors.sftp_path).toBeDefined()
     })
   })
 })

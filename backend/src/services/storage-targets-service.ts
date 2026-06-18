@@ -5,6 +5,30 @@ import { storageTargetValidationSchema } from '../types/storage-targets-schemas.
 import type { StorageTargetValidationInput } from '../types/storage-targets-schemas.js'
 
 /**
+ * Helper to mask secret strings.
+ */
+export function maskSecret(
+  value: string | null | undefined,
+  type: 's3_access_key' | 's3_secret_key' | 'sftp_private_key',
+): string | undefined {
+  if (!value) return undefined
+  if (type === 's3_access_key') {
+    if (value.length <= 4) {
+      return '*'.repeat(value.length)
+    }
+    return '*'.repeat(value.length - 4) + value.slice(-4)
+  }
+  if (type === 's3_secret_key') {
+    return '••••••••'
+  }
+  if (type === 'sftp_private_key') {
+    const firstLine = value.split('\n')[0]
+    return firstLine + '...'
+  }
+  return undefined
+}
+
+/**
  * Lists all active (non-deleted) storage targets.
  * Secret fields are omitted entirely from the returned results.
  */
@@ -59,11 +83,14 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
         s3_endpoint,
         s3_region,
         s3_bucket,
+        s3_access_key,
+        s3_secret_key,
         s3_path,
         local_path,
         sftp_host,
         sftp_port,
         sftp_username,
+        sftp_private_key,
         sftp_path
       FROM storage_targets
       WHERE id = ? AND deleted_at IS NULL
@@ -71,7 +98,24 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
     )
     .get(id) as StorageTargetResponse | undefined
 
-  return row || null
+  if (!row) return null
+
+  if (row.type === 's3') {
+    row.s3_access_key = maskSecret(row.s3_access_key, 's3_access_key')
+    row.s3_secret_key = maskSecret(row.s3_secret_key, 's3_secret_key')
+    delete row.sftp_private_key
+  } else if (row.type === 'sftp') {
+    row.sftp_private_key = maskSecret(row.sftp_private_key, 'sftp_private_key')
+    delete row.s3_access_key
+    delete row.s3_secret_key
+  } else {
+    // local type
+    delete row.s3_access_key
+    delete row.s3_secret_key
+    delete row.sftp_private_key
+  }
+
+  return row
 }
 
 /**
@@ -114,18 +158,52 @@ export function createStorageTarget(data: StorageTargetValidationInput): Storage
 
   const stmt = db.prepare(`
     INSERT INTO storage_targets (
-      name, type, status, description, local_path, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      name, type, status, description, created_at, updated_at,
+      s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
+      local_path,
+      sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_path
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
+
+  const s3_endpoint = data.type === 's3' ? data.s3_endpoint : null
+  const s3_region = data.type === 's3' ? data.s3_region || null : null
+  const s3_bucket = data.type === 's3' ? data.s3_bucket : null
+  const s3_access_key = data.type === 's3' ? data.s3_access_key : null
+  const s3_secret_key = data.type === 's3' ? data.s3_secret_key : null
+  const s3_path = data.type === 's3' ? data.s3_path || null : null
+
+  const local_path = data.type === 'local' ? data.local_path : null
+
+  const sftp_host = data.type === 'sftp' ? data.sftp_host : null
+  const sftp_port =
+    data.type === 'sftp'
+      ? data.sftp_port !== undefined && data.sftp_port !== null
+        ? data.sftp_port
+        : 22
+      : null
+  const sftp_username = data.type === 'sftp' ? data.sftp_username : null
+  const sftp_private_key = data.type === 'sftp' ? data.sftp_private_key : null
+  const sftp_path = data.type === 'sftp' ? data.sftp_path : null
 
   const result = stmt.run(
     data.name,
     data.type,
     data.status || 'active',
     data.description || null,
-    data.local_path || null,
     now,
     now,
+    s3_endpoint,
+    s3_region,
+    s3_bucket,
+    s3_access_key,
+    s3_secret_key,
+    s3_path,
+    local_path,
+    sftp_host,
+    sftp_port,
+    sftp_username,
+    sftp_private_key,
+    sftp_path,
   )
 
   const targetId = result.lastInsertRowid as number

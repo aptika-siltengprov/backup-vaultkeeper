@@ -1,6 +1,6 @@
 # Backend — Create S3/SFTP targets + secret masking
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -45,13 +45,13 @@ Apply masking to the list endpoint response now (the detail endpoint in slice 07
 
 ## Acceptance criteria
 
-- [ ] POST creates S3 targets with type-conditional validation
-- [ ] POST creates SFTP targets with type-conditional validation
-- [ ] SFTP port defaults to 22
-- [ ] Secret masking function exists and works for all three secret types
-- [ ] GET list omits secret fields entirely
-- [ ] Name uniqueness works across all types
-- [ ] Backend integration tests pass
+- [x] POST creates S3 targets with type-conditional validation
+- [x] POST creates SFTP targets with type-conditional validation
+- [x] SFTP port defaults to 22
+- [x] Secret masking function exists and works for all three secret types
+- [x] GET list omits secret fields entirely
+- [x] Name uniqueness works across all types
+- [x] Backend integration tests pass
 
 ## Blocked by
 
