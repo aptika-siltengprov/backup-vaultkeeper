@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
-import { db } from './auth-service.js'
-import { initDatabase } from './db-init-service.js'
+import { db } from '../db.js'
+import { initDatabase } from '../db-init-service.js'
 import {
   createApp,
   updateApp,

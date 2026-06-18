@@ -2,7 +2,7 @@ import { app } from './app.js'
 import { config } from './config/index.js'
 import { logger } from './utils/logger.js'
 import { seedOwner } from './services/auth-service.js'
-import { initDatabase } from './services/db-init-service.js'
+import { initDatabase } from './db-init-service.js'
 import type { Server } from 'node:http'
 
 let server: Server

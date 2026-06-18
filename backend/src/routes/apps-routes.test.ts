@@ -3,7 +3,7 @@ import request from 'supertest'
 import path from 'node:path'
 import fs from 'node:fs'
 import { buildApp } from '../test-utils/build-app.js'
-import { db } from '../services/auth-service.js'
+import { db } from '../db.js'
 
 describe('Apps API Endpoints', () => {
   let app: any

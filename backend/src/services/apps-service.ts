@@ -1,4 +1,4 @@
-import { db } from './auth-service.js'
+import { db } from '../db.js'
 import { revokeAllKeysForApp } from './app-keys-service.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'

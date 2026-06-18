@@ -1,13 +1,10 @@
 import { betterAuth } from 'better-auth'
 import { toNodeHandler } from 'better-auth/node'
 import { username } from 'better-auth/plugins'
-import Database from 'better-sqlite3'
-import type { Database as BetterSqlite3Database } from 'better-sqlite3'
 import bcrypt from 'bcryptjs'
 import type { NextFunction, Request, Response } from 'express'
-import fs from 'node:fs'
-import path from 'node:path'
 import { config } from '../config/index.js'
+import { db } from '../db.js'
 import { authenticateAppKey } from './app-keys-service.js'
 import type { UserResponse } from '../types/index.js'
 import { logger } from '../utils/logger.js'
@@ -17,17 +14,6 @@ declare module 'express-serve-static-core' {
     appId?: number
   }
 }
-
-const dbPath = path.isAbsolute(config.databasePath)
-  ? config.databasePath
-  : path.resolve(process.cwd(), config.databasePath)
-
-const dataDir = path.dirname(dbPath)
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true })
-}
-
-export const db: BetterSqlite3Database = new Database(dbPath)
 
 const isFullMode = config.authMode === 'full'
 

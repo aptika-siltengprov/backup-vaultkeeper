@@ -3,7 +3,7 @@ import request from 'supertest'
 import express from 'express'
 import { Router } from 'express'
 import type { Express } from 'express'
-import { db } from './auth-service.js'
+import { db } from '../db.js'
 import { createApp } from './apps-service.js'
 import { createAppKey } from './app-keys-service.js'
 

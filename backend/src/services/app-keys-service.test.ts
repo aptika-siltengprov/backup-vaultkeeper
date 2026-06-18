@@ -10,8 +10,8 @@ import {
   authenticateAppKey,
 } from './app-keys-service.js'
 import { createApp } from './apps-service.js'
-import { db } from './auth-service.js'
-import { initDatabase } from './db-init-service.js'
+import { db } from '../db.js'
+import { initDatabase } from '../db-init-service.js'
 import type { AppKeyRow } from '../types/index.js'
 
 describe('app-keys-service', () => {

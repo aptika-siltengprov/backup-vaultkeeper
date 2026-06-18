@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
-import { db } from '../services/auth-service.js'
+import { db } from '../db.js'
 import type { AppKeyRow, AppKeyMetadataResponse, GlobalAppKeyResponse } from '../types/index.js'
 
 describe('App Keys API Endpoints', () => {

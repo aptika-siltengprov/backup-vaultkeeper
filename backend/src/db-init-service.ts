@@ -1,5 +1,5 @@
-import { db } from './auth-service.js'
-import { logger } from '../utils/logger.js'
+import { db } from './db.js'
+import { logger } from './utils/logger.js'
 
 export function initDatabase(): void {
   try {

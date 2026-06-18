@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
-import { db } from './auth-service.js'
-import { initDatabase } from './db-init-service.js'
+import { db } from '../db.js'
+import { initDatabase } from '../db-init-service.js'
 import { createApp, updateApp, listApps, getAppById, deleteApp } from './apps-service.js'
 
 describe('app_keys schema and soft delete migrations', () => {

@@ -20,3 +20,14 @@ remains as a private implementation detail rather than leaking across the seam.
 - auth-service.ts is the only file that imports from better-auth or better-auth/*
 - The three service files (seed, create-user, reset-password) are deleted
 - Unit tests mock at the library boundary (better-sqlite3, better-auth, bcryptjs)
+
+## Addendum — db.ts extraction (2026-06-18)
+
+auth-service.ts originally exported `db` (the raw BetterSqlite3Database handle), which
+three sibling services and six test files imported directly — breaking the deep-module
+seam in practice. The SQLite connection lifecycle was extracted into `db.ts`, a module
+whose sole job is opening and exporting the database handle. The seam boundary is now:
+
+- `db.ts` is the sole importer of `better-sqlite3`; it owns the connection lifecycle
+- `auth-service.ts` remains the sole importer of `better-auth`; it owns the auth lifecycle
+- All other modules import `db` from `db.ts`, not from `auth-service.ts`

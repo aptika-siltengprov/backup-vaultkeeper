@@ -1,4 +1,4 @@
-import { db } from './auth-service.js'
+import { db } from '../db.js'
 import { generateKey, hashKey } from '../utils/crypto.js'
 import { AppError } from '../utils/app-error.js'
 
