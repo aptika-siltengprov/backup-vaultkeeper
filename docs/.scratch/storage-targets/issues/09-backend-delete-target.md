@@ -1,6 +1,6 @@
 # Backend — Delete target + soft-delete
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -33,14 +33,14 @@ The delete endpoint with soft-delete behavior. After this slice, targets can be 
 
 ## Acceptance criteria
 
-- [ ] `DELETE /api/storage-targets/:id` soft-deletes target
-- [ ] `deleted_at` and `status='inactive'` set
-- [ ] Secrets preserved in DB
-- [ ] Returns 204 on success, 404 for non-existent/already-deleted
-- [ ] Deleted target excluded from list
-- [ ] Name reusable after delete
-- [ ] Returns 401 for unauthenticated requests
-- [ ] Backend integration tests pass
+- [x] `DELETE /api/storage-targets/:id` soft-deletes target
+- [x] `deleted_at` and `status='inactive'` set
+- [x] Secrets preserved in DB
+- [x] Returns 204 on success, 404 for non-existent/already-deleted
+- [x] Deleted target excluded from list
+- [x] Name reusable after delete
+- [x] Returns 401 for unauthenticated requests
+- [x] Backend integration tests pass
 
 ## Blocked by
 

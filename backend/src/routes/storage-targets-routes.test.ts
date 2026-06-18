@@ -60,6 +60,11 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app).put('/api/storage-targets/1').send({ name: 'x' })
       expect(res.status).toBe(401)
     })
+
+    it('returns 401 for DELETE /api/storage-targets/:id when unauthenticated', async () => {
+      const res = await request(app).delete('/api/storage-targets/1')
+      expect(res.status).toBe(401)
+    })
   })
 
   describe('GET /api/storage-targets', () => {
@@ -693,6 +698,165 @@ describe('Storage Targets API Endpoints', () => {
       // Assert
       expect(res.status).toBe(404)
       expect(res.body.message).toBe('Storage target not found')
+    })
+  })
+
+  describe('DELETE /api/storage-targets/:id', () => {
+    it('soft-deletes target setting deleted_at and status=inactive, returns 204', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Delete Me', 'local', 'active', now, now, '/tmp/delete-me')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Delete Me') as any
+
+      // Act
+      const res = await request(app)
+        .delete(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(204)
+
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
+      expect(row.deleted_at).not.toBeNull()
+      expect(row.status).toBe('inactive')
+    })
+
+    it('preserves secrets in DB after delete', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'S3 Secret Keep',
+        's3',
+        'active',
+        now,
+        now,
+        'https://s3.amazonaws.com',
+        'us-east-1',
+        'my-bucket',
+        'keep-my-access-key',
+        'keep-my-secret-key',
+        'prefix/',
+      )
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('S3 Secret Keep') as any
+
+      // Act
+      await request(app).delete(`/api/storage-targets/${target.id}`).set('Cookie', sessionCookie)
+
+      // Assert
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
+      expect(row.s3_access_key).toBe('keep-my-access-key')
+      expect(row.s3_secret_key).toBe('keep-my-secret-key')
+      expect(row.deleted_at).not.toBeNull()
+      expect(row.status).toBe('inactive')
+    })
+
+    it('returns 404 for non-existent target', async () => {
+      // Act
+      const res = await request(app)
+        .delete('/api/storage-targets/99999')
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Storage target not found')
+    })
+
+    it('returns 404 for already-deleted target', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Already Deleted', 'local', 'inactive', now, now, now, '/tmp/deleted')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Already Deleted') as any
+
+      // Act
+      const res = await request(app)
+        .delete(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Storage target not found')
+    })
+
+    it('excludes deleted target from GET list', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Will Be Deleted', 'local', 'active', now, now, '/tmp/will-delete')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Will Be Deleted') as any
+
+      // Act
+      await request(app).delete(`/api/storage-targets/${target.id}`).set('Cookie', sessionCookie)
+
+      // Assert
+      const listRes = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
+
+      expect(listRes.status).toBe(200)
+      const names = listRes.body.map((t: any) => t.name)
+      expect(names).not.toContain('Will Be Deleted')
+    })
+
+    it('allows name reuse after delete', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      db.prepare(
+        `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+        VALUES (?, ?, ?, ?, ?, ?)
+        `,
+      ).run('Reusable Name', 'local', 'active', now, now, '/tmp/reusable')
+
+      const target = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('Reusable Name') as any
+
+      // Act — delete then create with same name
+      await request(app).delete(`/api/storage-targets/${target.id}`).set('Cookie', sessionCookie)
+
+      const createRes = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .send({
+          name: 'Reusable Name',
+          type: 'local',
+          local_path: '/tmp/reborn',
+        })
+
+      // Assert
+      expect(createRes.status).toBe(201)
+      expect(createRes.body.name).toBe('Reusable Name')
     })
   })
 })

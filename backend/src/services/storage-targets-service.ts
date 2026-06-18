@@ -245,6 +245,28 @@ export function validateStorageTargetUpdateInput(
  * - Secret fields: blank/omitted → keep existing; provided → overwrite
  * - Name uniqueness enforced among non-deleted targets (excluding self)
  */
+/**
+ * Soft-deletes a storage target by setting deleted_at and status to inactive.
+ * Secrets are preserved in the database.
+ * Throws AppError(404) if target does not exist or is already deleted.
+ */
+export function deleteStorageTarget(id: number): void {
+  const target = db
+    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as { id: number } | undefined
+
+  if (!target) {
+    throw new AppError('Storage target not found', 404)
+  }
+
+  const now = new Date().toISOString()
+  db.prepare('UPDATE storage_targets SET deleted_at = ?, status = ? WHERE id = ?').run(
+    now,
+    'inactive',
+    id,
+  )
+}
+
 export function updateStorageTarget(
   id: number,
   body: StorageTargetUpdateInput,

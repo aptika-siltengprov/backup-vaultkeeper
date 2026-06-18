@@ -5,6 +5,7 @@ import {
   listStorageTargets,
   createStorageTarget,
   updateStorageTarget,
+  deleteStorageTarget,
   validateStorageTargetInput,
   validateStorageTargetUpdateInput,
 } from '../services/storage-targets-service.js'
@@ -49,6 +50,15 @@ router.put(
     const data = validateStorageTargetUpdateInput(req.body as Record<string, unknown>)
     const target = updateStorageTarget(id, data)
     res.status(200).json(target)
+  }),
+)
+
+router.delete(
+  '/:id',
+  wrap((req, res) => {
+    const id = Number(req.params.id)
+    deleteStorageTarget(id)
+    res.status(204).end()
   }),
 )
 
