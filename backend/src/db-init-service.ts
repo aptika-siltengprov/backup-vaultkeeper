@@ -113,6 +113,38 @@ export function initDatabase(): void {
       );
     `)
 
+    // Create storage_targets table
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS storage_targets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('s3', 'local', 'sftp')),
+        status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'inactive')),
+        description TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        s3_endpoint TEXT,
+        s3_region TEXT,
+        s3_bucket TEXT,
+        s3_access_key TEXT,
+        s3_secret_key TEXT,
+        s3_path TEXT,
+        local_path TEXT,
+        sftp_host TEXT,
+        sftp_port INTEGER,
+        sftp_username TEXT,
+        sftp_private_key TEXT,
+        sftp_path TEXT
+      );
+    `)
+
+    // Create partial unique index on name for active storage targets
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_storage_targets_name_active
+      ON storage_targets(name) WHERE deleted_at IS NULL;
+    `)
+
     logger.info('SQLite database schema initialized successfully')
   } catch (error) {
     logger.error('Failed to initialize database schema', error)

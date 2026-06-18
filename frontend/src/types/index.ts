@@ -157,3 +157,92 @@ export function mapAppKeyCreateResponse(r: CreateAppKeyApiResponse): AppKeyCreat
     createdAt: r.created_at,
   }
 }
+
+export interface StorageTarget {
+  id: number
+  name: string
+  type: 's3' | 'local' | 'sftp'
+  status: 'active' | 'inactive'
+  description: string | null
+  createdAt: string
+  updatedAt: string
+  deletedAt: string | null
+
+  // S3
+  s3Endpoint: string | null
+  s3Region: string | null
+  s3Bucket: string | null
+  s3AccessKey?: string | null
+  s3SecretKey?: string | null
+  s3Path: string | null
+
+  // Local
+  localPath: string | null
+
+  // SFTP
+  sftpHost: string | null
+  sftpPort: number | null
+  sftpUsername: string | null
+  sftpPrivateKey?: string | null
+  sftpPath: string | null
+}
+
+export interface StorageTargetResponse {
+  id: number
+  name: string
+  type: 's3' | 'local' | 'sftp'
+  status: 'active' | 'inactive'
+  description: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+
+  // S3
+  s3_endpoint: string | null
+  s3_region: string | null
+  s3_bucket: string | null
+  s3_access_key?: string | null
+  s3_secret_key?: string | null
+  s3_path: string | null
+
+  // Local
+  local_path: string | null
+
+  // SFTP
+  sftp_host: string | null
+  sftp_port: number | null
+  sftp_username: string | null
+  sftp_private_key?: string | null
+  sftp_path: string | null
+}
+
+export function mapStorageTargetResponse(target: StorageTargetResponse): StorageTarget {
+  return {
+    id: target.id,
+    name: target.name,
+    type: target.type,
+    status: target.status,
+    description: target.description,
+    createdAt: target.created_at,
+    updatedAt: target.updated_at,
+    deletedAt: target.deleted_at,
+
+    // S3
+    s3Endpoint: target.s3_endpoint,
+    s3Region: target.s3_region,
+    s3Bucket: target.s3_bucket,
+    s3AccessKey: target.s3_access_key,
+    s3SecretKey: target.s3_secret_key,
+    s3Path: target.s3_path,
+
+    // Local
+    localPath: target.local_path,
+
+    // SFTP
+    sftpHost: target.sftp_host,
+    sftpPort: target.sftp_port,
+    sftpUsername: target.sftp_username,
+    sftpPrivateKey: target.sftp_private_key,
+    sftpPath: target.sftp_path,
+  }
+}

@@ -4,6 +4,7 @@ import { authRouter } from './auth-routes.js'
 import { usersRouter } from './users-routes.js'
 import { appsRouter } from './apps-routes.js'
 import { globalAppKeysRouter } from './app-keys-routes.js'
+import { storageTargetsRouter } from './storage-targets-routes.js'
 
 const router = Router()
 
@@ -12,5 +13,6 @@ router.use('/auth', authRouter)
 router.use('/users', usersRouter)
 router.use('/apps', appsRouter)
 router.use('/app-keys', globalAppKeysRouter)
+router.use('/storage-targets', storageTargetsRouter)
 
 export { router as apiRouter }

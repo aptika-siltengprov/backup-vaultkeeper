@@ -1,6 +1,6 @@
 # Backend — List storage targets
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -26,11 +26,11 @@ The database schema and the list endpoint for Storage Targets. This is the found
 
 ## Acceptance criteria
 
-- [ ] `storage_targets` table created with all columns and constraints
-- [ ] Partial unique index on name created
-- [ ] `GET /api/storage-targets` returns non-deleted targets, secrets omitted
-- [ ] Returns 401 for unauthenticated requests
-- [ ] Backend integration tests pass
+- [x] `storage_targets` table created with all columns and constraints
+- [x] Partial unique index on name created
+- [x] `GET /api/storage-targets` returns non-deleted targets, secrets omitted
+- [x] Returns 401 for unauthenticated requests
+- [x] Backend integration tests pass
 
 ## Blocked by
 
