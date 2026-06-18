@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { fireEvent, render, screen, act } from '@testing-library/react'
+import { fireEvent, render, screen, act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as storageTargetsRouteConfig } from '.'
 import { Route as authLayoutRoute, RootLayout } from '../../_auth'
@@ -273,5 +273,177 @@ describe('Storage Targets Table and Columns', () => {
     expect(screen.getByText('Local Backup Storage')).toBeInTheDocument()
     expect(screen.queryByText('Production S3')).not.toBeInTheDocument()
     expect(screen.queryByText('Offsite SFTP')).not.toBeInTheDocument()
+  })
+})
+
+describe('Create Storage Target Modal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it('opens create modal when clicking "Add Target"', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    // Wait for data to load
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    // Click "Add Target" button
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Verify modal is open
+    expect(screen.getByRole('heading', { name: 'Add Target' })).toBeInTheDocument()
+
+    // Check fields are present
+    expect(screen.getByLabelText(/^name$/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/description/i)).toBeInTheDocument()
+    expect(screen.getByText('Status', { selector: 'label' })).toBeInTheDocument()
+    expect(screen.getByLabelText(/path/i)).toBeInTheDocument()
+
+    // Cancel modal
+    const cancelBtn = screen.getByRole('button', { name: /cancel/i })
+    fireEvent.click(cancelBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Add Target' })).not.toBeInTheDocument()
+    })
+  })
+
+  it('validates required fields on submit', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    expect(screen.getByRole('heading', { name: 'Add Target' })).toBeInTheDocument()
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    expect(await screen.findByText('Name is required')).toBeInTheDocument()
+    expect(screen.getByText('Path is required')).toBeInTheDocument()
+  })
+
+  it('submits create storage target form successfully', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    // Fill the fields
+    const nameInput = screen.getByLabelText(/^name$/i)
+    const descInput = screen.getByLabelText(/description/i)
+    const pathInput = screen.getByLabelText(/path/i)
+
+    fireEvent.change(nameInput, { target: { value: 'New Local Target' } })
+    fireEvent.change(descInput, { target: { value: 'New description' } })
+    fireEvent.change(pathInput, { target: { value: '/mnt/new' } })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets') {
+        if (method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 4,
+                name: 'New Local Target',
+                type: 'local',
+                status: 'active',
+                description: 'New description',
+                local_path: '/mnt/new',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                deleted_at: null,
+              }),
+          } as Response)
+        }
+        if (method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    // Wait for modal to close
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Add Target' })).not.toBeInTheDocument()
+    })
+
+    // Verify correct payload was posted
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets' && init?.method === 'POST',
+    )!
+
+    expect(options?.method).toBe('POST')
+    expect(options?.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(JSON.parse(options?.body as string)).toEqual({
+      name: 'New Local Target',
+      type: 'local',
+      status: 'active',
+      description: 'New description',
+      local_path: '/mnt/new',
+    })
+  })
+
+  it('displays validation errors from server', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const addTargetBtn = screen.getByRole('button', { name: /add target/i })
+    fireEvent.click(addTargetBtn)
+
+    const nameInput = screen.getByLabelText(/^name$/i)
+    const pathInput = screen.getByLabelText(/path/i)
+
+    fireEvent.change(nameInput, { target: { value: 'Duplicate Target' } })
+    fireEvent.change(pathInput, { target: { value: '/mnt/duplicate' } })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets') {
+        if (method === 'POST') {
+          return Promise.resolve({
+            ok: false,
+            status: 400,
+            json: () =>
+              Promise.resolve({
+                status: 'error',
+                message: 'Storage target name must be unique',
+                fieldErrors: {
+                  name: ['Storage target name must be unique'],
+                },
+              }),
+          } as Response)
+        }
+        if (method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const saveBtn = screen.getByRole('button', { name: /save target/i })
+    fireEvent.click(saveBtn)
+
+    // Check error display
+    expect(await screen.findByText('Storage target name must be unique')).toBeInTheDocument()
   })
 })

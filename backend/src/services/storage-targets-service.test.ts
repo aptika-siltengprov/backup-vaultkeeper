@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import { db } from '../db.js'
 import { initDatabase } from '../db-init-service.js'
-import {
-  listStorageTargets,
-  createStorageTarget,
-  getStorageTargetById,
-} from './storage-targets-service.js'
+import { listStorageTargets, createStorageTarget } from './storage-targets-service.js'
 
 describe('storage-targets-service', () => {
   beforeAll(() => {

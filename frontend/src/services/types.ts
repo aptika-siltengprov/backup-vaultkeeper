@@ -1,4 +1,4 @@
-import type { App } from '@/types'
+import type { App, StorageTarget } from '@/types'
 
 export interface AppSuccess {
   success: true
@@ -24,3 +24,16 @@ export interface RevokeAppKeyError {
 }
 
 export type RevokeAppKeyResult = RevokeAppKeySuccess | RevokeAppKeyError
+
+export interface StorageTargetSuccess {
+  success: true
+  data: StorageTarget
+}
+
+export interface StorageTargetError {
+  success: false
+  error: string
+  fieldErrors?: Record<string, string[]>
+}
+
+export type StorageTargetResult = StorageTargetSuccess | StorageTargetError

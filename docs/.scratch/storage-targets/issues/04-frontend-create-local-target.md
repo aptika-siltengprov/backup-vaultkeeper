@@ -1,6 +1,6 @@
 # Frontend — Create local storage target
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -34,12 +34,12 @@ The create modal, initially showing only local target fields. After this slice, 
 
 ## Acceptance criteria
 
-- [ ] "Add Target" button opens create modal
-- [ ] Modal renders name, description, status, path fields
-- [ ] Form validates required fields
-- [ ] Successful create closes modal and refreshes table
-- [ ] Frontend service function created
-- [ ] All specified tests pass
+- [x] "Add Target" button opens create modal
+- [x] Modal renders name, description, status, path fields
+- [x] Form validates required fields
+- [x] Successful create closes modal and refreshes table
+- [x] Frontend service function created
+- [x] All specified tests pass
 
 ## Blocked by
 

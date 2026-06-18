@@ -246,3 +246,11 @@ export function mapStorageTargetResponse(target: StorageTargetResponse): Storage
     sftpPath: target.sftp_path,
   }
 }
+
+export interface StorageTargetInput {
+  name: string
+  type: 'local' | 's3' | 'sftp'
+  status: 'active' | 'inactive'
+  description?: string
+  localPath?: string
+}

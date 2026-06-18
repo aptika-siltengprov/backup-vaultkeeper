@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { DataTable } from '@/components/shared/data-table'
 import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
@@ -5,6 +6,7 @@ import { fetchStorageTargets } from '@/services/fetch-storage-targets'
 import type { StorageTarget } from '@/types'
 import { Await, createFileRoute } from '@tanstack/react-router'
 import { getColumns } from './-components/columns'
+import { StorageTargetModal } from './-components/storage-target-modal'
 
 export const Route = createFileRoute('/_auth/storage-targets/')({
   staticData: {
@@ -24,12 +26,13 @@ function StorageTargetsPage() {
   const { targetsPromise } = Route.useLoaderData() as {
     targetsPromise: Promise<StorageTarget[]>
   }
+  const [isModalOpen, setIsModalOpen] = React.useState(false)
 
   return (
     <div className="space-y-6 pt-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold tracking-tight">Storage Targets</h1>
-        <Button>Add Target</Button>
+        <Button onClick={() => setIsModalOpen(true)}>Add Target</Button>
       </div>
 
       <Await
@@ -51,6 +54,8 @@ function StorageTargetsPage() {
           return <DataTable columns={getColumns()} data={list} searchableColumns={['name']} />
         }}
       </Await>
+
+      <StorageTargetModal isOpen={isModalOpen} onOpenChange={setIsModalOpen} mode="create" />
     </div>
   )
 }
