@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireAuth } from '../services/auth-service.js'
 import { uploadLogo } from '../middlewares/upload-middleware.js'
+import { storeLogo } from '../services/logo-store.js'
 import {
   listApps,
   getAppById,
@@ -31,7 +32,8 @@ router.post(
   uploadLogo,
   wrap((req, res) => {
     const { data } = validateAppInput(req.body as Record<string, unknown>)
-    const app = createApp(data, req.file)
+    const logoPath = req.file ? storeLogo(req.file.filename) : undefined
+    const app = createApp(data, logoPath)
     res.status(201).json(app)
   }),
 )
@@ -71,7 +73,8 @@ router.put(
     }
 
     const { data, clearLogo } = validateAppInput(req.body as Record<string, unknown>)
-    const app = updateApp(id, data, req.file, clearLogo)
+    const newLogoPath = req.file ? storeLogo(req.file.filename) : clearLogo ? null : undefined
+    const app = updateApp(id, data, newLogoPath)
     res.status(200).json(app)
   }),
 )

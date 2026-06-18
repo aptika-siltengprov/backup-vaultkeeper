@@ -139,7 +139,7 @@ describe('apps-service', () => {
         url: 'http://localhost:3000',
         status: 'active' as const,
       },
-      { filename: oldFileName } as unknown as Express.Multer.File,
+      `uploads/logos/${oldFileName}`,
     )
 
     expect(created.logo_path).toBe(`uploads/logos/${oldFileName}`)
@@ -157,7 +157,7 @@ describe('apps-service', () => {
         url: 'http://localhost:3000',
         status: 'active' as const,
       },
-      { filename: newFileName } as unknown as Express.Multer.File,
+      `uploads/logos/${newFileName}`,
     )
 
     expect(updated.logo_path).toBe(`uploads/logos/${newFileName}`)
@@ -206,7 +206,7 @@ describe('apps-service', () => {
         status: 'active' as const,
         tags: ['tag-del'],
       },
-      { filename: logoFileName } as unknown as Express.Multer.File,
+      `uploads/logos/${logoFileName}`,
     )
 
     expect(fs.existsSync(logoFilePath)).toBe(true)

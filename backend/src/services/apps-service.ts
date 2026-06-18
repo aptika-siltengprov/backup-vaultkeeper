@@ -1,10 +1,9 @@
 import { db } from '../db.js'
 import { revokeAllKeysForApp } from './app-keys-service.js'
+import { removeLogo } from './logo-store.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
-import fs from 'node:fs'
-import path from 'node:path'
 
 export interface App {
   id: number
@@ -143,7 +142,7 @@ export function getAppById(id: number): App | null {
   return mapRowToApp(row)
 }
 
-export function createApp(data: AppValidationInput, logoFile?: Express.Multer.File): App {
+export function createApp(data: AppValidationInput, logoPath?: string): App {
   const now = new Date().toISOString()
 
   // Enforce name uniqueness
@@ -155,7 +154,7 @@ export function createApp(data: AppValidationInput, logoFile?: Express.Multer.Fi
   }
 
   // Insert app
-  const logoPath = logoFile ? `uploads/logos/${logoFile.filename}` : null
+  const finalLogoPath = logoPath ?? null
   const stmt = db.prepare(`
     INSERT INTO apps (name, url, description, status, logo_path, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -165,7 +164,7 @@ export function createApp(data: AppValidationInput, logoFile?: Express.Multer.Fi
     data.url,
     data.description || null,
     data.status,
-    logoPath,
+    finalLogoPath,
     now,
     now,
   )
@@ -178,12 +177,7 @@ export function createApp(data: AppValidationInput, logoFile?: Express.Multer.Fi
   return getAppById(appId)!
 }
 
-export function updateApp(
-  id: number,
-  data: AppValidationInput,
-  logoFile?: Express.Multer.File,
-  clearLogo?: boolean,
-): App {
+export function updateApp(id: number, data: AppValidationInput, newLogoPath?: string | null): App {
   const existingApp = getAppById(id)
   if (!existingApp) {
     throw new AppError('App not found', 404)
@@ -200,22 +194,11 @@ export function updateApp(
   const now = new Date().toISOString()
   let logoPath = existingApp.logo_path
 
-  if (logoFile) {
-    // Delete old logo file from disk if it exists
+  if (newLogoPath !== undefined) {
     if (existingApp.logo_path) {
-      const oldFilePath = path.resolve(process.cwd(), existingApp.logo_path)
-      if (fs.existsSync(oldFilePath)) {
-        fs.unlinkSync(oldFilePath)
-      }
+      removeLogo(existingApp.logo_path)
     }
-    logoPath = `uploads/logos/${logoFile.filename}`
-  } else if (clearLogo && existingApp.logo_path) {
-    // Explicitly clear logo without uploading a new one
-    const oldFilePath = path.resolve(process.cwd(), existingApp.logo_path)
-    if (fs.existsSync(oldFilePath)) {
-      fs.unlinkSync(oldFilePath)
-    }
-    logoPath = null
+    logoPath = newLogoPath
   }
 
   // Update app fields
@@ -248,12 +231,8 @@ export function deleteApp(id: number): void {
     return
   }
 
-  // Delete logo file from disk if it exists
   if (existingApp.logo_path) {
-    const filePath = path.resolve(process.cwd(), existingApp.logo_path)
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath)
-    }
+    removeLogo(existingApp.logo_path)
   }
 
   const now = new Date().toISOString()

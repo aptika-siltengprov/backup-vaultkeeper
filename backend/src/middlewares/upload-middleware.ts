@@ -4,9 +4,10 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import { AppError } from '../utils/app-error.js'
+import { getLogoUploadDir } from '../services/logo-store.js'
 
 // Ensure destination exists
-const uploadDir = path.resolve(process.cwd(), 'uploads/logos')
+const uploadDir = getLogoUploadDir()
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true })
 }
