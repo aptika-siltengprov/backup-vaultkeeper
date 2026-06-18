@@ -1,6 +1,6 @@
 # Frontend — List page + sidebar navigation
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -40,14 +40,14 @@ The Storage Targets list page and sidebar navigation. After this slice, the oper
 
 ## Acceptance criteria
 
-- [ ] Route at `/storage-targets` renders DataTable with all columns
-- [ ] Type/status badges, location summary, search, sort, pagination work
-- [ ] Loading skeleton, empty state, error state implemented
-- [ ] "Add Target" button rendered in header
-- [ ] Frontend service + type mapping created
-- [ ] Sidebar nav item added after "App Keys"
-- [ ] Route tree generation includes new route
-- [ ] All specified tests pass
+- [x] Route at `/storage-targets` renders DataTable with all columns
+- [x] Type/status badges, location summary, search, sort, pagination work
+- [x] Loading skeleton, empty state, error state implemented
+- [x] "Add Target" button rendered in header
+- [x] Frontend service + type mapping created
+- [x] Sidebar nav item added after "App Keys"
+- [x] Route tree generation includes new route
+- [x] All specified tests pass
 
 ## Blocked by
 

@@ -13,7 +13,13 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import type { SidebarNavItem } from '@/types'
-import { RiApps2AddLine, RiDashboard2Line, RiKey2Line, RiUserLine } from '@remixicon/react'
+import {
+  RiApps2AddLine,
+  RiDashboard2Line,
+  RiKey2Line,
+  RiServerLine,
+  RiUserLine,
+} from '@remixicon/react'
 import type { ComponentProps } from 'react'
 
 const data: {
@@ -44,6 +50,11 @@ const data: {
       title: 'App Keys',
       url: '/app-keys',
       icon: <RiKey2Line />,
+    },
+    {
+      title: 'Storage Targets',
+      url: '/storage-targets',
+      icon: <RiServerLine />,
     },
     {
       title: 'Manage User',
