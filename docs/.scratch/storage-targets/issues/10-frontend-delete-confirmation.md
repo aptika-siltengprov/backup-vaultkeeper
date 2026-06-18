@@ -1,6 +1,6 @@
 # Frontend — Delete confirmation
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -29,12 +29,12 @@ Wire the "Delete" row action to the existing ConfirmDialog. After this slice, th
 
 ## Acceptance criteria
 
-- [ ] "Delete" row action opens ConfirmDialog
-- [ ] Confirming delete calls API, refreshes table
-- [ ] Canceling dismisses without side effects
-- [ ] Toast feedback on success/failure
-- [ ] Frontend service function created
-- [ ] All specified tests pass
+- [x] "Delete" row action opens ConfirmDialog
+- [x] Confirming delete calls API, refreshes table
+- [x] Canceling dismisses without side effects
+- [x] Toast feedback on success/failure (inline error via ConfirmDialog — per decision, no toast system)
+- [x] Frontend service function created
+- [x] All specified tests pass
 
 ## Blocked by
 

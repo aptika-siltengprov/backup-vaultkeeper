@@ -8,9 +8,11 @@ import type { ColumnDef } from '@tanstack/react-table'
 function RowActions({
   target,
   onEdit,
+  onDelete,
 }: {
   target: StorageTarget
   onEdit: (target: StorageTarget) => void
+  onDelete: (target: StorageTarget) => void
 }) {
   return (
     <ActionMenu
@@ -23,7 +25,7 @@ function RowActions({
         {
           label: 'Delete',
           icon: RiDeleteBinLine,
-          onClick: () => {},
+          onClick: () => onDelete(target),
           variant: 'destructive',
         },
         {
@@ -36,7 +38,10 @@ function RowActions({
   )
 }
 
-export const getColumns = (onEdit: (target: StorageTarget) => void): ColumnDef<StorageTarget>[] => [
+export const getColumns = (
+  onEdit: (target: StorageTarget) => void,
+  onDelete: (target: StorageTarget) => void,
+): ColumnDef<StorageTarget>[] => [
   {
     accessorKey: 'name',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
@@ -114,7 +119,7 @@ export const getColumns = (onEdit: (target: StorageTarget) => void): ColumnDef<S
     id: 'actions',
     enableSorting: false,
     cell: ({ row }) => {
-      return <RowActions target={row.original} onEdit={onEdit} />
+      return <RowActions target={row.original} onEdit={onEdit} onDelete={onDelete} />
     },
   },
 ]

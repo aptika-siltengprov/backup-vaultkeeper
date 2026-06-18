@@ -1,10 +1,12 @@
 import * as React from 'react'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
+import { deleteStorageTarget } from '@/services/delete-storage-target'
 import { fetchStorageTargets } from '@/services/fetch-storage-targets'
 import type { StorageTarget } from '@/types'
-import { Await, createFileRoute } from '@tanstack/react-router'
+import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import { getColumns } from './-components/columns'
 import { StorageTargetModal } from './-components/storage-target-modal'
 
@@ -26,9 +28,13 @@ function StorageTargetsPage() {
   const { targetsPromise } = Route.useLoaderData() as {
     targetsPromise: Promise<StorageTarget[]>
   }
+  const router = useRouter()
   const [isModalOpen, setIsModalOpen] = React.useState(false)
   const [mode, setMode] = React.useState<'create' | 'edit'>('create')
   const [selectedTarget, setSelectedTarget] = React.useState<StorageTarget | undefined>(undefined)
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
+  const [targetToDelete, setTargetToDelete] = React.useState<StorageTarget | undefined>(undefined)
+  const [deleteError, setDeleteError] = React.useState<string | null>(null)
 
   const handleCreate = () => {
     setMode('create')
@@ -40,6 +46,25 @@ function StorageTargetsPage() {
     setMode('edit')
     setSelectedTarget(target)
     setIsModalOpen(true)
+  }
+
+  const handleDelete = (target: StorageTarget) => {
+    setTargetToDelete(target)
+    setDeleteError(null)
+    setDeleteOpen(true)
+  }
+
+  const handleDeleteConfirm = async () => {
+    if (!targetToDelete) return
+    setDeleteError(null)
+    const result = await deleteStorageTarget({ id: targetToDelete.id })
+    if (!result.success) {
+      setDeleteError(result.error)
+      return
+    }
+    await router.invalidate()
+    setDeleteOpen(false)
+    setTargetToDelete(undefined)
   }
 
   return (
@@ -66,7 +91,11 @@ function StorageTargetsPage() {
             )
           }
           return (
-            <DataTable columns={getColumns(handleEdit)} data={list} searchableColumns={['name']} />
+            <DataTable
+              columns={getColumns(handleEdit, handleDelete)}
+              data={list}
+              searchableColumns={['name']}
+            />
           )
         }}
       </Await>
@@ -76,6 +105,17 @@ function StorageTargetsPage() {
         onOpenChange={setIsModalOpen}
         mode={mode}
         target={selectedTarget}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title="Delete Storage Target"
+        description={`Are you sure you want to delete "${targetToDelete?.name}"? This action cannot be undone.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        onConfirm={handleDeleteConfirm}
+        error={deleteError}
       />
     </div>
   )

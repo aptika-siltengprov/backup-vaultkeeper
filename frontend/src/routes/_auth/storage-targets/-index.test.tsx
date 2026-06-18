@@ -1032,3 +1032,131 @@ describe('Edit Storage Target Modal', () => {
     expect(await screen.findByText('Storage target name must be unique')).toBeInTheDocument()
   })
 })
+
+describe('Delete Storage Target', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it('opens delete confirmation dialog when clicking Delete in row actions', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const menuDeleteBtn = await screen.findByText('Delete')
+    fireEvent.click(menuDeleteBtn)
+
+    expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Are you sure you want to delete "Production S3"? This action cannot be undone.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('sends DELETE request on confirm and closes dialog', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const menuDeleteBtn = await screen.findByText('Delete')
+    fireEvent.click(menuDeleteBtn)
+
+    expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/storage-targets/1' && method === 'DELETE') {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) } as Response)
+        }
+        if (input === '/api/storage-targets' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const confirmBtn = screen.getByRole('button', { name: /^delete$/i })
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByText('Delete Storage Target')).not.toBeInTheDocument()
+    })
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/storage-targets/1',
+      expect.objectContaining({ method: 'DELETE' }),
+    )
+  })
+
+  it('closes dialog when cancelling', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const menuDeleteBtn = await screen.findByText('Delete')
+    fireEvent.click(menuDeleteBtn)
+
+    expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
+
+    const cancelBtn = screen.getByRole('button', { name: /cancel/i })
+    fireEvent.click(cancelBtn)
+
+    await waitFor(() => {
+      expect(screen.queryByText('Delete Storage Target')).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows error in dialog on API failure', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const menuDeleteBtn = await screen.findByText('Delete')
+    fireEvent.click(menuDeleteBtn)
+
+    expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/storage-targets/1' && method === 'DELETE') {
+          return Promise.resolve({
+            ok: false,
+            status: 404,
+            json: () => Promise.resolve({ message: 'Storage target not found' }),
+          } as Response)
+        }
+        if (input === '/api/storage-targets' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const confirmBtn = screen.getByRole('button', { name: /^delete$/i })
+    fireEvent.click(confirmBtn)
+
+    expect(await screen.findByText('Storage target not found')).toBeInTheDocument()
+  })
+})
