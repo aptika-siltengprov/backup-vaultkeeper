@@ -1,16 +1,9 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { App } from '@/types'
+import { RiDeleteBin5Line, RiEdit2Line, RiKey2Line } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { RiMoreFill } from '@remixicon/react'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Button } from '@/components/ui/button'
-import { Link } from '@tanstack/react-router'
+import { ActionMenu } from '@/components/shared/action-menu'
 
 function RowActions({
   app,
@@ -22,23 +15,27 @@ function RowActions({
   onDelete: (app: App) => void
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-xs" className="h-6 w-6">
-          <RiMoreFill className="size-4" />
-          <span className="sr-only">Open menu</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-36">
-        <DropdownMenuItem asChild>
-          <Link to="/apps/$appId" params={{ appId: String(app.id) }}>
-            Manage Keys
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onEdit(app)}>Edit</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onDelete(app)}>Delete</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ActionMenu
+      items={[
+        {
+          label: 'Manage Keys',
+          icon: RiKey2Line,
+          to: '/apps/$appId',
+          params: { appId: String(app.id) },
+        },
+        {
+          label: 'Edit',
+          icon: RiEdit2Line,
+          onClick: () => onEdit(app),
+        },
+        {
+          label: 'Delete',
+          icon: RiDeleteBin5Line,
+          onClick: () => onDelete(app),
+          variant: 'destructive',
+        },
+      ]}
+    />
   )
 }
 
@@ -50,6 +47,9 @@ export const getColumns = (
     accessorKey: 'logoPath',
     header: 'Logo',
     enableSorting: false,
+    meta: {
+      className: 'w-16',
+    },
     cell: ({ row }) => {
       const appName = row.original.name
       const logoPath = row.original.logoPath

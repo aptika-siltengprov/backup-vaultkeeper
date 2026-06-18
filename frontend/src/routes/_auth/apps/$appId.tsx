@@ -1,15 +1,17 @@
-import * as React from 'react'
+import { getBaseKeyColumns } from '@/components/shared/app-key-columns'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
+import { EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getBaseKeyColumns } from '@/components/shared/app-key-columns'
+import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
 import type { App, AppKeyMetadata, AppKeyMetadataResponse, AppResponse } from '@/types'
 import { mapAppKeyResponse, mapAppResponse } from '@/types'
+import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { useRevokeKey } from '@/hooks/use-revoke-key'
+import * as React from 'react'
 
 export const Route = createFileRoute('/_auth/apps/$appId')({
   staticData: {
@@ -34,7 +36,12 @@ export const Route = createFileRoute('/_auth/apps/$appId')({
     return { appPromise, keysPromise }
   },
   component: AppDetailPage,
-  errorComponent: AppDetailErrorState,
+  errorComponent: () => (
+    <ErrorState
+      message="Failed to load app details. Please try again."
+      className="rounded-md pt-4"
+    />
+  ),
 })
 
 function AppDetailLoadingState() {
@@ -60,22 +67,6 @@ function AppDetailLoadingState() {
           </div>
         ))}
       </div>
-    </div>
-  )
-}
-
-function AppDetailErrorState() {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12 pt-4">
-      <p className="text-sm text-muted-foreground">Failed to load app details. Please try again.</p>
-    </div>
-  )
-}
-
-function KeysEmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12">
-      <p className="text-sm text-muted-foreground">No keys yet</p>
     </div>
   )
 }
@@ -149,7 +140,8 @@ function AppDetailPage() {
           <>
             <AppInfoSection app={app as App} />
             <div className="space-y-4">
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Button onClick={() => setCreateOpen(true)}>
+                <RiAddLine />
                 Create Key
               </Button>
               <CreateKeyDialog
@@ -171,7 +163,7 @@ function AppDetailPage() {
                 {(keys) => {
                   const appKeys = keys as AppKeyMetadata[]
                   return appKeys.length === 0 ? (
-                    <KeysEmptyState />
+                    <EmptyState message="No keys yet" className="rounded-md" />
                   ) : (
                     <DataTable
                       columns={getBaseKeyColumns<AppKeyMetadata>((key) => {

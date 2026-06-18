@@ -1,14 +1,15 @@
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
-import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { Button } from '@/components/ui/button'
 import { getColumns } from '@/routes/_auth/apps/-components/columns'
+import { deleteApp } from '@/services/delete-app'
 import type { App, AppResponse } from '@/types'
 import { mapAppResponse } from '@/types'
-import { deleteApp } from '@/services/delete-app'
+import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { AppModal } from './-components/app-modal'
 import * as React from 'react'
+import { AppModal } from './-components/app-modal'
 
 export const Route = createFileRoute('/_auth/apps/')({
   staticData: {
@@ -23,47 +24,8 @@ export const Route = createFileRoute('/_auth/apps/')({
     return { appsPromise }
   },
   component: AppsPage,
-  errorComponent: AppsErrorState,
+  errorComponent: () => <ErrorState message="Failed to load apps. Please try again." />,
 })
-
-function AppsLoadingState() {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-none border">
-        <div className="border-b p-4">
-          <div className="flex gap-4">
-            <Skeleton className="h-4 w-24 rounded-none" />
-            <Skeleton className="h-4 w-32 rounded-none" />
-          </div>
-        </div>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="border-b p-4 last:border-b-0">
-            <div className="flex gap-4">
-              <Skeleton className="h-4 w-24 rounded-none" />
-              <Skeleton className="h-4 w-32 rounded-none" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function AppsEmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center border border-dashed py-12">
-      <p className="text-sm text-muted-foreground">No apps found</p>
-    </div>
-  )
-}
-
-export function AppsErrorState() {
-  return (
-    <div className="flex flex-col items-center justify-center border border-dashed py-12">
-      <p className="text-sm text-muted-foreground">Failed to load apps. Please try again.</p>
-    </div>
-  )
-}
 
 function AppsPage() {
   const { appsPromise } = Route.useLoaderData()
@@ -110,14 +72,15 @@ function AppsPage() {
     <div className="space-y-6 pt-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold tracking-tight">Apps</h1>
-        <Button onClick={handleCreate} size="sm">
+        <Button onClick={handleCreate}>
+          <RiAddLine />
           New App
         </Button>
       </div>
-      <Await promise={appsPromise} fallback={<AppsLoadingState />}>
+      <Await promise={appsPromise} fallback={<TableSkeleton columnWidths={['w-24', 'w-32']} />}>
         {(apps) =>
           apps.length === 0 ? (
-            <AppsEmptyState />
+            <EmptyState message="No apps found" />
           ) : (
             <DataTable
               columns={getColumns(handleEdit, handleDelete)}

@@ -1,5 +1,5 @@
 import { DataTable } from '@/components/shared/data-table'
-import { Skeleton } from '@/components/ui/skeleton'
+import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { columns } from '@/routes/_auth/users/-components/columns'
 import type { UserResponse } from '@/types'
 import { Await, createFileRoute } from '@tanstack/react-router'
@@ -17,47 +17,8 @@ export const Route = createFileRoute('/_auth/users/')({
     return { usersPromise }
   },
   component: UsersPage,
-  errorComponent: UsersErrorState,
+  errorComponent: () => <ErrorState message="Failed to load users. Please try again." />,
 })
-
-function UsersLoadingState() {
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="rounded-md border">
-        <div className="border-b p-4">
-          <div className="flex gap-4">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-32" />
-          </div>
-        </div>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="border-b p-4 last:border-b-0">
-            <div className="flex gap-4">
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function UsersEmptyState() {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12">
-      <p className="text-sm text-muted-foreground">No users found</p>
-    </div>
-  )
-}
-
-function UsersErrorState() {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-dashed py-12">
-      <p className="text-sm text-muted-foreground">Failed to load users. Please try again.</p>
-    </div>
-  )
-}
 
 function UsersPage() {
   const { usersPromise } = Route.useLoaderData()
@@ -65,10 +26,10 @@ function UsersPage() {
   return (
     <div className="space-y-6 pt-4">
       <h1 className="text-xl font-bold tracking-tight">Manage User</h1>
-      <Await promise={usersPromise} fallback={<UsersLoadingState />}>
+      <Await promise={usersPromise} fallback={<TableSkeleton columnWidths={['w-24', 'w-32']} />}>
         {(users) =>
           users.length === 0 ? (
-            <UsersEmptyState />
+            <EmptyState message="No users found" />
           ) : (
             <DataTable columns={columns} data={users} searchableColumns={['name', 'username']} />
           )

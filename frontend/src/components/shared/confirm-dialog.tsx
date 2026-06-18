@@ -1,14 +1,14 @@
 import {
   AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogFooter,
-  AlertDialogTitle,
-  AlertDialogDescription,
   AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { RiLoader2Line } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
+import { RiAlertLine, RiLoader2Line } from '@remixicon/react'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -71,7 +71,10 @@ export function ConfirmDialog({
                 {confirmText}
               </>
             ) : (
-              confirmText
+              <>
+                <RiAlertLine />
+                {confirmText}
+              </>
             )}
           </Button>
         </AlertDialogFooter>

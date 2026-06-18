@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDate, formatTimeAgo } from '@/lib/date'
 import type { AppKeyMetadata } from '@/types'
+import { RiAlertLine } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 
 export function getBaseKeyColumns<T extends AppKeyMetadata>(
@@ -66,12 +67,12 @@ export function getBaseKeyColumns<T extends AppKeyMetadata>(
         if (isRevoked) return null
         return (
           <Button
-            variant="ghost"
+            variant="destructive"
             size="sm"
-            className="h-6 text-xs text-destructive hover:text-destructive"
             onClick={() => onRevoke?.(key)}
             aria-label={`Revoke key: ${key.label}`}
           >
+            <RiAlertLine />
             Revoke
           </Button>
         )
