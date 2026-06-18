@@ -53,10 +53,19 @@ creation step). Multiple Apps can share the same tag. Stored in a
 dedicated `tags` table with a many-to-many join through `app_tags`.
 _Avoid_: Category, label, group
 
+**Storage Target**:
+A configured storage destination where backup data can be written.
+Each target has a type (`s3`, `local`, or `sftp`) and its own set of
+type-specific configuration fields (credentials, paths, endpoints).
+Targets are managed by the operator and will eventually be assigned
+to Apps for backup routing. The type is immutable after creation.
+_Avoid_: Storage backend, storage location, repository, vault, destination
+
 **Soft-delete**:
-The deletion policy for Apps where records are not physically removed
-from the database. Instead, `deleted_at` is set to a timestamp and the
-logo is cleared. Soft-deleted apps are excluded from all listings and
-lookups, but their App Keys and history remain intact. Hard-delete is
-not implemented.
+The deletion policy for Apps and Storage Targets where records are not
+physically removed from the database. Instead, `deleted_at` is set to
+a timestamp and `status` is set to `inactive`. Soft-deleted records are
+excluded from all listings and lookups. For Apps, the logo is cleared
+but App Keys and history remain intact. For Storage Targets, secret
+credentials are preserved. Hard-delete is not implemented.
 _Avoid_: Archive, deactivate, remove
