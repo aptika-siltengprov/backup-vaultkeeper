@@ -5,6 +5,7 @@ import { useRouter } from '@tanstack/react-router'
 import type { App } from '@/types'
 import { createApp } from '@/services/create-app'
 import { updateApp } from '@/services/update-app'
+import { toast } from 'sonner'
 import {
   Dialog,
   DialogContent,
@@ -137,9 +138,13 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
         if (result.fieldErrors) {
           setServerFieldErrors(result.fieldErrors)
         }
+        toast.error(
+          result.error || (mode === 'create' ? 'Failed to create app' : 'Failed to update app'),
+        )
         return
       }
 
+      toast.success(mode === 'create' ? 'App created successfully' : 'App updated successfully')
       await router.invalidate()
       onSuccess()
     },

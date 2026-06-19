@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { revokeAppKey } from '@/services/revoke-app-key'
+import { toast } from 'sonner'
 
 interface UseRevokeKeyOptions<T> {
   onSuccess?: () => void | Promise<void>
@@ -41,10 +42,12 @@ export function useRevokeKey<T extends { id: number; label: string }>({
 
       if (!result.success) {
         setRevokeError(result.error)
+        toast.error(result.error || 'Failed to revoke key')
         setLoading(false)
         return
       }
 
+      toast.success('Key revoked successfully')
       setRevokeTarget(null)
       if (onSuccess) {
         await onSuccess()
@@ -53,7 +56,9 @@ export function useRevokeKey<T extends { id: number; label: string }>({
       if (err instanceof DOMException && err.name === 'AbortError') {
         // Ignored
       } else {
-        setRevokeError(err instanceof Error ? err.message : 'An error occurred')
+        const msg = err instanceof Error ? err.message : 'An error occurred'
+        setRevokeError(msg)
+        toast.error(msg)
       }
     } finally {
       abortControllerRef.current = null

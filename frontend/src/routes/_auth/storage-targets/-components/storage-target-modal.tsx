@@ -3,6 +3,7 @@ import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { createStorageTarget } from '@/services/create-storage-target'
 import { updateStorageTarget } from '@/services/update-storage-target'
+import { toast } from 'sonner'
 import type { StorageTarget } from '@/types'
 import {
   Dialog,
@@ -112,9 +113,20 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
         if (result.fieldErrors) {
           setServerFieldErrors(result.fieldErrors)
         }
+        toast.error(
+          result.error ||
+            (mode === 'create'
+              ? 'Failed to create storage target'
+              : 'Failed to update storage target'),
+        )
         return
       }
 
+      toast.success(
+        mode === 'create'
+          ? 'Storage target created successfully'
+          : 'Storage target updated successfully',
+      )
       await router.invalidate()
       onSuccess()
     },

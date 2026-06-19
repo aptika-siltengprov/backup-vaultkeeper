@@ -1,13 +1,14 @@
-import * as React from 'react'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
-import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import { deleteStorageTarget } from '@/services/delete-storage-target'
 import { fetchStorageTargets } from '@/services/fetch-storage-targets'
 import { testStorageTarget } from '@/services/test-storage-target'
 import type { StorageTarget } from '@/types'
+import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
+import * as React from 'react'
 import { toast } from 'sonner'
 import { getColumns } from './-components/columns'
 import { StorageTargetModal } from './-components/storage-target-modal'
@@ -63,8 +64,10 @@ function StorageTargetsPage() {
     const result = await deleteStorageTarget({ id: targetToDelete.id })
     if (!result.success) {
       setDeleteError(result.error)
+      toast.error(result.error || 'Failed to delete storage target')
       return
     }
+    toast.success('Storage target deleted successfully')
     await router.invalidate()
     setDeleteOpen(false)
     setTargetToDelete(undefined)
@@ -90,7 +93,10 @@ function StorageTargetsPage() {
     <div className="space-y-6 pt-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold tracking-tight">Storage Targets</h1>
-        <Button onClick={handleCreate}>Add Target</Button>
+        <Button onClick={handleCreate}>
+          <RiAddLine />
+          Add Target
+        </Button>
       </div>
 
       <Await

@@ -9,6 +9,7 @@ import type { App } from '@/types'
 import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
+import { toast } from 'sonner'
 import { AppModal } from './-components/app-modal'
 
 export const Route = createFileRoute('/_auth/apps/')({
@@ -57,8 +58,10 @@ function AppsPage() {
     const result = await deleteApp({ appId: appToDelete.id })
     if (!result.success) {
       setDeleteError(result.error)
+      toast.error(result.error || 'Failed to delete app')
       return
     }
+    toast.success('App deleted successfully')
     await router.invalidate()
     setDeleteOpen(false)
     setAppToDelete(undefined)

@@ -32,6 +32,12 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
             message: 'Path is required',
             path: ['localPath'],
           })
+        } else if (!data.localPath.startsWith('/')) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Path must be an absolute path starting with /',
+            path: ['localPath'],
+          })
         }
       } else if (data.type === 's3') {
         if (!data.s3Endpoint || data.s3Endpoint.trim() === '') {
@@ -42,7 +48,14 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
           })
         } else {
           try {
-            new URL(data.s3Endpoint)
+            const url = new URL(data.s3Endpoint)
+            if (!['http:', 'https:'].includes(url.protocol)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Endpoint must use http or https protocol',
+                path: ['s3Endpoint'],
+              })
+            }
           } catch {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,

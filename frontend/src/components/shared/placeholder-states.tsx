@@ -1,5 +1,7 @@
+import { Empty, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { RiInbox2Line } from '@remixicon/react'
 
 interface TableSkeletonProps {
   className?: string
@@ -43,14 +45,14 @@ interface EmptyStateProps {
 
 export function EmptyState({ message = 'No items found', className }: EmptyStateProps) {
   return (
-    <div
-      className={cn(
-        'flex flex-col items-center justify-center border border-dashed py-12',
-        className,
-      )}
-    >
-      <p className="text-sm text-muted-foreground">{message}</p>
-    </div>
+    <Empty className={className}>
+      <EmptyHeader>
+        <div className="flex justify-center text-muted-foreground mb-1">
+          <RiInbox2Line className="size-6" />
+        </div>
+        <EmptyTitle>{message}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
   )
 }
 

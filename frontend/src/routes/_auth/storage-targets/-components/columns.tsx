@@ -2,7 +2,7 @@ import { ActionMenu } from '@/components/shared/action-menu'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { StorageTarget } from '@/types'
-import { RiDeleteBinLine, RiEditLine, RiLinksLine } from '@remixicon/react'
+import { RiDeleteBinLine, RiEditLine, RiLinkUnlinkM } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 
 function RowActions({
@@ -35,7 +35,7 @@ function RowActions({
         },
         {
           label: 'Test Connection',
-          icon: RiLinksLine,
+          icon: RiLinkUnlinkM,
           onClick: () => onTest(target),
           loading: isTesting,
         },

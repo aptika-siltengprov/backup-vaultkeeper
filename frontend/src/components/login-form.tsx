@@ -15,6 +15,8 @@ import { RiEyeCloseLine, RiEyeLine } from '@remixicon/react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState, useTransition } from 'react'
 
+import { toast } from 'sonner'
+
 export function LoginForm({
   mode,
   className,
@@ -61,12 +63,17 @@ export function LoginForm({
         const { error } = result
 
         if (error) {
-          setErrorMsg(error.message || 'Failed to sign in. Please check your credentials.')
+          const msg = error.message || 'Failed to sign in. Please check your credentials.'
+          setErrorMsg(msg)
+          toast.error(msg)
         } else {
+          toast.success('Logged in successfully')
           navigate({ to: '/' })
         }
       } catch (_err) {
-        setErrorMsg('An unexpected error occurred. Please try again.')
+        const msg = 'An unexpected error occurred. Please try again.'
+        setErrorMsg(msg)
+        toast.error(msg)
       }
     })
   }

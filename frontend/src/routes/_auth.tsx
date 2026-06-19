@@ -12,8 +12,8 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { authClient } from '@/lib/auth-client'
+import { RiAlertFill, RiFireLine, RiNotification3Fill } from '@remixicon/react'
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
-import { RiFireLine } from '@remixicon/react'
 import * as React from 'react'
 
 export const Route = createFileRoute('/_auth')({
@@ -83,7 +83,12 @@ export function RootLayout() {
           </div>
         </SidebarInset>
       </SidebarProvider>
-      <Toaster />
+      <Toaster
+        icons={{
+          error: <RiAlertFill className="size-4.5" />,
+          success: <RiNotification3Fill className="size-4.5" />,
+        }}
+      />
     </TooltipProvider>
   )
 }

@@ -19,6 +19,7 @@ import {
 import { authClient } from '@/lib/auth-client'
 import { RiArrowUpDownLine, RiContrastFill, RiLogoutBoxLine, RiTranslate } from '@remixicon/react'
 import { useNavigate } from '@tanstack/react-router'
+import { toast } from 'sonner'
 
 export function NavUser({
   user,
@@ -44,13 +45,21 @@ export function NavUser({
   }
 
   const handleSignOut = async () => {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          navigate({ to: '/login' })
+    try {
+      await authClient.signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            toast.success('Logged out successfully')
+            navigate({ to: '/login' })
+          },
+          onError: (ctx) => {
+            toast.error(ctx.error.message || 'Failed to log out')
+          },
         },
-      },
-    })
+      })
+    } catch {
+      toast.error('An unexpected error occurred during log out')
+    }
   }
 
   // Get initials for avatar fallback

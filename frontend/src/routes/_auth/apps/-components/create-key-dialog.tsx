@@ -2,6 +2,7 @@ import * as React from 'react'
 import { z } from 'zod'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import {
   Dialog,
   DialogContent,
@@ -86,9 +87,11 @@ function InputFormBody({ appId, onSuccess }: InputFormBodyProps) {
         if (result.fieldErrors) {
           setServerFieldErrors(result.fieldErrors)
         }
+        toast.error(result.error || 'Failed to create app key')
         return
       }
 
+      toast.success('App key created successfully')
       onSuccess(result.data.key)
     },
   })
@@ -169,10 +172,12 @@ function RevealBody({ rawKey }: RevealBodyProps) {
       }
       await navigator.clipboard.writeText(rawKey)
       setCopiedStatus('success')
+      toast.success('Key copied to clipboard')
       setTimeout(() => setCopiedStatus('idle'), 2000)
     } catch {
       inputRef.current?.select()
       setCopiedStatus('fallback')
+      toast.error('Failed to copy automatically')
       setTimeout(() => setCopiedStatus('idle'), 4000)
     }
   }

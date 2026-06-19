@@ -38,7 +38,7 @@ export function ActionMenu({ label = 'Actions', items }: ActionMenuProps) {
           <span className="sr-only">Open menu</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-36">
+      <DropdownMenuContent align="end" className="w-40">
         {label && (
           <>
             <DropdownMenuLabel>{label}</DropdownMenuLabel>

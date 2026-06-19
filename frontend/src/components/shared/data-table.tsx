@@ -17,9 +17,10 @@ import {
   useReactTable,
 } from '@tanstack/react-table'
 import * as React from 'react'
-import { RiSearchLine } from '@remixicon/react'
+import { RiSearchLine, RiInbox2Line } from '@remixicon/react'
 import { DataTablePagination } from './data-table-pagination'
 import { cn } from '@/lib/utils'
+import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
 
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -131,8 +132,15 @@ export function DataTable<TData, TValue>({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center">
-                  No results.
+                <TableCell colSpan={columns.length} className="p-0">
+                  <Empty className="border-0 py-12 rounded-none">
+                    <EmptyHeader>
+                      <div className="flex justify-center text-muted-foreground mb-1">
+                        <RiInbox2Line className="size-8 stroke-[1.5]" />
+                      </div>
+                      <EmptyDescription>No results found.</EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
                 </TableCell>
               </TableRow>
             )}
