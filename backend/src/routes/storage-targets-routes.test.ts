@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
+import type { StorageTargetResponse } from '../types/index.js'
 
 describe('Storage Targets API Endpoints', () => {
   let app: any
@@ -122,17 +123,17 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.status).toBe(200)
       expect(res.body).toHaveLength(2)
 
-      const s3Target = res.body.find((t: any) => t.type === 's3')
+      const s3Target = (res.body as StorageTargetResponse[]).find((t) => t.type === 's3')
       expect(s3Target).toBeDefined()
-      expect(s3Target.name).toBe('S3 Active')
-      expect(s3Target.s3_endpoint).toBe('https://s3.amazonaws.com')
-      expect(s3Target.s3_access_key).toBeUndefined()
-      expect(s3Target.s3_secret_key).toBeUndefined()
+      expect(s3Target!.name).toBe('S3 Active')
+      expect(s3Target!.s3_endpoint).toBe('https://s3.amazonaws.com')
+      expect(s3Target!.s3_access_key).toBeUndefined()
+      expect(s3Target!.s3_secret_key).toBeUndefined()
 
-      const localTarget = res.body.find((t: any) => t.type === 'local')
+      const localTarget = (res.body as StorageTargetResponse[]).find((t) => t.type === 'local')
       expect(localTarget).toBeDefined()
-      expect(localTarget.name).toBe('Local Active')
-      expect(localTarget.local_path).toBe('/tmp/active')
+      expect(localTarget!.name).toBe('Local Active')
+      expect(localTarget!.local_path).toBe('/tmp/active')
     })
 
     it('excludes soft-deleted targets', async () => {
@@ -829,7 +830,7 @@ describe('Storage Targets API Endpoints', () => {
       const listRes = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
 
       expect(listRes.status).toBe(200)
-      const names = listRes.body.map((t: any) => t.name)
+      const names = (listRes.body as StorageTargetResponse[]).map((t) => t.name)
       expect(names).not.toContain('Will Be Deleted')
     })
 

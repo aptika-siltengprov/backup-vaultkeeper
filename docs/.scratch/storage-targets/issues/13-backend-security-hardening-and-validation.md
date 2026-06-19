@@ -1,6 +1,6 @@
 # Backend — Security hardening and input validation
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -40,12 +40,12 @@ The service already fetches the current target before updating. Pass the current
 
 ## Acceptance criteria
 
-- [ ] `s3_endpoint` rejects non-HTTP(S) URL schemes on create and update
-- [ ] `local_path` validated as absolute path on create and update
-- [ ] `sftp_path` validated as non-empty on create (already works) and when provided on update
-- [ ] Update schema rejects empty values for required non-secret fields of the target's current type
-- [ ] All existing tests still pass
-- [ ] New tests cover each validation rule
+- [x] `s3_endpoint` rejects non-HTTP(S) URL schemes on create and update
+- [x] `local_path` validated as absolute path on create and update
+- [x] `sftp_path` validated as non-empty on create (already works) and when provided on update
+- [x] Update schema rejects empty values for required non-secret fields of the target's current type
+- [x] All existing tests still pass
+- [x] New tests cover each validation rule
 
 ## Blocked by
 

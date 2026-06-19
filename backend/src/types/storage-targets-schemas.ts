@@ -44,6 +44,13 @@ export const storageTargetValidationSchema = z
           path: ['local_path'],
         })
       }
+      if (data.local_path && !data.local_path.startsWith('/')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'local_path must be an absolute path starting with /',
+          path: ['local_path'],
+        })
+      }
     } else if (data.type === 's3') {
       if (!data.s3_endpoint || data.s3_endpoint.trim() === '') {
         ctx.addIssue({
@@ -53,7 +60,14 @@ export const storageTargetValidationSchema = z
         })
       } else {
         try {
-          new URL(data.s3_endpoint)
+          const url = new URL(data.s3_endpoint)
+          if (!['http:', 'https:'].includes(url.protocol)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 's3_endpoint must use http or https protocol',
+              path: ['s3_endpoint'],
+            })
+          }
         } catch {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -121,42 +135,89 @@ export const storageTargetValidationSchema = z
     }
   })
 
-export const storageTargetUpdateSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Name is required')
-    .max(100, 'Name must not exceed 100 characters')
-    .optional(),
-  type: z
-    .enum(['local', 's3', 'sftp'], {
-      message: "Type must be 'local', 's3', or 'sftp'",
-    })
-    .optional(),
-  description: z
-    .string()
-    .max(500, 'Description must not exceed 500 characters')
-    .optional()
-    .nullable()
-    .or(z.literal('')),
-  status: z
-    .enum(['active', 'inactive'], {
-      message: "Status must be either 'active' or 'inactive'",
-    })
-    .optional(),
-  local_path: z.string().trim().optional().nullable(),
-  s3_endpoint: z.string().trim().optional().nullable(),
-  s3_region: z.string().trim().optional().nullable(),
-  s3_bucket: z.string().trim().optional().nullable(),
-  s3_access_key: z.string().trim().optional().nullable(),
-  s3_secret_key: z.string().trim().optional().nullable(),
-  s3_path: z.string().trim().optional().nullable(),
-  sftp_host: z.string().trim().optional().nullable(),
-  sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
-  sftp_username: z.string().trim().optional().nullable(),
-  sftp_private_key: z.string().trim().optional().nullable(),
-  sftp_path: z.string().trim().optional().nullable(),
-})
+export const storageTargetUpdateSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name is required')
+      .max(100, 'Name must not exceed 100 characters')
+      .optional(),
+    type: z
+      .enum(['local', 's3', 'sftp'], {
+        message: "Type must be 'local', 's3', or 'sftp'",
+      })
+      .optional(),
+    description: z
+      .string()
+      .max(500, 'Description must not exceed 500 characters')
+      .optional()
+      .nullable()
+      .or(z.literal('')),
+    status: z
+      .enum(['active', 'inactive'], {
+        message: "Status must be either 'active' or 'inactive'",
+      })
+      .optional(),
+    local_path: z.string().trim().optional().nullable(),
+    s3_endpoint: z.string().trim().optional().nullable(),
+    s3_region: z.string().trim().optional().nullable(),
+    s3_bucket: z.string().trim().optional().nullable(),
+    s3_access_key: z.string().trim().optional().nullable(),
+    s3_secret_key: z.string().trim().optional().nullable(),
+    s3_path: z.string().trim().optional().nullable(),
+    sftp_host: z.string().trim().optional().nullable(),
+    sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
+    sftp_username: z.string().trim().optional().nullable(),
+    sftp_private_key: z.string().trim().optional().nullable(),
+    sftp_path: z.string().trim().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.s3_endpoint !== undefined &&
+      data.s3_endpoint !== null &&
+      data.s3_endpoint.trim() !== ''
+    ) {
+      try {
+        const url = new URL(data.s3_endpoint)
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 's3_endpoint must use http or https protocol',
+            path: ['s3_endpoint'],
+          })
+        }
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 's3_endpoint must be a valid URL',
+          path: ['s3_endpoint'],
+        })
+      }
+    }
+
+    if (
+      data.local_path !== undefined &&
+      data.local_path !== null &&
+      data.local_path.trim() !== ''
+    ) {
+      if (!data.local_path.startsWith('/')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'local_path must be an absolute path starting with /',
+          path: ['local_path'],
+        })
+      }
+    }
+
+    if (data.sftp_path !== undefined && data.sftp_path !== null && data.sftp_path.trim() === '') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'sftp_path must not be empty',
+        path: ['sftp_path'],
+      })
+    }
+  })
 
 export type StorageTargetValidationInput = z.infer<typeof storageTargetValidationSchema>
 export type StorageTargetUpdateInput = z.infer<typeof storageTargetUpdateSchema>

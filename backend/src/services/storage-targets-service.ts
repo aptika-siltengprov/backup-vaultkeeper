@@ -297,6 +297,25 @@ export function updateStorageTarget(
     })
   }
 
+  // Type-conditional validation: reject empty/blank required non-secret fields
+  const requiredNonSecretFields: Record<string, string[]> = {
+    s3: ['s3_endpoint', 's3_bucket'],
+    local: ['local_path'],
+    sftp: ['sftp_host', 'sftp_username', 'sftp_path'],
+  }
+  const currentType = current.type as 'local' | 's3' | 'sftp'
+  const fieldsToCheck = requiredNonSecretFields[currentType]
+  for (const field of fieldsToCheck) {
+    if (field in body) {
+      const val = (body as Record<string, unknown>)[field]
+      if (val === undefined || val === null || typeof val !== 'string' || val.trim() === '') {
+        throw new AppError('Validation failed', 400, true, {
+          [field]: [`${field} must not be empty`],
+        })
+      }
+    }
+  }
+
   if (body.name && body.name !== current.name) {
     const existing = db
       .prepare('SELECT id FROM storage_targets WHERE name = ? AND deleted_at IS NULL AND id != ?')

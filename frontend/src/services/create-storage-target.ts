@@ -7,13 +7,32 @@ interface CreateStorageTargetOptions {
   signal?: AbortSignal
 }
 
+interface CreateStorageTargetPayload {
+  name: string
+  type: string
+  status: string
+  description?: string | null
+  local_path?: string | null
+  s3_endpoint?: string | null
+  s3_region?: string | null
+  s3_bucket?: string | null
+  s3_access_key?: string | null
+  s3_secret_key?: string | null
+  s3_path?: string | null
+  sftp_host?: string | null
+  sftp_port?: number | null
+  sftp_username?: string | null
+  sftp_private_key?: string | null
+  sftp_path?: string | null
+}
+
 export async function createStorageTarget(
   options: CreateStorageTargetOptions,
 ): Promise<StorageTargetResult> {
   const { values, signal } = options
 
   // Map values camelCase -> snake_case based on type
-  const payload: any = {
+  const payload: CreateStorageTargetPayload = {
     name: values.name,
     type: values.type,
     status: values.status,

@@ -1,4 +1,4 @@
-import type { StorageTargetResponse } from '@/types'
+import type { StorageTarget, StorageTargetResponse } from '@/types'
 import {
   createMemoryHistory,
   createRootRoute,
@@ -149,7 +149,9 @@ function renderStorageTargetsRoute({
     component: RootLayout,
   })
 
-  const loaderFn = storageTargetsRouteConfig.options.loader as () => Promise<any>
+  const loaderFn = storageTargetsRouteConfig.options.loader as () => Promise<{
+    targetsPromise: Promise<StorageTarget[]>
+  }>
   const componentFn = storageTargetsRouteConfig.options.component as never
   const errorComponentFn = storageTargetsRouteConfig.options.errorComponent as never
 
