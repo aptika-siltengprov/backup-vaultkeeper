@@ -2,9 +2,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
-import { deleteStorageTarget } from '@/services/delete-storage-target'
-import { fetchStorageTargets } from '@/services/fetch-storage-targets'
-import { testStorageTarget } from '@/services/test-storage-target'
+import { list, remove, testConnection } from '@/services/storage-targets-api'
 import type { StorageTarget } from '@/types'
 import { RiAddLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
@@ -18,7 +16,7 @@ export const Route = createFileRoute('/_auth/storage-targets/')({
     breadcrumb: 'Storage Targets',
   },
   loader: async () => {
-    const targetsPromise = fetchStorageTargets()
+    const targetsPromise = list()
     return { targetsPromise }
   },
   component: StorageTargetsPage,
@@ -61,7 +59,7 @@ function StorageTargetsPage() {
   const handleDeleteConfirm = async () => {
     if (!targetToDelete) return
     setDeleteError(null)
-    const result = await deleteStorageTarget({ id: targetToDelete.id })
+    const result = await remove(targetToDelete.id)
     if (!result.success) {
       setDeleteError(result.error)
       toast.error(result.error || 'Failed to delete storage target')
@@ -76,7 +74,7 @@ function StorageTargetsPage() {
   const handleTestConnection = async (target: StorageTarget) => {
     setTestingId(target.id)
     try {
-      const result = await testStorageTarget({ id: target.id })
+      const result = await testConnection(target.id)
       if (result.success) {
         toast.success(result.message)
       } else {

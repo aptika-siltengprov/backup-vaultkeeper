@@ -1,8 +1,7 @@
 import * as React from 'react'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
-import { createStorageTarget } from '@/services/create-storage-target'
-import { updateStorageTarget } from '@/services/update-storage-target'
+import { create, update } from '@/services/storage-targets-api'
 import { toast } from 'sonner'
 import type { StorageTarget } from '@/types'
 import {
@@ -97,15 +96,8 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
 
       const result =
         mode === 'create'
-          ? await createStorageTarget({
-              values: input,
-              signal: abortControllerRef.current.signal,
-            })
-          : await updateStorageTarget({
-              id: target!.id,
-              values: input,
-              signal: abortControllerRef.current.signal,
-            })
+          ? await create(input, abortControllerRef.current.signal)
+          : await update(target!.id, input, abortControllerRef.current.signal)
       abortControllerRef.current = null
 
       if (!result.success) {
