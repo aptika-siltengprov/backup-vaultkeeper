@@ -1,6 +1,6 @@
 # Frontend — Refactor modal into sub-components
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -23,7 +23,7 @@ The storage target modal (`storage-target-modal.tsx`) is a single 876-line file 
 
 **Constraints:**
 - Sub-components live in the same `-components/` directory (collocated with the route)
-- The form state management (TanStack Form `useForm`) stays in the parent `StorageTargetForm` — sub-components receive the form instance or field render props
+- The form state management (TanStack Form `useForm`) stays in the parent `StorageTargetForm` — sub-components receive the Field component
 - Server error state (`serverError`, `serverFieldErrors`) and the `clearServerError` callback are passed down as props
 
 **Tests:**
@@ -32,11 +32,27 @@ The storage target modal (`storage-target-modal.tsx`) is a single 876-line file 
 
 ## Acceptance criteria
 
-- [ ] `storage-target-modal.tsx` broken into smaller sub-components (LocalFields, S3Fields, SftpFields)
-- [ ] Repeated field boilerplate reduced via a shared wrapper or pattern
-- [ ] File size significantly reduced (target: under 400 lines for the main file)
-- [ ] No behavior changes — all existing tests pass without modification
-- [ ] Sub-components collocated in `-components/` directory
+- [x] `storage-target-modal.tsx` broken into smaller sub-components (LocalFields, S3Fields, SftpFields)
+- [x] Repeated field boilerplate reduced via a shared wrapper — `FieldWrapper` + `mergeErrors` helper
+- [x] File size significantly reduced: 876 → 333 lines (target: under 400)
+- [x] No behavior changes — all 209 existing tests pass without modification (+18 new tests for FieldWrapper)
+- [x] Sub-components collocated in `-components/` directory
+
+## Files created/modified
+
+All in `frontend/src/routes/_auth/storage-targets/-components/`:
+
+| File | Action | Lines |
+|------|--------|-------|
+| `field-wrapper.tsx` | **Create** | 40 — FieldWrapper component + mergeErrors/getFieldErrors helpers |
+| `field-wrapper.test.tsx` | **Create** | 143 — 18 tests for helpers + component |
+| `local-fields.tsx` | **Create** | 40 — Local type path field |
+| `s3-fields.tsx` | **Create** | 195 — S3 type fields (endpoint, region, bucket, access key, secret key, path) |
+| `sftp-fields.tsx` | **Create** | 166 — SFTP type fields (host, port, username, private key, path) |
+| `storage-target-form-schema.ts` | **Create** | 130 — Zod schema extracted from modal |
+| `sub-component-types.ts` | **Create** | 44 — Shared type aliases |
+| `storage-target-modal.tsx` | **Modify** | 876 → 333 — uses FieldWrapper + sub-components |
+| `columns.tsx` | Unchanged | 139 |
 
 ## Blocked by
 

@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { z } from 'zod'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import { createStorageTarget } from '@/services/create-storage-target'
@@ -23,149 +22,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
-
-function createStorageTargetFormSchema(mode: 'create' | 'edit') {
-  return z
-    .object({
-      name: z
-        .string()
-        .trim()
-        .min(1, 'Name is required')
-        .max(100, 'Name must not exceed 100 characters'),
-      description: z.string().max(500, 'Description must not exceed 500 characters'),
-      status: z.enum(['active', 'inactive']),
-      type: z.enum(['local', 's3', 'sftp']),
-      localPath: z.string().trim(),
-      s3Endpoint: z.string().trim(),
-      s3Region: z.string().trim(),
-      s3Bucket: z.string().trim(),
-      s3AccessKey: z.string().trim(),
-      s3SecretKey: z.string().trim(),
-      s3Path: z.string().trim(),
-      sftpHost: z.string().trim(),
-      sftpPort: z.union([z.number(), z.string()]),
-      sftpUsername: z.string().trim(),
-      sftpPrivateKey: z.string().trim(),
-      sftpPath: z.string().trim(),
-    })
-    .superRefine((data, ctx) => {
-      if (data.type === 'local') {
-        if (!data.localPath || data.localPath.trim() === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Path is required',
-            path: ['localPath'],
-          })
-        }
-      } else if (data.type === 's3') {
-        if (!data.s3Endpoint || data.s3Endpoint.trim() === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Endpoint is required',
-            path: ['s3Endpoint'],
-          })
-        } else {
-          try {
-            new URL(data.s3Endpoint)
-          } catch {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Endpoint must be a valid URL',
-              path: ['s3Endpoint'],
-            })
-          }
-        }
-
-        if (!data.s3Bucket || data.s3Bucket.trim() === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Bucket is required',
-            path: ['s3Bucket'],
-          })
-        }
-
-        if (mode === 'create') {
-          if (!data.s3AccessKey || data.s3AccessKey.trim() === '') {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Access Key is required',
-              path: ['s3AccessKey'],
-            })
-          }
-
-          if (!data.s3SecretKey || data.s3SecretKey.trim() === '') {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Secret Key is required',
-              path: ['s3SecretKey'],
-            })
-          }
-        }
-      } else if (data.type === 'sftp') {
-        if (!data.sftpHost || data.sftpHost.trim() === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Host is required',
-            path: ['sftpHost'],
-          })
-        }
-
-        if (data.sftpPort === undefined || data.sftpPort === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Port is required',
-            path: ['sftpPort'],
-          })
-        } else {
-          const num = Number(data.sftpPort)
-          if (isNaN(num) || num < 1 || num > 65535 || !Number.isInteger(num)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Port must be a valid integer between 1 and 65535',
-              path: ['sftpPort'],
-            })
-          }
-        }
-
-        if (!data.sftpUsername || data.sftpUsername.trim() === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Username is required',
-            path: ['sftpUsername'],
-          })
-        }
-
-        if (mode === 'create') {
-          if (!data.sftpPrivateKey || data.sftpPrivateKey.trim() === '') {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Private Key is required',
-              path: ['sftpPrivateKey'],
-            })
-          }
-        }
-
-        if (!data.sftpPath || data.sftpPath.trim() === '') {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'Path is required',
-            path: ['sftpPath'],
-          })
-        }
-      }
-    })
-}
-
-function getFieldErrors(errors: unknown[]) {
-  return errors.map((err) => {
-    if (typeof err === 'string') return { message: err }
-    if (err && typeof err === 'object' && 'message' in err) {
-      return { message: String((err as { message?: unknown }).message ?? err) }
-    }
-    return { message: String(err) }
-  })
-}
+import { FieldWrapper, mergeErrors } from './field-wrapper'
+import { LocalFields } from './local-fields'
+import { S3Fields } from './s3-fields'
+import { SftpFields } from './sftp-fields'
+import { createStorageTargetFormSchema } from './storage-target-form-schema'
 
 interface StorageTargetFormProps {
   mode: 'create' | 'edit'
@@ -274,561 +135,157 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
         </div>
       ) : null}
 
-      <form.Field
-        name="type"
-        children={(field) => (
-          <Field
-            data-invalid={
+      <form.Field name="type">
+        {(field) => (
+          <FieldWrapper
+            label="Type"
+            htmlFor={field.name}
+            invalid={
               field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
             }
+            errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
           >
-            <FieldLabel htmlFor={field.name}>Type</FieldLabel>
-            <FieldContent>
-              <Select
-                value={field.state.value}
-                onValueChange={(val: 'local' | 's3' | 'sftp') => {
-                  field.handleChange(val)
-                  setSelectedType(val)
-                  clearServerError(field.name)
+            <Select
+              value={field.state.value as string}
+              onValueChange={(val: 'local' | 's3' | 'sftp') => {
+                field.handleChange(val)
+                setSelectedType(val)
+                clearServerError(field.name)
 
-                  // Reset other fields on type change
-                  form.setFieldValue('localPath', '')
-                  form.setFieldValue('s3Endpoint', '')
-                  form.setFieldValue('s3Region', '')
-                  form.setFieldValue('s3Bucket', '')
-                  form.setFieldValue('s3AccessKey', '')
-                  form.setFieldValue('s3SecretKey', '')
-                  form.setFieldValue('s3Path', '')
-                  form.setFieldValue('sftpHost', '')
-                  form.setFieldValue('sftpPort', 22)
-                  form.setFieldValue('sftpUsername', '')
-                  form.setFieldValue('sftpPrivateKey', '')
-                  form.setFieldValue('sftpPath', '')
-                }}
-              >
-                <SelectTrigger className="w-full" aria-label="Type" disabled={mode === 'edit'}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="local">Local</SelectItem>
-                  <SelectItem value="s3">S3</SelectItem>
-                  <SelectItem value="sftp">SFTP</SelectItem>
-                </SelectContent>
-              </Select>
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
-            />
-          </Field>
+                form.setFieldValue('localPath', '')
+                form.setFieldValue('s3Endpoint', '')
+                form.setFieldValue('s3Region', '')
+                form.setFieldValue('s3Bucket', '')
+                form.setFieldValue('s3AccessKey', '')
+                form.setFieldValue('s3SecretKey', '')
+                form.setFieldValue('s3Path', '')
+                form.setFieldValue('sftpHost', '')
+                form.setFieldValue('sftpPort', 22)
+                form.setFieldValue('sftpUsername', '')
+                form.setFieldValue('sftpPrivateKey', '')
+                form.setFieldValue('sftpPath', '')
+              }}
+            >
+              <SelectTrigger className="w-full" aria-label="Type" disabled={mode === 'edit'}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="local">Local</SelectItem>
+                <SelectItem value="s3">S3</SelectItem>
+                <SelectItem value="sftp">SFTP</SelectItem>
+              </SelectContent>
+            </Select>
+          </FieldWrapper>
         )}
-      />
+      </form.Field>
 
-      <form.Field
-        name="name"
-        children={(field) => (
-          <Field
-            data-invalid={
+      <form.Field name="name">
+        {(field) => (
+          <FieldWrapper
+            label="Name"
+            htmlFor={field.name}
+            invalid={
               field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
             }
+            errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
           >
-            <FieldLabel htmlFor={field.name}>Name</FieldLabel>
-            <FieldContent>
-              <Input
-                id={field.name}
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                  clearServerError(field.name)
-                }}
-                placeholder="Local Storage Target"
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <Input
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                clearServerError(field.name)
+              }}
+              placeholder="Local Storage Target"
             />
-          </Field>
+          </FieldWrapper>
         )}
-      />
+      </form.Field>
 
-      <form.Field
-        name="description"
-        children={(field) => (
-          <Field
-            data-invalid={
+      <form.Field name="description">
+        {(field) => (
+          <FieldWrapper
+            label="Description"
+            htmlFor={field.name}
+            invalid={
               field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
             }
+            errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
           >
-            <FieldLabel htmlFor={field.name}>Description</FieldLabel>
-            <FieldContent>
-              <Textarea
-                id={field.name}
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                  clearServerError(field.name)
-                }}
-                placeholder="Target description..."
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <Textarea
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                clearServerError(field.name)
+              }}
+              placeholder="Target description..."
             />
-          </Field>
+          </FieldWrapper>
         )}
-      />
+      </form.Field>
 
-      <form.Field
-        name="status"
-        children={(field) => (
-          <Field
-            data-invalid={
+      <form.Field name="status">
+        {(field) => (
+          <FieldWrapper
+            label="Status"
+            htmlFor={field.name}
+            invalid={
               field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
             }
+            errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
           >
-            <FieldLabel htmlFor={field.name}>Status</FieldLabel>
-            <FieldContent>
-              <Select
-                value={field.state.value}
-                onValueChange={(val: 'active' | 'inactive') => {
-                  field.handleChange(val)
-                  clearServerError(field.name)
-                }}
-              >
-                <SelectTrigger className="w-full" aria-label="Status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
-            />
-          </Field>
+            <Select
+              value={field.state.value as string}
+              onValueChange={(val: 'active' | 'inactive') => {
+                field.handleChange(val)
+                clearServerError(field.name)
+              }}
+            >
+              <SelectTrigger className="w-full" aria-label="Status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
+          </FieldWrapper>
         )}
-      />
+      </form.Field>
 
       {selectedType === 'local' && (
-        <form.Field
-          name="localPath"
-          children={(field) => (
-            <Field
-              data-invalid={
-                field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-              }
-            >
-              <FieldLabel htmlFor={field.name}>Path</FieldLabel>
-              <FieldContent>
-                <Input
-                  id={field.name}
-                  name={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value)
-                    clearServerError(field.name)
-                  }}
-                  placeholder="/mnt/backups"
-                />
-              </FieldContent>
-              <FieldError
-                errors={[
-                  ...getFieldErrors(field.state.meta.errors),
-                  ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                ]}
-              />
-            </Field>
-          )}
+        <LocalFields
+          Field={form.Field}
+          mode={mode}
+          target={target}
+          serverFieldErrors={serverFieldErrors}
+          clearServerError={clearServerError}
         />
       )}
 
       {selectedType === 's3' && (
-        <>
-          <form.Field
-            name="s3Endpoint"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Endpoint</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="https://s3.amazonaws.com"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="s3Region"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Region</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="us-east-1"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="s3Bucket"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Bucket</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="my-bucket"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="s3AccessKey"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Access Key</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    type="password"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder={
-                      mode === 'edit' && target?.s3AccessKey ? target.s3AccessKey : 'AKIA...'
-                    }
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="s3SecretKey"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Secret Key</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    type="password"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder={
-                      mode === 'edit' && target?.s3SecretKey ? target.s3SecretKey : '••••••••'
-                    }
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="s3Path"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Path</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="backups"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-        </>
+        <S3Fields
+          Field={form.Field}
+          mode={mode}
+          target={target}
+          serverFieldErrors={serverFieldErrors}
+          clearServerError={clearServerError}
+        />
       )}
 
       {selectedType === 'sftp' && (
-        <>
-          <form.Field
-            name="sftpHost"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Host</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="sftp.example.com"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="sftpPort"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Port</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    type="number"
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="22"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="sftpUsername"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Username</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="backup-user"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="sftpPrivateKey"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Private Key</FieldLabel>
-                <FieldContent>
-                  <Textarea
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder={
-                      mode === 'edit' && target?.sftpPrivateKey
-                        ? target.sftpPrivateKey
-                        : '-----BEGIN OPENSSH PRIVATE KEY-----...'
-                    }
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-
-          <form.Field
-            name="sftpPath"
-            children={(field) => (
-              <Field
-                data-invalid={
-                  field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-                }
-              >
-                <FieldLabel htmlFor={field.name}>Path</FieldLabel>
-                <FieldContent>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => {
-                      field.handleChange(e.target.value)
-                      clearServerError(field.name)
-                    }}
-                    placeholder="/var/backups"
-                  />
-                </FieldContent>
-                <FieldError
-                  errors={[
-                    ...getFieldErrors(field.state.meta.errors),
-                    ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-                  ]}
-                />
-              </Field>
-            )}
-          />
-        </>
+        <SftpFields
+          Field={form.Field}
+          mode={mode}
+          target={target}
+          serverFieldErrors={serverFieldErrors}
+          clearServerError={clearServerError}
+        />
       )}
 
       <DialogFooter className="pt-2 gap-2 sm:gap-0">
