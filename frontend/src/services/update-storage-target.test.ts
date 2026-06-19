@@ -48,7 +48,6 @@ it('sends PUT to /api/storage-targets/:id with correct local payload', async () 
   expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe('PUT')
   expect(JSON.parse((vi.mocked(fetch).mock.calls[0][1]?.body as string) || '{}')).toEqual({
     name: 'Updated Local',
-    type: 'local',
     status: 'active',
     description: 'Updated',
     local_path: '/mnt/updated',
@@ -89,7 +88,6 @@ it('sends PUT with correct S3 payload', async () => {
 
   expect(JSON.parse((vi.mocked(fetch).mock.calls[0][1]?.body as string) || '{}')).toEqual({
     name: 'Updated S3',
-    type: 's3',
     status: 'active',
     description: '',
     s3_endpoint: 'https://s3.custom.com',
@@ -133,7 +131,6 @@ it('sends PUT with correct SFTP payload', async () => {
 
   expect(JSON.parse((vi.mocked(fetch).mock.calls[0][1]?.body as string) || '{}')).toEqual({
     name: 'Updated SFTP',
-    type: 'sftp',
     status: 'active',
     description: '',
     sftp_host: 'sftp.new.com',

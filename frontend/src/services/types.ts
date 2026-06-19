@@ -1,5 +1,20 @@
 import type { App, StorageTarget } from '@/types'
 
+export const STORAGE_TARGET_KEY_MAP: Record<string, string> = {
+  local_path: 'localPath',
+  s3_endpoint: 's3Endpoint',
+  s3_region: 's3Region',
+  s3_bucket: 's3Bucket',
+  s3_access_key: 's3AccessKey',
+  s3_secret_key: 's3SecretKey',
+  s3_path: 's3Path',
+  sftp_host: 'sftpHost',
+  sftp_port: 'sftpPort',
+  sftp_username: 'sftpUsername',
+  sftp_private_key: 'sftpPrivateKey',
+  sftp_path: 'sftpPath',
+}
+
 export interface AppSuccess {
   success: true
   data: App

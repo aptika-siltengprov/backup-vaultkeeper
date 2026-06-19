@@ -1,5 +1,6 @@
 import type { StorageTargetInput, StorageTargetResponse } from '@/types'
 import { mapStorageTargetResponse } from '@/types'
+import { STORAGE_TARGET_KEY_MAP } from './types'
 import type { StorageTargetResult } from './types'
 
 interface CreateStorageTargetOptions {
@@ -76,24 +77,9 @@ export async function createStorageTarget(
       const errData = data as { message?: string; fieldErrors?: Record<string, string[]> }
       const fieldErrors: Record<string, string[]> = {}
 
-      const keyMap: Record<string, string> = {
-        local_path: 'localPath',
-        s3_endpoint: 's3Endpoint',
-        s3_region: 's3Region',
-        s3_bucket: 's3Bucket',
-        s3_access_key: 's3AccessKey',
-        s3_secret_key: 's3SecretKey',
-        s3_path: 's3Path',
-        sftp_host: 'sftpHost',
-        sftp_port: 'sftpPort',
-        sftp_username: 'sftpUsername',
-        sftp_private_key: 'sftpPrivateKey',
-        sftp_path: 'sftpPath',
-      }
-
       if (errData.fieldErrors) {
         for (const [key, value] of Object.entries(errData.fieldErrors)) {
-          const mappedKey = keyMap[key] || key
+          const mappedKey = STORAGE_TARGET_KEY_MAP[key] || key
           fieldErrors[mappedKey] = value
         }
       }

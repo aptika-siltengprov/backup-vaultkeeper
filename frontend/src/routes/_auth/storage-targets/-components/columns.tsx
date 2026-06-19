@@ -59,8 +59,7 @@ export const getColumns = (
   },
   {
     accessorKey: 'type',
-    header: 'Type',
-    enableSorting: false,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Type" />,
     cell: ({ row }) => {
       const type = row.original.type
       const label = type === 's3' ? 'S3' : type === 'local' ? 'Local' : 'SFTP'
@@ -69,8 +68,7 @@ export const getColumns = (
   },
   {
     accessorKey: 'status',
-    header: 'Status',
-    enableSorting: false,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) => {
       const status = row.original.status
       const isActive = status === 'active'

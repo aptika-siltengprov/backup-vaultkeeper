@@ -280,6 +280,34 @@ describe('Storage Targets Table and Columns', () => {
     expect(screen.queryByText('Production S3')).not.toBeInTheDocument()
     expect(screen.queryByText('Offsite SFTP')).not.toBeInTheDocument()
   })
+
+  it('sorts rows by type when clicking Type column header', async () => {
+    const { container } = renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    await screen.findByText('Production S3')
+
+    const typeHeader = screen.getByRole('button', { name: 'Type' })
+    fireEvent.click(typeHeader)
+
+    const rows = container.querySelectorAll('tbody tr')
+    expect(rows[0]).toHaveTextContent('Local Backup Storage')
+    expect(rows[1]).toHaveTextContent('Production S3')
+    expect(rows[2]).toHaveTextContent('Offsite SFTP')
+  })
+
+  it('sorts rows by status when clicking Status column header', async () => {
+    const { container } = renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    await screen.findByText('Production S3')
+
+    const statusHeader = screen.getByRole('button', { name: 'Status' })
+    fireEvent.click(statusHeader)
+
+    const rows = container.querySelectorAll('tbody tr')
+    expect(rows[0]).toHaveTextContent('Production S3')
+    expect(rows[1]).toHaveTextContent('Offsite SFTP')
+    expect(rows[2]).toHaveTextContent('Local Backup Storage')
+  })
 })
 
 describe('Create Storage Target Modal', () => {

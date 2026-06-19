@@ -1,6 +1,6 @@
 # Frontend — Column sorting and service layer fixes
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -32,12 +32,12 @@ In `update-storage-target.ts`, `type` is always included in the payload. Since t
 
 ## Acceptance criteria
 
-- [ ] Type and Status columns are sortable
-- [ ] `payload: any` replaced with a proper type in create service
-- [ ] Duplicated keyMap extracted to a shared constant
-- [ ] `type` removed from the update payload
-- [ ] All existing tests pass
-- [ ] New tests for Type/Status column sorting
+- [x] Type and Status columns are sortable
+- [x] `payload: any` replaced with a proper type in create service
+- [x] Duplicated keyMap extracted to a shared constant
+- [x] `type` removed from the update payload
+- [x] All existing tests pass
+- [x] New tests for Type/Status column sorting
 
 ## Blocked by
 
