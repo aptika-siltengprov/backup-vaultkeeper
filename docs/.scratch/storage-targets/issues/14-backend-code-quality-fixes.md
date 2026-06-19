@@ -1,6 +1,6 @@
 # Backend — Code quality fixes
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -28,10 +28,10 @@ There are two stacked JSDoc blocks above `testStorageTargetConnection` (around l
 
 ## Acceptance criteria
 
-- [ ] `updateStorageTarget` uses explicit column list instead of `SELECT *`
-- [ ] JSDoc for `updateStorageTarget` sits directly above the function
-- [ ] Non-null assertions replaced with explicit error throws in `createStorageTarget` and `updateStorageTarget`
-- [ ] All existing tests pass
+- [x] `updateStorageTarget` uses explicit column list instead of `SELECT *`
+- [x] JSDoc for `updateStorageTarget` sits directly above the function
+- [x] Non-null assertions replaced with explicit error throws in `createStorageTarget` and `updateStorageTarget`
+- [x] All existing tests pass
 
 ## Blocked by
 

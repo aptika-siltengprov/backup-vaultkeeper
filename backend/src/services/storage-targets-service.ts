@@ -213,7 +213,11 @@ export function createStorageTarget(data: StorageTargetValidationInput): Storage
   )
 
   const targetId = result.lastInsertRowid as number
-  return getStorageTargetById(targetId)!
+  const created = getStorageTargetById(targetId)
+  if (!created) {
+    throw new AppError('Failed to retrieve created storage target', 500)
+  }
+  return created
 }
 
 /**
@@ -240,14 +244,7 @@ export function validateStorageTargetUpdateInput(
 }
 
 /**
- * Updates a storage target and returns it with masked secrets.
- * - Type is immutable: rejected if provided and different
- * - Secret fields: blank/omitted → keep existing; provided → overwrite
- * - Name uniqueness enforced among non-deleted targets (excluding self)
- */
-/**
- * Soft-deletes a storage target by setting deleted_at and status to inactive.
- * Secrets are preserved in the database.
+ * Tests connectivity for a storage target.
  * Throws AppError(404) if target does not exist or is already deleted.
  */
 export function testStorageTargetConnection(id: number): { success: boolean; message: string } {
@@ -262,6 +259,11 @@ export function testStorageTargetConnection(id: number): { success: boolean; mes
   return { success: true, message: 'Connection successful' }
 }
 
+/**
+ * Soft-deletes a storage target by setting deleted_at and status to inactive.
+ * Secrets are preserved in the database.
+ * Throws AppError(404) if target does not exist or is already deleted.
+ */
 export function deleteStorageTarget(id: number): void {
   const target = db
     .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
@@ -279,13 +281,19 @@ export function deleteStorageTarget(id: number): void {
   )
 }
 
+/**
+ * Updates a storage target and returns it with masked secrets.
+ * - Type is immutable: rejected if provided and different
+ * - Secret fields: blank/omitted → keep existing; provided → overwrite
+ * - Name uniqueness enforced among non-deleted targets (excluding self)
+ */
 export function updateStorageTarget(
   id: number,
   body: StorageTargetUpdateInput,
 ): StorageTargetResponse {
   const current = db
-    .prepare('SELECT * FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(id) as Record<string, unknown> | undefined
+    .prepare('SELECT id, name, type FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as { id: number; name: string; type: string } | undefined
 
   if (!current) {
     throw new AppError('Storage target not found', 404)
@@ -368,5 +376,9 @@ export function updateStorageTarget(
 
   db.prepare(`UPDATE storage_targets SET ${setClauses.join(', ')} WHERE id = ?`).run(...values)
 
-  return getStorageTargetById(id)!
+  const updated = getStorageTargetById(id)
+  if (!updated) {
+    throw new AppError('Failed to retrieve updated storage target', 500)
+  }
+  return updated
 }
