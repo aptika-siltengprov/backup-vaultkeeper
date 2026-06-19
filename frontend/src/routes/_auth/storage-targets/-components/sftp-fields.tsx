@@ -1,7 +1,7 @@
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { FieldWrapper, mergeErrors } from './field-wrapper'
-import type { SubComponentProps } from './sub-component-types'
+import type { SFTPFieldsProps } from './sub-component-types'
 
 export function SftpFields({
   Field,
@@ -9,7 +9,7 @@ export function SftpFields({
   target,
   serverFieldErrors,
   clearServerError,
-}: SubComponentProps) {
+}: SFTPFieldsProps) {
   return (
     <>
       <Field name="sftpHost">

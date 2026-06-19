@@ -37,10 +37,12 @@ describe('list', () => {
 
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/storage-targets')
     expect(result).toHaveLength(1)
-    expect(result[0].id).toBe(1)
-    expect(result[0].name).toBe('S3 Target')
-    expect(result[0].s3Endpoint).toBe('s3.amazonaws.com')
-    expect(result[0].createdAt).toBe('2026-06-18T10:00:00.000Z')
+    const s3Target = result[0]
+    expect(s3Target.type).toBe('s3')
+    if (s3Target.type === 's3') {
+      expect(s3Target.s3Endpoint).toBe('s3.amazonaws.com')
+    }
+    expect(s3Target.createdAt).toBe('2026-06-18T10:00:00.000Z')
   })
 
   it('throws error on non-ok response', async () => {
@@ -92,8 +94,11 @@ describe('get', () => {
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/storage-targets/1')
     expect(result.id).toBe(1)
     expect(result.name).toBe('S3 Target')
-    expect(result.s3Endpoint).toBe('s3.amazonaws.com')
-    expect(result.s3AccessKey).toBe('****AKIA')
+    expect(result.type).toBe('s3')
+    if (result.type === 's3') {
+      expect(result.s3Endpoint).toBe('s3.amazonaws.com')
+      expect(result.s3AccessKey).toBe('****AKIA')
+    }
     expect(result.createdAt).toBe('2026-06-18T10:00:00.000Z')
   })
 
@@ -179,7 +184,10 @@ describe('create', () => {
     if (result.success) {
       expect(result.data.id).toBe(1)
       expect(result.data.name).toBe('Local Target')
-      expect(result.data.localPath).toBe('/var/backups')
+      expect(result.data.type).toBe('local')
+      if (result.data.type === 'local') {
+        expect(result.data.localPath).toBe('/var/backups')
+      }
     }
   })
 

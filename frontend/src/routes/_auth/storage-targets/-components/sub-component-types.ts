@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { DeepKeys } from '@tanstack/react-form'
-import type { StorageTarget } from '@/types'
+import type { S3StorageTarget, LocalStorageTarget, SFTPStorageTarget } from '@/types'
 
 export interface StorageTargetFormData {
   name: string
@@ -26,10 +26,21 @@ export type FieldComponentProp = <TName extends DeepKeys<StorageTargetFormData>>
   children: (field: any) => React.ReactNode
 }) => any
 
-export interface SubComponentProps {
+interface BaseFieldProps {
   Field: FieldComponentProp
   serverFieldErrors: Record<string, string[]>
   clearServerError: (fieldName: string) => void
   mode: 'create' | 'edit'
-  target?: StorageTarget
+}
+
+export interface S3FieldsProps extends BaseFieldProps {
+  target?: S3StorageTarget
+}
+
+export interface LocalFieldsProps extends BaseFieldProps {
+  target?: LocalStorageTarget
+}
+
+export interface SFTPFieldsProps extends BaseFieldProps {
+  target?: SFTPStorageTarget
 }

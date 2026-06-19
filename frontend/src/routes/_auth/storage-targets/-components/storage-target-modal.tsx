@@ -4,6 +4,7 @@ import { useRouter } from '@tanstack/react-router'
 import { create, update } from '@/services/storage-targets-api'
 import { toast } from 'sonner'
 import type { StorageTarget } from '@/types'
+import type { StorageTargetFormData } from './sub-component-types'
 import {
   Dialog,
   DialogContent,
@@ -27,6 +28,87 @@ import { LocalFields } from './local-fields'
 import { S3Fields } from './s3-fields'
 import { SftpFields } from './sftp-fields'
 import { createStorageTargetFormSchema } from './storage-target-form-schema'
+
+function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormData {
+  if (!target) {
+    return {
+      name: '',
+      description: '',
+      status: 'active',
+      type: 'local',
+      localPath: '',
+      s3Endpoint: '',
+      s3Region: '',
+      s3Bucket: '',
+      s3AccessKey: '',
+      s3SecretKey: '',
+      s3Path: '',
+      sftpHost: '',
+      sftpPort: 22,
+      sftpUsername: '',
+      sftpPrivateKey: '',
+      sftpPath: '',
+    }
+  }
+
+  const base = {
+    name: target.name,
+    description: target.description ?? '',
+    status: target.status,
+    type: target.type,
+  }
+
+  switch (target.type) {
+    case 'local':
+      return {
+        ...base,
+        localPath: target.localPath,
+        s3Endpoint: '',
+        s3Region: '',
+        s3Bucket: '',
+        s3AccessKey: '',
+        s3SecretKey: '',
+        s3Path: '',
+        sftpHost: '',
+        sftpPort: 22,
+        sftpUsername: '',
+        sftpPrivateKey: '',
+        sftpPath: '',
+      }
+    case 's3':
+      return {
+        ...base,
+        localPath: '',
+        s3Endpoint: target.s3Endpoint,
+        s3Region: target.s3Region ?? '',
+        s3Bucket: target.s3Bucket,
+        s3AccessKey: '',
+        s3SecretKey: '',
+        s3Path: target.s3Path ?? '',
+        sftpHost: '',
+        sftpPort: 22,
+        sftpUsername: '',
+        sftpPrivateKey: '',
+        sftpPath: '',
+      }
+    case 'sftp':
+      return {
+        ...base,
+        localPath: '',
+        s3Endpoint: '',
+        s3Region: '',
+        s3Bucket: '',
+        s3AccessKey: '',
+        s3SecretKey: '',
+        s3Path: '',
+        sftpHost: target.sftpHost,
+        sftpPort: target.sftpPort,
+        sftpUsername: target.sftpUsername,
+        sftpPrivateKey: '',
+        sftpPath: target.sftpPath,
+      }
+  }
+}
 
 interface StorageTargetFormProps {
   mode: 'create' | 'edit'
@@ -60,24 +142,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
   }
 
   const form = useForm({
-    defaultValues: {
-      name: target?.name ?? '',
-      description: target?.description ?? '',
-      status: (target?.status ?? 'active') as 'active' | 'inactive',
-      type: (target?.type ?? 'local') as 'local' | 's3' | 'sftp',
-      localPath: target?.localPath ?? '',
-      s3Endpoint: target?.s3Endpoint ?? '',
-      s3Region: target?.s3Region ?? '',
-      s3Bucket: target?.s3Bucket ?? '',
-      s3AccessKey: '',
-      s3SecretKey: '',
-      s3Path: target?.s3Path ?? '',
-      sftpHost: target?.sftpHost ?? '',
-      sftpPort: (target?.sftpPort ?? 22) as string | number,
-      sftpUsername: target?.sftpUsername ?? '',
-      sftpPrivateKey: '',
-      sftpPath: target?.sftpPath ?? '',
-    },
+    defaultValues: toFormDefaults(target),
     validators: {
       onChange: createStorageTargetFormSchema(mode),
     },
@@ -266,7 +331,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
         <LocalFields
           Field={form.Field}
           mode={mode}
-          target={target}
+          target={target?.type === 'local' ? target : undefined}
           serverFieldErrors={serverFieldErrors}
           clearServerError={clearServerError}
         />
@@ -276,7 +341,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
         <S3Fields
           Field={form.Field}
           mode={mode}
-          target={target}
+          target={target?.type === 's3' ? target : undefined}
           serverFieldErrors={serverFieldErrors}
           clearServerError={clearServerError}
         />
@@ -286,7 +351,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
         <SftpFields
           Field={form.Field}
           mode={mode}
-          target={target}
+          target={target?.type === 'sftp' ? target : undefined}
           serverFieldErrors={serverFieldErrors}
           clearServerError={clearServerError}
         />

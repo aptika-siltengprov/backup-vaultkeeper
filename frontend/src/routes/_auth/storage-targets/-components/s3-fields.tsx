@@ -1,6 +1,6 @@
 import { Input } from '@/components/ui/input'
 import { FieldWrapper, mergeErrors } from './field-wrapper'
-import type { SubComponentProps } from './sub-component-types'
+import type { S3FieldsProps } from './sub-component-types'
 
 export function S3Fields({
   Field,
@@ -8,7 +8,7 @@ export function S3Fields({
   target,
   serverFieldErrors,
   clearServerError,
-}: SubComponentProps) {
+}: S3FieldsProps) {
   return (
     <>
       <Field name="s3Endpoint">

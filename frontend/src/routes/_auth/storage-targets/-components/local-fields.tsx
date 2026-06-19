@@ -1,8 +1,8 @@
 import { Input } from '@/components/ui/input'
 import { FieldWrapper, mergeErrors } from './field-wrapper'
-import type { SubComponentProps } from './sub-component-types'
+import type { LocalFieldsProps } from './sub-component-types'
 
-export function LocalFields({ Field, serverFieldErrors, clearServerError }: SubComponentProps) {
+export function LocalFields({ Field, serverFieldErrors, clearServerError }: LocalFieldsProps) {
   return (
     <Field name="localPath">
       {(field) => (

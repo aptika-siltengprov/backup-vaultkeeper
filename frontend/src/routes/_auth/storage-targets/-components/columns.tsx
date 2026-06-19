@@ -83,26 +83,22 @@ export const getColumns = (
     enableSorting: false,
     cell: ({ row }) => {
       const target = row.original
-      if (target.type === 's3') {
-        const endpoint = target.s3Endpoint?.replace(/https?:\/\//, '') || ''
-        const bucket = target.s3Bucket || ''
-        return (
-          <span className="font-mono text-xs text-muted-foreground">{`${endpoint}/${bucket}`}</span>
-        )
+      switch (target.type) {
+        case 's3': {
+          const endpoint = target.s3Endpoint.replace(/https?:\/\//, '')
+          return (
+            <span className="font-mono text-xs text-muted-foreground">
+              {`${endpoint}/${target.s3Bucket}`}
+            </span>
+          )
+        }
+        case 'local':
+          return <span className="font-mono text-xs text-muted-foreground">{target.localPath}</span>
+        case 'sftp': {
+          const location = `${target.sftpHost}:${target.sftpPort}${target.sftpPath.startsWith('/') ? '' : '/'}${target.sftpPath}`
+          return <span className="font-mono text-xs text-muted-foreground">{location}</span>
+        }
       }
-      if (target.type === 'local') {
-        return (
-          <span className="font-mono text-xs text-muted-foreground">{target.localPath || ''}</span>
-        )
-      }
-      if (target.type === 'sftp') {
-        const host = target.sftpHost || ''
-        const port = target.sftpPort || 22
-        const path = target.sftpPath || ''
-        const location = `${host}:${port}${path.startsWith('/') ? '' : '/'}${path}`
-        return <span className="font-mono text-xs text-muted-foreground">{location}</span>
-      }
-      return null
     },
   },
   {
