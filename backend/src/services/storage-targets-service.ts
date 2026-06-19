@@ -106,11 +106,22 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
 
   if (!row) return null
 
-  if (row.type === 's3') {
+  return applyTypeConditionalMasks(row, row.type)
+}
+
+/**
+ * Applies type-conditional secret masking to a StorageTargetResponse.
+ * Mutates and returns the same object.
+ */
+function applyTypeConditionalMasks(
+  row: StorageTargetResponse,
+  type: string,
+): StorageTargetResponse {
+  if (type === 's3') {
     row.s3_access_key = maskSecret(row.s3_access_key, 's3_access_key')
     row.s3_secret_key = maskSecret(row.s3_secret_key, 's3_secret_key')
     delete row.sftp_private_key
-  } else if (row.type === 'sftp') {
+  } else if (type === 'sftp') {
     row.sftp_private_key = maskSecret(row.sftp_private_key, 'sftp_private_key')
     delete row.s3_access_key
     delete row.s3_secret_key
@@ -213,11 +224,38 @@ export function createStorageTarget(data: StorageTargetValidationInput): Storage
   )
 
   const targetId = result.lastInsertRowid as number
-  const created = getStorageTargetById(targetId)
-  if (!created) {
+
+  // Confirmation check — minimal query, no secret columns
+  const row = getRawStorageTargetRow(targetId)
+  if (!row) {
     throw new AppError('Failed to retrieve created storage target', 500)
   }
-  return created
+
+  // Build response from known data — avoids re-fetching secrets
+  const response: StorageTargetResponse = {
+    id: targetId,
+    name: data.name,
+    type: data.type,
+    status: data.status || ('active' as const),
+    description: data.description || null,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+    s3_endpoint: s3_endpoint ?? null,
+    s3_region: s3_region ?? null,
+    s3_bucket: s3_bucket ?? null,
+    s3_access_key: s3_access_key ?? null,
+    s3_secret_key: s3_secret_key ?? null,
+    s3_path: s3_path ?? null,
+    local_path: local_path ?? null,
+    sftp_host: sftp_host ?? null,
+    sftp_port: sftp_port ?? null,
+    sftp_username: sftp_username ?? null,
+    sftp_private_key: sftp_private_key ?? null,
+    sftp_path: sftp_path ?? null,
+  }
+
+  return applyTypeConditionalMasks(response, data.type)
 }
 
 /**
@@ -241,6 +279,17 @@ export function validateStorageTargetUpdateInput(
   }
 
   return parseResult.data
+}
+
+/**
+ * Confirms a storage target row exists, selecting only id/name/type.
+ * Used internally by create/update to avoid touching secret columns.
+ */
+function getRawStorageTargetRow(id: number): { id: number; name: string; type: string } | null {
+  const row = db
+    .prepare('SELECT id, name, type FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as { id: number; name: string; type: string } | undefined
+  return row ?? null
 }
 
 /**
@@ -291,9 +340,7 @@ export function updateStorageTarget(
   id: number,
   body: StorageTargetUpdateInput,
 ): StorageTargetResponse {
-  const current = db
-    .prepare('SELECT id, name, type FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(id) as { id: number; name: string; type: string } | undefined
+  const current = getRawStorageTargetRow(id)
 
   if (!current) {
     throw new AppError('Storage target not found', 404)
@@ -376,9 +423,9 @@ export function updateStorageTarget(
 
   db.prepare(`UPDATE storage_targets SET ${setClauses.join(', ')} WHERE id = ?`).run(...values)
 
-  const updated = getStorageTargetById(id)
-  if (!updated) {
+  const row = getRawStorageTargetRow(id)
+  if (!row) {
     throw new AppError('Failed to retrieve updated storage target', 500)
   }
-  return updated
+  return getStorageTargetById(id)!
 }
