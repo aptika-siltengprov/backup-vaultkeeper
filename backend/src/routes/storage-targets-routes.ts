@@ -6,8 +6,6 @@ import {
   createStorageTarget,
   updateStorageTarget,
   deleteStorageTarget,
-  validateStorageTargetInput,
-  validateStorageTargetUpdateInput,
   testStorageTargetConnection,
 } from '../services/storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
@@ -38,8 +36,7 @@ router.get(
 router.post(
   '/',
   wrap((req, res) => {
-    const data = validateStorageTargetInput(req.body as Record<string, unknown>)
-    const target = createStorageTarget(data)
+    const target = createStorageTarget(req.body as Record<string, unknown>)
     res.status(201).json(target)
   }),
 )
@@ -48,8 +45,7 @@ router.put(
   '/:id',
   wrap((req, res) => {
     const id = Number(req.params.id)
-    const data = validateStorageTargetUpdateInput(req.body as Record<string, unknown>)
-    const target = updateStorageTarget(id, data)
+    const target = updateStorageTarget(id, req.body as Record<string, unknown>)
     res.status(200).json(target)
   }),
 )

@@ -5,10 +5,36 @@ import {
   storageTargetValidationSchema,
   storageTargetUpdateSchema,
 } from '../types/storage-targets-schemas.js'
-import type {
-  StorageTargetValidationInput,
-  StorageTargetUpdateInput,
-} from '../types/storage-targets-schemas.js'
+
+/**
+ * Parses and validates input using the given Zod schema, throwing AppError
+ * with field-level error messages on failure.
+ */
+function parseOrThrow<T>(
+  schema: {
+    safeParse(
+      data: unknown,
+    ):
+      | { success: true; data: T }
+      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }
+  },
+  body: Record<string, unknown>,
+): T {
+  const result = schema.safeParse(body)
+  if (!result.success) {
+    const fieldErrors: Record<string, string[]> = {}
+    for (const issue of result.error.issues) {
+      const field = issue.path.join('.')
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = []
+      }
+      fieldErrors[field].push(issue.message)
+    }
+    throw new AppError('Validation failed', 400, true, fieldErrors)
+  }
+
+  return result.data
+}
 
 /**
  * Helper to mask secret strings.
@@ -136,31 +162,10 @@ function applyTypeConditionalMasks(
 }
 
 /**
- * Validates request payload for creating/updating a storage target.
- */
-export function validateStorageTargetInput(
-  body: Record<string, unknown>,
-): StorageTargetValidationInput {
-  const parseResult = storageTargetValidationSchema.safeParse(body)
-  if (!parseResult.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const issue of parseResult.error.issues) {
-      const field = issue.path.join('.')
-      if (!fieldErrors[field]) {
-        fieldErrors[field] = []
-      }
-      fieldErrors[field].push(issue.message)
-    }
-    throw new AppError('Validation failed', 400, true, fieldErrors)
-  }
-
-  return parseResult.data
-}
-
-/**
  * Creates a new storage target and returns it with secret fields omitted.
  */
-export function createStorageTarget(data: StorageTargetValidationInput): StorageTargetResponse {
+export function createStorageTarget(body: Record<string, unknown>): StorageTargetResponse {
+  const data = parseOrThrow(storageTargetValidationSchema, body)
   const now = new Date().toISOString()
 
   // Check name uniqueness among non-deleted targets
@@ -259,29 +264,6 @@ export function createStorageTarget(data: StorageTargetValidationInput): Storage
 }
 
 /**
- * Validates request payload for updating a storage target.
- * All fields are optional — only provided fields are validated.
- */
-export function validateStorageTargetUpdateInput(
-  body: Record<string, unknown>,
-): StorageTargetUpdateInput {
-  const parseResult = storageTargetUpdateSchema.safeParse(body)
-  if (!parseResult.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const issue of parseResult.error.issues) {
-      const field = issue.path.join('.')
-      if (!fieldErrors[field]) {
-        fieldErrors[field] = []
-      }
-      fieldErrors[field].push(issue.message)
-    }
-    throw new AppError('Validation failed', 400, true, fieldErrors)
-  }
-
-  return parseResult.data
-}
-
-/**
  * Confirms a storage target row exists, selecting only id/name/type.
  * Used internally by create/update to avoid touching secret columns.
  */
@@ -338,8 +320,9 @@ export function deleteStorageTarget(id: number): void {
  */
 export function updateStorageTarget(
   id: number,
-  body: StorageTargetUpdateInput,
+  rawBody: Record<string, unknown>,
 ): StorageTargetResponse {
+  const body = parseOrThrow(storageTargetUpdateSchema, rawBody)
   const current = getRawStorageTargetRow(id)
 
   if (!current) {

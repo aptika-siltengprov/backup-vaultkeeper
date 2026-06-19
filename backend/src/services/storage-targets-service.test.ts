@@ -5,8 +5,6 @@ import {
   listStorageTargets,
   createStorageTarget,
   testStorageTargetConnection,
-  validateStorageTargetInput,
-  validateStorageTargetUpdateInput,
   updateStorageTarget,
 } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
@@ -262,9 +260,9 @@ describe('storage-targets-service', () => {
         name: 'S3 Test',
         type: 's3',
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
       try {
-        validateStorageTargetInput(input)
+        createStorageTarget(input)
       } catch (err: any) {
         expect(err.statusCode).toBe(400)
         expect(err.fieldErrors.s3_endpoint).toContain('s3_endpoint is required for s3 type')
@@ -283,9 +281,9 @@ describe('storage-targets-service', () => {
         s3_access_key: 'key',
         s3_secret_key: 'secret',
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
       try {
-        validateStorageTargetInput(input)
+        createStorageTarget(input)
       } catch (err: any) {
         expect(err.fieldErrors.s3_endpoint).toContain('s3_endpoint must be a valid URL')
       }
@@ -296,9 +294,9 @@ describe('storage-targets-service', () => {
         name: 'SFTP Test',
         type: 'sftp',
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
       try {
-        validateStorageTargetInput(input)
+        createStorageTarget(input)
       } catch (err: any) {
         expect(err.statusCode).toBe(400)
         expect(err.fieldErrors.sftp_host).toContain('sftp_host is required for sftp type')
@@ -319,9 +317,9 @@ describe('storage-targets-service', () => {
         s3_access_key: 'key',
         s3_secret_key: 'secret',
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
       try {
-        validateStorageTargetInput(input)
+        createStorageTarget(input)
       } catch (err: any) {
         expect(err.fieldErrors.s3_endpoint).toContain('s3_endpoint must use http or https protocol')
       }
@@ -336,16 +334,16 @@ describe('storage-targets-service', () => {
         s3_access_key: 'key',
         s3_secret_key: 'secret',
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
       try {
-        validateStorageTargetInput(input)
+        createStorageTarget(input)
       } catch (err: any) {
         expect(err.fieldErrors.s3_endpoint).toContain('s3_endpoint must use http or https protocol')
       }
     })
 
     it('accepts s3_endpoint with https:// protocol (create)', () => {
-      const result = validateStorageTargetInput({
+      const result = createStorageTarget({
         name: 'S3 Test',
         type: 's3',
         s3_endpoint: 'https://s3.example.com',
@@ -362,9 +360,9 @@ describe('storage-targets-service', () => {
         type: 'local',
         local_path: '../../etc',
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
       try {
-        validateStorageTargetInput(input)
+        createStorageTarget(input)
       } catch (err: any) {
         expect(err.fieldErrors.local_path).toContain(
           'local_path must be an absolute path starting with /',
@@ -373,7 +371,7 @@ describe('storage-targets-service', () => {
     })
 
     it('accepts local_path with absolute path (create)', () => {
-      const result = validateStorageTargetInput({
+      const result = createStorageTarget({
         name: 'Local Test',
         type: 'local',
         local_path: '/mnt/backups',
@@ -391,50 +389,71 @@ describe('storage-targets-service', () => {
         sftp_path: '/path',
         sftp_port: 99999,
       }
-      expect(() => validateStorageTargetInput(input)).toThrow(AppError)
+      expect(() => createStorageTarget(input)).toThrow(AppError)
     })
   })
 
   describe('validateStorageTargetUpdateInput', () => {
     it('rejects update s3_endpoint with non-HTTP(S) scheme', () => {
-      expect(() =>
-        validateStorageTargetUpdateInput({ s3_endpoint: 'javascript:alert(1)' }),
-      ).toThrow(AppError)
+      expect(() => updateStorageTarget(0, { s3_endpoint: 'javascript:alert(1)' })).toThrow(AppError)
     })
 
     it('rejects update local_path with relative path', () => {
-      expect(() => validateStorageTargetUpdateInput({ local_path: 'relative/path' })).toThrow(
-        AppError,
-      )
+      expect(() => updateStorageTarget(0, { local_path: 'relative/path' })).toThrow(AppError)
     })
 
     it('rejects update with empty sftp_path', () => {
-      expect(() => validateStorageTargetUpdateInput({ sftp_path: '' })).toThrow(AppError)
+      expect(() => updateStorageTarget(0, { sftp_path: '' })).toThrow(AppError)
     })
 
     it('accepts update with valid s3_endpoint', () => {
-      const result = validateStorageTargetUpdateInput({
+      const target = createStorageTarget({
+        name: 'S3 Update Test',
+        type: 's3',
+        s3_endpoint: 'https://s3.example.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'key',
+        s3_secret_key: 'secret',
+      })
+      const updated = updateStorageTarget(target.id, {
         s3_endpoint: 'https://new-endpoint.com',
       })
-      expect(result.s3_endpoint).toBe('https://new-endpoint.com')
+      expect(updated.s3_endpoint).toBe('https://new-endpoint.com')
     })
 
     it('accepts update with absolute local_path', () => {
-      const result = validateStorageTargetUpdateInput({
+      const target = createStorageTarget({
+        name: 'Local Update Test',
+        type: 'local',
+        local_path: '/var/backups',
+      })
+      const updated = updateStorageTarget(target.id, {
         local_path: '/mnt/backups',
       })
-      expect(result.local_path).toBe('/mnt/backups')
+      expect(updated.local_path).toBe('/mnt/backups')
     })
 
-    it('accepts update with null local_path', () => {
-      const result = validateStorageTargetUpdateInput({ local_path: null })
-      expect(result.local_path).toBeNull()
+    it('rejects update with null local_path on local target', () => {
+      const target = createStorageTarget({
+        name: 'Local Null Test',
+        type: 'local',
+        local_path: '/var/backups',
+      })
+      expect(() => updateStorageTarget(target.id, { local_path: null })).toThrow(AppError)
     })
 
     it('accepts update when s3_endpoint is not provided (not in body)', () => {
-      const result = validateStorageTargetUpdateInput({ name: 'newname' })
-      expect(result.name).toBe('newname')
-      expect(result).not.toHaveProperty('s3_endpoint')
+      const target = createStorageTarget({
+        name: 'S3 No Endpoint Body',
+        type: 's3',
+        s3_endpoint: 'https://s3.example.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'key',
+        s3_secret_key: 'secret',
+      })
+      const updated = updateStorageTarget(target.id, { name: 'Renamed S3' })
+      expect(updated.name).toBe('Renamed S3')
+      expect(updated.s3_endpoint).toBe('https://s3.example.com')
     })
   })
 
