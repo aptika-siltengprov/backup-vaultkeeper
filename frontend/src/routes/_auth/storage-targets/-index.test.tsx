@@ -1160,3 +1160,179 @@ describe('Delete Storage Target', () => {
     expect(await screen.findByText('Storage target not found')).toBeInTheDocument()
   })
 })
+
+describe('Test Connection', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+  })
+
+  it('calls test endpoint when clicking "Test Connection" row action', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/storage-targets' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+        if (input === '/api/storage-targets/1/test' && method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const testBtn = await screen.findByText('Test Connection')
+    fireEvent.click(testBtn)
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/storage-targets/1/test',
+        expect.objectContaining({ method: 'POST' }),
+      )
+    })
+  })
+
+  it('shows loading state on the action item while request is in progress', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    let resolveTestRequest: (value: Response) => void
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/storage-targets' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+        if (input === '/api/storage-targets/1/test' && method === 'POST') {
+          return new Promise((resolve) => {
+            resolveTestRequest = resolve
+          })
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    // Open menu and click Test Connection
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const testBtn = await screen.findByText('Test Connection')
+    fireEvent.click(testBtn)
+
+    // Reopen the menu while request is still pending (controlled promise)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const reopenBtn = screen.getAllByRole('button', { name: /open menu/i })[0]
+    fireEvent.pointerDown(reopenBtn, { button: 0 })
+
+    // The Test Connection menu item should be disabled while loading
+    const testConnItem = await screen.findByText('Test Connection')
+    const menuItem = testConnItem.closest('[role="menuitem"]')
+    expect(menuItem).toHaveAttribute('data-disabled', '')
+
+    // Resolve the request
+    await act(async () => {
+      resolveTestRequest!({
+        ok: true,
+        json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+      } as Response)
+    })
+
+    // After the request completes, loading should be cleared
+    // Reopen menu again to verify loading state is gone
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    const reopenBtn2 = screen.getAllByRole('button', { name: /open menu/i })[0]
+    fireEvent.pointerDown(reopenBtn2, { button: 0 })
+
+    const testConnItem2 = await screen.findByText('Test Connection')
+    const menuItem2 = testConnItem2.closest('[role="menuitem"]')
+    expect(menuItem2).not.toHaveAttribute('data-disabled')
+  })
+
+  it('shows success toast when test connection succeeds', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/storage-targets' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+        if (input === '/api/storage-targets/1/test' && method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const testBtn = await screen.findByText('Test Connection')
+    fireEvent.click(testBtn)
+
+    expect(await screen.findByText('Connection successful')).toBeInTheDocument()
+  })
+
+  it('shows error toast when test connection fails', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string') {
+        if (input === '/api/storage-targets' && method === 'GET') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(mockTargetsRaw),
+          } as Response)
+        }
+        if (input === '/api/storage-targets/1/test' && method === 'POST') {
+          return Promise.resolve({
+            ok: false,
+            status: 404,
+            json: () => Promise.resolve({ message: 'Storage target not found' }),
+          } as Response)
+        }
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
+    fireEvent.pointerDown(actionButtons[0], { button: 0 })
+
+    const testBtn = await screen.findByText('Test Connection')
+    fireEvent.click(testBtn)
+
+    expect(await screen.findByText('Storage target not found')).toBeInTheDocument()
+  })
+})

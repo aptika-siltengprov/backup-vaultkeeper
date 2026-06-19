@@ -1,6 +1,6 @@
 # Frontend — Test connection action
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -26,11 +26,11 @@ Wire the "Test Connection" row action to the test endpoint. After this slice, th
 
 ## Acceptance criteria
 
-- [ ] "Test Connection" row action calls test endpoint
-- [ ] Loading state on action while in progress
-- [ ] Success/failure toasts display correctly
-- [ ] Frontend service function created
-- [ ] All specified tests pass
+- [x] "Test Connection" row action calls test endpoint
+- [x] Loading state on action while in progress
+- [x] Success/failure toasts display correctly
+- [x] Frontend service function created
+- [x] All specified tests pass
 
 ## Blocked by
 

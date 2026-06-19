@@ -9,11 +9,16 @@ function RowActions({
   target,
   onEdit,
   onDelete,
+  onTest,
+  testingId,
 }: {
   target: StorageTarget
   onEdit: (target: StorageTarget) => void
   onDelete: (target: StorageTarget) => void
+  onTest: (target: StorageTarget) => void
+  testingId?: number
 }) {
+  const isTesting = testingId === target.id
   return (
     <ActionMenu
       items={[
@@ -31,7 +36,8 @@ function RowActions({
         {
           label: 'Test Connection',
           icon: RiLinksLine,
-          onClick: () => {},
+          onClick: () => onTest(target),
+          loading: isTesting,
         },
       ]}
     />
@@ -41,6 +47,8 @@ function RowActions({
 export const getColumns = (
   onEdit: (target: StorageTarget) => void,
   onDelete: (target: StorageTarget) => void,
+  onTest: (target: StorageTarget) => void,
+  testingId?: number,
 ): ColumnDef<StorageTarget>[] => [
   {
     accessorKey: 'name',
@@ -119,7 +127,15 @@ export const getColumns = (
     id: 'actions',
     enableSorting: false,
     cell: ({ row }) => {
-      return <RowActions target={row.original} onEdit={onEdit} onDelete={onDelete} />
+      return (
+        <RowActions
+          target={row.original}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onTest={onTest}
+          testingId={testingId}
+        />
+      )
     },
   },
 ]

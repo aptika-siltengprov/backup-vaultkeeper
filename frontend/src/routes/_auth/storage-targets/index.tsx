@@ -5,8 +5,10 @@ import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/place
 import { Button } from '@/components/ui/button'
 import { deleteStorageTarget } from '@/services/delete-storage-target'
 import { fetchStorageTargets } from '@/services/fetch-storage-targets'
+import { testStorageTarget } from '@/services/test-storage-target'
 import type { StorageTarget } from '@/types'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { getColumns } from './-components/columns'
 import { StorageTargetModal } from './-components/storage-target-modal'
 
@@ -35,6 +37,7 @@ function StorageTargetsPage() {
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [targetToDelete, setTargetToDelete] = React.useState<StorageTarget | undefined>(undefined)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
+  const [testingId, setTestingId] = React.useState<number | undefined>(undefined)
 
   const handleCreate = () => {
     setMode('create')
@@ -67,6 +70,22 @@ function StorageTargetsPage() {
     setTargetToDelete(undefined)
   }
 
+  const handleTestConnection = async (target: StorageTarget) => {
+    setTestingId(target.id)
+    try {
+      const result = await testStorageTarget({ id: target.id })
+      if (result.success) {
+        toast.success(result.message)
+      } else {
+        toast.error(result.error)
+      }
+    } catch {
+      toast.error('An unexpected error occurred')
+    } finally {
+      setTestingId(undefined)
+    }
+  }
+
   return (
     <div className="space-y-6 pt-4">
       <div className="flex items-center justify-between">
@@ -92,7 +111,7 @@ function StorageTargetsPage() {
           }
           return (
             <DataTable
-              columns={getColumns(handleEdit, handleDelete)}
+              columns={getColumns(handleEdit, handleDelete, handleTestConnection, testingId)}
               data={list}
               searchableColumns={['name']}
             />

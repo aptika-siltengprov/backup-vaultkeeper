@@ -37,3 +37,15 @@ export interface StorageTargetError {
 }
 
 export type StorageTargetResult = StorageTargetSuccess | StorageTargetError
+
+export interface TestConnectionSuccess {
+  success: true
+  message: string
+}
+
+export interface TestConnectionError {
+  success: false
+  error: string
+}
+
+export type TestConnectionResult = TestConnectionSuccess | TestConnectionError

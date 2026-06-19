@@ -7,7 +7,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { RiMoreFill } from '@remixicon/react'
+import { RiLoaderLine, RiMoreFill } from '@remixicon/react'
 import { Link, type LinkProps } from '@tanstack/react-router'
 import * as React from 'react'
 
@@ -19,6 +19,7 @@ export interface ActionMenuItem {
   params?: LinkProps['params']
   variant?: 'default' | 'destructive'
   disabled?: boolean
+  loading?: boolean
 }
 
 interface ActionMenuProps {
@@ -45,18 +46,20 @@ export function ActionMenu({ label = 'Actions', items }: ActionMenuProps) {
           </>
         )}
         {activeItems.map((item, idx) => {
-          const Icon = item.icon
+          const Icon = item.loading ? RiLoaderLine : item.icon
+          const iconClassName = item.loading ? 'animate-spin' : undefined
           const content = (
             <>
-              {Icon && <Icon />}
+              {Icon && <Icon className={iconClassName} />}
               {item.label}
             </>
           )
+          const isDisabled = item.disabled || item.loading
 
           return (
             <React.Fragment key={idx}>
               {item.to ? (
-                <DropdownMenuItem asChild variant={item.variant} disabled={item.disabled}>
+                <DropdownMenuItem asChild variant={item.variant} disabled={isDisabled}>
                   <Link to={item.to} params={item.params}>
                     {content}
                   </Link>
@@ -65,7 +68,7 @@ export function ActionMenu({ label = 'Actions', items }: ActionMenuProps) {
                 <DropdownMenuItem
                   onClick={item.onClick}
                   variant={item.variant}
-                  disabled={item.disabled}
+                  disabled={isDisabled}
                 >
                   {content}
                 </DropdownMenuItem>
