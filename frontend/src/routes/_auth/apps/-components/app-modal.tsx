@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/select'
 import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
 import { TagInput } from '@/components/shared/tag-input'
+import { getFieldErrors } from '@/components/shared/field-errors'
 
 const MAX_FILE_SIZE = 500 * 1024
 
@@ -48,16 +49,6 @@ const appFormSchema = z.object({
   status: z.enum(['active', 'inactive']),
   tags: z.array(z.string().min(1).max(30)),
 })
-
-function getFieldErrors(errors: unknown[]) {
-  return errors.map((err) => {
-    if (typeof err === 'string') return { message: err }
-    if (err && typeof err === 'object' && 'message' in err) {
-      return { message: String((err as { message?: unknown }).message ?? err) }
-    }
-    return { message: String(err) }
-  })
-}
 
 interface AppFormProps {
   mode: 'create' | 'edit'

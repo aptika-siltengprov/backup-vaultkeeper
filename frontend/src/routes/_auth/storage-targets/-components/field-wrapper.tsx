@@ -1,26 +1,7 @@
 import { Field, FieldLabel, FieldContent, FieldError } from '@/components/ui/field'
+import { getFieldErrors, mergeErrors, type FieldErrorShape } from '@/components/shared/field-errors'
 
-export type FieldErrorShape = { message?: string } | undefined
-
-export function getFieldErrors(errors: unknown[]): FieldErrorShape[] {
-  return errors.map((err) => {
-    if (typeof err === 'string') return { message: err }
-    if (err && typeof err === 'object' && 'message' in err) {
-      return { message: String((err as { message?: unknown }).message ?? err) }
-    }
-    return { message: String(err) }
-  })
-}
-
-export function mergeErrors(
-  formApiErrors: unknown[],
-  serverFieldErrors?: string[],
-): FieldErrorShape[] {
-  return [
-    ...getFieldErrors(formApiErrors),
-    ...(serverFieldErrors?.map((msg) => ({ message: msg })) || []),
-  ]
-}
+export { getFieldErrors, mergeErrors, type FieldErrorShape }
 
 interface FieldWrapperProps {
   label: string

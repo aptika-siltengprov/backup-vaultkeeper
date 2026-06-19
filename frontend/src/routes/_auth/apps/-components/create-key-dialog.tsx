@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
 import { createAppKey } from '@/services/create-app-key'
+import { getFieldErrors } from '@/components/shared/field-errors'
 
 const labelSchema = z.object({
   label: z
@@ -23,16 +24,6 @@ const labelSchema = z.object({
     .min(1, 'Label is required')
     .max(50, 'Label must not exceed 50 characters'),
 })
-
-function getFieldErrors(errors: unknown[]) {
-  return errors.map((err) => {
-    if (typeof err === 'string') return { message: err }
-    if (err && typeof err === 'object' && 'message' in err) {
-      return { message: String((err as { message?: unknown }).message ?? err) }
-    }
-    return { message: String(err) }
-  })
-}
 
 function clearServerError(
   fieldName: string,
