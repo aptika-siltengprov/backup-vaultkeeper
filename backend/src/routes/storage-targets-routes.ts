@@ -61,9 +61,9 @@ router.delete(
 
 router.post(
   '/:id/test',
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const id = Number(req.params.id)
-    const result = testStorageTargetConnection(id)
+    const result = await testStorageTargetConnection(id)
     res.status(200).json(result)
   }),
 )

@@ -226,8 +226,15 @@ export async function testConnection(
       return { success: false, error: errData.message || 'Failed to test connection' }
     }
 
-    const data = (await response.json()) as { success: boolean; message: string }
-    return { success: true, message: data.message }
+    const data = (await response.json()) as
+      | { success: true; message: string }
+      | { success: false; error: string }
+
+    if (data.success) {
+      return { success: true, message: data.message }
+    } else {
+      return { success: false, error: data.error }
+    }
   } catch (err: unknown) {
     return handleRequestError(err)
   }

@@ -5,6 +5,8 @@ import {
   storageTargetValidationSchema,
   storageTargetUpdateSchema,
 } from '../types/storage-targets-schemas.js'
+import { testConnection } from './connection-testers/index.js'
+import type { TestResult } from './connection-testers/index.js'
 
 /**
  * Parses and validates input using the given Zod schema, throwing AppError
@@ -278,16 +280,16 @@ function getRawStorageTargetRow(id: number): { id: number; name: string; type: s
  * Tests connectivity for a storage target.
  * Throws AppError(404) if target does not exist or is already deleted.
  */
-export function testStorageTargetConnection(id: number): { success: boolean; message: string } {
+export async function testStorageTargetConnection(id: number): Promise<TestResult> {
   const target = db
-    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(id) as { id: number } | undefined
+    .prepare('SELECT * FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(id) as StorageTargetResponse | undefined
 
   if (!target) {
     throw new AppError('Storage target not found', 404)
   }
 
-  return { success: true, message: 'Connection successful' }
+  return testConnection(target)
 }
 
 /**

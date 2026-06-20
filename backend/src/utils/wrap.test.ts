@@ -9,7 +9,7 @@ describe('wrap', () => {
     const res = {} as Response
     const next = vi.fn() as NextFunction
 
-    wrap(handler)(req, res, next)
+    void wrap(handler)(req, res, next)
 
     expect(handler).toHaveBeenCalledWith(req, res, next)
   })
@@ -23,8 +23,36 @@ describe('wrap', () => {
     const res = {} as Response
     const next = vi.fn() as NextFunction
 
-    wrap(handler)(req, res, next)
+    void wrap(handler)(req, res, next)
 
     expect(next).toHaveBeenCalledWith(error)
+  })
+
+  it('passes rejected promises to next', async () => {
+    const error = new Error('async test error')
+    const handler = vi.fn(async () => {
+      throw error
+    })
+    const req = {} as Request
+    const res = {} as Response
+    const next = vi.fn() as NextFunction
+
+    await wrap(handler)(req, res, next)
+
+    expect(next).toHaveBeenCalledWith(error)
+  })
+
+  it('awaits async handlers and handles successful resolution', async () => {
+    const handler = vi.fn(async () => {
+      // do nothing
+    })
+    const req = {} as Request
+    const res = {} as Response
+    const next = vi.fn() as NextFunction
+
+    await wrap(handler)(req, res, next)
+
+    expect(handler).toHaveBeenCalledWith(req, res, next)
+    expect(next).not.toHaveBeenCalled()
   })
 })

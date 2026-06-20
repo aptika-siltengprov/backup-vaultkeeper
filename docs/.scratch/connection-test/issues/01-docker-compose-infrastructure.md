@@ -1,6 +1,6 @@
 # Docker Compose infrastructure
 
-Status: ready-for-agent
+Status: done
 
 ## Parent
 
@@ -18,13 +18,13 @@ After this slice, `docker compose up -d` starts:
 
 ## Acceptance criteria
 
-- [ ] `docker-compose.yml` exists at project root with all three services
-- [ ] `docker compose up -d` brings up RustFS, bucket init completes, SFTP starts
-- [ ] RustFS S3 API reachable at `http://localhost:9000` with `rustfsadmin`/`rustfsadmin`
-- [ ] Bucket `backups` exists in RustFS after init container runs
-- [ ] SFTP reachable at `localhost:2222` with `backupuser`/`backuppass`
-- [ ] Restarting the stack does not fail (init container handles existing bucket gracefully)
-- [ ] RustFS data persists across container restarts via named volume
+- [x] `docker-compose.yml` exists at project root with all three services
+- [x] `docker compose up -d` brings up RustFS, bucket init completes, SFTP starts
+- [x] RustFS S3 API reachable at `http://localhost:9000` with `rustfsadmin`/`rustfsadmin`
+- [x] Bucket `backups` exists in RustFS after init container runs
+- [x] SFTP reachable at `localhost:2222` with `backupuser`/`backuppass`
+- [x] Restarting the stack does not fail (init container handles existing bucket gracefully)
+- [x] RustFS data persists across container restarts via named volume
 
 ## Blocked by
 

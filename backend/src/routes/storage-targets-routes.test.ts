@@ -867,7 +867,7 @@ describe('Storage Targets API Endpoints', () => {
   })
 
   describe('POST /api/storage-targets/:id/test', () => {
-    it('returns 200 with fake success for existing target', async () => {
+    it('returns 200 with success for local target pointing to a writable path', async () => {
       // Arrange
       const now = new Date().toISOString()
       const { lastInsertRowid } = db
@@ -875,7 +875,7 @@ describe('Storage Targets API Endpoints', () => {
           `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
            VALUES (?, ?, ?, ?, ?, ?)`,
         )
-        .run('Test Target', 'local', 'active', now, now, '/tmp/test')
+        .run('Test Target', 'local', 'active', now, now, '/tmp')
 
       // Act
       const res = await request(app)
@@ -886,7 +886,30 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.status).toBe(200)
       expect(res.body).toEqual({
         success: true,
-        message: 'Connection successful',
+        message: "Connected to local path '/tmp'",
+      })
+    })
+
+    it('returns 200 with success: false for local target pointing to a non-existent path', async () => {
+      // Arrange
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Test Target Bad Path', 'local', 'active', now, now, '/nonexistent-path-for-testing')
+
+      // Act
+      const res = await request(app)
+        .post(`/api/storage-targets/${lastInsertRowid}/test`)
+        .set('Cookie', sessionCookie)
+
+      // Assert
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({
+        success: false,
+        error: "Local: path '/nonexistent-path-for-testing' does not exist",
       })
     })
 

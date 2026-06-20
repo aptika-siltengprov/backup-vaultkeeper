@@ -1,6 +1,6 @@
 # Local connection tester + module foundation + frontend response contract
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -55,13 +55,13 @@ The `testConnection()` function in the storage targets API client is updated to 
 
 ## Acceptance criteria
 
-- [ ] `wrap()` handles both sync and async handlers; all 22 existing call sites unaffected
-- [ ] `connection-testers/` module exists with `local-tester.ts` and `index.ts` dispatcher
-- [ ] `testStorageTargetConnection()` is async, fetches raw (unmasked) row, dispatches to tester
-- [ ] Route returns discriminated union: `{success: true, message}` or `{success: false, error}`
-- [ ] Local tester uses 5-second timeout, errors prefixed with `"Local: "`
-- [ ] Frontend API client reads `data.success` from 200 responses to discriminate success/failure
-- [ ] All existing tests pass; new tests replace old stub tests
+- [x] `wrap()` handles both sync and async handlers; all 22 existing call sites unaffected
+- [x] `connection-testers/` module exists with `local-tester.ts` and `index.ts` dispatcher
+- [x] `testStorageTargetConnection()` is async, fetches raw (unmasked) row, dispatches to tester
+- [x] Route returns discriminated union: `{success: true, message}` or `{success: false, error}`
+- [x] Local tester uses 5-second timeout, errors prefixed with `"Local: "`
+- [x] Frontend API client reads `data.success` from 200 responses to discriminate success/failure
+- [x] All existing tests pass; new tests replace old stub tests
 
 ## Blocked by
 

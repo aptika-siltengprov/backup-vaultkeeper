@@ -210,33 +210,50 @@ describe('storage-targets-service', () => {
   })
 
   describe('testStorageTargetConnection', () => {
-    it('returns fake success for an existing active target', () => {
+    it('returns success for a valid local target', async () => {
       const now = new Date().toISOString()
       const { lastInsertRowid } = db
         .prepare(
           `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
            VALUES (?, ?, ?, ?, ?, ?)`,
         )
-        .run('Local Target', 'local', 'active', now, now, '/tmp/test')
+        .run('Local Target', 'local', 'active', now, now, '/tmp')
 
-      const result = testStorageTargetConnection(lastInsertRowid as number)
+      const result = await testStorageTargetConnection(lastInsertRowid as number)
 
       expect(result).toEqual({
         success: true,
-        message: 'Connection successful',
+        message: "Connected to local path '/tmp'",
       })
     })
 
-    it('throws AppError(404) for non-existent target', () => {
-      expect(() => testStorageTargetConnection(9999)).toThrow(AppError)
+    it('returns error for a local target with non-existent path', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Local Target Bad', 'local', 'active', now, now, '/nonexistent-path-for-testing')
+
+      const result = await testStorageTargetConnection(lastInsertRowid as number)
+
+      expect(result).toEqual({
+        success: false,
+        error: "Local: path '/nonexistent-path-for-testing' does not exist",
+      })
+    })
+
+    it('throws AppError(404) for non-existent target', async () => {
+      await expect(testStorageTargetConnection(9999)).rejects.toThrow(AppError)
       try {
-        testStorageTargetConnection(9999)
+        await testStorageTargetConnection(9999)
       } catch (err: any) {
         expect(err.statusCode).toBe(404)
       }
     })
 
-    it('throws AppError(404) for soft-deleted target', () => {
+    it('throws AppError(404) for soft-deleted target', async () => {
       const now = new Date().toISOString()
       const { lastInsertRowid } = db
         .prepare(
@@ -245,9 +262,9 @@ describe('storage-targets-service', () => {
         )
         .run('Deleted Target', 'local', 'inactive', now, now, now, '/tmp/deleted')
 
-      expect(() => testStorageTargetConnection(lastInsertRowid as number)).toThrow(AppError)
+      await expect(testStorageTargetConnection(lastInsertRowid as number)).rejects.toThrow(AppError)
       try {
-        testStorageTargetConnection(lastInsertRowid as number)
+        await testStorageTargetConnection(lastInsertRowid as number)
       } catch (err: any) {
         expect(err.statusCode).toBe(404)
       }

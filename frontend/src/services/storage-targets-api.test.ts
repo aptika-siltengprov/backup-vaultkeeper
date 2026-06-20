@@ -477,6 +477,24 @@ describe('testConnection', () => {
     }
   })
 
+  it('returns { success: false, error } on 200 with success: false', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          success: false,
+          error: "Local: path '/nonexistent' does not exist",
+        }),
+    } as Response)
+
+    const result = await testConnection(1)
+
+    expect(result.success).toBe(false)
+    if (!result.success) {
+      expect(result.error).toBe("Local: path '/nonexistent' does not exist")
+    }
+  })
+
   it('returns { success: false, error } on failure', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,
