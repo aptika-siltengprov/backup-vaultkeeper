@@ -558,7 +558,7 @@ describe('testConnection', () => {
   it('sends POST to /api/storage-targets/:id/test', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+      json: () => Promise.resolve({ success: true, message: "Connected to local path '/tmp'" }),
     } as Response)
 
     await testConnection(1)
@@ -572,14 +572,14 @@ describe('testConnection', () => {
   it('returns { success: true, message } on 200', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+      json: () => Promise.resolve({ success: true, message: "Connected to local path '/tmp'" }),
     } as Response)
 
     const result = await testConnection(1)
 
     expect(result.success).toBe(true)
     if (result.success) {
-      expect(result.message).toBe('Connection successful')
+      expect(result.message).toBe("Connected to local path '/tmp'")
     }
   })
 

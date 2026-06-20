@@ -1221,7 +1221,8 @@ describe('Test Connection', () => {
         if (input === '/api/storage-targets/1/test' && method === 'POST') {
           return Promise.resolve({
             ok: true,
-            json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+            json: () =>
+              Promise.resolve({ success: true, message: "Connected to S3 bucket 'prod-backups'" }),
           } as Response)
         }
       }
@@ -1289,7 +1290,8 @@ describe('Test Connection', () => {
     await act(async () => {
       resolveTestRequest!({
         ok: true,
-        json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+        json: () =>
+          Promise.resolve({ success: true, message: "Connected to S3 bucket 'prod-backups'" }),
       } as Response)
     })
 
@@ -1323,7 +1325,8 @@ describe('Test Connection', () => {
         if (input === '/api/storage-targets/1/test' && method === 'POST') {
           return Promise.resolve({
             ok: true,
-            json: () => Promise.resolve({ success: true, message: 'Connection successful' }),
+            json: () =>
+              Promise.resolve({ success: true, message: "Connected to S3 bucket 'prod-backups'" }),
           } as Response)
         }
       }
@@ -1336,7 +1339,7 @@ describe('Test Connection', () => {
     const testBtn = await screen.findByText('Test Connection')
     fireEvent.click(testBtn)
 
-    expect(await screen.findByText('Connection successful')).toBeInTheDocument()
+    expect(await screen.findByText("Connected to S3 bucket 'prod-backups'")).toBeInTheDocument()
   })
 
   it('shows error toast when test connection fails', async () => {

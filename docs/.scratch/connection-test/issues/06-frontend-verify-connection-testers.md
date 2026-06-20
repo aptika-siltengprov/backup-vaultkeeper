@@ -1,6 +1,6 @@
 # Frontend — Verify connection testers end-to-end
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -29,11 +29,11 @@ No new components, no new buttons, no new toast patterns. The UI is already comp
 
 ## Acceptance criteria
 
-- [ ] Local target Test Connection shows success/failure toasts correctly
-- [ ] S3 target Test Connection works against Docker RustFS (manual verification documented)
-- [ ] SFTP target Test Connection works against Docker SFTP with password auth (manual verification documented)
-- [ ] Frontend tests updated — no references to old stub response shape
-- [ ] API client `testConnection()` handles all three response cases (200+success, 200+failure, 404)
+- [x] Local target Test Connection shows success/failure toasts correctly
+- [x] S3 target Test Connection works against Docker RustFS (manual verification documented)
+- [x] SFTP target Test Connection works against Docker SFTP with password auth (manual verification documented)
+- [x] Frontend tests updated — no references to old stub response shape
+- [x] API client `testConnection()` handles all three response cases (200+success, 200+failure, 404)
 
 ## Blocked by
 
