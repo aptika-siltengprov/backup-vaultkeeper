@@ -61,6 +61,15 @@ Targets are managed by the operator and will eventually be assigned
 to Apps for backup routing. The type is immutable after creation.
 _Avoid_: Storage backend, storage location, repository, vault, destination
 
+**Connection Test**:
+An operator-initiated verification that a Storage Target is reachable
+using read-only checks. S3 targets are tested via HeadBucket, local
+targets via filesystem access check, and SFTP targets via SSH connect
+and SFTP session open. A Connection Test validates reachability and
+credentials — not write permissions, capacity, or backup viability.
+It is ephemeral (fire-and-forget, no history stored).
+_Avoid_: Health check, ping, connectivity probe, validation
+
 **Soft-delete**:
 The deletion policy for Apps and Storage Targets where records are not
 physically removed from the database. Instead, `deleted_at` is set to
