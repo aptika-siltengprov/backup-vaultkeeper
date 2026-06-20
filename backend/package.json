@@ -29,6 +29,9 @@
     "helmet": "^8.2.0",
     "morgan": "^1.11.0",
     "multer": "^2.2.0",
+    "ssh2": "^1.16.0",
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@smithy/node-http-handler": "^3.0.0",
     "winston": "^3.19.0",
     "zod": "^4.4.3"
   },
@@ -41,6 +44,7 @@
     "@types/morgan": "^1.9.10",
     "@types/multer": "^2.1.0",
     "@types/node": "^25.9.3",
+    "@types/ssh2": "^1.15.1",
     "@types/supertest": "^7.2.0",
     "eslint": "^10.5.0",
     "eslint-config-prettier": "^10.1.8",

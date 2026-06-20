@@ -1,6 +1,6 @@
 # Backend — S3 + SFTP connection testers
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -49,17 +49,17 @@ Both testers wired into `connection-testers/index.ts` dispatcher, replacing the 
 
 ## Acceptance criteria
 
-- [ ] `@aws-sdk/client-s3` installed
-- [ ] `connection-testers/s3-tester.ts` implements HeadBucket with `forcePathStyle: true` and 10s timeout
-- [ ] `ssh2` and `@types/ssh2` installed
-- [ ] `connection-testers/sftp-tester.ts` implements SSH connect + SFTP stat with 10s timeout
-- [ ] SFTP tester supports both password auth (`sftp_password`) and key auth (`sftp_private_key`)
-- [ ] SSH connection and SFTP session always closed in `finally` block
-- [ ] Host key verification disabled for testing
-- [ ] Both testers wired into dispatcher (replace placeholders)
-- [ ] Error messages human-readable with type prefix (`"S3: "`, `"SFTP: "`)
-- [ ] Unit tests cover connection refused for both testers
-- [ ] Manual verification against Docker services documented
+- [x] `@aws-sdk/client-s3` installed
+- [x] `connection-testers/s3-tester.ts` implements HeadBucket with `forcePathStyle: true` and 10s timeout
+- [x] `ssh2` and `@types/ssh2` installed
+- [x] `connection-testers/sftp-tester.ts` implements SSH connect + SFTP stat with 10s timeout
+- [x] SFTP tester supports both password auth (`sftp_password`) and key auth (`sftp_private_key`)
+- [x] SSH connection and SFTP session always closed in `finally` block
+- [x] Host key verification disabled for testing
+- [x] Both testers wired into dispatcher (replace placeholders)
+- [x] Error messages human-readable with type prefix (`"S3: "`, `"SFTP: "`)
+- [x] Unit tests cover connection refused for both testers
+- [x] Manual verification against Docker services documented
 
 ## Blocked by
 

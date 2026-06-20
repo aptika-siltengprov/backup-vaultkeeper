@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { db } from '../db.js'
 import { initDatabase } from '../db-init-service.js'
 import {
@@ -8,6 +8,8 @@ import {
   updateStorageTarget,
 } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
+import * as s3Tester from './connection-testers/s3-tester.js'
+import * as sftpTester from './connection-testers/sftp-tester.js'
 
 describe('storage-targets-service', () => {
   beforeAll(() => {
@@ -321,6 +323,67 @@ describe('storage-targets-service', () => {
       } catch (err: any) {
         expect(err.statusCode).toBe(404)
       }
+    })
+
+    it('dispatches to testS3Connection for S3 targets', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (
+            name, type, status, created_at, updated_at,
+            s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          'S3 Target',
+          's3',
+          'active',
+          now,
+          now,
+          'https://s3.example.com',
+          'us-east-1',
+          'my-bucket',
+          'key',
+          'secret',
+        )
+
+      const spy = vi.spyOn(s3Tester, 'testS3Connection').mockResolvedValue({
+        success: true,
+        message: 'Mock S3 Connection Success',
+      })
+
+      const result = await testStorageTargetConnection(lastInsertRowid as number)
+
+      expect(spy).toHaveBeenCalled()
+      expect(result).toEqual({
+        success: true,
+        message: 'Mock S3 Connection Success',
+      })
+    })
+
+    it('dispatches to testSftpConnection for SFTP targets', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (
+            name, type, status, created_at, updated_at,
+            sftp_host, sftp_username, sftp_password, sftp_path
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run('SFTP Target', 'sftp', 'active', now, now, 'localhost', 'user', 'pass', '/path')
+
+      const spy = vi.spyOn(sftpTester, 'testSftpConnection').mockResolvedValue({
+        success: true,
+        message: 'Mock SFTP Connection Success',
+      })
+
+      const result = await testStorageTargetConnection(lastInsertRowid as number)
+
+      expect(spy).toHaveBeenCalled()
+      expect(result).toEqual({
+        success: true,
+        message: 'Mock SFTP Connection Success',
+      })
     })
   })
 
