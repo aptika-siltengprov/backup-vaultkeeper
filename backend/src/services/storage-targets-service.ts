@@ -43,7 +43,7 @@ function parseOrThrow<T>(
  */
 export function maskSecret(
   value: string | null | undefined,
-  type: 's3_access_key' | 's3_secret_key' | 'sftp_private_key',
+  type: 's3_access_key' | 's3_secret_key' | 'sftp_private_key' | 'sftp_password',
 ): string | undefined {
   if (!value) return undefined
   if (type === 's3_access_key') {
@@ -52,7 +52,7 @@ export function maskSecret(
     }
     return '*'.repeat(value.length - 4) + value.slice(-4)
   }
-  if (type === 's3_secret_key') {
+  if (type === 's3_secret_key' || type === 'sftp_password') {
     return '••••••••'
   }
   if (type === 'sftp_private_key') {
@@ -125,6 +125,7 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
         sftp_port,
         sftp_username,
         sftp_private_key,
+        sftp_password,
         sftp_path
       FROM storage_targets
       WHERE id = ? AND deleted_at IS NULL
@@ -149,8 +150,10 @@ function applyTypeConditionalMasks(
     row.s3_access_key = maskSecret(row.s3_access_key, 's3_access_key')
     row.s3_secret_key = maskSecret(row.s3_secret_key, 's3_secret_key')
     delete row.sftp_private_key
+    delete row.sftp_password
   } else if (type === 'sftp') {
     row.sftp_private_key = maskSecret(row.sftp_private_key, 'sftp_private_key')
+    row.sftp_password = maskSecret(row.sftp_password, 'sftp_password')
     delete row.s3_access_key
     delete row.s3_secret_key
   } else {
@@ -158,6 +161,7 @@ function applyTypeConditionalMasks(
     delete row.s3_access_key
     delete row.s3_secret_key
     delete row.sftp_private_key
+    delete row.sftp_password
   }
 
   return row
@@ -185,8 +189,8 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
       name, type, status, description, created_at, updated_at,
       s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
       local_path,
-      sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_path
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   const s3_endpoint = data.type === 's3' ? data.s3_endpoint : null
@@ -207,6 +211,7 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
       : null
   const sftp_username = data.type === 'sftp' ? data.sftp_username : null
   const sftp_private_key = data.type === 'sftp' ? data.sftp_private_key : null
+  const sftp_password = data.type === 'sftp' ? data.sftp_password : null
   const sftp_path = data.type === 'sftp' ? data.sftp_path : null
 
   const result = stmt.run(
@@ -227,6 +232,7 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
     sftp_port,
     sftp_username,
     sftp_private_key,
+    sftp_password,
     sftp_path,
   )
 
@@ -259,6 +265,7 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
     sftp_port: sftp_port ?? null,
     sftp_username: sftp_username ?? null,
     sftp_private_key: sftp_private_key ?? null,
+    sftp_password: sftp_password ?? null,
     sftp_path: sftp_path ?? null,
   }
 
@@ -387,7 +394,12 @@ export function updateStorageTarget(
     'sftp_path',
   ] as const
 
-  const secretFields = ['s3_access_key', 's3_secret_key', 'sftp_private_key'] as const
+  const secretFields = [
+    's3_access_key',
+    's3_secret_key',
+    'sftp_private_key',
+    'sftp_password',
+  ] as const
 
   for (const key of nonSecretFields) {
     if (key in body) {

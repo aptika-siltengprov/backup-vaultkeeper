@@ -1,6 +1,6 @@
 # Backend — SFTP password authentication
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -37,13 +37,13 @@ Idempotent `ALTER TABLE storage_targets ADD COLUMN sftp_password TEXT` added to 
 
 ## Acceptance criteria
 
-- [ ] Database migration adds `sftp_password` column idempotently
-- [ ] SFTP target creatable with password only, private key only, or both
-- [ ] SFTP creation fails validation if neither password nor private key provided
-- [ ] `sftp_password` masked as `••••••••` in detail responses
-- [ ] `sftp_password` omitted from list responses
-- [ ] `sftp_password` preserved on blank update, overwritten on provided update
-- [ ] All existing tests updated and passing
+- [x] Database migration adds `sftp_password` column idempotently
+- [x] SFTP target creatable with password only, private key only, or both
+- [x] SFTP creation fails validation if neither password nor private key provided
+- [x] `sftp_password` masked as `••••••••` in detail responses
+- [x] `sftp_password` omitted from list responses
+- [x] `sftp_password` preserved on blank update, overwritten on provided update
+- [x] All existing tests updated and passing
 
 ## Blocked by
 

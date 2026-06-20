@@ -207,6 +207,59 @@ describe('storage-targets-service', () => {
       expect(row.sftp_private_key).toBe(input.sftp_private_key)
       expect(row.sftp_port).toBe(22)
     })
+
+    it('creates an SFTP storage target successfully with password only (no private key)', () => {
+      const input = {
+        name: 'My SFTP Password Backup',
+        type: 'sftp' as const,
+        status: 'active' as const,
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'backup_user',
+        sftp_password: 'super-secret-password-123',
+        sftp_path: '/remote/backups',
+      }
+
+      const created = createStorageTarget(input)
+
+      expect(created.id).toBeDefined()
+      expect(created.name).toBe(input.name)
+      expect(created.type).toBe(input.type)
+      expect(created.sftp_host).toBe(input.sftp_host)
+      expect(created.sftp_port).toBe(22)
+      expect(created.sftp_username).toBe(input.sftp_username)
+      expect(created.sftp_password).toBe('••••••••')
+      expect(created.sftp_private_key).toBeUndefined()
+
+      // Verify db contains unmasked secrets
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
+      expect(row.sftp_password).toBe(input.sftp_password)
+      expect(row.sftp_private_key).toBeNull()
+    })
+
+    it('creates an SFTP storage target successfully with both password and private key', () => {
+      const input = {
+        name: 'My SFTP Dual Auth Backup',
+        type: 'sftp' as const,
+        status: 'active' as const,
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'backup_user',
+        sftp_private_key:
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nblobofkeycontenthere\n-----END OPENSSH PRIVATE KEY-----',
+        sftp_password: 'super-secret-password-123',
+        sftp_path: '/remote/backups',
+      }
+
+      const created = createStorageTarget(input)
+
+      expect(created.id).toBeDefined()
+      expect(created.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
+      expect(created.sftp_password).toBe('••••••••')
+
+      // Verify db contains unmasked secrets
+      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
+      expect(row.sftp_private_key).toBe(input.sftp_private_key)
+      expect(row.sftp_password).toBe(input.sftp_password)
+    })
   })
 
   describe('testStorageTargetConnection', () => {
@@ -319,7 +372,7 @@ describe('storage-targets-service', () => {
         expect(err.fieldErrors.sftp_host).toContain('sftp_host is required for sftp type')
         expect(err.fieldErrors.sftp_username).toContain('sftp_username is required for sftp type')
         expect(err.fieldErrors.sftp_private_key).toContain(
-          'sftp_private_key is required for sftp type',
+          'At least one of sftp_private_key or sftp_password is required',
         )
         expect(err.fieldErrors.sftp_path).toContain('sftp_path is required for sftp type')
       }

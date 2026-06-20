@@ -116,12 +116,33 @@ describe('Storage Targets API Endpoints', () => {
         `,
       ).run('Local Active', 'local', 'active', now, now, '/tmp/active')
 
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'SFTP Active',
+        'sftp',
+        'active',
+        now,
+        now,
+        'sftp.example.com',
+        22,
+        'ssh-user',
+        'ssh-private-key-content',
+        'ssh-password-content',
+        '/remote/path',
+      )
+
       // Act
       const res = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
 
       // Assert
       expect(res.status).toBe(200)
-      expect(res.body).toHaveLength(2)
+      expect(res.body).toHaveLength(3)
 
       const s3Target = (res.body as StorageTargetResponse[]).find((t) => t.type === 's3')
       expect(s3Target).toBeDefined()
@@ -134,6 +155,12 @@ describe('Storage Targets API Endpoints', () => {
       expect(localTarget).toBeDefined()
       expect(localTarget!.name).toBe('Local Active')
       expect(localTarget!.local_path).toBe('/tmp/active')
+
+      const sftpTarget = (res.body as StorageTargetResponse[]).find((t) => t.type === 'sftp')
+      expect(sftpTarget).toBeDefined()
+      expect(sftpTarget!.name).toBe('SFTP Active')
+      expect(sftpTarget!.sftp_private_key).toBeUndefined()
+      expect(sftpTarget!.sftp_password).toBeUndefined()
     })
 
     it('excludes soft-deleted targets', async () => {
@@ -241,15 +268,15 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.body.message).toBe('Storage target not found')
     })
 
-    it('returns 200 with masked private key for SFTP type', async () => {
+    it('returns 200 with masked private key and password for SFTP type', async () => {
       // Arrange
       const now = new Date().toISOString()
       db.prepare(
         `
         INSERT INTO storage_targets (
           name, type, status, created_at, updated_at,
-          sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_path
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
       ).run(
         'SFTP Detail',
@@ -261,6 +288,7 @@ describe('Storage Targets API Endpoints', () => {
         22,
         'backup_user',
         '-----BEGIN OPENSSH PRIVATE KEY-----\nblobcontent\n-----END OPENSSH PRIVATE KEY-----',
+        'my-sftp-password',
         '/remote/path',
       )
 
@@ -278,6 +306,7 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.body.id).toBe(target.id)
       expect(res.body.type).toBe('sftp')
       expect(res.body.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
+      expect(res.body.sftp_password).toBe('••••••••')
       expect(res.body.s3_access_key).toBeUndefined()
     })
   })
@@ -456,6 +485,53 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.body.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
     })
 
+    it('creates an SFTP storage target successfully with password only', async () => {
+      const payload = {
+        name: 'My SFTP Password Target',
+        type: 'sftp',
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'backup_user',
+        sftp_password: 'super-secret-password-123',
+        sftp_path: '/remote/path',
+      }
+
+      const res = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .send(payload)
+
+      expect(res.status).toBe(201)
+      expect(res.body.id).toBeDefined()
+      expect(res.body.name).toBe(payload.name)
+      expect(res.body.type).toBe(payload.type)
+      expect(res.body.sftp_host).toBe(payload.sftp_host)
+      expect(res.body.sftp_port).toBe(22)
+      expect(res.body.sftp_password).toBe('••••••••')
+      expect(res.body.sftp_private_key).toBeUndefined()
+    })
+
+    it('creates an SFTP storage target successfully with both password and private key', async () => {
+      const payload = {
+        name: 'My SFTP Dual Auth Target',
+        type: 'sftp',
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'backup_user',
+        sftp_private_key:
+          '-----BEGIN OPENSSH PRIVATE KEY-----\nblob\n-----END OPENSSH PRIVATE KEY-----',
+        sftp_password: 'super-secret-password-123',
+        sftp_path: '/remote/path',
+      }
+
+      const res = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .send(payload)
+
+      expect(res.status).toBe(201)
+      expect(res.body.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
+      expect(res.body.sftp_password).toBe('••••••••')
+    })
+
     it('returns 400 when S3 required fields are missing', async () => {
       const payload = {
         name: 'Missing S3 Fields',
@@ -490,7 +566,9 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.body.fieldErrors).toBeDefined()
       expect(res.body.fieldErrors.sftp_host).toBeDefined()
       expect(res.body.fieldErrors.sftp_username).toBeDefined()
-      expect(res.body.fieldErrors.sftp_private_key).toBeDefined()
+      expect(res.body.fieldErrors.sftp_private_key).toContain(
+        'At least one of sftp_private_key or sftp_password is required',
+      )
       expect(res.body.fieldErrors.sftp_path).toBeDefined()
     })
   })
@@ -569,6 +647,44 @@ describe('Storage Targets API Endpoints', () => {
       expect(row.s3_access_key).toBe('original-access-key')
       expect(row.s3_secret_key).toBe('original-secret-key')
       expect(row.name).toBe('Renamed S3')
+
+      // SFTP target secrets preservation test
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          sftp_host, sftp_username, sftp_private_key, sftp_password, sftp_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'SFTP Secret Preserve',
+        'sftp',
+        'active',
+        now,
+        now,
+        'sftp.example.com',
+        'user',
+        'old-private-key',
+        'old-password',
+        '/path',
+      )
+
+      const sftpTarget = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('SFTP Secret Preserve') as any
+
+      const sftpRes = await request(app)
+        .put(`/api/storage-targets/${sftpTarget.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Renamed SFTP', sftp_private_key: '', sftp_password: '   ' })
+
+      expect(sftpRes.status).toBe(200)
+      const sftpRow = db
+        .prepare('SELECT * FROM storage_targets WHERE id = ?')
+        .get(sftpTarget.id) as any
+      expect(sftpRow.sftp_private_key).toBe('old-private-key')
+      expect(sftpRow.sftp_password).toBe('old-password')
+      expect(sftpRow.name).toBe('Renamed SFTP')
     })
 
     it('overwrites secrets when new value provided', async () => {
@@ -608,6 +724,43 @@ describe('Storage Targets API Endpoints', () => {
       const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
       expect(row.s3_access_key).toBe('new-key')
       expect(row.s3_secret_key).toBe('new-secret')
+
+      // SFTP target secrets overwrite test
+      db.prepare(
+        `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          sftp_host, sftp_username, sftp_private_key, sftp_password, sftp_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `,
+      ).run(
+        'SFTP Secret Overwrite',
+        'sftp',
+        'active',
+        now,
+        now,
+        'sftp.example.com',
+        'user',
+        'old-private-key',
+        'old-password',
+        '/path',
+      )
+
+      const sftpTarget = db
+        .prepare('SELECT id FROM storage_targets WHERE name = ?')
+        .get('SFTP Secret Overwrite') as any
+
+      const sftpRes = await request(app)
+        .put(`/api/storage-targets/${sftpTarget.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ sftp_private_key: 'new-private-key', sftp_password: 'new-password' })
+
+      expect(sftpRes.status).toBe(200)
+      const sftpRow = db
+        .prepare('SELECT * FROM storage_targets WHERE id = ?')
+        .get(sftpTarget.id) as any
+      expect(sftpRow.sftp_private_key).toBe('new-private-key')
+      expect(sftpRow.sftp_password).toBe('new-password')
     })
 
     it('rejects type change with 400', async () => {

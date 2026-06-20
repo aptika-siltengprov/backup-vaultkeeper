@@ -33,6 +33,7 @@ export const storageTargetValidationSchema = z
     sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
     sftp_username: z.string().trim().optional().nullable(),
     sftp_private_key: z.string().trim().optional().nullable(),
+    sftp_password: z.string().trim().optional().nullable(),
     sftp_path: z.string().trim().optional().nullable(),
   })
   .superRefine((data, ctx) => {
@@ -117,10 +118,12 @@ export const storageTargetValidationSchema = z
         })
       }
 
-      if (!data.sftp_private_key || data.sftp_private_key.trim() === '') {
+      const hasPrivateKey = data.sftp_private_key && data.sftp_private_key.trim() !== ''
+      const hasPassword = data.sftp_password && data.sftp_password.trim() !== ''
+      if (!hasPrivateKey && !hasPassword) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: 'sftp_private_key is required for sftp type',
+          message: 'At least one of sftp_private_key or sftp_password is required',
           path: ['sftp_private_key'],
         })
       }
@@ -170,6 +173,7 @@ export const storageTargetUpdateSchema = z
     sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
     sftp_username: z.string().trim().optional().nullable(),
     sftp_private_key: z.string().trim().optional().nullable(),
+    sftp_password: z.string().trim().optional().nullable(),
     sftp_path: z.string().trim().optional().nullable(),
   })
   .superRefine((data, ctx) => {

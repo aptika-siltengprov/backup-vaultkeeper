@@ -84,5 +84,6 @@ export interface StorageTargetResponse {
   sftp_port: number | null
   sftp_username: string | null
   sftp_private_key?: string | null
+  sftp_password?: string | null
   sftp_path: string | null
 }

@@ -135,9 +135,18 @@ export function initDatabase(): void {
         sftp_port INTEGER,
         sftp_username TEXT,
         sftp_private_key TEXT,
+        sftp_password TEXT,
         sftp_path TEXT
       );
     `)
+
+    // Migrate storage_targets table to add sftp_password column if missing
+    const columns = db.prepare('PRAGMA table_info(storage_targets)').all() as { name: string }[]
+    const hasSftpPassword = columns.some((col) => col.name === 'sftp_password')
+    if (!hasSftpPassword) {
+      logger.info('Adding sftp_password column to storage_targets table...')
+      db.exec('ALTER TABLE storage_targets ADD COLUMN sftp_password TEXT;')
+    }
 
     // Create partial unique index on name for active storage targets
     db.exec(`
