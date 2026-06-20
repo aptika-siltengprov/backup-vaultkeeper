@@ -47,6 +47,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
       sftpPort: 22,
       sftpUsername: '',
       sftpPrivateKey: '',
+      sftpPassword: '',
       sftpPath: '',
     }
   }
@@ -73,6 +74,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
         sftpPort: 22,
         sftpUsername: '',
         sftpPrivateKey: '',
+        sftpPassword: '',
         sftpPath: '',
       }
     case 's3':
@@ -89,6 +91,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
         sftpPort: 22,
         sftpUsername: '',
         sftpPrivateKey: '',
+        sftpPassword: '',
         sftpPath: '',
       }
     case 'sftp':
@@ -105,6 +108,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
         sftpPort: target.sftpPort,
         sftpUsername: target.sftpUsername,
         sftpPrivateKey: '',
+        sftpPassword: '',
         sftpPath: target.sftpPath,
       }
   }
@@ -232,6 +236,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
                 form.setFieldValue('sftpPort', 22)
                 form.setFieldValue('sftpUsername', '')
                 form.setFieldValue('sftpPrivateKey', '')
+                form.setFieldValue('sftpPassword', '')
                 form.setFieldValue('sftpPath', '')
               }}
             >

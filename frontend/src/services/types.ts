@@ -12,6 +12,7 @@ export const STORAGE_TARGET_KEY_MAP: Record<string, string> = {
   sftp_port: 'sftpPort',
   sftp_username: 'sftpUsername',
   sftp_private_key: 'sftpPrivateKey',
+  sftp_password: 'sftpPassword',
   sftp_path: 'sftpPath',
 }
 

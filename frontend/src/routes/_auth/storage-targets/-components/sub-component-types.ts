@@ -18,6 +18,7 @@ export interface StorageTargetFormData {
   sftpPort: string | number
   sftpUsername: string
   sftpPrivateKey: string
+  sftpPassword: string
   sftpPath: string
 }
 

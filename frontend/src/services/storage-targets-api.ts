@@ -33,6 +33,9 @@ export function toCreatePayload(values: StorageTargetInput): Record<string, unkn
     payload.sftp_port = values.sftpPort
     payload.sftp_username = values.sftpUsername
     payload.sftp_private_key = values.sftpPrivateKey
+    if (values.sftpPassword && values.sftpPassword.trim() !== '') {
+      payload.sftp_password = values.sftpPassword
+    }
     payload.sftp_path = values.sftpPath
   }
 
@@ -69,6 +72,9 @@ export function toUpdatePayload(values: StorageTargetInput): Record<string, unkn
     payload.sftp_username = values.sftpUsername
     if (values.sftpPrivateKey && values.sftpPrivateKey.trim() !== '') {
       payload.sftp_private_key = values.sftpPrivateKey
+    }
+    if (values.sftpPassword && values.sftpPassword.trim() !== '') {
+      payload.sftp_password = values.sftpPassword
     }
     payload.sftp_path = values.sftpPath
   }

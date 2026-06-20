@@ -1,6 +1,6 @@
 # Frontend — SFTP password field
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 
@@ -47,12 +47,12 @@ Storage target mapper handles `sftp_password` ↔ `sftpPassword` mapping (same s
 
 ## Acceptance criteria
 
-- [ ] Password input renders in SFTP fields section above private key textarea
-- [ ] Form requires at least one of password or private key on create
-- [ ] Password included in API payloads when non-empty
-- [ ] Password preserved on edit when left blank (not sent to API)
-- [ ] Masked value shown as placeholder on edit when password exists
-- [ ] Mapper, form schema, API client, and form component tests updated
+- [x] Password input renders in SFTP fields section above private key textarea
+- [x] Form requires at least one of password or private key on create
+- [x] Password included in API payloads when non-empty
+- [x] Password preserved on edit when left blank (not sent to API)
+- [x] Masked value shown as placeholder on edit when password exists
+- [x] Mapper, form schema, API client, and form component tests updated
 
 ## Blocked by
 

@@ -243,6 +243,71 @@ describe('create', () => {
       expect(result.error).toBe('Request was cancelled')
     }
   })
+
+  it('maps sftpPassword to sftp_password in create payload', async () => {
+    const mockResponse = {
+      id: 2,
+      name: 'SFTP Target',
+      type: 'sftp',
+      status: 'active',
+      description: 'SFTP target description',
+      created_at: '2026-06-18T10:00:00.000Z',
+      updated_at: '2026-06-18T10:00:00.000Z',
+      deleted_at: null,
+      s3_endpoint: null,
+      s3_region: null,
+      s3_bucket: null,
+      s3_path: null,
+      local_path: null,
+      sftp_host: 'sftp.example.com',
+      sftp_port: 22,
+      sftp_username: 'backup-user',
+      sftp_private_key: null,
+      sftp_password: '••••••••',
+      sftp_path: '/var/backups',
+    }
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(mockResponse),
+    } as Response)
+
+    const input = {
+      name: 'SFTP Target',
+      type: 'sftp' as const,
+      status: 'active' as const,
+      description: 'SFTP target description',
+      sftpHost: 'sftp.example.com',
+      sftpPort: 22,
+      sftpUsername: 'backup-user',
+      sftpPassword: 'password123',
+      sftpPath: '/var/backups',
+    }
+
+    const result = await create(input)
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/storage-targets',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'SFTP Target',
+          type: 'sftp',
+          status: 'active',
+          description: 'SFTP target description',
+          sftp_host: 'sftp.example.com',
+          sftp_port: 22,
+          sftp_username: 'backup-user',
+          sftp_private_key: undefined,
+          sftp_password: 'password123',
+          sftp_path: '/var/backups',
+        }),
+      }),
+    )
+
+    expect(result.success).toBe(true)
+  })
 })
 
 // ============================================================================
@@ -322,6 +387,47 @@ describe('update', () => {
     expect(body.s3_access_key).toBeUndefined()
     expect(body.s3_secret_key).toBeUndefined()
     expect(body.s3_endpoint).toBe('https://s3.custom.com')
+  })
+
+  it('maps sftpPassword in update payload when non-empty, and omits when empty', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(baseMockResponse),
+    } as Response)
+
+    const inputWithPass = {
+      name: 'Updated SFTP',
+      type: 'sftp' as const,
+      status: 'active' as const,
+      sftpHost: 'sftp.example.com',
+      sftpPort: 22,
+      sftpUsername: 'backup-user',
+      sftpPassword: 'new-password',
+      sftpPath: '/var/backups',
+    }
+
+    await update(1, inputWithPass)
+
+    let body = JSON.parse((vi.mocked(fetch).mock.calls[0][1]?.body as string) || '{}')
+    expect(body.sftp_password).toBe('new-password')
+
+    const inputWithoutPass = {
+      name: 'Updated SFTP',
+      type: 'sftp' as const,
+      status: 'active' as const,
+      sftpHost: 'sftp.example.com',
+      sftpPort: 22,
+      sftpUsername: 'backup-user',
+      sftpPassword: '',
+      sftpPath: '/var/backups',
+    }
+
+    vi.mocked(fetch).mockClear()
+
+    await update(1, inputWithoutPass)
+
+    body = JSON.parse((vi.mocked(fetch).mock.calls[0][1]?.body as string) || '{}')
+    expect(body.sftp_password).toBeUndefined()
   })
 
   it('maps field errors from snake_case to camelCase', async () => {

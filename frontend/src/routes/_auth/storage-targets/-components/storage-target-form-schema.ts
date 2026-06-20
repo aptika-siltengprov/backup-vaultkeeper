@@ -22,6 +22,7 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
       sftpPort: z.union([z.number(), z.string()]),
       sftpUsername: z.string().trim(),
       sftpPrivateKey: z.string().trim(),
+      sftpPassword: z.string().trim(),
       sftpPath: z.string().trim(),
     })
     .superRefine((data, ctx) => {
@@ -125,11 +126,18 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
         }
 
         if (mode === 'create') {
-          if (!data.sftpPrivateKey || data.sftpPrivateKey.trim() === '') {
+          const hasPrivateKey = data.sftpPrivateKey && data.sftpPrivateKey.trim() !== ''
+          const hasPassword = data.sftpPassword && data.sftpPassword.trim() !== ''
+          if (!hasPrivateKey && !hasPassword) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: 'Private Key is required',
+              message: 'At least one of password or private key is required',
               path: ['sftpPrivateKey'],
+            })
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'At least one of password or private key is required',
+              path: ['sftpPassword'],
             })
           }
         }

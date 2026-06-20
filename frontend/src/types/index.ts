@@ -193,6 +193,7 @@ export interface SFTPStorageTarget extends StorageTargetBase {
   sftpPort: number
   sftpUsername: string
   sftpPrivateKey?: string
+  sftpPassword?: string
   sftpPath: string
 }
 
@@ -224,6 +225,7 @@ export interface StorageTargetResponse {
   sftp_port: number | null
   sftp_username: string | null
   sftp_private_key?: string | null
+  sftp_password?: string | null
   sftp_path: string | null
 }
 
@@ -285,6 +287,7 @@ export function mapStorageTargetResponse(target: StorageTargetResponse): Storage
         sftpPort: target.sftp_port,
         sftpUsername: target.sftp_username,
         sftpPrivateKey: target.sftp_private_key ?? undefined,
+        sftpPassword: target.sftp_password ?? undefined,
         sftpPath: target.sftp_path,
       }
   }
@@ -308,5 +311,6 @@ export interface StorageTargetInput {
   sftpPort?: number
   sftpUsername?: string
   sftpPrivateKey?: string
+  sftpPassword?: string
   sftpPath?: string
 }

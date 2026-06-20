@@ -109,6 +109,24 @@ describe('mapStorageTargetResponse', () => {
       expect(sftp.sftpPrivateKey).toBe('-----BEGIN OPENSSH PRIVATE KEY-----')
       expect(sftp.sftpPath).toBe('/var/backups')
     })
+
+    it('maps sftp_password when provided', () => {
+      const response = makeBaseResponse({
+        type: 'sftp',
+        name: 'SFTP Backup',
+        sftp_host: 'sftp.example.com',
+        sftp_port: 22,
+        sftp_username: 'backup-user',
+        sftp_path: '/var/backups',
+        sftp_password: '••••••••',
+      })
+
+      const result = mapStorageTargetResponse(response)
+
+      expect(result.type).toBe('sftp')
+      if (result.type !== 'sftp') return
+      expect(result.sftpPassword).toBe('••••••••')
+    })
   })
 
   describe('runtime guards', () => {

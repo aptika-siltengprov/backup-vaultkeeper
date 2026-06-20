@@ -99,6 +99,7 @@ const mockTargetsRaw: StorageTargetResponse[] = [
     sftp_port: 2222,
     sftp_username: 'backup_user',
     sftp_private_key: '****PEM',
+    sftp_password: '••••••••',
     sftp_path: 'var/backups',
   },
 ]
@@ -610,7 +611,9 @@ describe('Create Storage Target Modal', () => {
     expect(await screen.findByText('Name is required')).toBeInTheDocument()
     expect(screen.getByText('Host is required')).toBeInTheDocument()
     expect(screen.getByText('Username is required')).toBeInTheDocument()
-    expect(screen.getByText('Private Key is required')).toBeInTheDocument()
+    expect(
+      screen.getAllByText('At least one of password or private key is required')[0],
+    ).toBeInTheDocument()
     expect(screen.getByText('Path is required')).toBeInTheDocument()
 
     // Test invalid port validation
@@ -869,6 +872,10 @@ describe('Edit Storage Target Modal', () => {
     const privateKeyInput = screen.getByLabelText(/private key/i)
     expect(privateKeyInput).toHaveAttribute('placeholder', '****PEM')
     expect(privateKeyInput).toHaveValue('')
+
+    const passwordInput = screen.getByLabelText(/^password$/i)
+    expect(passwordInput).toHaveAttribute('placeholder', '••••••••')
+    expect(passwordInput).toHaveValue('')
   })
 
   it('submits edit with blank secrets preserving existing values', async () => {
