@@ -1,8 +1,9 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldGroup } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
 import {
   InputGroup,
   InputGroupAddon,
@@ -92,8 +93,7 @@ export function LoginForm({
           </div>
 
           {mode === 'full' && (
-            <Field>
-              <FieldLabel htmlFor="usernameOrEmail">Email or Username</FieldLabel>
+            <FieldWrapper label="Email or Username" htmlFor="usernameOrEmail">
               <Input
                 id="usernameOrEmail"
                 type="text"
@@ -104,11 +104,10 @@ export function LoginForm({
                 disabled={isLoggingIn}
                 autoFocus
               />
-            </Field>
+            </FieldWrapper>
           )}
 
-          <Field>
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldWrapper label="Password" htmlFor="password">
             <InputGroup>
               <InputGroupInput
                 id="password"
@@ -132,7 +131,7 @@ export function LoginForm({
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
-          </Field>
+          </FieldWrapper>
 
           {errorMsg && (
             <div className="rounded-md bg-destructive/15 p-3 text-xs text-destructive font-medium border border-destructive/20 animate-in fade-in slide-in-from-top-1 duration-200">

@@ -1,21 +1,15 @@
-import * as React from 'react'
-import { useForm } from '@tanstack/react-form'
-import { useRouter } from '@tanstack/react-router'
-import { create, update } from '@/services/storage-targets-api'
-import { toast } from 'sonner'
-import type { StorageTarget } from '@/types'
-import type { StorageTargetFormData } from './sub-component-types'
+import { mergeErrors } from '@/components/shared/field-errors'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogClose,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -23,11 +17,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { FieldWrapper, mergeErrors } from './field-wrapper'
+import { Textarea } from '@/components/ui/textarea'
+import { create, update } from '@/services/storage-targets-api'
+import type { StorageTarget } from '@/types'
+import { useForm } from '@tanstack/react-form'
+import { useRouter } from '@tanstack/react-router'
+import * as React from 'react'
+import { toast } from 'sonner'
 import { LocalFields } from './local-fields'
 import { S3Fields } from './s3-fields'
 import { SftpFields } from './sftp-fields'
 import { createStorageTargetFormSchema } from './storage-target-form-schema'
+import type { StorageTargetFormData } from './sub-component-types'
 
 function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormData {
   if (!target) {
@@ -362,7 +363,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
         />
       )}
 
-      <DialogFooter className="pt-2 gap-2 sm:gap-0">
+      <DialogFooter className="pt-2 gap-2">
         <DialogClose asChild>
           <Button type="button" variant="outline">
             Cancel
@@ -395,12 +396,14 @@ export function StorageTargetModal({
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Add Target' : 'Edit Target'}</DialogTitle>
         </DialogHeader>
-        <StorageTargetForm
-          key={`${mode}-${target?.id ?? 'new'}`}
-          mode={mode}
-          target={target}
-          onSuccess={() => onOpenChange(false)}
-        />
+        <div className="max-h-[75vh] overflow-y-auto no-scrollbar">
+          <StorageTargetForm
+            key={`${mode}-${target?.id ?? 'new'}`}
+            mode={mode}
+            target={target}
+            onSuccess={() => onOpenChange(false)}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   )

@@ -1,22 +1,16 @@
-import * as React from 'react'
-import { z } from 'zod'
-import { useForm } from '@tanstack/react-form'
-import { useRouter } from '@tanstack/react-router'
-import type { App } from '@/types'
-import { createApp } from '@/services/create-app'
-import { updateApp } from '@/services/update-app'
-import { toast } from 'sonner'
+import { getFieldErrors } from '@/components/shared/field-errors'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
+import { TagInput } from '@/components/shared/tag-input'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
-  DialogClose,
 } from '@/components/ui/dialog'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import {
   Select,
   SelectContent,
@@ -24,9 +18,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
-import { TagInput } from '@/components/shared/tag-input'
-import { getFieldErrors } from '@/components/shared/field-errors'
+import { Textarea } from '@/components/ui/textarea'
+import { createApp } from '@/services/create-app'
+import { updateApp } from '@/services/update-app'
+import type { App } from '@/types'
+import { useForm } from '@tanstack/react-form'
+import { useRouter } from '@tanstack/react-router'
+import * as React from 'react'
+import { toast } from 'sonner'
+import { z } from 'zod'
 
 const MAX_FILE_SIZE = 500 * 1024
 
@@ -194,197 +194,173 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="name"
         children={(field) => (
-          <Field
-            data-invalid={
-              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-            }
+          <FieldWrapper
+            label="Name"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
           >
-            <FieldLabel htmlFor={field.name}>Name</FieldLabel>
-            <FieldContent>
-              <Input
-                id={field.name}
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                  setCurrentName(e.target.value)
-                  clearServerError(field.name)
-                }}
-                placeholder="My Awesome App"
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <Input
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                setCurrentName(e.target.value)
+                clearServerError(field.name)
+              }}
+              placeholder="My Awesome App"
             />
-          </Field>
+          </FieldWrapper>
         )}
       />
 
       <form.Field
         name="url"
         children={(field) => (
-          <Field
-            data-invalid={
-              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-            }
+          <FieldWrapper
+            label="URL"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
           >
-            <FieldLabel htmlFor={field.name}>URL</FieldLabel>
-            <FieldContent>
-              <Input
-                id={field.name}
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                  clearServerError(field.name)
-                }}
-                placeholder="https://example.com"
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <Input
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                clearServerError(field.name)
+              }}
+              placeholder="https://example.com"
             />
-          </Field>
+          </FieldWrapper>
         )}
       />
 
       <form.Field
         name="description"
         children={(field) => (
-          <Field
-            data-invalid={
-              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-            }
+          <FieldWrapper
+            label="Description"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
           >
-            <FieldLabel htmlFor={field.name}>Description</FieldLabel>
-            <FieldContent>
-              <Textarea
-                id={field.name}
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                  clearServerError(field.name)
-                }}
-                placeholder="App description..."
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <Textarea
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                clearServerError(field.name)
+              }}
+              placeholder="App description..."
             />
-          </Field>
+          </FieldWrapper>
         )}
       />
 
       <form.Field
         name="status"
         children={(field) => (
-          <Field
-            data-invalid={
-              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-            }
+          <FieldWrapper
+            label="Status"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
           >
-            <FieldLabel htmlFor={field.name}>Status</FieldLabel>
-            <FieldContent>
-              <Select
-                value={field.state.value}
-                onValueChange={(val: 'active' | 'inactive') => {
-                  field.handleChange(val)
-                  clearServerError(field.name)
-                }}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
-            />
-          </Field>
+            <Select
+              value={field.state.value}
+              onValueChange={(val: 'active' | 'inactive') => {
+                field.handleChange(val)
+                clearServerError(field.name)
+              }}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
+          </FieldWrapper>
         )}
       />
 
       <form.Field
         name="tags"
         children={(field) => (
-          <Field
-            data-invalid={
-              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-            }
+          <FieldWrapper
+            label="Tags"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
           >
-            <FieldLabel htmlFor={field.name}>Tags</FieldLabel>
-            <FieldContent>
-              <TagInput
-                value={field.state.value}
-                onChange={(tags) => {
-                  field.handleChange(tags)
-                  clearServerError(field.name)
-                }}
-                suggestionsUrl="/api/apps/tags"
-                placeholder="Type a tag and press Enter..."
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <TagInput
+              value={field.state.value}
+              onChange={(tags) => {
+                field.handleChange(tags)
+                clearServerError(field.name)
+              }}
+              suggestionsUrl="/api/apps/tags"
+              placeholder="Type a tag and press Enter..."
             />
-          </Field>
+          </FieldWrapper>
         )}
       />
 
-      <Field>
-        <FieldLabel htmlFor="logo">Logo</FieldLabel>
-        <FieldContent>
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 shrink-0 overflow-hidden border bg-card">
-              <img src={previewSrc} alt="Logo preview" className="h-full w-full object-cover" />
-            </div>
-            <Input
-              id="logo"
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              className="flex-1"
-              onChange={(e) => {
-                handleFileChange(e.target.files?.[0] ?? null)
-              }}
-            />
+      <FieldWrapper
+        label="Logo"
+        htmlFor="logo"
+        errors={fileError ? [{ message: fileError }] : undefined}
+        invalid={!!fileError}
+      >
+        <div className="flex items-center gap-3">
+          <div className="h-12 w-12 shrink-0 overflow-hidden border bg-card">
+            <img src={previewSrc} alt="Logo preview" className="h-full w-full object-cover" />
           </div>
-          {mode === 'edit' && (selectedFile || (app?.logoPath && !logoCleared)) ? (
-            <button
-              type="button"
-              onClick={() => handleFileChange(null)}
-              className="mt-1 text-xs text-muted-foreground underline hover:text-foreground"
-            >
-              Remove logo
-            </button>
-          ) : null}
-          <FieldError errors={fileError ? [{ message: fileError }] : undefined} />
-        </FieldContent>
-      </Field>
+          <Input
+            id="logo"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            className="flex-1"
+            onChange={(e) => {
+              handleFileChange(e.target.files?.[0] ?? null)
+            }}
+          />
+        </div>
+        {mode === 'edit' && (selectedFile || (app?.logoPath && !logoCleared)) ? (
+          <button
+            type="button"
+            onClick={() => handleFileChange(null)}
+            className="mt-1 text-xs text-muted-foreground underline hover:text-foreground"
+          >
+            Remove logo
+          </button>
+        ) : null}
+      </FieldWrapper>
 
-      <DialogFooter className="pt-2 gap-2 sm:gap-0">
+      <DialogFooter className="pt-2 gap-2">
         <DialogClose asChild>
           <Button type="button" variant="outline">
             Cancel
@@ -412,12 +388,14 @@ export function AppModal({ isOpen, onOpenChange, mode, app }: AppModalProps) {
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Add App' : 'Edit App'}</DialogTitle>
         </DialogHeader>
-        <AppForm
-          key={`${mode}-${app?.id ?? 'new'}`}
-          mode={mode}
-          app={app}
-          onSuccess={() => onOpenChange(false)}
-        />
+        <div className="max-h-[75vh] overflow-y-auto no-scrollbar">
+          <AppForm
+            key={`${mode}-${app?.id ?? 'new'}`}
+            mode={mode}
+            app={app}
+            onSuccess={() => onOpenChange(false)}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   )

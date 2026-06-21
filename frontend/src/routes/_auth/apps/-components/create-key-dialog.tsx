@@ -13,9 +13,9 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field, FieldLabel, FieldError, FieldContent } from '@/components/ui/field'
-import { createAppKey } from '@/services/create-app-key'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { getFieldErrors } from '@/components/shared/field-errors'
+import { createAppKey } from '@/services/create-app-key'
 
 const labelSchema = z.object({
   label: z
@@ -105,32 +105,27 @@ function InputFormBody({ appId, onSuccess }: InputFormBodyProps) {
       <form.Field
         name="label"
         children={(field) => (
-          <Field
-            data-invalid={
-              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
-            }
+          <FieldWrapper
+            label="Label"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
           >
-            <FieldLabel htmlFor={field.name}>Label</FieldLabel>
-            <FieldContent>
-              <Input
-                id={field.name}
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                  clearServerError(field.name, serverFieldErrors, setServerFieldErrors)
-                }}
-                placeholder="Production Key"
-              />
-            </FieldContent>
-            <FieldError
-              errors={[
-                ...getFieldErrors(field.state.meta.errors),
-                ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-              ]}
+            <Input
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                clearServerError(field.name, serverFieldErrors, setServerFieldErrors)
+              }}
+              placeholder="Production Key"
             />
-          </Field>
+          </FieldWrapper>
         )}
       />
 

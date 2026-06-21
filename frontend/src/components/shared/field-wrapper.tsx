@@ -1,7 +1,5 @@
 import { Field, FieldLabel, FieldContent, FieldError } from '@/components/ui/field'
-import { getFieldErrors, mergeErrors, type FieldErrorShape } from '@/components/shared/field-errors'
-
-export { getFieldErrors, mergeErrors, type FieldErrorShape }
+import type { FieldErrorShape } from '@/components/shared/field-errors'
 
 interface FieldWrapperProps {
   label: string

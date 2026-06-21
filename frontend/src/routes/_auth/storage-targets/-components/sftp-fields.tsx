@@ -1,6 +1,7 @@
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { FieldWrapper, mergeErrors } from './field-wrapper'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
+import { mergeErrors } from '@/components/shared/field-errors'
 import type { SFTPFieldsProps } from './sub-component-types'
 
 export function SftpFields({

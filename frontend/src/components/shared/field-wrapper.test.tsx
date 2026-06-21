@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { FieldWrapper, mergeErrors, getFieldErrors } from './field-wrapper'
+import { FieldWrapper } from './field-wrapper'
+import { mergeErrors, getFieldErrors } from '@/components/shared/field-errors'
 
 describe('getFieldErrors', () => {
   it('maps string errors', () => {
