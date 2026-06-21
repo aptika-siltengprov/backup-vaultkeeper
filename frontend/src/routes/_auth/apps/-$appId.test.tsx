@@ -128,6 +128,27 @@ function renderAppDetailRoute({
         }, delay)
       })
     }
+    if (url === '/api/storage-targets') {
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve([
+                {
+                  id: 101,
+                  name: 'Default Target',
+                  type: 'local',
+                  status: 'active',
+                  created_at: 'now',
+                  updated_at: 'now',
+                  local_path: '/tmp/a',
+                },
+              ]),
+          } as Response)
+        }, delay)
+      })
+    }
     return Promise.reject(new Error(`Unexpected fetch: ${url}`))
   })
 
@@ -374,6 +395,121 @@ describe('App Detail Route', () => {
 
       const revokeButtons = screen.getAllByRole('button', { name: /revoke/i })
       expect(revokeButtons).toHaveLength(1)
+    })
+  })
+
+  describe('Manual Backup Trigger', () => {
+    it('renders the Backups section and Trigger Backup button', async () => {
+      renderAppDetailRoute()
+
+      expect(await screen.findByRole('heading', { name: 'Backups' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /trigger backup/i })).toBeInTheDocument()
+    })
+
+    it('disables the Trigger Backup button when no active targets and no default target exist', async () => {
+      // Mock storage targets to be empty, and app has no default target
+      const appWithoutTarget = {
+        ...mockAppResponse,
+        default_storage_target_id: null,
+        default_storage_target: null,
+      }
+
+      renderAppDetailRoute({
+        app: appWithoutTarget,
+        customFetch: (url) => {
+          if (url === '/api/storage-targets') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve([]),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      const triggerBtn = await screen.findByRole('button', { name: /trigger backup/i })
+      expect(triggerBtn).toBeDisabled()
+    })
+
+    it('enables the Trigger Backup button if there is a default target even if no active targets are available', async () => {
+      const appWithDefault = {
+        ...mockAppResponse,
+        default_storage_target_id: 101,
+        default_storage_target: {
+          name: 'My Target',
+          status: 'inactive' as const,
+        },
+      }
+
+      renderAppDetailRoute({
+        app: appWithDefault,
+        customFetch: (url) => {
+          if (url === '/api/storage-targets') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve([]),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      const triggerBtn = await screen.findByRole('button', { name: /trigger backup/i })
+      expect(triggerBtn).not.toBeDisabled()
+    })
+
+    it('opens dialog on button click and submits successfully', async () => {
+      const triggerSpy = vi.fn()
+
+      renderAppDetailRoute({
+        customFetch: (url, init) => {
+          if (url === '/api/backup-jobs/trigger' && init?.method === 'POST') {
+            triggerSpy()
+            return Promise.resolve({
+              ok: true,
+              headers: new Headers({ 'Content-Type': 'application/json' }),
+              json: () =>
+                Promise.resolve({
+                  id: 'bk_999',
+                  app_id: 1,
+                  storage_target_id: 101,
+                  triggered_by: 'manual',
+                  status: 'triggered',
+                  triggered_at: 'now',
+                  created_at: 'now',
+                  updated_at: 'now',
+                }),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      const triggerBtn = await screen.findByRole('button', { name: /trigger backup/i })
+      fireEvent.click(triggerBtn)
+
+      // Dialog title should be visible
+      expect(screen.getByRole('heading', { name: /^trigger backup$/i })).toBeInTheDocument()
+
+      // Select Target from dropdown
+      const select = screen.getByRole('combobox', { name: /storage target/i })
+      fireEvent.click(select)
+
+      const option = await screen.findByRole('option', { name: /Default Target/i })
+      fireEvent.click(option)
+
+      // Submit trigger backup
+      const confirmTriggerBtn = screen.getByRole('button', { name: /^trigger backup$/i })
+      fireEvent.click(confirmTriggerBtn)
+
+      await waitFor(() => {
+        expect(triggerSpy).toHaveBeenCalledTimes(1)
+      })
+
+      // Dialog should close
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: /^trigger backup$/i })).not.toBeInTheDocument()
+      })
     })
   })
 })

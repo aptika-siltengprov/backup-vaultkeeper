@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
+import { TriggerBackupDialog } from '@/routes/_auth/apps/-components/trigger-backup-dialog'
 import { fetchApp } from '@/services/fetch-apps'
 import { fetchAppKeys } from '@/services/fetch-app-keys'
-import type { App, AppKeyMetadata } from '@/types'
-import { RiAddLine } from '@remixicon/react'
+import { list as listStorageTargets } from '@/services/storage-targets-api'
+import type { App, AppKeyMetadata, StorageTarget } from '@/types'
+import { RiAddLine, RiPlayLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 
@@ -122,6 +124,9 @@ function AppDetailPage() {
   }
   const { appId } = Route.useParams()
   const [createOpen, setCreateOpen] = React.useState(false)
+  const [triggerOpen, setTriggerOpen] = React.useState(false)
+  const [storageTargets, setStorageTargets] = React.useState<StorageTarget[]>([])
+
   const {
     revokeTarget,
     revokeError,
@@ -134,51 +139,102 @@ function AppDetailPage() {
     getAppId: () => Number(appId),
   })
 
+  React.useEffect(() => {
+    let active = true
+    listStorageTargets()
+      .then((targets) => {
+        if (active) {
+          setStorageTargets(targets)
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load storage targets:', err)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const activeTargets = React.useMemo(() => {
+    return storageTargets.filter((t) => t.status === 'active')
+  }, [storageTargets])
+
   return (
     <div className="space-y-6 pt-4">
       <Await promise={appPromise} fallback={<AppDetailLoadingState />}>
-        {(app) => (
-          <>
-            <AppInfoSection app={app as App} />
-            <div className="space-y-4">
-              <Button onClick={() => setCreateOpen(true)}>
-                <RiAddLine />
-                Create Key
-              </Button>
-              <CreateKeyDialog
-                appId={Number(appId)}
-                open={createOpen}
-                onOpenChange={setCreateOpen}
-              />
-              <ConfirmDialog
-                open={revokeTarget !== null}
-                onOpenChange={handleRevokeDialogOpenChange}
-                title="Revoke Key"
-                description={`Are you sure you want to revoke the key labeled '${revokeTarget?.label ?? ''}'? The App using this key will no longer be able to authenticate.`}
-                confirmText="Revoke"
-                onConfirm={handleRevokeConfirm}
-                error={revokeError}
-                loading={loading}
-              />
-              <Await promise={keysPromise} fallback={<AppDetailLoadingState />}>
-                {(keys) => {
-                  const appKeys = keys as AppKeyMetadata[]
-                  return appKeys.length === 0 ? (
-                    <EmptyState message="No keys yet" className="rounded-md" />
-                  ) : (
-                    <DataTable
-                      columns={getBaseKeyColumns<AppKeyMetadata>((key) => {
-                        initiateRevoke(key)
-                      })}
-                      data={appKeys}
-                      searchableColumns={['label']}
-                    />
-                  )
-                }}
-              </Await>
-            </div>
-          </>
-        )}
+        {(app) => {
+          const isTriggerDisabled = !app.defaultStorageTargetId && activeTargets.length === 0
+          return (
+            <>
+              <AppInfoSection app={app as App} />
+              <div className="space-y-4">
+                <Button onClick={() => setCreateOpen(true)}>
+                  <RiAddLine />
+                  Create Key
+                </Button>
+                <CreateKeyDialog
+                  appId={Number(appId)}
+                  open={createOpen}
+                  onOpenChange={setCreateOpen}
+                />
+                <ConfirmDialog
+                  open={revokeTarget !== null}
+                  onOpenChange={handleRevokeDialogOpenChange}
+                  title="Revoke Key"
+                  description={`Are you sure you want to revoke the key labeled '${revokeTarget?.label ?? ''}'? The App using this key will no longer be able to authenticate.`}
+                  confirmText="Revoke"
+                  onConfirm={handleRevokeConfirm}
+                  error={revokeError}
+                  loading={loading}
+                />
+                <Await promise={keysPromise} fallback={<AppDetailLoadingState />}>
+                  {(keys) => {
+                    const appKeys = keys as AppKeyMetadata[]
+                    return appKeys.length === 0 ? (
+                      <EmptyState message="No keys yet" className="rounded-md" />
+                    ) : (
+                      <DataTable
+                        columns={getBaseKeyColumns<AppKeyMetadata>((key) => {
+                          initiateRevoke(key)
+                        })}
+                        data={appKeys}
+                        searchableColumns={['label']}
+                      />
+                    )
+                  }}
+                </Await>
+              </div>
+
+              {/* Backups Section */}
+              <div className="space-y-4 border-t pt-6">
+                <h2 className="text-lg font-semibold tracking-tight">Backups</h2>
+                <div className="flex items-center justify-between border p-6 bg-card">
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium">Trigger Backup</p>
+                    <p className="text-xs text-muted-foreground">
+                      Manually command this app to start a backup run.
+                    </p>
+                  </div>
+                  <Button onClick={() => setTriggerOpen(true)} disabled={isTriggerDisabled}>
+                    <RiPlayLine className="h-4 w-4" />
+                    Trigger Backup
+                  </Button>
+                </div>
+
+                <TriggerBackupDialog
+                  app={app as App}
+                  activeTargets={activeTargets}
+                  open={triggerOpen}
+                  onOpenChange={setTriggerOpen}
+                  onSuccess={() => {
+                    setTriggerOpen(false)
+                    router.invalidate()
+                  }}
+                />
+              </div>
+            </>
+          )
+        }}
       </Await>
     </div>
   )

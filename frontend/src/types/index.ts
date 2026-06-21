@@ -328,3 +328,60 @@ export interface StorageTargetInput {
   sftpPassword?: string
   sftpPath?: string
 }
+
+// ============================================================================
+// Backup Job Types
+// ============================================================================
+
+export interface BackupJob {
+  id: string
+  appId: number
+  storageTargetId: number
+  triggeredBy: 'manual' | 'self'
+  status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
+  triggeredAt: string
+  startedAt: string | null
+  completedAt: string | null
+  bytesUploaded: number | null
+  durationSeconds: number | null
+  errorMessage: string | null
+  callbackUrl: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BackupJobResponse {
+  id: string
+  app_id: number
+  storage_target_id: number
+  triggered_by: 'manual' | 'self'
+  status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
+  triggered_at: string
+  started_at: string | null
+  completed_at: string | null
+  bytes_uploaded: number | null
+  duration_seconds: number | null
+  error_message: string | null
+  callback_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+export function mapBackupJobResponse(job: BackupJobResponse): BackupJob {
+  return {
+    id: job.id,
+    appId: job.app_id,
+    storageTargetId: job.storage_target_id,
+    triggeredBy: job.triggered_by,
+    status: job.status,
+    triggeredAt: job.triggered_at,
+    startedAt: job.started_at,
+    completedAt: job.completed_at,
+    bytesUploaded: job.bytes_uploaded,
+    durationSeconds: job.duration_seconds,
+    errorMessage: job.error_message,
+    callbackUrl: job.callback_url,
+    createdAt: job.created_at,
+    updatedAt: job.updated_at,
+  }
+}

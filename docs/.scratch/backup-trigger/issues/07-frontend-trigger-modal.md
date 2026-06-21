@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -57,18 +57,18 @@ Following the pattern in `-$appId.test.tsx` and `create-key-dialog.test.tsx`:
 
 ## Acceptance criteria
 
-- [ ] "Trigger Backup" button renders in the Backups section on the App detail page
-- [ ] Button is disabled when no active Storage Targets exist
-- [ ] Modal opens on click with Storage Target dropdown
-- [ ] Default Storage Target is pre-selected (with status badge) when set on the App
-- [ ] Dropdown lists all active, non-deleted Storage Targets
-- [ ] Trigger button calls `POST /api/backup-jobs/trigger` with correct payload
-- [ ] On success: modal closes, success toast appears, page data refreshes
-- [ ] On failure: error message shown inline in the modal
-- [ ] Loading state shown on the trigger button during API call
-- [ ] Frontend Zod schema validates the trigger form (camelCase per ADR-0006)
-- [ ] Frontend `triggerBackup` API service function exists
-- [ ] Component tests cover the above behaviors
+- [x] "Trigger Backup" button renders in the Backups section on the App detail page
+- [x] Button is disabled when no active Storage Targets exist
+- [x] Modal opens on click with Storage Target dropdown
+- [x] Default Storage Target is pre-selected (with status badge) when set on the App
+- [x] Dropdown lists all active, non-deleted Storage Targets
+- [x] Trigger button calls `POST /api/backup-jobs/trigger` with correct payload
+- [x] On success: modal closes, success toast appears, page data refreshes
+- [x] On failure: error message shown inline in the modal
+- [x] Loading state shown on the trigger button during API call
+- [x] Frontend Zod schema validates the trigger form (camelCase per ADR-0006)
+- [x] Frontend `triggerBackup` API service function exists
+- [x] Component tests cover the above behaviors
 
 ## Blocked by
 
