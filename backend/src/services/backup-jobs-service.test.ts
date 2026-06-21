@@ -7,6 +7,7 @@ import {
   listJobsByApp,
   hasActiveJob,
   updateStatus,
+  triggerBackupJob,
 } from './backup-jobs-service.js'
 import { createApp, deleteApp } from './apps-service.js'
 import { createStorageTarget } from './storage-targets-service.js'
@@ -434,6 +435,138 @@ describe('backup-jobs-service', () => {
           duration_seconds: -5,
         }),
       ).toThrow(AppError)
+    })
+  })
+
+  describe('triggerBackupJob', () => {
+    it('creates a triggered job and returns job, appUrl, triggerToken, and callbackUrl', () => {
+      const result = triggerBackupJob(testAppId, testTargetId)
+
+      expect(result.job.status).toBe('triggered')
+      expect(result.job.triggered_by).toBe('manual')
+      expect(result.job.app_id).toBe(testAppId)
+      expect(result.job.storage_target_id).toBe(testTargetId)
+      expect(result.job.callback_url).toMatch(
+        /^http:\/\/localhost:3000\/api\/backup-jobs\/bk_[a-f0-9]+\/result$/,
+      )
+      expect(result.job.id).toMatch(/^bk_[a-f0-9]+$/)
+      expect(result.appUrl).toBe('http://localhost:3000')
+      expect(result.triggerToken).toMatch(/^tr_[0-9a-f]{32}$/)
+      expect(result.callbackUrl).toBe(result.job.callback_url)
+    })
+
+    it('uses apps default_storage_target_id when no override is provided', () => {
+      // Create a second app with a default storage target
+      const defaultApp = createApp({
+        name: 'Default Target App',
+        url: 'http://default:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+
+      const result = triggerBackupJob(defaultApp.id)
+
+      expect(result.job.storage_target_id).toBe(testTargetId)
+    })
+
+    it('throws AppError(404) when app does not exist', () => {
+      expect(() => triggerBackupJob(999999, testTargetId)).toThrow(AppError)
+      try {
+        triggerBackupJob(999999, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('App not found')
+      }
+    })
+
+    it('throws AppError(404) when app is soft-deleted', () => {
+      deleteApp(testAppId)
+
+      expect(() => triggerBackupJob(testAppId, testTargetId)).toThrow(AppError)
+      try {
+        triggerBackupJob(testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('App not found')
+      }
+    })
+
+    it('throws AppError(400) when no storage target specified and app has no default', () => {
+      expect(() => triggerBackupJob(testAppId)).toThrow(AppError)
+      try {
+        triggerBackupJob(testAppId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('No storage target specified')
+      }
+    })
+
+    it('throws AppError(400) when storage target is soft-deleted', () => {
+      db.prepare("UPDATE storage_targets SET deleted_at = ?, status = 'inactive' WHERE id = ?").run(
+        new Date().toISOString(),
+        testTargetId,
+      )
+
+      expect(() => triggerBackupJob(testAppId, testTargetId)).toThrow(AppError)
+      try {
+        triggerBackupJob(testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('Storage target not found or is inactive')
+      }
+    })
+
+    it('throws AppError(400) when storage target status is inactive', () => {
+      db.prepare("UPDATE storage_targets SET status = 'inactive' WHERE id = ?").run(testTargetId)
+
+      expect(() => triggerBackupJob(testAppId, testTargetId)).toThrow(AppError)
+      try {
+        triggerBackupJob(testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('Storage target not found or is inactive')
+      }
+    })
+
+    it('throws AppError(409) when an active backup job exists for the app', () => {
+      // Create an active job
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      expect(() => triggerBackupJob(testAppId, testTargetId)).toThrow(AppError)
+      try {
+        triggerBackupJob(testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(409)
+        expect(err.message).toContain('already in progress')
+      }
+    })
+
+    it('throws AppError(400) when app has no trigger token configured', () => {
+      // Trigger token is nulled when app is soft-deleted and re-created
+      // Simulate by creating an app and nulling its trigger_token_encrypted
+      const noTokenApp = createApp({
+        name: 'No Token App',
+        url: 'http://notoken:8080',
+        status: 'active',
+      })
+
+      // Null the trigger token fields
+      db.prepare(
+        'UPDATE apps SET trigger_token_hash = NULL, trigger_token_encrypted = NULL WHERE id = ?',
+      ).run(noTokenApp.id)
+
+      expect(() => triggerBackupJob(noTokenApp.id, testTargetId)).toThrow(AppError)
+      try {
+        triggerBackupJob(noTokenApp.id, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('App has no trigger token configured')
+      }
     })
   })
 

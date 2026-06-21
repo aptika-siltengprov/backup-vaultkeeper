@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -55,19 +55,19 @@ Following the pattern in `apps-routes.test.ts`:
 
 ## Acceptance criteria
 
-- [ ] `POST /api/backup-jobs/trigger` requires session authentication
-- [ ] Validates App exists, Storage Target exists and is active
-- [ ] Uses App's default Storage Target when no override is provided
-- [ ] Rejects with 400 when no Storage Target is available (no default, no override)
-- [ ] Rejects with 400 when App has no trigger token configured
-- [ ] Rejects with 409 when an active backup job exists for the App
-- [ ] Creates a `backup_jobs` record with `status: 'triggered'` and correct fields
-- [ ] Sends POST to `<app-url>/api/backup/trigger` with job_id, callback_url, and trigger token
-- [ ] On App rejection: updates job to `rejected` with error_message, returns 502
-- [ ] On App unreachable: updates job to `rejected` with error_message, returns 502
-- [ ] `trigger-sender` module wraps the outbound HTTP call and is testable via mocking
-- [ ] Request timeout is set on the outbound call (e.g., 10 seconds)
-- [ ] Route-level tests cover all above behaviors with mocked trigger-sender
+- [x] `POST /api/backup-jobs/trigger` requires session authentication
+- [x] Validates App exists, Storage Target exists and is active
+- [x] Uses App's default Storage Target when no override is provided
+- [x] Rejects with 400 when no Storage Target is available (no default, no override)
+- [x] Rejects with 400 when App has no trigger token configured
+- [x] Rejects with 409 when an active backup job exists for the App
+- [x] Creates a `backup_jobs` record with `status: 'triggered'` and correct fields
+- [x] Sends POST to `<app-url>/api/backup/trigger` with job_id, callback_url, and trigger token
+- [x] On App rejection: updates job to `rejected` with error_message, returns 502
+- [x] On App unreachable: updates job to `rejected` with error_message, returns 502
+- [x] `trigger-sender` module wraps the outbound HTTP call and is testable via mocking
+- [x] Request timeout is set on the outbound call (e.g., 10 seconds)
+- [x] Route-level tests cover all above behaviors with mocked trigger-sender
 
 ## Blocked by
 

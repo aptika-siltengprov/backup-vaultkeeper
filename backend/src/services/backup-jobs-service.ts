@@ -1,6 +1,8 @@
 import crypto from 'node:crypto'
 import { db } from '../db.js'
 import { AppError } from '../utils/app-error.js'
+import { config } from '../config/index.js'
+import { getDecryptedTriggerToken } from './apps-service.js'
 import {
   createBackupJobSchema,
   updateBackupJobStatusSchema,
@@ -165,6 +167,65 @@ export function hasActiveJob(appId: number): boolean {
     .get(appId)
 
   return !!row
+}
+
+export function triggerBackupJob(
+  appId: number,
+  storageTargetId?: number,
+): { job: BackupJob; appUrl: string; triggerToken: string; callbackUrl: string } {
+  // Validate App exists and is not soft-deleted
+  const app = db
+    .prepare(
+      'SELECT id, url, default_storage_target_id FROM apps WHERE id = ? AND deleted_at IS NULL',
+    )
+    .get(appId) as { id: number; url: string; default_storage_target_id: number | null } | undefined
+
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  // Resolve Storage Target
+  const resolvedTargetId = storageTargetId ?? app.default_storage_target_id
+  if (!resolvedTargetId) {
+    throw new AppError('No storage target specified and App has no default storage target', 400)
+  }
+
+  // Validate Storage Target exists, is not soft-deleted, and is active
+  const target = db
+    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
+    .get(resolvedTargetId) as { id: number; status: string; deleted_at: string | null } | undefined
+
+  if (!target || target.deleted_at !== null || target.status !== 'active') {
+    throw new AppError('Storage target not found or is inactive', 400)
+  }
+
+  // Concurrency guard
+  if (hasActiveJob(appId)) {
+    throw new AppError('A backup is already in progress for this App', 409)
+  }
+
+  // Get decrypted trigger token
+  const triggerToken = getDecryptedTriggerToken(appId)
+  if (!triggerToken) {
+    throw new AppError('App has no trigger token configured', 400)
+  }
+
+  // Create the job
+  const job = createJob({
+    app_id: appId,
+    storage_target_id: resolvedTargetId,
+    triggered_by: 'manual',
+    status: 'triggered',
+  })
+
+  // Construct callback URL and update job
+  const origin = new URL(config.betterAuthUrl).origin
+  const callbackUrl = `${origin}/api/backup-jobs/${job.id}/result`
+
+  db.prepare('UPDATE backup_jobs SET callback_url = ? WHERE id = ?').run(callbackUrl, job.id)
+  job.callback_url = callbackUrl
+
+  return { job, appUrl: app.url, triggerToken, callbackUrl }
 }
 
 /**

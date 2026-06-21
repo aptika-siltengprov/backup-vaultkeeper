@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
@@ -8,14 +8,34 @@ import { createAppKey } from '../services/app-keys-service.js'
 import { createStorageTarget } from '../services/storage-targets-service.js'
 import { createJob } from '../services/backup-jobs-service.js'
 
+vi.mock('../services/trigger-sender.js', () => ({
+  sendTrigger: vi.fn(),
+}))
+
 describe('Backup Jobs API Endpoints', () => {
   let app: Express
   let appKey: string
   let appId: number
   let targetId: number
+  let sessionCookie: string
 
   beforeAll(async () => {
     app = await buildApp('full')
+
+    const testEmail = `trigger-test-${Date.now()}@mail.local`
+    const { createUser } = await import('../services/auth-service.js')
+    await createUser({
+      email: testEmail,
+      password: 'password123',
+      name: 'Trigger Tester',
+    })
+
+    const signInRes = await request(app)
+      .post('/api/auth/ba/sign-in/email')
+      .send({ email: testEmail, password: 'password123' })
+
+    const cookies = signInRes.headers['set-cookie']
+    sessionCookie = Array.isArray(cookies) ? cookies.join('; ') : cookies
   })
 
   beforeEach(() => {
@@ -293,6 +313,159 @@ describe('Backup Jobs API Endpoints', () => {
         })
 
       expect(res.status).toBe(404)
+    })
+  })
+
+  describe('POST /api/backup-jobs/trigger (Operator Trigger)', () => {
+    beforeEach(async () => {
+      const { sendTrigger } = await import('../services/trigger-sender.js')
+      ;(sendTrigger as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: true,
+        status: 200,
+      })
+    })
+
+    it('returns 401 without session cookie', async () => {
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(401)
+    })
+
+    it('creates a triggered job and returns 201 on successful webhook', async () => {
+      const { sendTrigger } = await import('../services/trigger-sender.js')
+
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(201)
+      expect(res.body.id).toMatch(/^bk_[a-f0-9]+$/)
+      expect(res.body.app_id).toBe(appId)
+      expect(res.body.storage_target_id).toBe(targetId)
+      expect(res.body.triggered_by).toBe('manual')
+      expect(res.body.status).toBe('triggered')
+      expect(res.body.callback_url).toMatch(
+        /^http:\/\/localhost:3000\/api\/backup-jobs\/bk_[a-f0-9]+\/result$/,
+      )
+
+      expect(sendTrigger).toHaveBeenCalledTimes(1)
+      expect(sendTrigger).toHaveBeenCalledWith(
+        'http://localhost:3000',
+        expect.stringMatching(/^tr_[0-9a-f]{32}$/),
+        res.body.id,
+        res.body.callback_url,
+      )
+
+      // Verify DB row
+      const row = db.prepare('SELECT * FROM backup_jobs WHERE id = ?').get(res.body.id) as any
+      expect(row).toBeDefined()
+      expect(row.status).toBe('triggered')
+      expect(row.triggered_by).toBe('manual')
+    })
+
+    it('returns 409 when an active backup job exists for the app', async () => {
+      createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(409)
+      expect(res.body.message).toContain('already in progress')
+    })
+
+    it('returns 400 when no storage target specified and app has no default', async () => {
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId })
+
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('No storage target specified')
+    })
+
+    it('returns 400 when storage target does not exist', async () => {
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: 999999 })
+
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('Storage target not found or is inactive')
+    })
+
+    it('returns 400 when storage target is soft-deleted', async () => {
+      db.prepare("UPDATE storage_targets SET deleted_at = ?, status = 'inactive' WHERE id = ?").run(
+        new Date().toISOString(),
+        targetId,
+      )
+
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('Storage target not found or is inactive')
+    })
+
+    it('returns 400 when app has no trigger token configured', async () => {
+      db.prepare(
+        'UPDATE apps SET trigger_token_hash = NULL, trigger_token_encrypted = NULL WHERE id = ?',
+      ).run(appId)
+
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('App has no trigger token configured')
+    })
+
+    it('returns 502 and updates job to rejected when app returns non-200', async () => {
+      const { sendTrigger } = await import('../services/trigger-sender.js')
+      ;(sendTrigger as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        status: 500,
+        error: 'App returned 500: Internal Server Error',
+      })
+
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(502)
+      expect(res.body.status).toBe('rejected')
+      expect(res.body.error_message).toBe('App returned 500: Internal Server Error')
+    })
+
+    it('returns 502 and updates job to rejected when app is unreachable', async () => {
+      const { sendTrigger } = await import('../services/trigger-sender.js')
+      ;(sendTrigger as ReturnType<typeof vi.fn>).mockResolvedValue({
+        success: false,
+        status: undefined,
+        error: 'App unreachable: getaddrinfo ENOTFOUND localhost',
+      })
+
+      const res = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .send({ app_id: appId, storage_target_id: targetId })
+
+      expect(res.status).toBe(502)
+      expect(res.body.status).toBe('rejected')
+      expect(res.body.error_message).toBe('App unreachable: getaddrinfo ENOTFOUND localhost')
     })
   })
 })

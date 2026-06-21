@@ -1,8 +1,18 @@
 import { Router } from 'express'
-import { requireAppKey } from '../services/auth-service.js'
+import { requireAuth, requireAppKey } from '../services/auth-service.js'
 import { getStorageTargetById } from '../services/storage-targets-service.js'
-import { createJob, getJobById, updateStatus } from '../services/backup-jobs-service.js'
-import { selfReportBackupSchema, resultCallbackSchema } from '../types/backup-jobs-schemas.js'
+import {
+  createJob,
+  getJobById,
+  updateStatus,
+  triggerBackupJob,
+} from '../services/backup-jobs-service.js'
+import {
+  selfReportBackupSchema,
+  resultCallbackSchema,
+  triggerBackupSchema,
+} from '../types/backup-jobs-schemas.js'
+import { sendTrigger } from '../services/trigger-sender.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
 
@@ -32,6 +42,32 @@ function parseOrThrow<T>(
   }
   return result.data
 }
+
+// POST /api/backup-jobs/trigger
+router.post(
+  '/trigger',
+  requireAuth,
+  wrap(async (req, res) => {
+    const body = parseOrThrow(triggerBackupSchema, req.body)
+
+    const { job, appUrl, triggerToken, callbackUrl } = triggerBackupJob(
+      body.app_id,
+      body.storage_target_id,
+    )
+
+    const result = await sendTrigger(appUrl, triggerToken, job.id, callbackUrl)
+
+    if (result.success) {
+      res.status(201).json(job)
+    } else {
+      updateStatus(job.id, 'rejected', {
+        error_message: result.error || `App returned ${result.status}`,
+      })
+      const updatedJob = getJobById(job.id)!
+      res.status(502).json(updatedJob)
+    }
+  }),
+)
 
 // POST /api/backup-jobs/report
 router.post(

@@ -1,0 +1,111 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { sendTrigger } from './trigger-sender.js'
+
+describe('sendTrigger', () => {
+  const appUrl = 'http://my-app:8080'
+  const triggerToken = 'tr_abc123'
+  const jobId = 'bk_001'
+  const callbackUrl = 'http://monitor:3000/api/backup-jobs/bk_001/result'
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+      }),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('sends POST to appUrl/api/backup/trigger with Authorization header and JSON body', async () => {
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledWith(
+      'http://my-app:8080/api/backup/trigger',
+      expect.objectContaining({
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer tr_abc123',
+        },
+        body: JSON.stringify({ job_id: 'bk_001', callback_url: callbackUrl }),
+      }),
+    )
+    expect(result).toEqual({ success: true, status: 200 })
+  })
+
+  it('returns success: false with status when app returns non-200', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: vi.fn().mockResolvedValue('Internal Server Error'),
+      }),
+    )
+
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+
+    expect(result).toEqual({
+      success: false,
+      status: 500,
+      error: 'App returned 500: Internal Server Error',
+    })
+  })
+
+  it('returns success: false when app returns non-200 without error text', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        text: vi.fn().mockResolvedValue(''),
+      }),
+    )
+
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+
+    expect(result).toEqual({
+      success: false,
+      status: 502,
+      error: 'App returned 502',
+    })
+  })
+
+  it('returns success: false with error on network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('getaddrinfo ENOTFOUND my-app')))
+
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+
+    expect(result).toEqual({
+      success: false,
+      status: undefined,
+      error: 'App unreachable: getaddrinfo ENOTFOUND my-app',
+    })
+  })
+
+  it('returns success: false on DNS failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
+
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+
+    expect(result).toEqual({
+      success: false,
+      status: undefined,
+      error: 'App unreachable: fetch failed',
+    })
+  })
+
+  it('uses a timeout signal with AbortSignal.timeout', async () => {
+    await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+
+    const callArgs = (fetch as ReturnType<typeof vi.fn>).mock.calls[0]
+    const options = callArgs[1]
+    expect(options.signal).toBeInstanceOf(AbortSignal)
+  })
+})

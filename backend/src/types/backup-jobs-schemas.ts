@@ -62,6 +62,13 @@ export const updateBackupJobStatusSchema = z.object({
   error_message: z.string().trim().nullable().optional(),
 })
 
+export const triggerBackupSchema = z.object({
+  app_id: z.number().int({ message: 'app_id must be an integer' }),
+  storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }).optional(),
+})
+
+export type TriggerBackupInput = z.infer<typeof triggerBackupSchema>
+
 export type BackupJob = z.infer<typeof backupJobSchema>
 export type CreateBackupJobInput = z.infer<typeof createBackupJobSchema>
 export type UpdateBackupJobStatusInput = z.infer<typeof updateBackupJobStatusSchema>
