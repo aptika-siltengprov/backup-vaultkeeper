@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../services/auth-service.js'
+import { requireAuth, requireAppKey } from '../services/auth-service.js'
 import {
   getStorageTargetById,
   listStorageTargets,
@@ -7,11 +7,34 @@ import {
   updateStorageTarget,
   deleteStorageTarget,
   testStorageTargetConnection,
+  getStorageTargetWithSecrets,
 } from '../services/storage-targets-service.js'
+import { getJobById, updateStatus } from '../services/backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
 
 const router = Router()
+
+router.get(
+  '/:id/credentials',
+  requireAppKey,
+  wrap((req, res) => {
+    const id = Number(req.params.id)
+    const target = getStorageTargetWithSecrets(id)
+
+    const jobId = req.query.job_id
+    if (typeof jobId === 'string' && jobId.trim() !== '') {
+      const job = getJobById(jobId)
+      if (job && job.status === 'triggered') {
+        updateStatus(job.id, 'in_progress', {
+          started_at: new Date().toISOString(),
+        })
+      }
+    }
+
+    res.status(200).json(target)
+  }),
+)
 
 router.use(requireAuth)
 

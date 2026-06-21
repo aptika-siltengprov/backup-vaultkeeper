@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -59,17 +59,17 @@ Following the pattern in `storage-targets-routes.test.ts`:
 
 ## Acceptance criteria
 
-- [ ] `POST /api/backup-jobs/report` creates a self-reported backup_jobs record with correct fields
-- [ ] Self-report rejects unknown or soft-deleted Storage Target IDs with 400
-- [ ] Self-report rejects `failed` status without an error_message
-- [ ] `GET /api/storage-targets/:id/credentials` returns unmasked secrets for the target type
-- [ ] Credential fetch transitions the backup job from `triggered` to `in_progress`
-- [ ] Credential fetch returns 404 for soft-deleted or nonexistent targets
-- [ ] `POST /api/backup-jobs/:id/result` updates status and records metadata fields
-- [ ] Result callback rejects invalid status transitions with 400
-- [ ] All three endpoints require App Key authentication
-- [ ] Backend Zod schemas exist for all request/response shapes (snake_case per ADR-0006)
-- [ ] Route-level tests cover all above behaviors
+- [x] `POST /api/backup-jobs/report` creates a self-reported backup_jobs record with correct fields
+- [x] Self-report rejects unknown or soft-deleted Storage Target IDs with 400
+- [x] Self-report rejects `failed` status without an error_message
+- [x] `GET /api/storage-targets/:id/credentials` returns unmasked secrets for the target type
+- [x] Credential fetch transitions the backup job from `triggered` to `in_progress`
+- [x] Credential fetch returns 404 for soft-deleted or nonexistent targets
+- [x] `POST /api/backup-jobs/:id/result` updates status and records metadata fields
+- [x] Result callback rejects invalid status transitions with 400
+- [x] All three endpoints require App Key authentication
+- [x] Backend Zod schemas exist for all request/response shapes (snake_case per ADR-0006)
+- [x] Route-level tests cover all above behaviors
 
 ## Blocked by
 

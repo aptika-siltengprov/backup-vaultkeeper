@@ -139,6 +139,45 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
 }
 
 /**
+ * Gets a single storage target by ID with raw, unmasked secrets.
+ * Throws AppError(404) if not found or soft-deleted.
+ */
+export function getStorageTargetWithSecrets(id: number): StorageTargetResponse {
+  const row = db
+    .prepare(
+      `
+      SELECT 
+        id, name, type, status, description, created_at, updated_at, deleted_at,
+        s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
+        local_path,
+        sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
+      FROM storage_targets
+      WHERE id = ? AND deleted_at IS NULL
+      `,
+    )
+    .get(id) as StorageTargetResponse | undefined
+
+  if (!row) {
+    throw new AppError('Storage target not found', 404)
+  }
+
+  if (row.type === 's3') {
+    delete row.sftp_private_key
+    delete row.sftp_password
+  } else if (row.type === 'sftp') {
+    delete row.s3_access_key
+    delete row.s3_secret_key
+  } else {
+    delete row.s3_access_key
+    delete row.s3_secret_key
+    delete row.sftp_private_key
+    delete row.sftp_password
+  }
+
+  return row
+}
+
+/**
  * Applies type-conditional secret masking to a StorageTargetResponse.
  * Mutates and returns the same object.
  */

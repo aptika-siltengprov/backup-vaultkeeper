@@ -65,3 +65,77 @@ export const updateBackupJobStatusSchema = z.object({
 export type BackupJob = z.infer<typeof backupJobSchema>
 export type CreateBackupJobInput = z.infer<typeof createBackupJobSchema>
 export type UpdateBackupJobStatusInput = z.infer<typeof updateBackupJobStatusSchema>
+
+export const selfReportBackupSchema = z
+  .object({
+    storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }),
+    status: z.enum(['success', 'failed'], {
+      message: "status must be either 'success' or 'failed'",
+    }),
+    bytes_uploaded: z.number().int().nonnegative().optional().nullable(),
+    duration_seconds: z.number().int().nonnegative().optional().nullable(),
+    error_message: z.string().trim().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === 'failed') {
+      if (!data.error_message || data.error_message.trim() === '') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'error_message is required when status is failed',
+          path: ['error_message'],
+        })
+      }
+    }
+  })
+
+export const resultCallbackSchema = z
+  .object({
+    status: z.enum(['success', 'failed'], {
+      message: "status must be either 'success' or 'failed'",
+    }),
+    bytes_uploaded: z.number().int().nonnegative().optional().nullable(),
+    duration_seconds: z.number().int().nonnegative().optional().nullable(),
+    error_message: z.string().trim().optional().nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.status === 'failed') {
+      if (!data.error_message || data.error_message.trim() === '') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'error_message is required when status is failed',
+          path: ['error_message'],
+        })
+      }
+    }
+  })
+
+export const credentialS3Schema = z.object({
+  type: z.literal('s3'),
+  s3_endpoint: z.string().trim().min(1, 's3_endpoint is required'),
+  s3_region: z.string().trim().nullable().optional(),
+  s3_bucket: z.string().trim().min(1, 's3_bucket is required'),
+  s3_access_key: z.string().trim().min(1, 's3_access_key is required'),
+  s3_secret_key: z.string().trim().min(1, 's3_secret_key is required'),
+  s3_path: z.string().trim().nullable().optional(),
+})
+
+export const credentialLocalSchema = z.object({
+  type: z.literal('local'),
+  local_path: z.string().trim().min(1, 'local_path is required'),
+})
+
+export const credentialSftpSchema = z.object({
+  type: z.literal('sftp'),
+  sftp_host: z.string().trim().min(1, 'sftp_host is required'),
+  sftp_port: z.number().int(),
+  sftp_username: z.string().trim().min(1, 'sftp_username is required'),
+  sftp_private_key: z.string().trim().nullable().optional(),
+  sftp_password: z.string().trim().nullable().optional(),
+  sftp_path: z.string().trim().min(1, 'sftp_path is required'),
+})
+
+export const credentialResponseSchema = z.discriminatedUnion('type', [
+  credentialS3Schema,
+  credentialLocalSchema,
+  credentialSftpSchema,
+])

@@ -5,6 +5,7 @@ import { usersRouter } from './users-routes.js'
 import { appsRouter } from './apps-routes.js'
 import { globalAppKeysRouter } from './app-keys-routes.js'
 import { storageTargetsRouter } from './storage-targets-routes.js'
+import { backupJobsRouter } from './backup-jobs-routes.js'
 
 const router = Router()
 
@@ -14,5 +15,6 @@ router.use('/users', usersRouter)
 router.use('/apps', appsRouter)
 router.use('/app-keys', globalAppKeysRouter)
 router.use('/storage-targets', storageTargetsRouter)
+router.use('/backup-jobs', backupJobsRouter)
 
 export { router as apiRouter }

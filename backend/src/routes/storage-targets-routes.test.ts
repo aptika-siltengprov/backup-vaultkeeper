@@ -1096,4 +1096,123 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.status).toBe(404)
     })
   })
+
+  describe('GET /api/storage-targets/:id/credentials', () => {
+    let appKey: string
+    let appId: number
+
+    beforeEach(async () => {
+      // Create active App and App Key
+      const { createApp } = await import('../services/apps-service.js')
+      const { createAppKey } = await import('../services/app-keys-service.js')
+
+      const appRecord = createApp({
+        name: 'Credential Fetch App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      appId = appRecord.id
+
+      const key = createAppKey(appId, 'Cred Fetch Key')
+      appKey = key.key
+    })
+
+    it('returns 401/Unauthorized when no App Key is provided', async () => {
+      const res = await request(app).get('/api/storage-targets/1/credentials')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 401/Unauthorized when invalid App Key is provided', async () => {
+      const res = await request(app)
+        .get('/api/storage-targets/1/credentials')
+        .set('Authorization', 'Bearer invalidkey123')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns unmasked S3 target credentials', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (
+            name, type, status, created_at, updated_at,
+            s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          'S3 Route Target',
+          's3',
+          'active',
+          now,
+          now,
+          'https://s3.amazonaws.com',
+          'us-east-1',
+          'route-bucket',
+          'access-key-plain',
+          'secret-key-plain',
+          'path-plain/',
+        )
+
+      const res = await request(app)
+        .get(`/api/storage-targets/${lastInsertRowid}/credentials`)
+        .set('Authorization', `Bearer ${appKey}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.type).toBe('s3')
+      expect(res.body.s3_access_key).toBe('access-key-plain')
+      expect(res.body.s3_secret_key).toBe('secret-key-plain')
+      expect(res.body.s3_endpoint).toBe('https://s3.amazonaws.com')
+      expect(res.body).not.toHaveProperty('sftp_password')
+    })
+
+    it('returns 404 for soft-deleted target', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Soft Deleted Target Route', 'local', 'inactive', now, now, now, '/var/backups')
+
+      const res = await request(app)
+        .get(`/api/storage-targets/${lastInsertRowid}/credentials`)
+        .set('Authorization', `Bearer ${appKey}`)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('transitions referenced backup job status from triggered to in_progress and sets started_at', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid: targetId } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Local Job Target', 'local', 'active', now, now, '/var/backups')
+
+      // Create backup job in triggered state
+      const { createJob } = await import('../services/backup-jobs-service.js')
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: Number(targetId),
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const res = await request(app)
+        .get(`/api/storage-targets/${targetId}/credentials`)
+        .query({ job_id: job.id })
+        .set('Authorization', `Bearer ${appKey}`)
+
+      expect(res.status).toBe(200)
+      expect(res.body.type).toBe('local')
+      expect(res.body.local_path).toBe('/var/backups')
+
+      // Verify job is now in_progress
+      const updatedJob = db
+        .prepare('SELECT status, started_at FROM backup_jobs WHERE id = ?')
+        .get(job.id) as any
+      expect(updatedJob.status).toBe('in_progress')
+      expect(updatedJob.started_at).not.toBeNull()
+    })
+  })
 })

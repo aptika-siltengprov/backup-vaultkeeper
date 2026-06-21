@@ -6,6 +6,7 @@ import {
   createStorageTarget,
   testStorageTargetConnection,
   updateStorageTarget,
+  getStorageTargetWithSecrets,
 } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
 import * as s3Tester from './connection-testers/s3-tester.js'
@@ -700,6 +701,62 @@ describe('storage-targets-service', () => {
       const updated = updateStorageTarget(target.id, { name: 'Renamed S3' })
       expect(updated.name).toBe('Renamed S3')
       expect(updated.s3_endpoint).toBe('https://s3.example.com')
+    })
+  })
+
+  describe('getStorageTargetWithSecrets', () => {
+    it('returns target with unmasked secrets for s3 and deletes sftp fields', () => {
+      const target = createStorageTarget({
+        name: 'S3 Unmasked Test',
+        type: 's3',
+        s3_endpoint: 'https://s3.amazonaws.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'unmasked-access-key',
+        s3_secret_key: 'unmasked-secret-key',
+      })
+
+      const result = getStorageTargetWithSecrets(target.id)
+      expect(result).toBeDefined()
+      expect(result.name).toBe('S3 Unmasked Test')
+      expect(result.s3_access_key).toBe('unmasked-access-key')
+      expect(result.s3_secret_key).toBe('unmasked-secret-key')
+      expect(result).not.toHaveProperty('sftp_password')
+      expect(result).not.toHaveProperty('sftp_private_key')
+    })
+
+    it('returns target with unmasked secrets for sftp and deletes s3 fields', () => {
+      const target = createStorageTarget({
+        name: 'SFTP Unmasked Test',
+        type: 'sftp',
+        sftp_host: 'sftp.example.com',
+        sftp_username: 'ssh-user',
+        sftp_password: 'unmasked-password',
+        sftp_private_key: 'unmasked-private-key',
+        sftp_path: '/path',
+      })
+
+      const result = getStorageTargetWithSecrets(target.id)
+      expect(result).toBeDefined()
+      expect(result.sftp_password).toBe('unmasked-password')
+      expect(result.sftp_private_key).toBe('unmasked-private-key')
+      expect(result).not.toHaveProperty('s3_access_key')
+      expect(result).not.toHaveProperty('s3_secret_key')
+    })
+
+    it('throws AppError(404) if target not found', () => {
+      expect(() => getStorageTargetWithSecrets(999999)).toThrow(AppError)
+    })
+
+    it('throws AppError(404) if target is soft-deleted', () => {
+      const target = createStorageTarget({
+        name: 'Soft Deleted Target',
+        type: 'local',
+        local_path: '/path',
+      })
+      const now = new Date().toISOString()
+      db.prepare('UPDATE storage_targets SET deleted_at = ? WHERE id = ?').run(now, target.id)
+
+      expect(() => getStorageTargetWithSecrets(target.id)).toThrow(AppError)
     })
   })
 })
