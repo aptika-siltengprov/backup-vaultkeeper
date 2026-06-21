@@ -32,6 +32,11 @@ export type App = {
   tags: string[]
   createdAt: string
   updatedAt: string
+  defaultStorageTargetId: number | null
+  defaultStorageTarget: {
+    name: string
+    status: 'active' | 'inactive'
+  } | null
 }
 
 export interface AppResponse {
@@ -44,6 +49,11 @@ export interface AppResponse {
   tags?: string[]
   created_at: string
   updated_at: string
+  default_storage_target_id?: number | null
+  default_storage_target?: {
+    name: string
+    status: 'active' | 'inactive'
+  } | null
 }
 
 export function mapAppResponse(app: AppResponse): App {
@@ -57,6 +67,9 @@ export function mapAppResponse(app: AppResponse): App {
     tags: app.tags || [],
     createdAt: app.created_at,
     updatedAt: app.updated_at,
+    defaultStorageTargetId:
+      app.default_storage_target_id !== undefined ? app.default_storage_target_id : null,
+    defaultStorageTarget: app.default_storage_target || null,
   }
 }
 
@@ -66,6 +79,7 @@ export interface AppInput {
   description?: string
   status: 'active' | 'inactive'
   tags: string[]
+  defaultStorageTargetId?: number | null
 }
 
 export interface AppKeyMetadata {

@@ -19,6 +19,11 @@ export interface App {
   updated_at: string
   tags: string[]
   deleted_at: string | null
+  default_storage_target_id: number | null
+  default_storage_target: {
+    name: string
+    status: 'active' | 'inactive'
+  } | null
 }
 
 interface AppRow {
@@ -32,6 +37,9 @@ interface AppRow {
   updated_at: string
   tags_list: string | null
   deleted_at: string | null
+  default_storage_target_id: number | null
+  default_storage_target_name: string | null
+  default_storage_target_status: 'active' | 'inactive' | null
 }
 
 function mapRowToApp(row: AppRow): App {
@@ -46,6 +54,13 @@ function mapRowToApp(row: AppRow): App {
     updated_at: row.updated_at,
     tags: row.tags_list ? row.tags_list.split(',') : [],
     deleted_at: row.deleted_at,
+    default_storage_target_id: row.default_storage_target_id,
+    default_storage_target: row.default_storage_target_id
+      ? {
+          name: row.default_storage_target_name || '',
+          status: row.default_storage_target_status || 'active',
+        }
+      : null,
   }
 }
 
@@ -84,9 +99,36 @@ export interface ValidatedAppInput {
   clearLogo: boolean
 }
 
+function validateDefaultStorageTargetId(targetId: number | null | undefined): void {
+  if (targetId === undefined || targetId === null) return
+
+  // Query db to check if it exists, is not soft-deleted, and status = 'active'
+  const target = db
+    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
+    .get(targetId) as { id: number; status: string; deleted_at: string | null } | undefined
+
+  if (!target || target.deleted_at !== null || target.status !== 'active') {
+    throw new AppError('Validation failed', 400, true, {
+      default_storage_target_id: ['Storage Target does not exist or is inactive'],
+    })
+  }
+}
+
 export function validateAppInput(body: Record<string, unknown>): ValidatedAppInput {
   if (body.tags !== undefined) {
     body.tags = preprocessTags(body.tags)
+  }
+
+  if (body.default_storage_target_id !== undefined && body.default_storage_target_id !== null) {
+    if (typeof body.default_storage_target_id === 'string') {
+      const trimmed = body.default_storage_target_id.trim()
+      if (trimmed === '' || trimmed === 'null') {
+        body.default_storage_target_id = null
+      } else {
+        const parsed = Number(trimmed)
+        body.default_storage_target_id = isNaN(parsed) ? body.default_storage_target_id : parsed
+      }
+    }
   }
 
   const clearLogo = body.clearLogo === 'true' || body.clearLogo === true
@@ -112,10 +154,15 @@ export function listApps(): App[] {
   const rows = db
     .prepare(
       `
-    SELECT a.*, group_concat(t.name) as tags_list
+    SELECT 
+      a.*, 
+      group_concat(t.name) as tags_list,
+      st.name AS default_storage_target_name,
+      st.status AS default_storage_target_status
     FROM apps a
     LEFT JOIN app_tags at ON a.id = at.app_id
     LEFT JOIN tags t ON t.id = at.tag_id
+    LEFT JOIN storage_targets st ON a.default_storage_target_id = st.id
     WHERE a.deleted_at IS NULL
     GROUP BY a.id
     ORDER BY a.created_at DESC
@@ -130,10 +177,15 @@ export function getAppById(id: number): App | null {
   const row = db
     .prepare(
       `
-    SELECT a.*, group_concat(t.name) as tags_list
+    SELECT 
+      a.*, 
+      group_concat(t.name) as tags_list,
+      st.name AS default_storage_target_name,
+      st.status AS default_storage_target_status
     FROM apps a
     LEFT JOIN app_tags at ON a.id = at.app_id
     LEFT JOIN tags t ON t.id = at.tag_id
+    LEFT JOIN storage_targets st ON a.default_storage_target_id = st.id
     WHERE a.id = ? AND a.deleted_at IS NULL
     GROUP BY a.id
   `,
@@ -159,6 +211,8 @@ export function createApp(
     throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
   }
 
+  validateDefaultStorageTargetId(data.default_storage_target_id)
+
   const plainToken = generateTriggerToken()
   const hash = hashKey(plainToken)
   const encrypted = encrypt(plainToken, config.betterAuthSecret)
@@ -166,8 +220,8 @@ export function createApp(
   // Insert app
   const finalLogoPath = logoPath ?? null
   const stmt = db.prepare(`
-    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, default_storage_target_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const result = stmt.run(
     data.name,
@@ -177,6 +231,7 @@ export function createApp(
     finalLogoPath,
     hash,
     encrypted,
+    data.default_storage_target_id ?? null,
     now,
     now,
   )
@@ -207,6 +262,8 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
     throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
   }
 
+  validateDefaultStorageTargetId(data.default_storage_target_id)
+
   const now = new Date().toISOString()
   let logoPath = existingApp.logo_path
 
@@ -221,7 +278,7 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
   db.prepare(
     `
     UPDATE apps
-    SET name = ?, url = ?, description = ?, status = ?, logo_path = ?, updated_at = ?
+    SET name = ?, url = ?, description = ?, status = ?, logo_path = ?, default_storage_target_id = ?, updated_at = ?
     WHERE id = ?
   `,
   ).run(
@@ -230,6 +287,9 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
     data.description !== undefined ? data.description : existingApp.description,
     data.status,
     logoPath,
+    data.default_storage_target_id !== undefined
+      ? data.default_storage_target_id
+      : existingApp.default_storage_target_id,
     now,
     id,
   )

@@ -81,6 +81,24 @@ it('omits clearLogo when false', async () => {
   expect(body.get('clearLogo')).toBeNull()
 })
 
+it('includes defaultStorageTargetId in FormData when provided', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: () => Promise.resolve(mockAppResponse),
+  } as Response)
+
+  await updateApp({
+    appId: 1,
+    values: { ...validInput, defaultStorageTargetId: 42 },
+    file: null,
+    clearLogo: false,
+  })
+
+  const init = fetchSpy.mock.calls[0][1]
+  const body = init?.body as FormData
+  expect(body.get('default_storage_target_id')).toBe('42')
+})
+
 it('returns typed App data on success', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,

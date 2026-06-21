@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as appDetailRouteConfig } from './$appId'
 import { Route as authLayoutRoute, RootLayout } from '../../_auth'
@@ -214,6 +214,24 @@ describe('App Detail Route', () => {
     const logo = screen.getByAltText('Test App') as HTMLImageElement
     expect(logo.src).toContain('api.dicebear.com')
     expect(logo.src).toContain('seed=Test%20App')
+  })
+
+  it('renders default storage target information and badge', async () => {
+    const appWithTarget: AppResponse = {
+      ...mockAppResponse,
+      default_storage_target_id: 42,
+      default_storage_target: {
+        name: 'My Default Target',
+        status: 'active',
+      },
+    }
+
+    renderAppDetailRoute({ app: appWithTarget })
+
+    expect(await screen.findByText('My Default Target')).toBeInTheDocument()
+    expect(screen.getByText('Default Storage Target:')).toBeInTheDocument()
+    const targetInfo = screen.getByText('Default Storage Target:').closest('div')!
+    expect(within(targetInfo).getByText('Active')).toBeInTheDocument()
   })
 
   it('renders keys table with correct columns and data', async () => {

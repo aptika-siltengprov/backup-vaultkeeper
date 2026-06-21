@@ -21,7 +21,8 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { createApp } from '@/services/create-app'
 import { updateApp } from '@/services/update-app'
-import type { App } from '@/types'
+import { list as listStorageTargets } from '@/services/storage-targets-api'
+import type { App, StorageTarget } from '@/types'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import * as React from 'react'
@@ -48,6 +49,7 @@ const appFormSchema = z.object({
   description: z.string().max(500, 'Description must not exceed 500 characters'),
   status: z.enum(['active', 'inactive']),
   tags: z.array(z.string().min(1).max(30)),
+  defaultStorageTargetId: z.number().int().nullable(),
 })
 
 interface AppFormProps {
@@ -65,8 +67,25 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
   const [currentName, setCurrentName] = React.useState(app?.name ?? '')
   const [objectUrl, setObjectUrl] = React.useState<string | null>(null)
   const [logoCleared, setLogoCleared] = React.useState(false)
+  const [storageTargets, setStorageTargets] = React.useState<StorageTarget[]>([])
   const objectUrlRef = React.useRef<string | null>(null)
   const abortControllerRef = React.useRef<AbortController | null>(null)
+
+  React.useEffect(() => {
+    let active = true
+    listStorageTargets()
+      .then((targets) => {
+        if (active) {
+          setStorageTargets(targets)
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load storage targets:', err)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   React.useEffect(() => {
     return () => {
@@ -76,6 +95,10 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       abortControllerRef.current?.abort()
     }
   }, [])
+
+  const activeTargets = React.useMemo(() => {
+    return storageTargets.filter((t) => t.status === 'active')
+  }, [storageTargets])
 
   const identiconUrl = `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(currentName || '')}`
   const previewSrc =
@@ -99,6 +122,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       description: app?.description ?? '',
       status: app?.status ?? 'active',
       tags: app?.tags ?? [],
+      defaultStorageTargetId: app?.defaultStorageTargetId ?? null,
     },
     validators: {
       onChange: appFormSchema,
@@ -298,6 +322,41 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
               <SelectContent>
                 <SelectItem value="active">Active</SelectItem>
                 <SelectItem value="inactive">Inactive</SelectItem>
+              </SelectContent>
+            </Select>
+          </FieldWrapper>
+        )}
+      />
+
+      <form.Field
+        name="defaultStorageTargetId"
+        children={(field) => (
+          <FieldWrapper
+            label="Default Storage Target"
+            htmlFor={field.name}
+            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
+            errors={[
+              ...getFieldErrors(field.state.meta.errors),
+              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
+            ]}
+          >
+            <Select
+              value={field.state.value ? String(field.state.value) : 'none'}
+              onValueChange={(val: string) => {
+                field.handleChange(val === 'none' ? null : Number(val))
+                clearServerError(field.name)
+              }}
+            >
+              <SelectTrigger className="w-full" aria-label="Default Storage Target">
+                <SelectValue placeholder="Select a default target" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {activeTargets.map((target) => (
+                  <SelectItem key={target.id} value={String(target.id)}>
+                    {target.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </FieldWrapper>

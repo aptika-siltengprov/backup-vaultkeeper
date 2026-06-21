@@ -24,6 +24,11 @@ export const appValidationSchema = z.object({
         .max(30, 'Tag name must not exceed 30 characters'),
     )
     .optional(),
+  default_storage_target_id: z
+    .number()
+    .int({ message: 'default_storage_target_id must be an integer' })
+    .nullable()
+    .optional(),
 })
 
 export type AppValidationInput = z.infer<typeof appValidationSchema>

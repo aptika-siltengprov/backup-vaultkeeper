@@ -73,9 +73,11 @@ export function initDatabase(): void {
         logo_path TEXT,
         trigger_token_hash TEXT,
         trigger_token_encrypted TEXT,
+        default_storage_target_id INTEGER,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        deleted_at TEXT
+        deleted_at TEXT,
+        FOREIGN KEY (default_storage_target_id) REFERENCES storage_targets(id)
       );
     `)
 
@@ -92,6 +94,15 @@ export function initDatabase(): void {
     if (!hasTriggerTokenEncrypted) {
       logger.info('Adding trigger_token_encrypted column to apps table...')
       db.exec('ALTER TABLE apps ADD COLUMN trigger_token_encrypted TEXT;')
+    }
+    const hasDefaultStorageTargetId = appsColumns.some(
+      (col) => col.name === 'default_storage_target_id',
+    )
+    if (!hasDefaultStorageTargetId) {
+      logger.info('Adding default_storage_target_id column to apps table...')
+      db.exec(
+        'ALTER TABLE apps ADD COLUMN default_storage_target_id INTEGER REFERENCES storage_targets(id);',
+      )
     }
 
     // Create partial unique index for active apps' name uniqueness

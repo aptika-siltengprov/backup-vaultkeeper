@@ -294,4 +294,75 @@ describe('Apps API Endpoints', () => {
       expect(res.status).toBe(404)
     })
   })
+
+  describe('Default Storage Target API Integration', () => {
+    function insertTarget(name: string, status: 'active' | 'inactive', deleted = false): number {
+      const now = new Date().toISOString()
+      const result = db
+        .prepare(
+          `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at)
+        VALUES (?, 'local', ?, ?, ?, ?)
+      `,
+        )
+        .run(name, status, now, now, deleted ? now : null)
+      return result.lastInsertRowid as number
+    }
+
+    it('creates an app with valid default storage target ID', async () => {
+      const targetId = insertTarget('Route Target 1', 'active')
+      const res = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'App with Route Target',
+        url: 'http://localhost:8080',
+        status: 'active',
+        default_storage_target_id: targetId,
+      })
+
+      expect(res.status).toBe(201)
+      expect(res.body.default_storage_target_id).toBe(targetId)
+      expect(res.body.default_storage_target).toEqual({
+        name: 'Route Target 1',
+        status: 'active',
+      })
+    })
+
+    it('rejects creation with invalid default storage target ID', async () => {
+      const inactiveId = insertTarget('Route Target Inactive', 'inactive')
+      const res = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'App with Invalid Target',
+        url: 'http://localhost:8080',
+        status: 'active',
+        default_storage_target_id: inactiveId,
+      })
+
+      expect(res.status).toBe(400)
+    })
+
+    it('updates default storage target ID', async () => {
+      const targetId1 = insertTarget('Target A', 'active')
+      const targetId2 = insertTarget('Target B', 'active')
+
+      const createRes = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'App to Update Target',
+        url: 'http://localhost:8080',
+        status: 'active',
+        default_storage_target_id: targetId1,
+      })
+      const appId = createRes.body.id
+
+      const updateRes = await request(app)
+        .put(`/api/apps/${appId}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          name: 'App to Update Target',
+          url: 'http://localhost:8080',
+          status: 'active',
+          default_storage_target_id: targetId2,
+        })
+
+      expect(updateRes.status).toBe(200)
+      expect(updateRes.body.default_storage_target_id).toBe(targetId2)
+      expect(updateRes.body.default_storage_target.name).toBe('Target B')
+    })
+  })
 })

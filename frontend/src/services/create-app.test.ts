@@ -85,6 +85,22 @@ it('includes name, url, description, status, tags in FormData', async () => {
   expect(body.get('tags')).toBe(JSON.stringify(['tag1', 'tag2']))
 })
 
+it('includes defaultStorageTargetId in FormData when provided', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: () => Promise.resolve(mockAppResponse),
+  } as Response)
+
+  await createApp({
+    values: { ...validInput, defaultStorageTargetId: 42 },
+    file: null,
+  })
+
+  const init = fetchSpy.mock.calls[0][1]
+  const body = init?.body as FormData
+  expect(body.get('default_storage_target_id')).toBe('42')
+})
+
 it('returns success with mapped App data on 200', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,

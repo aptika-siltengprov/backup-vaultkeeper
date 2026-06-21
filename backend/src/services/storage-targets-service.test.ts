@@ -17,6 +17,7 @@ describe('storage-targets-service', () => {
   })
 
   beforeEach(() => {
+    db.prepare('DELETE FROM apps').run()
     db.prepare('DELETE FROM storage_targets').run()
   })
 

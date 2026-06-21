@@ -24,6 +24,7 @@ describe('apps-service', () => {
     db.prepare('DELETE FROM app_tags').run()
     db.prepare('DELETE FROM tags').run()
     db.prepare('DELETE FROM apps').run()
+    db.prepare('DELETE FROM storage_targets').run()
 
     // Ensure uploads directory exists and is clean
     const uploadsDir = path.resolve(process.cwd(), 'uploads/logos')
@@ -39,11 +40,130 @@ describe('apps-service', () => {
     }
   })
 
-  it('should have trigger_token_hash and trigger_token_encrypted columns on the apps table', () => {
+  it('should have trigger_token_hash, trigger_token_encrypted, and default_storage_target_id columns on the apps table', () => {
     const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
     const colNames = columns.map((col) => col.name)
     expect(colNames).toContain('trigger_token_hash')
     expect(colNames).toContain('trigger_token_encrypted')
+    expect(colNames).toContain('default_storage_target_id')
+  })
+
+  describe('Default Storage Target', () => {
+    function insertTarget(name: string, status: 'active' | 'inactive', deleted: boolean): number {
+      const now = new Date().toISOString()
+      const deletedAt = deleted ? now : null
+      const result = db
+        .prepare(
+          `
+        INSERT INTO storage_targets (name, type, status, created_at, updated_at, deleted_at)
+        VALUES (?, 'local', ?, ?, ?, ?)
+      `,
+        )
+        .run(name, status, now, now, deletedAt)
+      return result.lastInsertRowid as number
+    }
+
+    it('createApp and updateApp succeed with a valid active target ID', () => {
+      const targetId = insertTarget('Target 1', 'active', false)
+      const input = {
+        name: 'App with Default Target',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+        default_storage_target_id: targetId,
+      }
+
+      const created = createApp(input)
+      expect(created.default_storage_target_id).toBe(targetId)
+      expect(created.default_storage_target).toEqual({
+        name: 'Target 1',
+        status: 'active',
+      })
+
+      const updated = updateApp(created.id, {
+        ...input,
+        name: 'App with Default Target Updated',
+      })
+      expect(updated.default_storage_target_id).toBe(targetId)
+      expect(updated.default_storage_target?.name).toBe('Target 1')
+    })
+
+    it('createApp and updateApp reject invalid target IDs with clear error', () => {
+      const inactiveId = insertTarget('Inactive Target', 'inactive', false)
+      const deletedId = insertTarget('Deleted Target', 'active', true)
+      const nonexistentId = 999999
+
+      const input = {
+        name: 'Invalid Default Target App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      }
+
+      // Test creation validation
+      expect(() => createApp({ ...input, default_storage_target_id: inactiveId })).toThrow()
+      expect(() => createApp({ ...input, default_storage_target_id: deletedId })).toThrow()
+      expect(() => createApp({ ...input, default_storage_target_id: nonexistentId })).toThrow()
+
+      // Create a valid app first
+      const app = createApp(input)
+
+      // Test update validation
+      expect(() => updateApp(app.id, { ...input, default_storage_target_id: inactiveId })).toThrow()
+      expect(() => updateApp(app.id, { ...input, default_storage_target_id: deletedId })).toThrow()
+      expect(() =>
+        updateApp(app.id, { ...input, default_storage_target_id: nonexistentId }),
+      ).toThrow()
+    })
+
+    it('allows default_storage_target_id to be null or cleared', () => {
+      const targetId = insertTarget('Target 1', 'active', false)
+      const input = {
+        name: 'Null Target App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+        default_storage_target_id: targetId,
+      }
+
+      const created = createApp({ ...input, default_storage_target_id: null })
+      expect(created.default_storage_target_id).toBeNull()
+      expect(created.default_storage_target).toBeNull()
+
+      const createdWithTarget = createApp({ ...input, name: 'Null Target App 2' })
+      expect(createdWithTarget.default_storage_target_id).toBe(targetId)
+
+      const cleared = updateApp(createdWithTarget.id, {
+        ...input,
+        name: 'Null Target App 2',
+        default_storage_target_id: null,
+      })
+      expect(cleared.default_storage_target_id).toBeNull()
+      expect(cleared.default_storage_target).toBeNull()
+    })
+
+    it('listApps and getAppById include joined default target details', () => {
+      const targetId = insertTarget('Joined Target', 'active', false)
+      const app = createApp({
+        name: 'Joined App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+        default_storage_target_id: targetId,
+      })
+
+      const found = getAppById(app.id)
+      expect(found).not.toBeNull()
+      expect(found!.default_storage_target_id).toBe(targetId)
+      expect(found!.default_storage_target).toEqual({
+        name: 'Joined Target',
+        status: 'active',
+      })
+
+      const list = listApps()
+      const listedApp = list.find((a) => a.id === app.id)
+      expect(listedApp).toBeDefined()
+      expect(listedApp!.default_storage_target).toEqual({
+        name: 'Joined Target',
+        status: 'active',
+      })
+    })
   })
 
   it('listApps returns empty array when no apps exist', () => {

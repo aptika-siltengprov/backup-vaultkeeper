@@ -111,6 +111,32 @@ function renderAppsRoute({
           json: () => Promise.resolve(['tag1', 'tag2']),
         } as Response)
       }
+      if (input === '/api/storage-targets') {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve([
+              {
+                id: 101,
+                name: 'Target A',
+                type: 'local',
+                status: 'active',
+                created_at: 'now',
+                updated_at: 'now',
+                local_path: '/tmp/a',
+              },
+              {
+                id: 102,
+                name: 'Target B',
+                type: 'local',
+                status: 'inactive',
+                created_at: 'now',
+                updated_at: 'now',
+                local_path: '/tmp/b',
+              },
+            ]),
+        } as Response)
+      }
     }
     return Promise.reject(new Error(`Unexpected fetch: ${input}`))
   })
@@ -388,6 +414,12 @@ describe('Apps Route', () => {
             } as Response)
           }
         }
+        if (input === '/api/storage-targets') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
+          } as Response)
+        }
       }
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
@@ -473,6 +505,12 @@ describe('Apps Route', () => {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve(mockAppsRaw),
+          } as Response)
+        }
+        if (input === '/api/storage-targets') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
           } as Response)
         }
         if (input === '/api/apps/tags') {
@@ -707,6 +745,12 @@ describe('Apps Route', () => {
             json: () => Promise.resolve(mockAppsRaw),
           } as Response)
         }
+        if (input === '/api/storage-targets') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
+          } as Response)
+        }
       }
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
@@ -797,6 +841,12 @@ describe('Apps Route', () => {
               json: () => Promise.resolve(mockAppsRaw),
             } as Response)
           }
+          if (input === '/api/storage-targets') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve([]),
+            } as Response)
+          }
         }
         return Promise.reject(new Error(`Unexpected fetch: ${input}`))
       })
@@ -848,6 +898,103 @@ describe('Apps Route', () => {
       const previewImg = screen.getByAltText('Logo preview') as HTMLImageElement
       expect(previewImg.src).toContain('api.dicebear.com')
       expect(previewImg.src).toContain('seed=MyCustomApp')
+    })
+  })
+
+  describe('Default Storage Target Selection', () => {
+    it('shows active storage targets in dropdown and submits choice', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      expect(screen.getByText('Add App')).toBeInTheDocument()
+
+      const nameInput = screen.getByLabelText(/name/i)
+      const urlInput = screen.getByLabelText(/url/i)
+      fireEvent.change(nameInput, { target: { value: 'Targeted App' } })
+      fireEvent.change(urlInput, { target: { value: 'https://targeted.com' } })
+
+      // Open select dropdown
+      const targetTrigger = screen.getByRole('combobox', { name: /Default Storage Target/i })
+      fireEvent.click(targetTrigger)
+
+      // Active Target A should be visible
+      const targetOption = await screen.findByRole('option', { name: 'Target A' })
+      expect(targetOption).toBeInTheDocument()
+
+      // Inactive Target B should NOT be visible
+      expect(screen.queryByRole('option', { name: 'Target B' })).not.toBeInTheDocument()
+
+      // Select Target A
+      fireEvent.click(targetOption)
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const method = init?.method || 'GET'
+        if (typeof input === 'string') {
+          if (input === '/api/apps' && method === 'POST') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 4,
+                  name: 'Targeted App',
+                  url: 'https://targeted.com',
+                  description: null,
+                  status: 'active',
+                  logo_path: null,
+                  tags: [],
+                  default_storage_target_id: 101,
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                }),
+            } as Response)
+          }
+          if (input === '/api/apps' && method === 'GET') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(mockAppsRaw),
+            } as Response)
+          }
+          if (input === '/api/storage-targets') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve([
+                  {
+                    id: 101,
+                    name: 'Target A',
+                    type: 'local',
+                    status: 'active',
+                    created_at: 'now',
+                    updated_at: 'now',
+                    local_path: '/tmp/a',
+                  },
+                ]),
+            } as Response)
+          }
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+      })
+
+      const saveBtn = screen.getByRole('button', { name: /save app/i })
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Add App')).not.toBeInTheDocument()
+      })
+
+      const [, options] = fetchSpy.mock.calls.find(
+        ([url, init]) => url === '/api/apps' && init?.method === 'POST',
+      )!
+
+      expect(options?.method).toBe('POST')
+      const formData = options?.body as FormData
+      expect(formData.get('name')).toBe('Targeted App')
+      expect(formData.get('url')).toBe('https://targeted.com')
+      expect(formData.get('default_storage_target_id')).toBe('101')
     })
   })
 })

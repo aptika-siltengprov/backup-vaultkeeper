@@ -22,6 +22,12 @@ export async function createApp(options: CreateAppOptions): Promise<AppResult> {
   }
   formData.append('status', values.status)
   formData.append('tags', JSON.stringify(values.tags))
+  if (values.defaultStorageTargetId !== undefined) {
+    formData.append(
+      'default_storage_target_id',
+      values.defaultStorageTargetId === null ? '' : String(values.defaultStorageTargetId),
+    )
+  }
 
   try {
     const response = await fetch('/api/apps', {

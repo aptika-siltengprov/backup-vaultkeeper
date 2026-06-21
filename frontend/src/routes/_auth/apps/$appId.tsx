@@ -92,6 +92,15 @@ function AppInfoSection({ app }: { app: App }) {
         </div>
       </div>
       {app.description && <p className="text-sm text-muted-foreground">{app.description}</p>}
+      {app.defaultStorageTarget && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Default Storage Target:</span>
+          <span>{app.defaultStorageTarget.name}</span>
+          <Badge variant={app.defaultStorageTarget.status === 'active' ? 'success' : 'muted'}>
+            {app.defaultStorageTarget.status === 'active' ? 'Active' : 'Inactive'}
+          </Badge>
+        </div>
+      )}
       {app.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {app.tags.map((tag) => (

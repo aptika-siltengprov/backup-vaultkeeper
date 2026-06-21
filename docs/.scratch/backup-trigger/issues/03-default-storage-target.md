@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -28,14 +28,14 @@ Each App needs a default Storage Target assignment so the operator doesn't have 
 
 ## Acceptance criteria
 
-- [ ] `apps` table has a nullable `default_storage_target_id` FK column
-- [ ] `createApp` and `updateApp` accept and validate `default_storage_target_id`
-- [ ] Invalid Storage Target IDs (nonexistent, soft-deleted, inactive) are rejected with a clear error
-- [ ] App API responses include the default Storage Target ID, name, and status
-- [ ] App edit form includes a Storage Target dropdown with active targets
-- [ ] `AppInfoSection` displays the default Storage Target name with a status badge
-- [ ] Frontend types and API service handle the new field correctly
-- [ ] Service-level and frontend tests cover the above behaviors
+- [x] `apps` table has a nullable `default_storage_target_id` FK column
+- [x] `createApp` and `updateApp` accept and validate `default_storage_target_id`
+- [x] Invalid Storage Target IDs (nonexistent, soft-deleted, inactive) are rejected with a clear error
+- [x] App API responses include the default Storage Target ID, name, and status
+- [x] App edit form includes a Storage Target dropdown with active targets
+- [x] `AppInfoSection` displays the default Storage Target name with a status badge
+- [x] Frontend types and API service handle the new field correctly
+- [x] Service-level and frontend tests cover the above behaviors
 
 ## Blocked by
 
