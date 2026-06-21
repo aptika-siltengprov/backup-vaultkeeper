@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { S3Client } from '@aws-sdk/client-s3'
-import type { StorageTargetResponse } from '../../types/index.js'
+import { createMockTarget } from './test-fixtures.js'
 import { testS3Connection } from './s3-tester.js'
 
 describe('testS3Connection', () => {
@@ -8,29 +8,15 @@ describe('testS3Connection', () => {
     vi.restoreAllMocks()
   })
 
-  const baseTarget: StorageTargetResponse = {
-    id: 1,
+  const baseTarget = createMockTarget({
     name: 'Test S3',
     type: 's3',
-    status: 'active',
-    description: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    deleted_at: null,
     s3_endpoint: 'http://127.0.0.1:54321', // Unused port to trigger connection refused
     s3_region: 'us-east-1',
     s3_bucket: 'test-bucket',
     s3_access_key: 'test-access-key',
     s3_secret_key: 'test-secret-key',
-    s3_path: null,
-    local_path: null,
-    sftp_host: null,
-    sftp_port: null,
-    sftp_username: null,
-    sftp_private_key: null,
-    sftp_password: null,
-    sftp_path: null,
-  }
+  })
 
   it('returns success: false when S3 connection is refused', async () => {
     const result = await testS3Connection(baseTarget)

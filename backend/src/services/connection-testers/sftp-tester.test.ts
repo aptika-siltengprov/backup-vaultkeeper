@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import type { StorageTargetResponse } from '../../types/index.js'
+import { createMockTarget } from './test-fixtures.js'
 
 import type { ConnectConfig } from 'ssh2'
 
@@ -81,29 +81,16 @@ describe('testSftpConnection', () => {
     vi.restoreAllMocks()
   })
 
-  const baseTarget: StorageTargetResponse = {
+  const baseTarget = createMockTarget({
     id: 2,
     name: 'Test SFTP',
     type: 'sftp',
-    status: 'active',
-    description: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    deleted_at: null,
     sftp_host: '127.0.0.1',
     sftp_port: 22,
     sftp_username: 'test-user',
     sftp_password: 'test-password',
-    sftp_private_key: null,
     sftp_path: '/home/test-user/backups',
-    local_path: null,
-    s3_endpoint: null,
-    s3_region: null,
-    s3_bucket: null,
-    s3_access_key: null,
-    s3_secret_key: null,
-    s3_path: null,
-  }
+  })
 
   it('returns success: true when SFTP connection and stat succeeds', async () => {
     const result = await testSftpConnection(baseTarget)
