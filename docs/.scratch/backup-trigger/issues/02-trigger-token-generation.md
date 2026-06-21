@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -26,16 +26,17 @@ The plain token is returned in the `createApp` response (shown once to the opera
 
 ## Acceptance criteria
 
-- [ ] `createApp` generates a trigger token, stores hash + encrypted value, and returns the plain token in the response
-- [ ] The plain token has a `tr_` prefix followed by 32 random hex characters
-- [ ] `encrypt` and `decrypt` utilities round-trip correctly using `BETTER_AUTH_SECRET`
-- [ ] `validateTriggerToken` returns true for the correct token and false for an incorrect one
-- [ ] `getDecryptedTriggerToken` returns the plain token from the encrypted DB value
-- [ ] `regenerateTriggerToken` replaces the old token and returns the new plain token
-- [ ] Soft-deleting an App nulls out both trigger token columns
-- [ ] All functions have unit tests following the pattern in `app-keys-service.test.ts`
-- [ ] `apps` table has `trigger_token_hash` and `trigger_token_encrypted` columns (nullable TEXT)
+- [x] `createApp` generates a trigger token, stores hash + encrypted value, and returns the plain token in the response
+- [x] The plain token has a `tr_` prefix followed by 32 random hex characters
+- [x] `encrypt` and `decrypt` utilities round-trip correctly using `BETTER_AUTH_SECRET`
+- [x] `validateTriggerToken` returns true for the correct token and false for an incorrect one
+- [x] `getDecryptedTriggerToken` returns the plain token from the encrypted DB value
+- [x] `regenerateTriggerToken` replaces the old token and returns the new plain token
+- [x] Soft-deleting an App nulls out both trigger token columns
+- [x] All functions have unit tests following the pattern in `app-keys-service.test.ts`
+- [x] `apps` table has `trigger_token_hash` and `trigger_token_encrypted` columns (nullable TEXT)
 
 ## Blocked by
 
 - `01-backup-jobs-table-and-core-service`
+

@@ -8,3 +8,8 @@ export function generateKey(): string {
 export function hashKey(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex')
 }
+
+export function generateTriggerToken(): string {
+  const randomHex = crypto.randomBytes(16).toString('hex')
+  return `tr_${randomHex}`
+}

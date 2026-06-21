@@ -29,6 +29,8 @@ export function initDatabase(): void {
               description TEXT,
               status TEXT NOT NULL DEFAULT 'active',
               logo_path TEXT,
+              trigger_token_hash TEXT,
+              trigger_token_encrypted TEXT,
               created_at TEXT NOT NULL,
               updated_at TEXT NOT NULL,
               deleted_at TEXT
@@ -37,18 +39,19 @@ export function initDatabase(): void {
 
           const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
           const hasDeletedAt = columns.some((col) => col.name === 'deleted_at')
+          const hasTriggerTokenHash = columns.some((col) => col.name === 'trigger_token_hash')
+          const hasTriggerTokenEncrypted = columns.some(
+            (col) => col.name === 'trigger_token_encrypted',
+          )
 
-          if (hasDeletedAt) {
-            db.exec(`
-              INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
-              SELECT id, name, url, description, status, logo_path, created_at, updated_at, deleted_at FROM apps;
-            `)
-          } else {
-            db.exec(`
-              INSERT INTO apps_new (id, name, url, description, status, logo_path, created_at, updated_at, deleted_at)
-              SELECT id, name, url, description, status, logo_path, created_at, updated_at, NULL FROM apps;
-            `)
-          }
+          const selectDeletedAt = hasDeletedAt ? 'deleted_at' : 'NULL'
+          const selectHash = hasTriggerTokenHash ? 'trigger_token_hash' : 'NULL'
+          const selectEncrypted = hasTriggerTokenEncrypted ? 'trigger_token_encrypted' : 'NULL'
+
+          db.exec(`
+            INSERT INTO apps_new (id, name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, created_at, updated_at, deleted_at)
+            SELECT id, name, url, description, status, logo_path, ${selectHash}, ${selectEncrypted}, created_at, updated_at, ${selectDeletedAt} FROM apps;
+          `)
 
           db.exec('DROP TABLE apps;')
           db.exec('ALTER TABLE apps_new RENAME TO apps;')
@@ -68,11 +71,28 @@ export function initDatabase(): void {
         description TEXT,
         status TEXT NOT NULL DEFAULT 'active',
         logo_path TEXT,
+        trigger_token_hash TEXT,
+        trigger_token_encrypted TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
       );
     `)
+
+    // Migrate apps table to add trigger_token_hash and trigger_token_encrypted columns if missing
+    const appsColumns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
+    const hasTriggerTokenHash = appsColumns.some((col) => col.name === 'trigger_token_hash')
+    if (!hasTriggerTokenHash) {
+      logger.info('Adding trigger_token_hash column to apps table...')
+      db.exec('ALTER TABLE apps ADD COLUMN trigger_token_hash TEXT;')
+    }
+    const hasTriggerTokenEncrypted = appsColumns.some(
+      (col) => col.name === 'trigger_token_encrypted',
+    )
+    if (!hasTriggerTokenEncrypted) {
+      logger.info('Adding trigger_token_encrypted column to apps table...')
+      db.exec('ALTER TABLE apps ADD COLUMN trigger_token_encrypted TEXT;')
+    }
 
     // Create partial unique index for active apps' name uniqueness
     db.exec(`

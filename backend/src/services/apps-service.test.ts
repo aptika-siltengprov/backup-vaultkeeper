@@ -10,6 +10,9 @@ import {
   listApps,
   getAppById,
   listAllTags,
+  validateTriggerToken,
+  getDecryptedTriggerToken,
+  regenerateTriggerToken,
 } from './apps-service.js'
 
 describe('apps-service', () => {
@@ -34,6 +37,13 @@ describe('apps-service', () => {
     } else {
       fs.mkdirSync(uploadsDir, { recursive: true })
     }
+  })
+
+  it('should have trigger_token_hash and trigger_token_encrypted columns on the apps table', () => {
+    const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
+    const colNames = columns.map((col) => col.name)
+    expect(colNames).toContain('trigger_token_hash')
+    expect(colNames).toContain('trigger_token_encrypted')
   })
 
   it('listApps returns empty array when no apps exist', () => {
@@ -237,5 +247,102 @@ describe('apps-service', () => {
 
     const tags = listAllTags()
     expect(tags).toEqual(['a-tag', 'b-tag', 'c-tag'])
+  })
+
+  describe('Trigger Token Lifecycle', () => {
+    it('createApp generates a prefixed trigger token, stores hash + encrypted value, and returns the plain token', () => {
+      const app = createApp({
+        name: 'Trigger Test App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      })
+
+      expect(app.trigger_token).toBeDefined()
+      expect(app.trigger_token).toMatch(/^tr_[0-9a-f]{32}$/)
+
+      // Verify DB storage
+      const dbRow = db
+        .prepare('SELECT trigger_token_hash, trigger_token_encrypted FROM apps WHERE id = ?')
+        .get(app.id) as {
+        trigger_token_hash: string | null
+        trigger_token_encrypted: string | null
+      }
+      expect(dbRow.trigger_token_hash).not.toBeNull()
+      expect(dbRow.trigger_token_encrypted).not.toBeNull()
+      expect(dbRow.trigger_token_hash).not.toBe(app.trigger_token)
+      expect(dbRow.trigger_token_encrypted).not.toBe(app.trigger_token)
+    })
+
+    it('validateTriggerToken returns true for correct token and false for incorrect/missing one', () => {
+      const app = createApp({
+        name: 'Validation App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      })
+
+      const plainToken = app.trigger_token
+
+      expect(validateTriggerToken(app.id, plainToken)).toBe(true)
+      expect(validateTriggerToken(app.id, 'tr_invalidtoken12345678901234567890')).toBe(false)
+      expect(validateTriggerToken(999999, plainToken)).toBe(false)
+    })
+
+    it('getDecryptedTriggerToken returns the correct plain token', () => {
+      const app = createApp({
+        name: 'Decryption App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      })
+
+      const plainToken = app.trigger_token
+      const decrypted = getDecryptedTriggerToken(app.id)
+      expect(decrypted).toBe(plainToken)
+
+      expect(getDecryptedTriggerToken(999999)).toBeNull()
+    })
+
+    it('regenerateTriggerToken replaces the old token and returns the new plain token', () => {
+      const app = createApp({
+        name: 'Regen App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      })
+
+      const originalToken = app.trigger_token
+      expect(validateTriggerToken(app.id, originalToken)).toBe(true)
+
+      const result = regenerateTriggerToken(app.id)
+      const newToken = result.trigger_token
+
+      expect(newToken).toBeDefined()
+      expect(newToken).toMatch(/^tr_[0-9a-f]{32}$/)
+      expect(newToken).not.toBe(originalToken)
+
+      // Old token should no longer work
+      expect(validateTriggerToken(app.id, originalToken)).toBe(false)
+      // New token should work
+      expect(validateTriggerToken(app.id, newToken)).toBe(true)
+      // Decrypting from DB should return the new token
+      expect(getDecryptedTriggerToken(app.id)).toBe(newToken)
+    })
+
+    it('soft-deleting an App nulls out both trigger token columns', () => {
+      const app = createApp({
+        name: 'Soft Delete Token App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      })
+
+      deleteApp(app.id)
+
+      const dbRow = db
+        .prepare('SELECT trigger_token_hash, trigger_token_encrypted FROM apps WHERE id = ?')
+        .get(app.id) as {
+        trigger_token_hash: string | null
+        trigger_token_encrypted: string | null
+      }
+      expect(dbRow.trigger_token_hash).toBeNull()
+      expect(dbRow.trigger_token_encrypted).toBeNull()
+    })
   })
 })

@@ -1,0 +1,42 @@
+import crypto from 'node:crypto'
+
+const ALGORITHM = 'aes-256-gcm'
+const IV_LENGTH = 12
+const KEY_LENGTH = 32
+
+function deriveKey(secret: string): Buffer {
+  return crypto.scryptSync(secret, 'mee-at-work-backup-salt', KEY_LENGTH)
+}
+
+export function encrypt(plaintext: string, secret: string): string {
+  const key = deriveKey(secret)
+  const iv = crypto.randomBytes(IV_LENGTH)
+  const cipher = crypto.createCipheriv(ALGORITHM, key, iv)
+
+  let encrypted = cipher.update(plaintext, 'utf8', 'hex')
+  encrypted += cipher.final('hex')
+
+  const tag = cipher.getAuthTag()
+
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted}`
+}
+
+export function decrypt(ciphertext: string, secret: string): string {
+  const key = deriveKey(secret)
+  const parts = ciphertext.split(':')
+  if (parts.length !== 3) {
+    throw new Error('Invalid ciphertext format')
+  }
+
+  const iv = Buffer.from(parts[0], 'hex')
+  const tag = Buffer.from(parts[1], 'hex')
+  const encryptedText = parts[2]
+
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv)
+  decipher.setAuthTag(tag)
+
+  let decrypted = decipher.update(encryptedText, 'hex', 'utf8')
+  decrypted += decipher.final('utf8')
+
+  return decrypted
+}

@@ -73,6 +73,7 @@ describe('Apps API Endpoints', () => {
       expect(res.body.name).toBe('My App')
       expect(res.body.tags).toEqual(expect.arrayContaining(['first', 'second']))
       expect(res.body.id).toBeDefined()
+      expect(res.body.trigger_token).toMatch(/^tr_[0-9a-f]{32}$/)
     })
 
     it('rejects invalid fields with 400', async () => {
@@ -254,6 +255,43 @@ describe('Apps API Endpoints', () => {
       const res = await request(app).get('/api/apps/tags').set('Cookie', sessionCookie)
       expect(res.status).toBe(200)
       expect(res.body).toEqual(['cool-tag'])
+    })
+  })
+
+  describe('POST /api/apps/:id/trigger-token/regenerate', () => {
+    it('requires authentication', async () => {
+      const res = await request(app).post('/api/apps/1/trigger-token/regenerate').send({})
+      expect(res.status).toBe(401)
+    })
+
+    it('regenerates trigger token successfully for an existing app', async () => {
+      const insertRes = db
+        .prepare(
+          `
+        INSERT INTO apps (name, url, status, created_at, updated_at)
+        VALUES ('App to Regen', 'http://regen.com', 'active', '2026-06-16T12:00:00.000Z', '2026-06-16T12:00:00.000Z')
+      `,
+        )
+        .run()
+      const id = insertRes.lastInsertRowid
+
+      const res = await request(app)
+        .post(`/api/apps/${id}/trigger-token/regenerate`)
+        .set('Cookie', sessionCookie)
+        .send({})
+
+      expect(res.status).toBe(200)
+      expect(res.body.trigger_token).toBeDefined()
+      expect(res.body.trigger_token).toMatch(/^tr_[0-9a-f]{32}$/)
+    })
+
+    it('returns 404 for a non-existent app', async () => {
+      const res = await request(app)
+        .post('/api/apps/999999/trigger-token/regenerate')
+        .set('Cookie', sessionCookie)
+        .send({})
+
+      expect(res.status).toBe(404)
     })
   })
 })

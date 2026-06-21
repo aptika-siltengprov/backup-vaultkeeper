@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { generateTriggerToken } from './crypto.js'
+import { decrypt, encrypt } from './encryption.js'
+
+describe('Encryption Utilities', () => {
+  describe('generateTriggerToken', () => {
+    it('generates a token with "tr_" prefix followed by 32 hex characters', () => {
+      const token = generateTriggerToken()
+      expect(token).toMatch(/^tr_[0-9a-f]{32}$/)
+      expect(token).toHaveLength(35) // 'tr_' (3) + 32 hex characters
+    })
+  })
+
+  describe('encrypt / decrypt', () => {
+    const secret = 'my-super-secret-key-123456789012'
+    const secret2 = 'different-secret-key-9876543210'
+    const plaintext = 'this-is-a-plain-trigger-token-value'
+
+    it('successfully encrypts and decrypts a value', () => {
+      const encrypted = encrypt(plaintext, secret)
+      expect(encrypted).toBeTypeOf('string')
+      expect(encrypted.split(':')).toHaveLength(3) // iv:tag:ciphertext
+
+      const decrypted = decrypt(encrypted, secret)
+      expect(decrypted).toBe(plaintext)
+    })
+
+    it('fails to decrypt if the wrong secret key is provided', () => {
+      const encrypted = encrypt(plaintext, secret)
+      expect(() => decrypt(encrypted, secret2)).toThrow()
+    })
+
+    it('fails to decrypt if the ciphertext is corrupted', () => {
+      const encrypted = encrypt(plaintext, secret)
+      const parts = encrypted.split(':')
+      // Corrupt the ciphertext part slightly
+      parts[2] = parts[2].substring(0, parts[2].length - 2) + '00'
+      const corrupted = parts.join(':')
+
+      expect(() => decrypt(corrupted, secret)).toThrow()
+    })
+  })
+})

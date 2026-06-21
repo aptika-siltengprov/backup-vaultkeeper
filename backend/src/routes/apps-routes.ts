@@ -10,6 +10,7 @@ import {
   deleteApp,
   listAllTags,
   validateAppInput,
+  regenerateTriggerToken,
 } from '../services/apps-service.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
@@ -94,6 +95,19 @@ router.delete(
 
     deleteApp(id)
     res.status(204).end()
+  }),
+)
+
+router.post(
+  '/:id/trigger-token/regenerate',
+  wrap((req, res) => {
+    const id = Number(req.params.id)
+    if (isNaN(id)) {
+      throw new AppError('Invalid app ID', 400)
+    }
+
+    const result = regenerateTriggerToken(id)
+    res.status(200).json(result)
   }),
 )
 

@@ -4,6 +4,9 @@ import { removeLogo } from './logo-store.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
+import { generateTriggerToken, hashKey } from '../utils/crypto.js'
+import { encrypt, decrypt } from '../utils/encryption.js'
+import { config } from '../config/index.js'
 
 export interface App {
   id: number
@@ -142,7 +145,10 @@ export function getAppById(id: number): App | null {
   return mapRowToApp(row)
 }
 
-export function createApp(data: AppValidationInput, logoPath?: string): App {
+export function createApp(
+  data: AppValidationInput,
+  logoPath?: string,
+): App & { trigger_token: string } {
   const now = new Date().toISOString()
 
   // Enforce name uniqueness
@@ -153,11 +159,15 @@ export function createApp(data: AppValidationInput, logoPath?: string): App {
     throw new AppError('App name must be unique', 400, true, { name: ['App name must be unique'] })
   }
 
+  const plainToken = generateTriggerToken()
+  const hash = hashKey(plainToken)
+  const encrypted = encrypt(plainToken, config.betterAuthSecret)
+
   // Insert app
   const finalLogoPath = logoPath ?? null
   const stmt = db.prepare(`
-    INSERT INTO apps (name, url, description, status, logo_path, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const result = stmt.run(
     data.name,
@@ -165,6 +175,8 @@ export function createApp(data: AppValidationInput, logoPath?: string): App {
     data.description || null,
     data.status,
     finalLogoPath,
+    hash,
+    encrypted,
     now,
     now,
   )
@@ -174,7 +186,11 @@ export function createApp(data: AppValidationInput, logoPath?: string): App {
     syncTags(appId, data.tags)
   }
 
-  return getAppById(appId)!
+  const app = getAppById(appId)!
+  return {
+    ...app,
+    trigger_token: plainToken,
+  }
 }
 
 export function updateApp(id: number, data: AppValidationInput, newLogoPath?: string | null): App {
@@ -238,8 +254,14 @@ export function deleteApp(id: number): void {
   const now = new Date().toISOString()
 
   db.transaction(() => {
-    // Update apps table to set deleted_at and clear logo_path
-    db.prepare('UPDATE apps SET deleted_at = ?, logo_path = NULL WHERE id = ?').run(now, id)
+    // Update apps table to set deleted_at and clear logo_path and trigger tokens
+    db.prepare(
+      `
+      UPDATE apps
+      SET deleted_at = ?, logo_path = NULL, trigger_token_hash = NULL, trigger_token_encrypted = NULL
+      WHERE id = ?
+    `,
+    ).run(now, id)
 
     // Cascade soft-revocation: revoke all active keys for this app
     revokeAllKeysForApp(id, now)
@@ -258,4 +280,47 @@ export function listAllTags(): string[] {
     .all() as { name: string }[]
 
   return rows.map((r) => r.name)
+}
+
+export function validateTriggerToken(appId: number, plainToken: string): boolean {
+  const app = db
+    .prepare('SELECT trigger_token_hash FROM apps WHERE id = ? AND deleted_at IS NULL')
+    .get(appId) as { trigger_token_hash: string | null } | undefined
+  if (!app || !app.trigger_token_hash) {
+    return false
+  }
+  const incomingHash = hashKey(plainToken)
+  return app.trigger_token_hash === incomingHash
+}
+
+export function getDecryptedTriggerToken(appId: number): string | null {
+  const app = db
+    .prepare('SELECT trigger_token_encrypted FROM apps WHERE id = ? AND deleted_at IS NULL')
+    .get(appId) as { trigger_token_encrypted: string | null } | undefined
+  if (!app || !app.trigger_token_encrypted) {
+    return null
+  }
+  return decrypt(app.trigger_token_encrypted, config.betterAuthSecret)
+}
+
+export function regenerateTriggerToken(appId: number): { trigger_token: string } {
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  const plainToken = generateTriggerToken()
+  const hash = hashKey(plainToken)
+  const encrypted = encrypt(plainToken, config.betterAuthSecret)
+  const now = new Date().toISOString()
+
+  db.prepare(
+    `
+    UPDATE apps
+    SET trigger_token_hash = ?, trigger_token_encrypted = ?, updated_at = ?
+    WHERE id = ?
+  `,
+  ).run(hash, encrypted, now, appId)
+
+  return { trigger_token: plainToken }
 }
