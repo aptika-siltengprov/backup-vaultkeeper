@@ -5,6 +5,7 @@ import {
   createJob,
   getJobById,
   listJobsByApp,
+  listBackupJobsForApp,
   hasActiveJob,
   updateStatus,
   triggerBackupJob,
@@ -263,6 +264,87 @@ describe('backup-jobs-service', () => {
 
       const jobs = listJobsByApp(testAppId)
       expect(jobs).toHaveLength(1)
+    })
+  })
+
+  describe('listBackupJobsForApp', () => {
+    it('returns all jobs for the app sorted by triggered_at desc joining storage target name', () => {
+      const job1 = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'rejected',
+        triggered_at: '2026-06-21T10:00:00.000Z',
+      })
+
+      const job2 = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'self',
+        status: 'success',
+        triggered_at: '2026-06-21T11:00:00.000Z',
+      })
+
+      const jobs = listBackupJobsForApp(testAppId)
+
+      expect(jobs).toHaveLength(2)
+      expect(jobs[0].id).toBe(job2.id)
+      expect(jobs[0].storage_target_name).toBe('Test Target')
+      expect(jobs[1].id).toBe(job1.id)
+      expect(jobs[1].storage_target_name).toBe('Test Target')
+    })
+
+    it('returns empty array when app has no jobs', () => {
+      const jobs = listBackupJobsForApp(testAppId)
+      expect(jobs).toEqual([])
+    })
+
+    it('throws AppError(404) if app does not exist', () => {
+      expect(() => listBackupJobsForApp(999999)).toThrow(AppError)
+      try {
+        listBackupJobsForApp(999999)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('App not found')
+      }
+    })
+
+    it('throws AppError(404) if app is soft-deleted', () => {
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'self',
+        status: 'success',
+      })
+
+      deleteApp(testAppId)
+
+      expect(() => listBackupJobsForApp(testAppId)).toThrow(AppError)
+      try {
+        listBackupJobsForApp(testAppId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('App not found')
+      }
+    })
+
+    it('still returns jobs with storage_target_name even when storage target is soft-deleted', () => {
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'self',
+        status: 'success',
+      })
+
+      // Soft-delete the storage target
+      db.prepare("UPDATE storage_targets SET deleted_at = ?, status = 'inactive' WHERE id = ?").run(
+        new Date().toISOString(),
+        testTargetId,
+      )
+
+      const jobs = listBackupJobsForApp(testAppId)
+      expect(jobs).toHaveLength(1)
+      expect(jobs[0].storage_target_name).toBe('Test Target')
     })
   })
 

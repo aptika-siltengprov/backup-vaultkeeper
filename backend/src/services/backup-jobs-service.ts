@@ -153,6 +153,38 @@ export function listJobsByApp(appId: number): (BackupJob & { storage_target_name
 }
 
 /**
+ * Lists all backup jobs for a specific App, sorted by triggered_at DESC.
+ * Enforces that the App exists and is not soft-deleted.
+ * Includes the Storage Target's name.
+ */
+export function listBackupJobsForApp(
+  appId: number,
+): (BackupJob & { storage_target_name: string })[] {
+  // Verify App exists and is not soft-deleted
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  const rows = db
+    .prepare(
+      `
+      SELECT bj.id, bj.app_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.callback_url, bj.created_at, bj.updated_at,
+             COALESCE(st.name, 'Unknown Target') as storage_target_name
+      FROM backup_jobs bj
+      LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
+      WHERE bj.app_id = ?
+      ORDER BY bj.triggered_at DESC
+    `,
+    )
+    .all(appId) as (BackupJob & { storage_target_name: string })[]
+
+  return rows
+}
+
+/**
  * Checks if there is any active job ('triggered' or 'in_progress') for the App.
  */
 export function hasActiveJob(appId: number): boolean {

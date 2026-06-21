@@ -27,6 +27,12 @@ export const backupJobSchema = z.object({
   updated_at: z.string().trim().min(1, 'updated_at is required'),
 })
 
+export const backupJobResponseSchema = backupJobSchema.extend({
+  storage_target_name: z.string().trim().min(1, 'storage_target_name is required'),
+})
+
+export type BackupJobResponseSchema = z.infer<typeof backupJobResponseSchema>
+
 export const createBackupJobSchema = z.object({
   app_id: z.number().int({ message: 'app_id must be an integer' }),
   storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }),

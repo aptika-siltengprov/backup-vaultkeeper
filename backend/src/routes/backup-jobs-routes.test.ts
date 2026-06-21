@@ -468,4 +468,111 @@ describe('Backup Jobs API Endpoints', () => {
       expect(res.body.error_message).toBe('App unreachable: getaddrinfo ENOTFOUND localhost')
     })
   })
+
+  describe('GET /api/backup-jobs', () => {
+    it('returns 401 without session cookie', async () => {
+      const res = await request(app).get('/api/backup-jobs').query({ app_id: appId })
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 400 when app_id query parameter is missing', async () => {
+      const res = await request(app).get('/api/backup-jobs').set('Cookie', sessionCookie)
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('app_id')
+    })
+
+    it('returns 400 when app_id query parameter is not an integer', async () => {
+      const res = await request(app)
+        .get('/api/backup-jobs')
+        .set('Cookie', sessionCookie)
+        .query({ app_id: 'abc' })
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('app_id')
+    })
+
+    it('returns 404 when app does not exist or is soft-deleted', async () => {
+      // Non-existent
+      let res = await request(app)
+        .get('/api/backup-jobs')
+        .set('Cookie', sessionCookie)
+        .query({ app_id: 999999 })
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('App not found')
+
+      // Soft-deleted app
+      db.prepare('UPDATE apps SET deleted_at = ? WHERE id = ?').run(new Date().toISOString(), appId)
+
+      res = await request(app)
+        .get('/api/backup-jobs')
+        .set('Cookie', sessionCookie)
+        .query({ app_id: appId })
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('App not found')
+    })
+
+    it('returns empty array when App has no backup jobs', async () => {
+      const res = await request(app)
+        .get('/api/backup-jobs')
+        .set('Cookie', sessionCookie)
+        .query({ app_id: appId })
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual([])
+    })
+
+    it('returns jobs sorted by triggered_at desc with storage_target_name', async () => {
+      // Create some jobs
+      const job1 = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'success',
+        triggered_at: '2026-06-21T10:00:00.000Z',
+      })
+
+      const job2 = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'self',
+        status: 'failed',
+        error_message: 'Disk write error',
+        triggered_at: '2026-06-21T11:00:00.000Z',
+      })
+
+      const res = await request(app)
+        .get('/api/backup-jobs')
+        .set('Cookie', sessionCookie)
+        .query({ app_id: appId })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toHaveLength(2)
+      expect(res.body[0].id).toBe(job2.id)
+      expect(res.body[0].storage_target_name).toBe('Route Test Target')
+      expect(res.body[1].id).toBe(job1.id)
+      expect(res.body[1].storage_target_name).toBe('Route Test Target')
+    })
+
+    it('handles jobs where Storage Target has been soft-deleted (still returns target name)', async () => {
+      createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'self',
+        status: 'success',
+      })
+
+      // Soft-delete target
+      db.prepare("UPDATE storage_targets SET deleted_at = ?, status = 'inactive' WHERE id = ?").run(
+        new Date().toISOString(),
+        targetId,
+      )
+
+      const res = await request(app)
+        .get('/api/backup-jobs')
+        .set('Cookie', sessionCookie)
+        .query({ app_id: appId })
+
+      expect(res.status).toBe(200)
+      expect(res.body).toHaveLength(1)
+      expect(res.body[0].storage_target_name).toBe('Route Test Target')
+    })
+  })
 })

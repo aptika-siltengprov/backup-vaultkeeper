@@ -6,6 +6,7 @@ import {
   getJobById,
   updateStatus,
   triggerBackupJob,
+  listBackupJobsForApp,
 } from '../services/backup-jobs-service.js'
 import {
   selfReportBackupSchema,
@@ -42,6 +43,25 @@ function parseOrThrow<T>(
   }
   return result.data
 }
+
+// GET /api/backup-jobs
+router.get(
+  '/',
+  requireAuth,
+  wrap((req, res) => {
+    const { app_id } = req.query
+    if (app_id === undefined) {
+      throw new AppError('app_id query parameter is required', 400)
+    }
+    const appId = Number(app_id)
+    if (isNaN(appId) || !Number.isInteger(appId)) {
+      throw new AppError('app_id must be an integer', 400)
+    }
+
+    const jobs = listBackupJobsForApp(appId)
+    res.status(200).json(jobs)
+  }),
+)
 
 // POST /api/backup-jobs/trigger
 router.post(

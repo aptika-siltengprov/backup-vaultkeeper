@@ -3,6 +3,7 @@ import {
   selfReportBackupSchema,
   resultCallbackSchema,
   credentialResponseSchema,
+  backupJobResponseSchema,
 } from './backup-jobs-schemas.js'
 
 describe('selfReportBackupSchema', () => {
@@ -128,6 +129,46 @@ describe('credentialResponseSchema', () => {
       // s3_bucket is missing
     }
     const result = credentialResponseSchema.safeParse(payload)
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('backupJobResponseSchema', () => {
+  const validJob = {
+    id: 'bk_123',
+    app_id: 1,
+    storage_target_id: 2,
+    triggered_by: 'manual',
+    status: 'success',
+    triggered_at: '2026-06-21T10:00:00Z',
+    started_at: '2026-06-21T10:00:05Z',
+    completed_at: '2026-06-21T10:00:15Z',
+    bytes_uploaded: 1024,
+    duration_seconds: 10,
+    error_message: null,
+    callback_url: 'http://localhost:3000/callback',
+    created_at: '2026-06-21T10:00:00Z',
+    updated_at: '2026-06-21T10:00:15Z',
+    storage_target_name: 'Test target',
+  }
+
+  it('passes for a valid backup job response with storage_target_name', () => {
+    const result = backupJobResponseSchema.safeParse(validJob)
+    expect(result.success).toBe(true)
+  })
+
+  it('fails if storage_target_name is missing', () => {
+    const { storage_target_name, ...invalidJob } = validJob
+    const result = backupJobResponseSchema.safeParse(invalidJob)
+    expect(result.success).toBe(false)
+  })
+
+  it('fails if storage_target_name is empty or whitespace', () => {
+    const invalidJob = {
+      ...validJob,
+      storage_target_name: '   ',
+    }
+    const result = backupJobResponseSchema.safeParse(invalidJob)
     expect(result.success).toBe(false)
   })
 })

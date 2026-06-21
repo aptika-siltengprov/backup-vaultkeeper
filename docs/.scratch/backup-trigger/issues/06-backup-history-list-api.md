@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -37,14 +37,14 @@ Zod response schema (snake_case) for the backup job list item, including `storag
 
 ## Acceptance criteria
 
-- [ ] `GET /api/backup-jobs?app_id=:id` requires session authentication
-- [ ] Returns backup jobs sorted by `triggered_at` descending
-- [ ] Each job includes `storage_target_name` from the joined Storage Target
-- [ ] Jobs for soft-deleted Apps are excluded from the listing
-- [ ] Jobs referencing soft-deleted Storage Targets still include the target name
-- [ ] Returns empty array when no jobs exist for the App
-- [ ] Returns 400 when `app_id` query parameter is missing
-- [ ] Route-level tests cover all above behaviors
+- [x] `GET /api/backup-jobs?app_id=:id` requires session authentication
+- [x] Returns backup jobs sorted by `triggered_at` descending
+- [x] Each job includes `storage_target_name` from the joined Storage Target
+- [x] Jobs for soft-deleted Apps are excluded from the listing
+- [x] Jobs referencing soft-deleted Storage Targets still include the target name
+- [x] Returns empty array when no jobs exist for the App
+- [x] Returns 400 when `app_id` query parameter is missing
+- [x] Route-level tests cover all above behaviors
 
 ## Blocked by
 
