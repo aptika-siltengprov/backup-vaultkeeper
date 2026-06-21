@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -81,20 +81,20 @@ Following the pattern in `-$appId.test.tsx`:
 
 ## Acceptance criteria
 
-- [ ] Backup history section renders on the App detail page below App Keys
-- [ ] DataTable shows all 7 columns with correct formatting and badge variants
-- [ ] Status badges use appropriate variants for each status
-- [ ] Trigger column shows `Manual` or `Self` badge
-- [ ] Duration is formatted as human-readable (seconds/minutes), blank when null
-- [ ] Size is formatted as human-readable (B/KB/MB/GB), blank when null
-- [ ] Error messages are truncated with full text available on hover
-- [ ] "Retry" row action appears on `failed` and `rejected` rows only
-- [ ] Retry calls `POST /api/backup-jobs/trigger` with the original job's Storage Target ID
-- [ ] Empty state shown when no backup jobs exist
-- [ ] Route loader fetches backup jobs alongside App and keys data
-- [ ] `listBackupJobs` frontend API service function exists and maps response correctly
-- [ ] `BackupJob` frontend type is defined (camelCase)
-- [ ] Component tests cover the above behaviors
+- [x] Backup history section renders on the App detail page below App Keys
+- [x] DataTable shows all 7 columns with correct formatting and badge variants
+- [x] Status badges use appropriate variants for each status
+- [x] Trigger column shows `Manual` or `Self` badge
+- [x] Duration is formatted as human-readable (seconds/minutes), blank when null
+- [x] Size is formatted as human-readable (B/KB/MB/GB), blank when null
+- [x] Error messages are truncated with full text available on hover
+- [x] "Retry" row action appears on `failed` and `rejected` rows only
+- [x] Retry calls `POST /api/backup-jobs/trigger` with the original job's Storage Target ID
+- [x] Empty state shown when no backup jobs exist
+- [x] Route loader fetches backup jobs alongside App and keys data
+- [x] `listBackupJobs` frontend API service function exists and maps response correctly
+- [x] `BackupJob` frontend type is defined (camelCase)
+- [x] Component tests cover the above behaviors
 
 ## Blocked by
 

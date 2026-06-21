@@ -8,10 +8,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
 import { TriggerBackupDialog } from '@/routes/_auth/apps/-components/trigger-backup-dialog'
+import { getBackupColumns } from '@/routes/_auth/apps/-components/backup-columns'
 import { fetchApp } from '@/services/fetch-apps'
 import { fetchAppKeys } from '@/services/fetch-app-keys'
+import { listBackupJobs } from '@/services/list-backup-jobs'
 import { list as listStorageTargets } from '@/services/storage-targets-api'
-import type { App, AppKeyMetadata, StorageTarget } from '@/types'
+import type { App, AppKeyMetadata, StorageTarget, BackupJob } from '@/types'
 import { RiAddLine, RiPlayLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
@@ -27,7 +29,8 @@ export const Route = createFileRoute('/_auth/apps/$appId')({
     const id = Number(appId)
     const appPromise = fetchApp(id)
     const keysPromise = fetchAppKeys(id)
-    return { appPromise, keysPromise }
+    const backupJobsPromise = listBackupJobs(id)
+    return { appPromise, keysPromise, backupJobsPromise }
   },
   component: AppDetailPage,
   errorComponent: () => (
@@ -118,9 +121,10 @@ function AppInfoSection({ app }: { app: App }) {
 
 function AppDetailPage() {
   const router = useRouter()
-  const { appPromise, keysPromise } = Route.useLoaderData() as {
+  const { appPromise, keysPromise, backupJobsPromise } = Route.useLoaderData() as {
     appPromise: Promise<App>
     keysPromise: Promise<AppKeyMetadata[]>
+    backupJobsPromise: Promise<BackupJob[]>
   }
   const { appId } = Route.useParams()
   const [createOpen, setCreateOpen] = React.useState(false)
@@ -231,6 +235,20 @@ function AppDetailPage() {
                     router.invalidate()
                   }}
                 />
+
+                <Await promise={backupJobsPromise}>
+                  {(jobs) => {
+                    const backupJobs = jobs as BackupJob[]
+                    return backupJobs.length === 0 ? (
+                      <EmptyState message="No backup history yet." className="rounded-md" />
+                    ) : (
+                      <DataTable
+                        columns={getBackupColumns(Number(appId), () => router.invalidate())}
+                        data={backupJobs}
+                      />
+                    )
+                  }}
+                </Await>
               </div>
             </>
           )

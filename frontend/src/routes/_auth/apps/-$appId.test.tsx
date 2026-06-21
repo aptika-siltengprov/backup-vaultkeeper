@@ -79,15 +79,88 @@ const manyMockKeysRaw: AppKeyMetadataResponse[] = Array.from({ length: 20 }, (_,
   created_at: new Date(2026, 0, i + 1).toISOString(),
 }))
 
+const getMockBackupJobs = () => [
+  {
+    id: 'bk_1',
+    app_id: 1,
+    storage_target_id: 101,
+    storage_target_name: 'Default Target',
+    triggered_by: 'manual',
+    status: 'success',
+    triggered_at: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+    started_at: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+    completed_at: new Date(Date.now() - 2.5 * 60 * 1000).toISOString(),
+    bytes_uploaded: 47500544,
+    duration_seconds: 45,
+    error_message: null,
+    callback_url: 'http://localhost/callback',
+    created_at: new Date(Date.now() - 3 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 2.5 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'bk_2',
+    app_id: 1,
+    storage_target_id: 101,
+    storage_target_name: 'Default Target',
+    triggered_by: 'self',
+    status: 'failed',
+    triggered_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    started_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    completed_at: new Date(Date.now() - 1.9 * 60 * 60 * 1000).toISOString(),
+    bytes_uploaded: 1228.8,
+    duration_seconds: 80,
+    error_message: 'Connection timed out while writing backup payload to storage target',
+    callback_url: 'http://localhost/callback',
+    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 1.9 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'bk_3',
+    app_id: 1,
+    storage_target_id: 101,
+    storage_target_name: 'Default Target',
+    triggered_by: 'manual',
+    status: 'rejected',
+    triggered_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    started_at: null,
+    completed_at: null,
+    bytes_uploaded: null,
+    duration_seconds: null,
+    error_message: 'Agent declined webhook call with status code 504 Gateway Timeout',
+    callback_url: null,
+    created_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id: 'bk_4',
+    app_id: 1,
+    storage_target_id: 101,
+    storage_target_name: 'Default Target',
+    triggered_by: 'manual',
+    status: 'in_progress',
+    triggered_at: new Date(Date.now() - 60 * 1000).toISOString(),
+    started_at: new Date(Date.now() - 60 * 1000).toISOString(),
+    completed_at: null,
+    bytes_uploaded: null,
+    duration_seconds: null,
+    error_message: null,
+    callback_url: null,
+    created_at: new Date(Date.now() - 60 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 60 * 1000).toISOString(),
+  },
+]
+
 function renderAppDetailRoute({
   app = mockAppResponse,
   keys = mockKeysRaw,
+  backupJobs = getMockBackupJobs(),
   delay = 0,
   shouldFail = false,
   customFetch,
 }: {
   app?: AppResponse
   keys?: AppKeyMetadataResponse[]
+  backupJobs?: unknown[]
   delay?: number
   shouldFail?: boolean
   customFetch?: (input: string, init?: RequestInit) => Promise<Response> | null
@@ -100,54 +173,71 @@ function renderAppDetailRoute({
       if (result) return result
     }
 
+    const resolveWithDelay = <T,>(val: T, delayMs: number): Promise<T> => {
+      if (delayMs === 0) return Promise.resolve(val)
+      return new Promise((resolve) => setTimeout(() => resolve(val), delayMs))
+    }
+
     if (url === '/api/apps/1') {
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          if (shouldFail) {
-            resolve({
-              ok: false,
-              status: 500,
-              statusText: 'Internal Server Error',
-            } as Response)
-          } else {
-            resolve({
-              ok: true,
-              json: () => Promise.resolve(app),
-            } as Response)
-          }
-        }, delay)
-      })
+      if (shouldFail) {
+        return resolveWithDelay(
+          {
+            ok: false,
+            status: 500,
+            statusText: 'Internal Server Error',
+          } as Response,
+          delay,
+        )
+      }
+      return resolveWithDelay(
+        {
+          ok: true,
+          json: () => Promise.resolve(app),
+        } as Response,
+        delay,
+      )
     }
     if (url === '/api/apps/1/keys') {
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          resolve({
-            ok: true,
-            json: () => Promise.resolve(keys),
-          } as Response)
-        }, delay)
-      })
+      return resolveWithDelay(
+        {
+          ok: true,
+          json: () => Promise.resolve(keys),
+        } as Response,
+        delay,
+      )
+    }
+    if (
+      url.startsWith('/api/backup-jobs') &&
+      !url.includes('/trigger') &&
+      !url.includes('/result')
+    ) {
+      return resolveWithDelay(
+        {
+          ok: true,
+          json: () => Promise.resolve(backupJobs),
+        } as Response,
+        delay,
+      )
     }
     if (url === '/api/storage-targets') {
-      return new Promise((resolve) => {
-        setTimeout(() => {
-          resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve([
-                {
-                  id: 101,
-                  name: 'Default Target',
-                  type: 'local',
-                  status: 'active',
-                  created_at: 'now',
-                  updated_at: 'now',
-                  local_path: '/tmp/a',
-                },
-              ]),
-          } as Response)
-        }, delay)
-      })
+      return resolveWithDelay(
+        {
+          ok: true,
+          json: () =>
+            Promise.resolve([
+              {
+                id: 101,
+                name: 'Default Target',
+                type: 'local',
+                status: 'active',
+                created_at: 'now',
+                updated_at: 'now',
+                local_path: '/tmp/a',
+              },
+            ]),
+        } as Response,
+        delay,
+      )
     }
     return Promise.reject(new Error(`Unexpected fetch: ${url}`))
   })
@@ -174,6 +264,7 @@ function renderAppDetailRoute({
   const appDetailLoader = appDetailRouteConfig.options.loader as () => Promise<{
     appPromise: Promise<App>
     keysPromise: Promise<AppKeyMetadataResponse[]>
+    backupJobsPromise: Promise<unknown[]>
   }>
 
   const AppDetailComponent = appDetailRouteConfig.options.component as never
@@ -269,7 +360,7 @@ describe('App Detail Route', () => {
 
     expect(screen.getByText('Label')).toBeInTheDocument()
     expect(screen.getByText('Key Prefix')).toBeInTheDocument()
-    expect(screen.getByText('Status')).toBeInTheDocument()
+    expect(screen.getAllByText('Status').length).toBeGreaterThan(0)
     expect(screen.getByText('Last Used')).toBeInTheDocument()
     expect(screen.getByText('Created')).toBeInTheDocument()
   })
@@ -315,8 +406,8 @@ describe('App Detail Route', () => {
     renderAppDetailRoute({ keys: manyMockKeysRaw })
 
     expect(await screen.findByText('Key 1')).toBeInTheDocument()
-    expect(screen.getByText('Rows per page')).toBeInTheDocument()
-    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+    expect(screen.getAllByText('Rows per page').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Page 1 of 2').length).toBeGreaterThan(0)
   })
 
   describe('Key Revocation', () => {
@@ -510,6 +601,124 @@ describe('App Detail Route', () => {
       await waitFor(() => {
         expect(screen.queryByRole('heading', { name: /^trigger backup$/i })).not.toBeInTheDocument()
       })
+    })
+  })
+
+  describe('Backup History Table', () => {
+    it('renders the backup history section and data table with correct columns', async () => {
+      renderAppDetailRoute()
+
+      // Header should exist
+      expect(await screen.findByRole('heading', { name: 'Backups' })).toBeInTheDocument()
+
+      // Headers of the table
+      expect(screen.getAllByText('Status').length).toBeGreaterThan(0)
+      expect(screen.getByText('Trigger')).toBeInTheDocument()
+      expect(screen.getByText('Storage Target')).toBeInTheDocument()
+      expect(screen.getByText('Triggered At')).toBeInTheDocument()
+      expect(screen.getByText('Duration')).toBeInTheDocument()
+      expect(screen.getByText('Size')).toBeInTheDocument()
+      expect(screen.getByText('Error')).toBeInTheDocument()
+    })
+
+    it('renders the badges, durations, sizes, and relative times correctly', async () => {
+      renderAppDetailRoute()
+
+      // Status badges
+      expect(await screen.findByText('Success')).toBeInTheDocument()
+      expect(screen.getByText('Failed')).toBeInTheDocument()
+      expect(screen.getByText('Rejected')).toBeInTheDocument()
+      expect(screen.getByText('In Progress')).toBeInTheDocument()
+
+      // Trigger type badges
+      expect(screen.getAllByText('Manual').length).toBeGreaterThan(0)
+      expect(screen.getByText('Self')).toBeInTheDocument()
+
+      // Mapped storage target name
+      expect(screen.getAllByText('Default Target').length).toBeGreaterThan(0)
+
+      // Relative times
+      expect(screen.getByText('3 min ago')).toBeInTheDocument()
+      expect(screen.getByText('2 hours ago')).toBeInTheDocument()
+      expect(screen.getByText('1 min ago')).toBeInTheDocument()
+
+      // Formatters
+      expect(screen.getByText('45s')).toBeInTheDocument()
+      expect(screen.getByText('1m 20s')).toBeInTheDocument()
+      expect(screen.getByText('45.3 MB')).toBeInTheDocument()
+      expect(screen.getByText('1.2 KB')).toBeInTheDocument()
+    })
+
+    it('truncates error messages and sets full error message as hover title', async () => {
+      renderAppDetailRoute()
+
+      await screen.findByText('Failed')
+
+      const errFailed = 'Connection timed out while writing backup payload to storage target'
+      const errFailedTrunc = `${errFailed.substring(0, 50)}...`
+      const failedErrEl = screen.getByText(errFailedTrunc)
+      expect(failedErrEl).toBeInTheDocument()
+      expect(failedErrEl.getAttribute('title')).toBe(errFailed)
+
+      const errRejected = 'Agent declined webhook call with status code 504 Gateway Timeout'
+      const errRejectedTrunc = `${errRejected.substring(0, 50)}...`
+      const rejectedErrEl = screen.getByText(errRejectedTrunc)
+      expect(rejectedErrEl).toBeInTheDocument()
+      expect(rejectedErrEl.getAttribute('title')).toBe(errRejected)
+    })
+
+    it('renders empty state when no backup jobs exist', async () => {
+      renderAppDetailRoute({ backupJobs: [] })
+
+      expect(await screen.findByText('No backup history yet.')).toBeInTheDocument()
+    })
+
+    it('shows Retry button only on failed/rejected jobs, and calls trigger API on click', async () => {
+      const triggerSpy = vi.fn()
+
+      renderAppDetailRoute({
+        customFetch: (url, init) => {
+          if (url === '/api/backup-jobs/trigger' && init?.method === 'POST') {
+            triggerSpy(JSON.parse(init.body as string))
+            return Promise.resolve({
+              ok: true,
+              headers: new Headers({ 'Content-Type': 'application/json' }),
+              json: () =>
+                Promise.resolve({
+                  id: 'bk_new',
+                  app_id: 1,
+                  storage_target_id: 101,
+                  triggered_by: 'manual',
+                  status: 'triggered',
+                  triggered_at: 'now',
+                  created_at: 'now',
+                  updated_at: 'now',
+                }),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      await screen.findByText('Success')
+
+      const rows = screen.getAllByRole('row')
+      const failedRow = rows.find((r) => r.textContent?.includes('Failed'))!
+      const failedActionBtn = within(failedRow).getByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(failedActionBtn, { button: 0 })
+
+      const retryBtn = await screen.findByText('Retry')
+      fireEvent.click(retryBtn)
+
+      await waitFor(() => {
+        expect(triggerSpy).toHaveBeenCalledTimes(1)
+        expect(triggerSpy).toHaveBeenCalledWith({
+          app_id: 1,
+          storage_target_id: 101,
+        })
+      })
+
+      expect(await screen.findByText('Backup triggered successfully')).toBeInTheDocument()
     })
   })
 })

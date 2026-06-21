@@ -158,7 +158,8 @@ describe('backupJobResponseSchema', () => {
   })
 
   it('fails if storage_target_name is missing', () => {
-    const { storage_target_name, ...invalidJob } = validJob
+    const invalidJob: Partial<typeof validJob> = { ...validJob }
+    delete invalidJob.storage_target_name
     const result = backupJobResponseSchema.safeParse(invalidJob)
     expect(result.success).toBe(false)
   })

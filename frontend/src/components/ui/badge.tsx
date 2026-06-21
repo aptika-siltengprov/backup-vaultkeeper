@@ -15,6 +15,9 @@ const badgeVariants = cva(
         success:
           'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-400',
         muted: 'bg-muted text-muted-foreground border-muted-foreground/20',
+        warning:
+          'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-400',
+        info: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:bg-blue-500/20 dark:text-blue-400',
       },
       size: {
         default: 'h-5 px-1.5 gap-1',

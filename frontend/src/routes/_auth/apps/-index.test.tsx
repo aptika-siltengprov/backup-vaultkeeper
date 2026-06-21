@@ -683,6 +683,12 @@ describe('Apps Route', () => {
             json: () => Promise.resolve([]),
           } as Response)
         }
+        if (url.startsWith('/api/backup-jobs')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
+          } as Response)
+        }
         return Promise.reject(new Error(`Unexpected fetch: ${url}`))
       })
 
