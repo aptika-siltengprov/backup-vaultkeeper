@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -25,14 +25,14 @@ The foundational data layer for the backup trigger workflow. Add the `backup_job
 
 ## Acceptance criteria
 
-- [ ] `backup_jobs` table is created by `initDatabase()` with all columns and foreign keys
-- [ ] `createJob` inserts a record with a `bk_` prefixed ID and returns the full job object
-- [ ] `listJobsByApp` returns jobs sorted by `triggered_at` desc with Storage Target name included
-- [ ] `hasActiveJob` returns true when a job is `triggered` or `in_progress`, false otherwise
-- [ ] `updateStatus` enforces valid transitions and throws on invalid ones
-- [ ] Backup job records survive App soft-delete (not removed or modified)
-- [ ] All service functions have unit tests following the pattern in `storage-targets-service.test.ts`
-- [ ] Backend Zod schema exists for the backup job response type (snake_case)
+- [x] `backup_jobs` table is created by `initDatabase()` with all columns and foreign keys
+- [x] `createJob` inserts a record with a `bk_` prefixed ID and returns the full job object
+- [x] `listJobsByApp` returns jobs sorted by `triggered_at` desc with Storage Target name included
+- [x] `hasActiveJob` returns true when a job is `triggered` or `in_progress`, false otherwise
+- [x] `updateStatus` enforces valid transitions and throws on invalid ones
+- [x] Backup job records survive App soft-delete (not removed or modified)
+- [x] All service functions have unit tests following the pattern in `storage-targets-service.test.ts`
+- [x] Backend Zod schema exists for the backup job response type (snake_case)
 
 ## Blocked by
 

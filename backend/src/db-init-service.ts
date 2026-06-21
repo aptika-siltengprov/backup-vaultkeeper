@@ -154,6 +154,34 @@ export function initDatabase(): void {
       ON storage_targets(name) WHERE deleted_at IS NULL;
     `)
 
+    // Create backup_jobs table
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS backup_jobs (
+        id TEXT PRIMARY KEY,
+        app_id INTEGER NOT NULL,
+        storage_target_id INTEGER NOT NULL,
+        triggered_by TEXT NOT NULL CHECK(triggered_by IN ('manual', 'self')),
+        status TEXT NOT NULL CHECK(status IN ('triggered', 'in_progress', 'success', 'failed', 'rejected')),
+        triggered_at TEXT NOT NULL,
+        started_at TEXT,
+        completed_at TEXT,
+        bytes_uploaded INTEGER,
+        duration_seconds INTEGER,
+        error_message TEXT,
+        callback_url TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE,
+        FOREIGN KEY (storage_target_id) REFERENCES storage_targets(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Create index on app_id and triggered_at for efficient history queries
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_backup_jobs_app_triggered
+      ON backup_jobs(app_id, triggered_at DESC);
+    `)
+
     logger.info('SQLite database schema initialized successfully')
   } catch (error) {
     logger.error('Failed to initialize database schema', error)

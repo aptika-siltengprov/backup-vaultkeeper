@@ -87,3 +87,24 @@ export interface StorageTargetResponse {
   sftp_password?: string | null
   sftp_path: string | null
 }
+
+export interface BackupJobResponse {
+  id: string
+  app_id: number
+  storage_target_id: number
+  triggered_by: 'manual' | 'self'
+  status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
+  triggered_at: string
+  started_at: string | null
+  completed_at: string | null
+  bytes_uploaded: number | null
+  duration_seconds: number | null
+  error_message: string | null
+  callback_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface BackupJobWithTargetResponse extends BackupJobResponse {
+  storage_target_name: string
+}

@@ -1,0 +1,235 @@
+import crypto from 'node:crypto'
+import { db } from '../db.js'
+import { AppError } from '../utils/app-error.js'
+import {
+  createBackupJobSchema,
+  updateBackupJobStatusSchema,
+  type BackupJob,
+} from '../types/backup-jobs-schemas.js'
+
+function parseOrThrow<T>(
+  schema: {
+    safeParse(
+      data: unknown,
+    ):
+      | { success: true; data: T }
+      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }
+  },
+  body: Record<string, unknown>,
+): T {
+  const result = schema.safeParse(body)
+  if (!result.success) {
+    const fieldErrors: Record<string, string[]> = {}
+    for (const issue of result.error.issues) {
+      const field = issue.path.join('.')
+      if (!fieldErrors[field]) {
+        fieldErrors[field] = []
+      }
+      fieldErrors[field].push(issue.message)
+    }
+    throw new AppError('Validation failed', 400, true, fieldErrors)
+  }
+
+  return result.data
+}
+
+const allowedTransitions: Record<string, string[]> = {
+  triggered: ['in_progress', 'rejected'],
+  in_progress: ['success', 'failed'],
+}
+
+/**
+ * Creates a new backup job record in the database.
+ * Enforces app/target existence and checks concurrency guard for active jobs.
+ */
+export function createJob(input: Record<string, unknown>): BackupJob {
+  const data = parseOrThrow(createBackupJobSchema, input)
+
+  // Verify App exists and is not soft-deleted
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(data.app_id)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  // Verify Storage Target exists and is not soft-deleted
+  const target = db
+    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(data.storage_target_id)
+  if (!target) {
+    throw new AppError('Storage target not found', 404)
+  }
+
+  // Concurrency Guard: only one active job (triggered or in_progress) allowed at a time
+  if (data.status === 'triggered' || data.status === 'in_progress') {
+    if (hasActiveJob(data.app_id)) {
+      throw new AppError('An active backup job already exists for this app', 400)
+    }
+  }
+
+  const id = `bk_${crypto.randomBytes(16).toString('hex')}`
+  const now = new Date().toISOString()
+
+  db.prepare(
+    `
+    INSERT INTO backup_jobs (
+      id, app_id, storage_target_id, triggered_by, status, triggered_at,
+      started_at, completed_at, bytes_uploaded, duration_seconds, error_message,
+      callback_url, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `,
+  ).run(
+    id,
+    data.app_id,
+    data.storage_target_id,
+    data.triggered_by,
+    data.status,
+    data.triggered_at || now,
+    data.started_at ?? null,
+    data.completed_at ?? null,
+    data.bytes_uploaded ?? null,
+    data.duration_seconds ?? null,
+    data.error_message ?? null,
+    data.callback_url ?? null,
+    now,
+    now,
+  )
+
+  const created = getJobById(id)
+  if (!created) {
+    throw new AppError('Failed to retrieve created backup job', 500)
+  }
+
+  return created
+}
+
+/**
+ * Retrieves a single backup job by its ID.
+ */
+export function getJobById(id: string): BackupJob | null {
+  const row = db
+    .prepare(
+      `
+      SELECT id, app_id, storage_target_id, triggered_by, status, triggered_at,
+             started_at, completed_at, bytes_uploaded, duration_seconds, error_message,
+             callback_url, created_at, updated_at
+      FROM backup_jobs
+      WHERE id = ?
+    `,
+    )
+    .get(id) as BackupJob | undefined
+
+  return row ?? null
+}
+
+/**
+ * Lists all backup jobs for a specific App, sorted by triggered_at DESC.
+ * Includes the Storage Target's name.
+ */
+export function listJobsByApp(appId: number): (BackupJob & { storage_target_name: string })[] {
+  // Verify App exists
+  const app = db.prepare('SELECT id FROM apps WHERE id = ?').get(appId)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  const rows = db
+    .prepare(
+      `
+      SELECT bj.id, bj.app_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.callback_url, bj.created_at, bj.updated_at,
+             COALESCE(st.name, 'Unknown Target') as storage_target_name
+      FROM backup_jobs bj
+      LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
+      WHERE bj.app_id = ?
+      ORDER BY bj.triggered_at DESC
+    `,
+    )
+    .all(appId) as (BackupJob & { storage_target_name: string })[]
+
+  return rows
+}
+
+/**
+ * Checks if there is any active job ('triggered' or 'in_progress') for the App.
+ */
+export function hasActiveJob(appId: number): boolean {
+  const row = db
+    .prepare(
+      `
+      SELECT id FROM backup_jobs
+      WHERE app_id = ? AND status IN ('triggered', 'in_progress')
+      LIMIT 1
+    `,
+    )
+    .get(appId)
+
+  return !!row
+}
+
+/**
+ * Updates status and optional metadata fields, enforcing state transitions.
+ */
+export function updateStatus(
+  id: string,
+  newStatus: string,
+  metadata?: Record<string, unknown>,
+): BackupJob {
+  const payload = parseOrThrow(updateBackupJobStatusSchema, {
+    status: newStatus,
+    ...metadata,
+  })
+
+  const job = getJobById(id)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+
+  const currentStatus = job.status
+  const allowed = allowedTransitions[currentStatus]
+  if (!allowed || !allowed.includes(payload.status)) {
+    throw new AppError(
+      `Invalid status transition from '${currentStatus}' to '${payload.status}'`,
+      400,
+    )
+  }
+
+  const now = new Date().toISOString()
+  const setClauses: string[] = ['status = ?', 'updated_at = ?']
+  const values: unknown[] = [payload.status, now]
+
+  if (metadata) {
+    if ('started_at' in metadata) {
+      setClauses.push('started_at = ?')
+      values.push(payload.started_at ?? null)
+    }
+    if ('completed_at' in metadata) {
+      setClauses.push('completed_at = ?')
+      values.push(payload.completed_at ?? null)
+    }
+    if ('bytes_uploaded' in metadata) {
+      setClauses.push('bytes_uploaded = ?')
+      values.push(payload.bytes_uploaded ?? null)
+    }
+    if ('duration_seconds' in metadata) {
+      setClauses.push('duration_seconds = ?')
+      values.push(payload.duration_seconds ?? null)
+    }
+    if ('error_message' in metadata) {
+      setClauses.push('error_message = ?')
+      values.push(payload.error_message ?? null)
+    }
+  }
+
+  values.push(id)
+
+  db.prepare(
+    `
+    UPDATE backup_jobs
+    SET ${setClauses.join(', ')}
+    WHERE id = ?
+  `,
+  ).run(...values)
+
+  return getJobById(id)!
+}
