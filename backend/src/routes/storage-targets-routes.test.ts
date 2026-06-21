@@ -1180,6 +1180,87 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.status).toBe(404)
     })
 
+    it('returns 400 when job_id references a job with a different storage target', async () => {
+      const now = new Date().toISOString()
+
+      // Insert two storage targets
+      const { lastInsertRowid: targetAId } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Target A', 'local', 'active', now, now, '/var/backups/a')
+
+      const { lastInsertRowid: targetBId } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Target B', 'local', 'active', now, now, '/var/backups/b')
+
+      // Create job referencing Target A
+      const { createJob } = await import('../services/backup-jobs-service.js')
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: Number(targetAId),
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      // Act — request credentials for Target B with job_id referencing Target A
+      const res = await request(app)
+        .get(`/api/storage-targets/${targetBId}/credentials`)
+        .query({ job_id: job.id })
+        .set('Authorization', `Bearer ${appKey}`)
+
+      // Assert
+      expect(res.status).toBe(400)
+    })
+
+    it('returns 403 when job_id references a job belonging to a different app', async () => {
+      // Arrange — create App B with its own job
+      const { createApp } = await import('../services/apps-service.js')
+      const { createAppKey } = await import('../services/app-keys-service.js')
+
+      const appB = createApp({
+        name: 'Credential Fetch App B',
+        url: 'http://localhost:3001',
+        status: 'active',
+      })
+      createAppKey(appB.id, 'App B Key')
+
+      const now = new Date().toISOString()
+      const { lastInsertRowid: targetId } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Shared Target', 'local', 'active', now, now, '/var/backups')
+
+      const { createJob } = await import('../services/backup-jobs-service.js')
+      const jobB = createJob({
+        app_id: appB.id,
+        storage_target_id: Number(targetId),
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      // Act — App A's key tries to fetch credentials for App B's job
+      const res = await request(app)
+        .get(`/api/storage-targets/${targetId}/credentials`)
+        .query({ job_id: jobB.id })
+        .set('Authorization', `Bearer ${appKey}`)
+
+      // Assert
+      expect(res.status).toBe(403)
+
+      // Verify job B was NOT transitioned
+      const unchangedJob = db
+        .prepare('SELECT status FROM backup_jobs WHERE id = ?')
+        .get(jobB.id) as any
+      expect(unchangedJob.status).toBe('triggered')
+    })
+
     it('transitions referenced backup job status from triggered to in_progress and sets started_at', async () => {
       const now = new Date().toISOString()
       const { lastInsertRowid: targetId } = db

@@ -20,18 +20,26 @@ router.get(
   requireAppKey,
   wrap((req, res) => {
     const id = Number(req.params.id)
-    const target = getStorageTargetWithSecrets(id)
 
     const jobId = req.query.job_id
     if (typeof jobId === 'string' && jobId.trim() !== '') {
       const job = getJobById(jobId)
-      if (job && job.status === 'triggered') {
-        updateStatus(job.id, 'in_progress', {
-          started_at: new Date().toISOString(),
-        })
+      if (job) {
+        if (job.app_id !== req.appId) {
+          throw new AppError('Forbidden', 403)
+        }
+        if (job.storage_target_id !== id) {
+          throw new AppError('Job does not reference this storage target', 400)
+        }
+        if (job.status === 'triggered') {
+          updateStatus(job.id, 'in_progress', {
+            started_at: new Date().toISOString(),
+          })
+        }
       }
     }
 
+    const target = getStorageTargetWithSecrets(id)
     res.status(200).json(target)
   }),
 )

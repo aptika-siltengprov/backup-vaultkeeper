@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -23,11 +23,11 @@ Add route-level tests covering:
 
 ## Acceptance criteria
 
-- [ ] `GET /api/storage-targets/:id/credentials` validates `job.app_id === req.appId` when `job_id` is provided, returning 403 on mismatch
-- [ ] `GET /api/storage-targets/:id/credentials` validates `job.storage_target_id` matches the URL target ID when `job_id` is provided, returning 400 on mismatch
-- [ ] Credential fetch without `job_id` continues to work with App Key auth alone
-- [ ] Route-level tests cover all four scenarios above
-- [ ] Existing credential fetch tests still pass
+- [x] `GET /api/storage-targets/:id/credentials` validates `job.app_id === req.appId` when `job_id` is provided, returning 403 on mismatch
+- [x] `GET /api/storage-targets/:id/credentials` validates `job.storage_target_id` matches the URL target ID when `job_id` is provided, returning 400 on mismatch
+- [x] Credential fetch without `job_id` continues to work with App Key auth alone
+- [x] Route-level tests cover all four scenarios above
+- [x] Existing credential fetch tests still pass
 
 ## Blocked by
 
