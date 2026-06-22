@@ -4,6 +4,8 @@ const ALGORITHM = 'aes-256-gcm'
 const IV_LENGTH = 12
 const KEY_LENGTH = 32
 
+// Salt is intentionally static — it provides domain separation for key derivation,
+// not per-value uniqueness. The secret itself provides the entropy.
 function deriveKey(secret: string): Buffer {
   return crypto.scryptSync(secret, 'mee-at-work-backup-salt', KEY_LENGTH)
 }

@@ -7,36 +7,7 @@ import {
 } from '../types/storage-targets-schemas.js'
 import { testConnection } from './connection-testers/index.js'
 import type { TestResult } from './connection-testers/index.js'
-
-/**
- * Parses and validates input using the given Zod schema, throwing AppError
- * with field-level error messages on failure.
- */
-function parseOrThrow<T>(
-  schema: {
-    safeParse(
-      data: unknown,
-    ):
-      | { success: true; data: T }
-      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }
-  },
-  body: Record<string, unknown>,
-): T {
-  const result = schema.safeParse(body)
-  if (!result.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const issue of result.error.issues) {
-      const field = issue.path.join('.')
-      if (!fieldErrors[field]) {
-        fieldErrors[field] = []
-      }
-      fieldErrors[field].push(issue.message)
-    }
-    throw new AppError('Validation failed', 400, true, fieldErrors)
-  }
-
-  return result.data
-}
+import { parseOrThrow } from '../utils/validation.js'
 
 /**
  * Helper to mask secret strings.

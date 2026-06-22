@@ -85,18 +85,21 @@ export async function validateUrlNotSSRF(url: string, options?: SSRFGuardOptions
     return
   }
 
-  const { address } = await lookup(hostname)
-  const resolved = stripIPv4Mapped(address)
+  const results = await lookup(hostname, { all: true })
 
-  if (isIP(resolved) === 4) {
-    for (const range of BLOCKED_RANGES) {
-      if (range.type === 'cidr4' && range.cidr && cidrContains4(range.cidr, resolved)) {
-        throw new Error(`App URL resolves to a blocked network range (${range.name})`)
+  for (const { address } of results) {
+    const resolved = stripIPv4Mapped(address)
+
+    if (isIP(resolved) === 4) {
+      for (const range of BLOCKED_RANGES) {
+        if (range.type === 'cidr4' && range.cidr && cidrContains4(range.cidr, resolved)) {
+          throw new Error(`App URL resolves to a blocked network range (${range.name})`)
+        }
       }
-    }
-  } else if (isIP(resolved) === 6) {
-    if (isIPv6Blocked(resolved)) {
-      throw new Error('App URL resolves to a blocked network range')
+    } else if (isIP(resolved) === 6) {
+      if (isIPv6Blocked(resolved)) {
+        throw new Error('App URL resolves to a blocked network range')
+      }
     }
   }
 }

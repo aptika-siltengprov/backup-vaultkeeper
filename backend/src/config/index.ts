@@ -44,6 +44,12 @@ if (authMode !== 'password' && authMode !== 'full') {
 }
 
 const betterAuthSecret = getEnvVar('BETTER_AUTH_SECRET')
+if (betterAuthSecret.length < 32) {
+  throw new Error(
+    `BETTER_AUTH_SECRET must be at least 32 characters (got ${betterAuthSecret.length}). ` +
+      'Generate one with: openssl rand -base64 32',
+  )
+}
 const betterAuthUrl = getEnvVar('BETTER_AUTH_URL')
 
 const authOwnerPassword = process.env.AUTH_OWNER_PASSWORD

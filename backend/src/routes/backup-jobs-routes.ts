@@ -16,33 +16,9 @@ import {
 import { sendTrigger } from '../services/trigger-sender.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
+import { parseOrThrow } from '../utils/validation.js'
 
 const router = Router()
-
-function parseOrThrow<T>(
-  schema: {
-    safeParse(
-      data: unknown,
-    ):
-      | { success: true; data: T }
-      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }
-  },
-  body: unknown,
-): T {
-  const result = schema.safeParse(body)
-  if (!result.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const issue of result.error.issues) {
-      const field = issue.path.join('.')
-      if (!fieldErrors[field]) {
-        fieldErrors[field] = []
-      }
-      fieldErrors[field].push(issue.message)
-    }
-    throw new AppError('Validation failed', 400, true, fieldErrors)
-  }
-  return result.data
-}
 
 // GET /api/backup-jobs
 router.get(
@@ -96,10 +72,10 @@ router.post(
   wrap((req, res) => {
     const body = parseOrThrow(selfReportBackupSchema, req.body)
 
-    // Verify Storage Target exists and is active (non-deleted)
+    // Verify Storage Target exists, is not deleted, and is active
     const target = getStorageTargetById(body.storage_target_id)
-    if (!target) {
-      throw new AppError('Storage target not found', 400)
+    if (!target || target.status !== 'active') {
+      throw new AppError('Storage target not found or is inactive', 400)
     }
 
     const now = new Date().toISOString()

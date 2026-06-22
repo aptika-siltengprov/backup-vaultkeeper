@@ -107,7 +107,7 @@ const getMockBackupJobs = () => [
     triggered_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     started_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
     completed_at: new Date(Date.now() - 1.9 * 60 * 60 * 1000).toISOString(),
-    bytes_uploaded: 1228.8,
+    bytes_uploaded: 1228,
     duration_seconds: 80,
     error_message: 'Connection timed out while writing backup payload to storage target',
     callback_url: 'http://localhost/callback',

@@ -8,32 +8,7 @@ import {
   updateBackupJobStatusSchema,
   type BackupJob,
 } from '../types/backup-jobs-schemas.js'
-
-function parseOrThrow<T>(
-  schema: {
-    safeParse(
-      data: unknown,
-    ):
-      | { success: true; data: T }
-      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } }
-  },
-  body: Record<string, unknown>,
-): T {
-  const result = schema.safeParse(body)
-  if (!result.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const issue of result.error.issues) {
-      const field = issue.path.join('.')
-      if (!fieldErrors[field]) {
-        fieldErrors[field] = []
-      }
-      fieldErrors[field].push(issue.message)
-    }
-    throw new AppError('Validation failed', 400, true, fieldErrors)
-  }
-
-  return result.data
-}
+import { parseOrThrow } from '../utils/validation.js'
 
 const allowedTransitions: Record<string, string[]> = {
   triggered: ['in_progress', 'rejected'],
@@ -64,7 +39,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
   // Concurrency Guard: only one active job (triggered or in_progress) allowed at a time
   if (data.status === 'triggered' || data.status === 'in_progress') {
     if (hasActiveJob(data.app_id)) {
-      throw new AppError('An active backup job already exists for this app', 400)
+      throw new AppError('An active backup job already exists for this app', 409)
     }
   }
 
@@ -324,5 +299,7 @@ export function updateStatus(
   `,
   ).run(...values)
 
-  return getJobById(id)!
+  const updated = getJobById(id)
+  if (!updated) throw new AppError('Failed to retrieve updated job', 500)
+  return updated
 }

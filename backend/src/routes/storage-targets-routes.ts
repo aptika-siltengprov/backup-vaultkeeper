@@ -12,6 +12,7 @@ import {
 import { getJobById, updateStatus } from '../services/backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
+import { logger } from '../utils/logger.js'
 
 const router = Router()
 
@@ -24,22 +25,30 @@ router.get(
     const jobId = req.query.job_id
     if (typeof jobId === 'string' && jobId.trim() !== '') {
       const job = getJobById(jobId)
-      if (job) {
-        if (job.app_id !== req.appId) {
-          throw new AppError('Forbidden', 403)
-        }
-        if (job.storage_target_id !== id) {
-          throw new AppError('Job does not reference this storage target', 400)
-        }
-        if (job.status === 'triggered') {
-          updateStatus(job.id, 'in_progress', {
-            started_at: new Date().toISOString(),
-          })
-        }
+      if (!job) {
+        throw new AppError('Referenced backup job not found', 404)
+      }
+      if (job.app_id !== req.appId) {
+        throw new AppError('Forbidden', 403)
+      }
+      if (job.storage_target_id !== id) {
+        throw new AppError('Job does not reference this storage target', 400)
+      }
+      if (job.status === 'triggered') {
+        updateStatus(job.id, 'in_progress', {
+          started_at: new Date().toISOString(),
+        })
       }
     }
 
     const target = getStorageTargetWithSecrets(id)
+
+    logger.info('Credential fetch', {
+      appId: req.appId,
+      targetId: id,
+      jobId: typeof jobId === 'string' ? jobId : null,
+    })
+
     res.status(200).json(target)
   }),
 )

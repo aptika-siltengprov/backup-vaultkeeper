@@ -154,24 +154,32 @@ describe('backup-jobs-service', () => {
       })
 
       // Second active job (triggered)
-      expect(() =>
+      try {
         createJob({
           app_id: testAppId,
           storage_target_id: testTargetId,
           triggered_by: 'manual',
           status: 'triggered',
-        }),
-      ).toThrow('An active backup job already exists for this app')
+        })
+        expect.fail('Should have thrown')
+      } catch (err: any) {
+        expect(err.message).toBe('An active backup job already exists for this app')
+        expect(err.statusCode).toBe(409)
+      }
 
       // Second active job (in_progress)
-      expect(() =>
+      try {
         createJob({
           app_id: testAppId,
           storage_target_id: testTargetId,
           triggered_by: 'manual',
           status: 'in_progress',
-        }),
-      ).toThrow('An active backup job already exists for this app')
+        })
+        expect.fail('Should have thrown')
+      } catch (err: any) {
+        expect(err.message).toBe('An active backup job already exists for this app')
+        expect(err.statusCode).toBe(409)
+      }
     })
 
     it('bypasses concurrency guard for completed/failed/rejected statuses', () => {

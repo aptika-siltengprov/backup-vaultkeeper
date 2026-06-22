@@ -351,6 +351,41 @@ describe('apps-service', () => {
     expect(joinRows).toHaveLength(1)
   })
 
+  it('deleteApp transitions active backup jobs to rejected', async () => {
+    // Create app and storage target
+    const app = createApp({
+      name: 'Delete With Jobs App',
+      url: 'http://localhost:3000',
+      status: 'active' as const,
+    })
+
+    const now = new Date().toISOString()
+    const { lastInsertRowid: targetId } = db
+      .prepare(
+        `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run('Delete Test Target', 'local', 'active', now, now, '/tmp/test')
+
+    // Create an active backup job
+    const { createJob } = await import('./backup-jobs-service.js')
+    const job = createJob({
+      app_id: app.id,
+      storage_target_id: Number(targetId),
+      triggered_by: 'manual',
+      status: 'triggered',
+    })
+
+    // Delete the app
+    deleteApp(app.id)
+
+    // Verify the job was transitioned to rejected
+    const updatedJob = db.prepare('SELECT * FROM backup_jobs WHERE id = ?').get(job.id) as any
+    expect(updatedJob).toBeDefined()
+    expect(updatedJob.status).toBe('rejected')
+    expect(updatedJob.error_message).toBe('App was deleted')
+  })
+
   it('listAllTags returns all distinct tag names sorted alphabetically', () => {
     createApp({
       name: 'App A',

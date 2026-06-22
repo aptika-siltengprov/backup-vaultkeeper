@@ -172,6 +172,24 @@ describe('Backup Jobs API Endpoints', () => {
       expect(res.body.message).toContain('Storage target not found')
     })
 
+    it('rejects self-report with inactive (but not deleted) storage target with 400', async () => {
+      // Set target to inactive without soft-deleting
+      db.prepare("UPDATE storage_targets SET status = 'inactive' WHERE id = ?").run(targetId)
+
+      const res = await request(app)
+        .post('/api/backup-jobs/report')
+        .set('Authorization', `Bearer ${appKey}`)
+        .send({
+          storage_target_id: targetId,
+          status: 'success',
+          bytes_uploaded: 1024,
+          duration_seconds: 10,
+        })
+
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('inactive')
+    })
+
     it('bypasses concurrency guard for self-reported backups', async () => {
       // Create a triggered backup job to represent an active backup
       createJob({

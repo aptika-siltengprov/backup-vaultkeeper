@@ -40,6 +40,14 @@ export async function sendTrigger(
       return { success: true, status: response.status }
     }
 
+    if (response.status >= 300 && response.status < 400) {
+      return {
+        success: false,
+        status: response.status,
+        error: `App returned a redirect (${response.status}) — trigger endpoint should not redirect`,
+      }
+    }
+
     const errorText = await response.text().catch(() => '')
     const errorMessage = errorText
       ? `App returned ${response.status}: ${errorText}`

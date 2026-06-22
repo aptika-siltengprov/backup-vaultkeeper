@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { lookup } from 'node:dns/promises'
+import { lookup, type LookupAddress } from 'node:dns/promises'
 
 vi.mock('node:dns/promises', () => ({
   lookup: vi.fn(),
@@ -12,7 +12,8 @@ describe('sendTrigger', () => {
   const triggerToken = 'tr_abc123'
   const jobId = 'bk_001'
   const callbackUrl = 'http://monitor:3000/api/backup-jobs/bk_001/result'
-  const mockLookup = vi.mocked(lookup)
+  type DnsLookupAll = (hostname: string, options: { all: true }) => Promise<LookupAddress[]>
+  const mockLookup = vi.mocked(lookup as unknown as DnsLookupAll)
 
   beforeEach(() => {
     vi.stubGlobal(
@@ -22,7 +23,7 @@ describe('sendTrigger', () => {
         status: 200,
       }),
     )
-    mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
+    mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
   })
 
   afterEach(() => {
@@ -121,7 +122,7 @@ describe('sendTrigger', () => {
     const ssrfAppUrl = 'http://evil.com:8080'
 
     it('returns success: false when URL resolves to blocked IP and does not call fetch', async () => {
-      mockLookup.mockResolvedValue({ address: '127.0.0.1', family: 4 })
+      mockLookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }])
 
       const result = await sendTrigger(ssrfAppUrl, triggerToken, jobId, callbackUrl, {
         ssrfEnabled: true,
@@ -136,7 +137,7 @@ describe('sendTrigger', () => {
     })
 
     it('allows URLs resolving to public IPs when SSRF guard is enabled', async () => {
-      mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
+      mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
 
       const result = await sendTrigger(ssrfAppUrl, triggerToken, jobId, callbackUrl, {
         ssrfEnabled: true,

@@ -1295,5 +1295,25 @@ describe('Storage Targets API Endpoints', () => {
       expect(updatedJob.status).toBe('in_progress')
       expect(updatedJob.started_at).not.toBeNull()
     })
+
+    it('returns 404 when job_id references a non-existent job', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid: targetId } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Local Target', 'local', 'active', now, now, '/var/backups')
+
+      // Act — request with bogus job_id
+      const res = await request(app)
+        .get(`/api/storage-targets/${targetId}/credentials`)
+        .query({ job_id: 'bk_bogus_nonexistent' })
+        .set('Authorization', `Bearer ${appKey}`)
+
+      // Assert — should 404, not silently succeed
+      expect(res.status).toBe(404)
+      expect(res.body.message).toBe('Referenced backup job not found')
+    })
   })
 })

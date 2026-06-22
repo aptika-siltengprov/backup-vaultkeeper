@@ -17,21 +17,39 @@ interface BackupRowActionsProps {
 
 function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
   const [loading, setLoading] = React.useState(false)
+  const abortControllerRef = React.useRef<AbortController | null>(null)
+
+  React.useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort()
+    }
+  }, [])
 
   if (job.status !== 'failed' && job.status !== 'rejected') {
     return null
   }
 
   const handleRetry = async () => {
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = new AbortController()
     setLoading(true)
-    const result = await triggerBackup(appId, job.storageTargetId)
-    setLoading(false)
 
-    if (result.success) {
-      toast.success('Backup triggered successfully')
-      onSuccess?.()
-    } else {
-      toast.error(result.error || 'Failed to trigger backup')
+    try {
+      const result = await triggerBackup(appId, job.storageTargetId, {
+        signal: abortControllerRef.current.signal,
+      })
+
+      if (result.success) {
+        toast.success('Backup triggered successfully')
+        onSuccess?.()
+      } else {
+        toast.error(result.error || 'Failed to trigger backup')
+      }
+    } catch {
+      toast.error('Failed to trigger backup')
+    } finally {
+      abortControllerRef.current = null
+      setLoading(false)
     }
   }
 

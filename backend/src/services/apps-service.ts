@@ -314,6 +314,13 @@ export function deleteApp(id: number): void {
   const now = new Date().toISOString()
 
   db.transaction(() => {
+    // Transition active backup jobs to rejected before deleting the app
+    db.prepare(
+      `UPDATE backup_jobs
+       SET status = 'rejected', error_message = 'App was deleted', updated_at = ?
+       WHERE app_id = ? AND status IN ('triggered', 'in_progress')`,
+    ).run(now, id)
+
     // Update apps table to set deleted_at and clear logo_path and trigger tokens
     db.prepare(
       `
