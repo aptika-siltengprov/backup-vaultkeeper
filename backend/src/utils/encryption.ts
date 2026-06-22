@@ -42,3 +42,11 @@ export function decrypt(ciphertext: string, secret: string): string {
 
   return decrypted
 }
+
+export function isEncrypted(value: string): boolean {
+  if (!value) return false
+  const parts = value.split(':')
+  if (parts.length !== 3) return false
+  const hexRegex = /^[0-9a-fA-F]+$/
+  return parts.every((part) => hexRegex.test(part))
+}

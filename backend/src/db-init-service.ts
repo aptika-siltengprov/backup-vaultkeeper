@@ -1,5 +1,7 @@
 import { db } from './db.js'
 import { logger } from './utils/logger.js'
+import { config } from './config/index.js'
+import { encrypt, isEncrypted } from './utils/encryption.js'
 
 export function initDatabase(): void {
   try {
@@ -214,8 +216,64 @@ export function initDatabase(): void {
     `)
 
     logger.info('SQLite database schema initialized successfully')
+    migrateStorageSecrets()
   } catch (error) {
     logger.error('Failed to initialize database schema', error)
+    throw error
+  }
+}
+
+function migrateStorageSecrets(): void {
+  try {
+    logger.info('Checking for plaintext storage target credentials to encrypt...')
+    const rows = db
+      .prepare(
+        `
+        SELECT id, s3_access_key, s3_secret_key, sftp_private_key, sftp_password
+        FROM storage_targets
+        `,
+      )
+      .all() as Array<{
+      id: number
+      s3_access_key: string | null
+      s3_secret_key: string | null
+      sftp_private_key: string | null
+      sftp_password: string | null
+    }>
+
+    db.transaction(() => {
+      for (const row of rows) {
+        const updates: Record<string, string> = {}
+        const fields = [
+          's3_access_key',
+          's3_secret_key',
+          'sftp_private_key',
+          'sftp_password',
+        ] as const
+
+        for (const field of fields) {
+          const val = row[field]
+          if (val && typeof val === 'string' && val.trim() !== '') {
+            if (!isEncrypted(val)) {
+              updates[field] = encrypt(val, config.betterAuthSecret)
+            }
+          }
+        }
+
+        if (Object.keys(updates).length > 0) {
+          const setClauses = Object.keys(updates)
+            .map((field) => `${field} = ?`)
+            .join(', ')
+          const values: unknown[] = Object.values(updates)
+          values.push(row.id)
+
+          db.prepare(`UPDATE storage_targets SET ${setClauses} WHERE id = ?`).run(...values)
+          logger.info(`Encrypted plaintext credentials for storage target ID ${row.id}`)
+        }
+      }
+    })()
+  } catch (error) {
+    logger.error('Failed to migrate storage target secrets', error)
     throw error
   }
 }

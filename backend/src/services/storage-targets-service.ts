@@ -8,6 +8,25 @@ import {
 import { testConnection } from './connection-testers/index.js'
 import type { TestResult } from './connection-testers/index.js'
 import { parseOrThrow } from '../utils/validation.js'
+import { config } from '../config/index.js'
+import { encrypt, decrypt, isEncrypted } from '../utils/encryption.js'
+
+function encryptSecret(val: string | null | undefined): string | null {
+  if (!val || typeof val !== 'string' || val.trim() === '') return null
+  return encrypt(val, config.betterAuthSecret)
+}
+
+function decryptSecret(val: string | null | undefined): string | null {
+  if (!val || typeof val !== 'string' || val.trim() === '') return null
+  if (isEncrypted(val)) {
+    try {
+      return decrypt(val, config.betterAuthSecret)
+    } catch {
+      return val
+    }
+  }
+  return val
+}
 
 /**
  * Helper to mask secret strings.
@@ -106,6 +125,11 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
 
   if (!row) return null
 
+  if (row.s3_access_key) row.s3_access_key = decryptSecret(row.s3_access_key)
+  if (row.s3_secret_key) row.s3_secret_key = decryptSecret(row.s3_secret_key)
+  if (row.sftp_private_key) row.sftp_private_key = decryptSecret(row.sftp_private_key)
+  if (row.sftp_password) row.sftp_password = decryptSecret(row.sftp_password)
+
   return applyTypeConditionalMasks(row, row.type)
 }
 
@@ -131,6 +155,11 @@ export function getStorageTargetWithSecrets(id: number): StorageTargetResponse {
   if (!row) {
     throw new AppError('Storage target not found', 404)
   }
+
+  if (row.s3_access_key) row.s3_access_key = decryptSecret(row.s3_access_key)
+  if (row.s3_secret_key) row.s3_secret_key = decryptSecret(row.s3_secret_key)
+  if (row.sftp_private_key) row.sftp_private_key = decryptSecret(row.sftp_private_key)
+  if (row.sftp_password) row.sftp_password = decryptSecret(row.sftp_password)
 
   if (row.type === 's3') {
     delete row.sftp_private_key
@@ -206,8 +235,8 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
   const s3_endpoint = data.type === 's3' ? data.s3_endpoint : null
   const s3_region = data.type === 's3' ? data.s3_region || null : null
   const s3_bucket = data.type === 's3' ? data.s3_bucket : null
-  const s3_access_key = data.type === 's3' ? data.s3_access_key : null
-  const s3_secret_key = data.type === 's3' ? data.s3_secret_key : null
+  const s3_access_key = data.type === 's3' ? encryptSecret(data.s3_access_key) : null
+  const s3_secret_key = data.type === 's3' ? encryptSecret(data.s3_secret_key) : null
   const s3_path = data.type === 's3' ? data.s3_path || null : null
 
   const local_path = data.type === 'local' ? data.local_path : null
@@ -220,8 +249,8 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
         : 22
       : null
   const sftp_username = data.type === 'sftp' ? data.sftp_username : null
-  const sftp_private_key = data.type === 'sftp' ? data.sftp_private_key : null
-  const sftp_password = data.type === 'sftp' ? data.sftp_password : null
+  const sftp_private_key = data.type === 'sftp' ? encryptSecret(data.sftp_private_key) : null
+  const sftp_password = data.type === 'sftp' ? encryptSecret(data.sftp_password) : null
   const sftp_path = data.type === 'sftp' ? data.sftp_path : null
 
   const result = stmt.run(
@@ -267,15 +296,15 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
     s3_endpoint: s3_endpoint ?? null,
     s3_region: s3_region ?? null,
     s3_bucket: s3_bucket ?? null,
-    s3_access_key: s3_access_key ?? null,
-    s3_secret_key: s3_secret_key ?? null,
+    s3_access_key: data.type === 's3' ? data.s3_access_key || null : null,
+    s3_secret_key: data.type === 's3' ? data.s3_secret_key || null : null,
     s3_path: s3_path ?? null,
     local_path: local_path ?? null,
     sftp_host: sftp_host ?? null,
     sftp_port: sftp_port ?? null,
     sftp_username: sftp_username ?? null,
-    sftp_private_key: sftp_private_key ?? null,
-    sftp_password: sftp_password ?? null,
+    sftp_private_key: data.type === 'sftp' ? data.sftp_private_key || null : null,
+    sftp_password: data.type === 'sftp' ? data.sftp_password || null : null,
     sftp_path: sftp_path ?? null,
   }
 
@@ -305,6 +334,11 @@ export async function testStorageTargetConnection(id: number): Promise<TestResul
   if (!target) {
     throw new AppError('Storage target not found', 404)
   }
+
+  if (target.s3_access_key) target.s3_access_key = decryptSecret(target.s3_access_key)
+  if (target.s3_secret_key) target.s3_secret_key = decryptSecret(target.s3_secret_key)
+  if (target.sftp_private_key) target.sftp_private_key = decryptSecret(target.sftp_private_key)
+  if (target.sftp_password) target.sftp_password = decryptSecret(target.sftp_password)
 
   return testConnection(target)
 }
@@ -422,7 +456,7 @@ export function updateStorageTarget(
     const val = (body as Record<string, unknown>)[key]
     if (typeof val === 'string' && val.trim() !== '') {
       setClauses.push(`${key} = ?`)
-      values.push(val)
+      values.push(encryptSecret(val))
     }
   }
 

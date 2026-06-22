@@ -3,6 +3,8 @@ import request from 'supertest'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
 import type { StorageTargetResponse } from '../types/index.js'
+import { encrypt, decrypt } from '../utils/encryption.js'
+import { config } from '../config/index.js'
 
 describe('Storage Targets API Endpoints', () => {
   let app: any
@@ -613,6 +615,9 @@ describe('Storage Targets API Endpoints', () => {
     it('preserves secrets when blank/omitted in the request', async () => {
       // Arrange
       const now = new Date().toISOString()
+      const encryptedAccess = encrypt('original-access-key', config.betterAuthSecret)
+      const encryptedSecret = encrypt('original-secret-key', config.betterAuthSecret)
+
       db.prepare(
         `
         INSERT INTO storage_targets (
@@ -628,8 +633,8 @@ describe('Storage Targets API Endpoints', () => {
         now,
         'https://s3.amazonaws.com',
         'my-bucket',
-        'original-access-key',
-        'original-secret-key',
+        encryptedAccess,
+        encryptedSecret,
       )
 
       const target = db
@@ -645,11 +650,14 @@ describe('Storage Targets API Endpoints', () => {
       // Assert — secrets unchanged
       expect(res.status).toBe(200)
       const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
-      expect(row.s3_access_key).toBe('original-access-key')
-      expect(row.s3_secret_key).toBe('original-secret-key')
+      expect(row.s3_access_key).toBe(encryptedAccess)
+      expect(row.s3_secret_key).toBe(encryptedSecret)
       expect(row.name).toBe('Renamed S3')
 
       // SFTP target secrets preservation test
+      const encryptedPrivKey = encrypt('old-private-key', config.betterAuthSecret)
+      const encryptedPassword = encrypt('old-password', config.betterAuthSecret)
+
       db.prepare(
         `
         INSERT INTO storage_targets (
@@ -665,8 +673,8 @@ describe('Storage Targets API Endpoints', () => {
         now,
         'sftp.example.com',
         'user',
-        'old-private-key',
-        'old-password',
+        encryptedPrivKey,
+        encryptedPassword,
         '/path',
       )
 
@@ -683,8 +691,8 @@ describe('Storage Targets API Endpoints', () => {
       const sftpRow = db
         .prepare('SELECT * FROM storage_targets WHERE id = ?')
         .get(sftpTarget.id) as any
-      expect(sftpRow.sftp_private_key).toBe('old-private-key')
-      expect(sftpRow.sftp_password).toBe('old-password')
+      expect(sftpRow.sftp_private_key).toBe(encryptedPrivKey)
+      expect(sftpRow.sftp_password).toBe(encryptedPassword)
       expect(sftpRow.name).toBe('Renamed SFTP')
     })
 
@@ -723,8 +731,10 @@ describe('Storage Targets API Endpoints', () => {
       // Assert
       expect(res.status).toBe(200)
       const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
-      expect(row.s3_access_key).toBe('new-key')
-      expect(row.s3_secret_key).toBe('new-secret')
+      expect(row.s3_access_key).not.toBe('new-key')
+      expect(row.s3_secret_key).not.toBe('new-secret')
+      expect(decrypt(row.s3_access_key, config.betterAuthSecret)).toBe('new-key')
+      expect(decrypt(row.s3_secret_key, config.betterAuthSecret)).toBe('new-secret')
 
       // SFTP target secrets overwrite test
       db.prepare(
@@ -760,8 +770,10 @@ describe('Storage Targets API Endpoints', () => {
       const sftpRow = db
         .prepare('SELECT * FROM storage_targets WHERE id = ?')
         .get(sftpTarget.id) as any
-      expect(sftpRow.sftp_private_key).toBe('new-private-key')
-      expect(sftpRow.sftp_password).toBe('new-password')
+      expect(sftpRow.sftp_private_key).not.toBe('new-private-key')
+      expect(sftpRow.sftp_password).not.toBe('new-password')
+      expect(decrypt(sftpRow.sftp_private_key, config.betterAuthSecret)).toBe('new-private-key')
+      expect(decrypt(sftpRow.sftp_password, config.betterAuthSecret)).toBe('new-password')
     })
 
     it('rejects type change with 400', async () => {
@@ -892,6 +904,9 @@ describe('Storage Targets API Endpoints', () => {
     it('preserves secrets in DB after delete', async () => {
       // Arrange
       const now = new Date().toISOString()
+      const encryptedAccess = encrypt('keep-my-access-key', config.betterAuthSecret)
+      const encryptedSecret = encrypt('keep-my-secret-key', config.betterAuthSecret)
+
       db.prepare(
         `
         INSERT INTO storage_targets (
@@ -908,8 +923,8 @@ describe('Storage Targets API Endpoints', () => {
         'https://s3.amazonaws.com',
         'us-east-1',
         'my-bucket',
-        'keep-my-access-key',
-        'keep-my-secret-key',
+        encryptedAccess,
+        encryptedSecret,
         'prefix/',
       )
 
@@ -922,8 +937,8 @@ describe('Storage Targets API Endpoints', () => {
 
       // Assert
       const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as any
-      expect(row.s3_access_key).toBe('keep-my-access-key')
-      expect(row.s3_secret_key).toBe('keep-my-secret-key')
+      expect(row.s3_access_key).toBe(encryptedAccess)
+      expect(row.s3_secret_key).toBe(encryptedSecret)
       expect(row.deleted_at).not.toBeNull()
       expect(row.status).toBe('inactive')
     })

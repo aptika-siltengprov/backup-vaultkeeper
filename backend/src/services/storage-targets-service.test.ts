@@ -9,8 +9,11 @@ import {
   getStorageTargetWithSecrets,
 } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
+import type { StorageTargetResponse } from '../types/index.js'
 import * as s3Tester from './connection-testers/s3-tester.js'
 import * as sftpTester from './connection-testers/sftp-tester.js'
+import { encrypt } from '../utils/encryption.js'
+import { config } from '../config/index.js'
 
 describe('storage-targets-service', () => {
   beforeAll(() => {
@@ -177,10 +180,14 @@ describe('storage-targets-service', () => {
       expect(created.s3_secret_key).toBe('••••••••')
       expect(created.sftp_private_key).toBeUndefined()
 
-      // Verify db contains unmasked secrets
-      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
-      expect(row.s3_access_key).toBe('MY_ACCESS_KEY_123')
-      expect(row.s3_secret_key).toBe('MY_SECRET_KEY_XYZ')
+      // Verify db contains encrypted secrets
+      const row = db
+        .prepare('SELECT * FROM storage_targets WHERE id = ?')
+        .get(created.id) as StorageTargetResponse
+      expect(row.s3_access_key).not.toBe('MY_ACCESS_KEY_123')
+      expect(row.s3_secret_key).not.toBe('MY_SECRET_KEY_XYZ')
+      expect(row.s3_access_key?.split(':')).toHaveLength(3)
+      expect(row.s3_secret_key?.split(':')).toHaveLength(3)
     })
 
     it('creates an SFTP storage target successfully with defaulted port and masked private key', () => {
@@ -206,9 +213,12 @@ describe('storage-targets-service', () => {
       expect(created.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
       expect(created.s3_access_key).toBeUndefined()
 
-      // Verify db contains unmasked secrets
-      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
-      expect(row.sftp_private_key).toBe(input.sftp_private_key)
+      // Verify db contains encrypted secrets
+      const row = db
+        .prepare('SELECT * FROM storage_targets WHERE id = ?')
+        .get(created.id) as StorageTargetResponse
+      expect(row.sftp_private_key).not.toBe(input.sftp_private_key)
+      expect(row.sftp_private_key?.split(':')).toHaveLength(3)
       expect(row.sftp_port).toBe(22)
     })
 
@@ -234,9 +244,12 @@ describe('storage-targets-service', () => {
       expect(created.sftp_password).toBe('••••••••')
       expect(created.sftp_private_key).toBeUndefined()
 
-      // Verify db contains unmasked secrets
-      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
-      expect(row.sftp_password).toBe(input.sftp_password)
+      // Verify db contains encrypted secrets
+      const row = db
+        .prepare('SELECT * FROM storage_targets WHERE id = ?')
+        .get(created.id) as StorageTargetResponse
+      expect(row.sftp_password).not.toBe(input.sftp_password)
+      expect(row.sftp_password?.split(':')).toHaveLength(3)
       expect(row.sftp_private_key).toBeNull()
     })
 
@@ -259,10 +272,14 @@ describe('storage-targets-service', () => {
       expect(created.sftp_private_key).toBe('-----BEGIN OPENSSH PRIVATE KEY-----...')
       expect(created.sftp_password).toBe('••••••••')
 
-      // Verify db contains unmasked secrets
-      const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(created.id) as any
-      expect(row.sftp_private_key).toBe(input.sftp_private_key)
-      expect(row.sftp_password).toBe(input.sftp_password)
+      // Verify db contains encrypted secrets
+      const row = db
+        .prepare('SELECT * FROM storage_targets WHERE id = ?')
+        .get(created.id) as StorageTargetResponse
+      expect(row.sftp_private_key).not.toBe(input.sftp_private_key)
+      expect(row.sftp_private_key?.split(':')).toHaveLength(3)
+      expect(row.sftp_password).not.toBe(input.sftp_password)
+      expect(row.sftp_password?.split(':')).toHaveLength(3)
     })
   })
 
@@ -327,8 +344,11 @@ describe('storage-targets-service', () => {
       }
     })
 
-    it('dispatches to testS3Connection for S3 targets', async () => {
+    it('dispatches to testS3Connection for S3 targets with decrypted credentials', async () => {
       const now = new Date().toISOString()
+      const encryptedAccessKey = encrypt('key', config.betterAuthSecret)
+      const encryptedSecretKey = encrypt('secret', config.betterAuthSecret)
+
       const { lastInsertRowid } = db
         .prepare(
           `INSERT INTO storage_targets (
@@ -345,8 +365,8 @@ describe('storage-targets-service', () => {
           'https://s3.example.com',
           'us-east-1',
           'my-bucket',
-          'key',
-          'secret',
+          encryptedAccessKey,
+          encryptedSecretKey,
         )
 
       const spy = vi.spyOn(s3Tester, 'testS3Connection').mockResolvedValue({
@@ -356,15 +376,22 @@ describe('storage-targets-service', () => {
 
       const result = await testStorageTargetConnection(lastInsertRowid as number)
 
-      expect(spy).toHaveBeenCalled()
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          s3_access_key: 'key',
+          s3_secret_key: 'secret',
+        }),
+      )
       expect(result).toEqual({
         success: true,
         message: 'Mock S3 Connection Success',
       })
     })
 
-    it('dispatches to testSftpConnection for SFTP targets', async () => {
+    it('dispatches to testSftpConnection for SFTP targets with decrypted credentials', async () => {
       const now = new Date().toISOString()
+      const encryptedPassword = encrypt('pass', config.betterAuthSecret)
+
       const { lastInsertRowid } = db
         .prepare(
           `INSERT INTO storage_targets (
@@ -372,7 +399,17 @@ describe('storage-targets-service', () => {
             sftp_host, sftp_username, sftp_password, sftp_path
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run('SFTP Target', 'sftp', 'active', now, now, 'localhost', 'user', 'pass', '/path')
+        .run(
+          'SFTP Target',
+          'sftp',
+          'active',
+          now,
+          now,
+          'localhost',
+          'user',
+          encryptedPassword,
+          '/path',
+        )
 
       const spy = vi.spyOn(sftpTester, 'testSftpConnection').mockResolvedValue({
         success: true,
@@ -381,7 +418,11 @@ describe('storage-targets-service', () => {
 
       const result = await testStorageTargetConnection(lastInsertRowid as number)
 
-      expect(spy).toHaveBeenCalled()
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sftp_password: 'pass',
+        }),
+      )
       expect(result).toEqual({
         success: true,
         message: 'Mock SFTP Connection Success',
@@ -757,6 +798,145 @@ describe('storage-targets-service', () => {
       db.prepare('UPDATE storage_targets SET deleted_at = ? WHERE id = ?').run(now, target.id)
 
       expect(() => getStorageTargetWithSecrets(target.id)).toThrow(AppError)
+    })
+  })
+
+  describe('updateStorageTarget encryption', () => {
+    it('encrypts new credentials on update', () => {
+      const target = createStorageTarget({
+        name: 'S3 Update Encrypt Test',
+        type: 's3',
+        s3_endpoint: 'https://s3.example.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'old-access-key',
+        s3_secret_key: 'old-secret-key',
+      })
+
+      const updated = updateStorageTarget(target.id, {
+        s3_access_key: 'new-access-key',
+        s3_secret_key: 'new-secret-key',
+      })
+
+      // Masked read path should return correct masked format
+      expect(updated.s3_access_key).toBe('**********-key')
+      expect(updated.s3_secret_key).toBe('••••••••')
+
+      // Check raw database row
+      const row = db
+        .prepare('SELECT s3_access_key, s3_secret_key FROM storage_targets WHERE id = ?')
+        .get(target.id) as StorageTargetResponse
+      expect(row.s3_access_key).not.toBe('new-access-key')
+      expect(row.s3_secret_key).not.toBe('new-secret-key')
+      expect(row.s3_access_key?.split(':')).toHaveLength(3)
+      expect(row.s3_secret_key?.split(':')).toHaveLength(3)
+    })
+
+    it('preserves existing encrypted secrets when update body omits or passes blank values', () => {
+      const target = createStorageTarget({
+        name: 'S3 Update Preserve Test',
+        type: 's3',
+        s3_endpoint: 'https://s3.example.com',
+        s3_bucket: 'my-bucket',
+        s3_access_key: 'original-access-key',
+        s3_secret_key: 'original-secret-key',
+      })
+
+      // Fetch the raw encrypted values from DB before update
+      const beforeRow = db
+        .prepare('SELECT s3_access_key, s3_secret_key FROM storage_targets WHERE id = ?')
+        .get(target.id) as any
+      const originalEncryptedAccessKey = beforeRow.s3_access_key
+      const originalEncryptedSecretKey = beforeRow.s3_secret_key
+
+      // Update name but omit secrets / pass blank values
+      const updated = updateStorageTarget(target.id, {
+        name: 'Renamed Target',
+        s3_access_key: '   ',
+        s3_secret_key: '',
+      })
+
+      // The DB values should remain EXACTLY the same
+      const afterRow = db
+        .prepare('SELECT s3_access_key, s3_secret_key FROM storage_targets WHERE id = ?')
+        .get(target.id) as any
+      expect(afterRow.s3_access_key).toBe(originalEncryptedAccessKey)
+      expect(afterRow.s3_secret_key).toBe(originalEncryptedSecretKey)
+
+      // Masked read should still work correctly
+      expect(updated.s3_access_key).toBe('***************-key')
+      expect(updated.s3_secret_key).toBe('••••••••')
+    })
+  })
+
+  describe('startup migration', () => {
+    it('automatically encrypts plaintext credentials on database initialization', () => {
+      const now = new Date().toISOString()
+
+      // Directly insert plaintext targets
+      const { lastInsertRowid: s3Id } = db
+        .prepare(
+          `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          s3_endpoint, s3_bucket, s3_access_key, s3_secret_key
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+        )
+        .run(
+          'Plain S3 Target',
+          's3',
+          'active',
+          now,
+          now,
+          'https://s3.example.com',
+          'my-bucket',
+          'plaintext-access-key',
+          'plaintext-secret-key',
+        )
+
+      const { lastInsertRowid: sftpId } = db
+        .prepare(
+          `
+        INSERT INTO storage_targets (
+          name, type, status, created_at, updated_at,
+          sftp_host, sftp_username, sftp_password, sftp_private_key, sftp_path
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+        )
+        .run(
+          'Plain SFTP Target',
+          'sftp',
+          'active',
+          now,
+          now,
+          'localhost',
+          'user',
+          'plaintext-password',
+          'plaintext-private-key',
+          '/path',
+        )
+
+      // Call initDatabase() to trigger the migration
+      initDatabase()
+
+      // Fetch the raw rows from database directly
+      const rawS3 = db
+        .prepare('SELECT s3_access_key, s3_secret_key FROM storage_targets WHERE id = ?')
+        .get(s3Id) as StorageTargetResponse
+      const rawSftp = db
+        .prepare('SELECT sftp_password, sftp_private_key FROM storage_targets WHERE id = ?')
+        .get(sftpId) as StorageTargetResponse
+
+      // They should be encrypted
+      expect(rawS3.s3_access_key).not.toBe('plaintext-access-key')
+      expect(rawS3.s3_secret_key).not.toBe('plaintext-secret-key')
+      expect(rawS3.s3_access_key?.split(':')).toHaveLength(3)
+      expect(rawS3.s3_secret_key?.split(':')).toHaveLength(3)
+
+      expect(rawSftp.sftp_password).not.toBe('plaintext-password')
+      expect(rawSftp.sftp_private_key).not.toBe('plaintext-private-key')
+      expect(rawSftp.sftp_password?.split(':')).toHaveLength(3)
+      expect(rawSftp.sftp_private_key?.split(':')).toHaveLength(3)
     })
   })
 })

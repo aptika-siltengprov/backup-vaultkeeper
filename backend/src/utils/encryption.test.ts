@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateTriggerToken } from './crypto.js'
-import { decrypt, encrypt } from './encryption.js'
+import { decrypt, encrypt, isEncrypted } from './encryption.js'
 
 describe('Encryption Utilities', () => {
   describe('generateTriggerToken', () => {
@@ -38,6 +38,20 @@ describe('Encryption Utilities', () => {
       const corrupted = parts.join(':')
 
       expect(() => decrypt(corrupted, secret)).toThrow()
+    })
+  })
+
+  describe('isEncrypted', () => {
+    it('returns true for a valid encrypted string', () => {
+      const encrypted = encrypt('my-secret', 'some-key-at-least-32-chars-long-12345')
+      expect(isEncrypted(encrypted)).toBe(true)
+    })
+
+    it('returns false for plaintext or malformed formats', () => {
+      expect(isEncrypted('plain-secret')).toBe(false)
+      expect(isEncrypted('')).toBe(false)
+      expect(isEncrypted('some:malformed:parts:extra')).toBe(false)
+      expect(isEncrypted('nothex:tag:ciphertext')).toBe(false)
     })
   })
 })
