@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -26,9 +26,9 @@ Add/update tests:
 
 ## Acceptance criteria
 
-- [ ] `validateTriggerToken` uses `crypto.timingSafeEqual()` instead of `===` for hash comparison
-- [ ] Length mismatch between stored and incoming hash is handled gracefully (returns false, does not throw)
-- [ ] Existing trigger token validation tests still pass
+- [x] `validateTriggerToken` uses `crypto.timingSafeEqual()` via `constantTimeEqual()` instead of `===` for hash comparison
+- [x] Length mismatch between stored and incoming hash is handled gracefully (returns false, does not throw)
+- [x] Existing trigger token validation tests still pass (all 390 pass)
 
 ## Blocked by
 

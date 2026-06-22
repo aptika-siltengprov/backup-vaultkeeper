@@ -13,3 +13,10 @@ export function generateTriggerToken(): string {
   const randomHex = crypto.randomBytes(16).toString('hex')
   return `tr_${randomHex}`
 }
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'hex')
+  const bufB = Buffer.from(b, 'hex')
+  if (bufA.length !== bufB.length) return false
+  return crypto.timingSafeEqual(bufA, bufB)
+}

@@ -446,6 +446,20 @@ describe('apps-service', () => {
       expect(getDecryptedTriggerToken(app.id)).toBe(newToken)
     })
 
+    it('validateTriggerToken returns false when stored hash is null (post soft-delete)', () => {
+      const app = createApp({
+        name: 'Null Hash App',
+        url: 'http://localhost:3000',
+        status: 'active' as const,
+      })
+
+      const plainToken = app.trigger_token
+      expect(validateTriggerToken(app.id, plainToken)).toBe(true)
+
+      deleteApp(app.id)
+      expect(validateTriggerToken(app.id, plainToken)).toBe(false)
+    })
+
     it('soft-deleting an App nulls out both trigger token columns', () => {
       const app = createApp({
         name: 'Soft Delete Token App',

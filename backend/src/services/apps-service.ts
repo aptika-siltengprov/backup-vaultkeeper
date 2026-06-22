@@ -4,7 +4,7 @@ import { removeLogo } from './logo-store.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
-import { generateTriggerToken, hashKey } from '../utils/crypto.js'
+import { generateTriggerToken, hashKey, constantTimeEqual } from '../utils/crypto.js'
 import { encrypt, decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
 
@@ -350,7 +350,7 @@ export function validateTriggerToken(appId: number, plainToken: string): boolean
     return false
   }
   const incomingHash = hashKey(plainToken)
-  return app.trigger_token_hash === incomingHash
+  return constantTimeEqual(app.trigger_token_hash, incomingHash)
 }
 
 export function getDecryptedTriggerToken(appId: number): string | null {
