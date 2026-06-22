@@ -34,6 +34,7 @@ export const backupJobResponseSchema = backupJobSchema.extend({
 export type BackupJobResponseSchema = z.infer<typeof backupJobResponseSchema>
 
 export const createBackupJobSchema = z.object({
+  id: z.string().trim().min(1).optional(),
   app_id: z.number().int({ message: 'app_id must be an integer' }),
   storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }),
   triggered_by: z.enum(['manual', 'self'], {

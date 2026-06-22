@@ -537,6 +537,19 @@ describe('backup-jobs-service', () => {
       expect(result.callbackUrl).toBe(result.job.callback_url)
     })
 
+    it('persists callback_url in the database during initial insert (no separate UPDATE)', () => {
+      const result = triggerBackupJob(testAppId, testTargetId)
+
+      const row = db
+        .prepare('SELECT callback_url FROM backup_jobs WHERE id = ?')
+        .get(result.job.id) as { callback_url: string | null } | undefined
+
+      expect(row).toBeDefined()
+      expect(row!.callback_url).toMatch(
+        /^http:\/\/localhost:3000\/api\/backup-jobs\/bk_[a-f0-9]+\/result$/,
+      )
+    })
+
     it('uses apps default_storage_target_id when no override is provided', () => {
       // Create a second app with a default storage target
       const defaultApp = createApp({

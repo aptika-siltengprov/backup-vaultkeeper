@@ -68,7 +68,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     }
   }
 
-  const id = `bk_${crypto.randomBytes(16).toString('hex')}`
+  const id = data.id ?? `bk_${crypto.randomBytes(16).toString('hex')}`
   const now = new Date().toISOString()
 
   db.prepare(
@@ -242,20 +242,20 @@ export function triggerBackupJob(
     throw new AppError('App has no trigger token configured', 400)
   }
 
-  // Create the job
+  // Generate ID and construct callback URL atomically
+  const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`
+  const origin = new URL(config.betterAuthUrl).origin
+  const callbackUrl = `${origin}/api/backup-jobs/${jobId}/result`
+
+  // Create the job with callback_url set in a single insert
   const job = createJob({
+    id: jobId,
     app_id: appId,
     storage_target_id: resolvedTargetId,
     triggered_by: 'manual',
     status: 'triggered',
+    callback_url: callbackUrl,
   })
-
-  // Construct callback URL and update job
-  const origin = new URL(config.betterAuthUrl).origin
-  const callbackUrl = `${origin}/api/backup-jobs/${job.id}/result`
-
-  db.prepare('UPDATE backup_jobs SET callback_url = ? WHERE id = ?').run(callbackUrl, job.id)
-  job.callback_url = callbackUrl
 
   return { job, appUrl: app.url, triggerToken, callbackUrl }
 }
