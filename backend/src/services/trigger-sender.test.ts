@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { lookup, type LookupAddress } from 'node:dns/promises'
+import { lookup } from 'node:dns/promises'
+import type { LookupAddress } from 'node:dns'
 
 vi.mock('node:dns/promises', () => ({
   lookup: vi.fn(),

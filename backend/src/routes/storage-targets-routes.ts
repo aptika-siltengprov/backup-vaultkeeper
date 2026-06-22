@@ -9,7 +9,7 @@ import {
   testStorageTargetConnection,
   getStorageTargetWithSecrets,
 } from '../services/storage-targets-service.js'
-import { getJobById, updateStatus } from '../services/backup-jobs-service.js'
+import { markInProgress } from '../services/backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
 import { logger } from '../utils/logger.js'
@@ -24,21 +24,7 @@ router.get(
 
     const jobId = req.query.job_id
     if (typeof jobId === 'string' && jobId.trim() !== '') {
-      const job = getJobById(jobId)
-      if (!job) {
-        throw new AppError('Referenced backup job not found', 404)
-      }
-      if (job.app_id !== req.appId) {
-        throw new AppError('Forbidden', 403)
-      }
-      if (job.storage_target_id !== id) {
-        throw new AppError('Job does not reference this storage target', 400)
-      }
-      if (job.status === 'triggered') {
-        updateStatus(job.id, 'in_progress', {
-          started_at: new Date().toISOString(),
-        })
-      }
+      markInProgress(jobId, req.appId!, id)
     }
 
     const target = getStorageTargetWithSecrets(id)

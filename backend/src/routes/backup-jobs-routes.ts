@@ -1,12 +1,10 @@
 import { Router } from 'express'
 import { requireAuth, requireAppKey } from '../services/auth-service.js'
-import { getStorageTargetById } from '../services/storage-targets-service.js'
 import {
-  createJob,
-  getJobById,
-  updateStatus,
   triggerManual,
   listBackupJobsForApp,
+  reportResult,
+  selfReport,
 } from '../services/backup-jobs-service.js'
 import {
   selfReportBackupSchema,
@@ -61,27 +59,7 @@ router.post(
   requireAppKey,
   wrap((req, res) => {
     const body = parseOrThrow(selfReportBackupSchema, req.body)
-
-    // Verify Storage Target exists, is not deleted, and is active
-    const target = getStorageTargetById(body.storage_target_id)
-    if (!target || target.status !== 'active') {
-      throw new AppError('Storage target not found or is inactive', 400)
-    }
-
-    const now = new Date().toISOString()
-    const job = createJob({
-      app_id: req.appId!,
-      storage_target_id: body.storage_target_id,
-      triggered_by: 'self',
-      status: body.status,
-      bytes_uploaded: body.bytes_uploaded,
-      duration_seconds: body.duration_seconds,
-      error_message: body.error_message,
-      triggered_at: now,
-      started_at: now,
-      completed_at: now,
-    })
-
+    const job = selfReport(req.appId!, body)
     res.status(201).json(job)
   }),
 )
@@ -97,19 +75,7 @@ router.post(
     }
     const body = parseOrThrow(resultCallbackSchema, req.body)
 
-    // Lookup backup job
-    const job = getJobById(jobId)
-    if (!job || job.app_id !== req.appId) {
-      throw new AppError('Backup job not found', 404)
-    }
-
-    const now = new Date().toISOString()
-    const updatedJob = updateStatus(jobId, body.status, {
-      completed_at: now,
-      bytes_uploaded: body.bytes_uploaded,
-      duration_seconds: body.duration_seconds,
-      error_message: body.error_message,
-    })
+    const updatedJob = reportResult(jobId, req.appId!, body)
 
     res.status(200).json(updatedJob)
   }),

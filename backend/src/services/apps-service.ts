@@ -1,6 +1,7 @@
 import { db } from '../db.js'
 import { revokeAllKeysForApp } from './app-keys-service.js'
 import { removeLogo } from './logo-store.js'
+import { rejectActiveForApp } from './backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
@@ -315,11 +316,7 @@ export function deleteApp(id: number): void {
 
   db.transaction(() => {
     // Transition active backup jobs to rejected before deleting the app
-    db.prepare(
-      `UPDATE backup_jobs
-       SET status = 'rejected', error_message = 'App was deleted', updated_at = ?
-       WHERE app_id = ? AND status IN ('triggered', 'in_progress')`,
-    ).run(now, id)
+    rejectActiveForApp(id)
 
     // Update apps table to set deleted_at and clear logo_path and trigger tokens
     db.prepare(

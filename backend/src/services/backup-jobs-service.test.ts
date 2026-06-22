@@ -9,6 +9,10 @@ import {
   hasActiveJob,
   updateStatus,
   triggerManual,
+  rejectActiveForApp,
+  markInProgress,
+  reportResult,
+  selfReport,
 } from './backup-jobs-service.js'
 import { createApp, deleteApp } from './apps-service.js'
 import { createStorageTarget } from './storage-targets-service.js'
@@ -689,6 +693,423 @@ describe('backup-jobs-service', () => {
       expect(found!.id).toBe(job.id)
       expect(found!.app_id).toBe(testAppId)
       expect(found!.storage_target_id).toBe(testTargetId)
+    })
+  })
+
+  describe('rejectActiveForApp', () => {
+    it('rejects a triggered job for the app', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      rejectActiveForApp(testAppId)
+
+      const updated = getJobById(job.id)!
+      expect(updated.status).toBe('rejected')
+      expect(updated.error_message).toBe('App was deleted')
+    })
+
+    it('rejects an in_progress job for the app', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      rejectActiveForApp(testAppId)
+
+      const updated = getJobById(job.id)!
+      expect(updated.status).toBe('rejected')
+      expect(updated.error_message).toBe('App was deleted')
+    })
+
+    it('returns the count of rejected jobs', () => {
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const count = rejectActiveForApp(testAppId)
+      expect(count).toBe(1)
+
+      expect(rejectActiveForApp(testAppId)).toBe(0)
+    })
+
+    it('leaves terminal jobs (success, failed, rejected) untouched', () => {
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+      })
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'self',
+        status: 'failed',
+      })
+
+      rejectActiveForApp(testAppId)
+
+      const jobs = listJobsByApp(testAppId)
+      expect(jobs).toHaveLength(2)
+      expect(jobs[0].status).toBe('failed')
+      expect(jobs[1].status).toBe('success')
+    })
+
+    it('rejects both triggered and in_progress jobs in one call', () => {
+      // Create triggered job, transition to in_progress, then create a new triggered job
+      // using direct DB insert since concurrency guard allows only one active job per app
+      const jobA = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+      updateStatus(jobA.id, 'in_progress', {
+        started_at: new Date().toISOString(),
+      })
+      // Second active job needs direct DB insert to bypass concurrency guard
+      const now = new Date().toISOString()
+      db.prepare(
+        `INSERT INTO backup_jobs (id, app_id, storage_target_id, triggered_by, status, triggered_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run('bk_reject_both', testAppId, testTargetId, 'manual', 'triggered', now, now, now)
+
+      const count = rejectActiveForApp(testAppId)
+      expect(count).toBe(2)
+
+      expect(getJobById(jobA.id)!.status).toBe('rejected')
+      expect(getJobById('bk_reject_both')!.status).toBe('rejected')
+    })
+
+    it('does not affect jobs belonging to other apps', () => {
+      const otherApp = createApp({
+        name: 'Other App',
+        url: 'http://other:3000',
+        status: 'active',
+      })
+      const otherTarget = createStorageTarget({
+        name: 'Other Target',
+        type: 'local',
+        local_path: '/tmp/other',
+      })
+      const otherJob = createJob({
+        app_id: otherApp.id,
+        storage_target_id: otherTarget.id,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      rejectActiveForApp(testAppId)
+
+      const found = getJobById(otherJob.id)!
+      expect(found.status).toBe('triggered')
+    })
+  })
+
+  describe('markInProgress', () => {
+    it('transitions triggered → in_progress and sets started_at', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const updated = markInProgress(job.id, testAppId, testTargetId)
+
+      expect(updated.status).toBe('in_progress')
+      expect(updated.started_at).not.toBeNull()
+    })
+
+    it('is idempotent when job is already in_progress', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      const updated = markInProgress(job.id, testAppId, testTargetId)
+
+      expect(updated.status).toBe('in_progress')
+    })
+
+    it('throws 404 when job does not exist', () => {
+      expect(() => markInProgress('bk_nonexistent', testAppId, testTargetId)).toThrow(AppError)
+      try {
+        markInProgress('bk_nonexistent', testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('Referenced backup job not found')
+      }
+    })
+
+    it('throws 403 when job belongs to a different app', () => {
+      const otherApp = createApp({
+        name: 'markInProgress Other App',
+        url: 'http://other:3000',
+        status: 'active',
+      })
+      const otherTarget = createStorageTarget({
+        name: 'markInProgress Other Target',
+        type: 'local',
+        local_path: '/tmp/other',
+      })
+      const job = createJob({
+        app_id: otherApp.id,
+        storage_target_id: otherTarget.id,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      expect(() => markInProgress(job.id, testAppId, testTargetId)).toThrow(AppError)
+      try {
+        markInProgress(job.id, testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(403)
+        expect(err.message).toBe('Forbidden')
+      }
+    })
+
+    it('throws 400 when job references a different storage target', () => {
+      const otherTarget = createStorageTarget({
+        name: 'markInProgress Other Target 2',
+        type: 'local',
+        local_path: '/tmp/other2',
+      })
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      expect(() => markInProgress(job.id, testAppId, otherTarget.id)).toThrow(AppError)
+      try {
+        markInProgress(job.id, testAppId, otherTarget.id)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toBe('Job does not reference this storage target')
+      }
+    })
+  })
+
+  describe('reportResult', () => {
+    it('transitions in_progress → success with metrics', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      const updated = reportResult(job.id, testAppId, {
+        status: 'success',
+        bytes_uploaded: 2048,
+        duration_seconds: 10,
+      })
+
+      expect(updated.status).toBe('success')
+      expect(updated.completed_at).not.toBeNull()
+      expect(updated.bytes_uploaded).toBe(2048)
+      expect(updated.duration_seconds).toBe(10)
+    })
+
+    it('transitions in_progress → failed with error_message', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      const updated = reportResult(job.id, testAppId, {
+        status: 'failed',
+        error_message: 'Upload failed: timeout',
+      })
+
+      expect(updated.status).toBe('failed')
+      expect(updated.completed_at).not.toBeNull()
+      expect(updated.error_message).toBe('Upload failed: timeout')
+    })
+
+    it('throws 404 when job does not exist', () => {
+      expect(() => reportResult('bk_nonexistent', testAppId, { status: 'success' })).toThrow(
+        AppError,
+      )
+      try {
+        reportResult('bk_nonexistent', testAppId, { status: 'success' })
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('Backup job not found')
+      }
+    })
+
+    it('throws 404 (not 403) when job belongs to a different app', () => {
+      const otherApp = createApp({
+        name: 'reportResult Other App',
+        url: 'http://other:3000',
+        status: 'active',
+      })
+      const otherTarget = createStorageTarget({
+        name: 'reportResult Other Target',
+        type: 'local',
+        local_path: '/tmp/other',
+      })
+      const job = createJob({
+        app_id: otherApp.id,
+        storage_target_id: otherTarget.id,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      expect(() => reportResult(job.id, testAppId, { status: 'success' })).toThrow(AppError)
+      try {
+        reportResult(job.id, testAppId, { status: 'success' })
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+      }
+    })
+
+    it('throws 400 on invalid transition (triggered → success)', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      expect(() => reportResult(job.id, testAppId, { status: 'success' })).toThrow(AppError)
+      try {
+        reportResult(job.id, testAppId, { status: 'success' })
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('Invalid status transition')
+      }
+    })
+  })
+
+  describe('selfReport', () => {
+    it('creates a job in success state with all timestamps set', () => {
+      const job = selfReport(testAppId, {
+        storage_target_id: testTargetId,
+        status: 'success',
+      })
+
+      expect(job.id).toMatch(/^bk_[a-f0-9]+$/)
+      expect(job.app_id).toBe(testAppId)
+      expect(job.storage_target_id).toBe(testTargetId)
+      expect(job.triggered_by).toBe('self')
+      expect(job.status).toBe('success')
+      expect(job.triggered_at).not.toBeNull()
+      expect(job.started_at).not.toBeNull()
+      expect(job.completed_at).not.toBeNull()
+    })
+
+    it('creates a job in failed state with error_message', () => {
+      const job = selfReport(testAppId, {
+        storage_target_id: testTargetId,
+        status: 'failed',
+        error_message: 'Drive disconnected',
+      })
+
+      expect(job.status).toBe('failed')
+      expect(job.error_message).toBe('Drive disconnected')
+    })
+
+    it('records metrics (bytes_uploaded, duration_seconds)', () => {
+      const job = selfReport(testAppId, {
+        storage_target_id: testTargetId,
+        status: 'success',
+        bytes_uploaded: 500,
+        duration_seconds: 10,
+      })
+
+      expect(job.bytes_uploaded).toBe(500)
+      expect(job.duration_seconds).toBe(10)
+    })
+
+    it('throws 400 when storage target does not exist', () => {
+      expect(() =>
+        selfReport(testAppId, {
+          storage_target_id: 999999,
+          status: 'success',
+        }),
+      ).toThrow(AppError)
+      try {
+        selfReport(testAppId, {
+          storage_target_id: 999999,
+          status: 'success',
+        })
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+      }
+    })
+
+    it('throws 400 when storage target is inactive', () => {
+      db.prepare("UPDATE storage_targets SET status = 'inactive' WHERE id = ?").run(testTargetId)
+
+      expect(() =>
+        selfReport(testAppId, {
+          storage_target_id: testTargetId,
+          status: 'success',
+        }),
+      ).toThrow(AppError)
+      try {
+        selfReport(testAppId, {
+          storage_target_id: testTargetId,
+          status: 'success',
+        })
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+      }
+    })
+
+    it('throws 400 when storage target is soft-deleted', () => {
+      db.prepare("UPDATE storage_targets SET deleted_at = ?, status = 'inactive' WHERE id = ?").run(
+        new Date().toISOString(),
+        testTargetId,
+      )
+
+      expect(() =>
+        selfReport(testAppId, {
+          storage_target_id: testTargetId,
+          status: 'success',
+        }),
+      ).toThrow(AppError)
+      try {
+        selfReport(testAppId, {
+          storage_target_id: testTargetId,
+          status: 'success',
+        })
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+      }
+    })
+
+    it('bypasses concurrency guard when an active job already exists', () => {
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const job = selfReport(testAppId, {
+        storage_target_id: testTargetId,
+        status: 'success',
+      })
+
+      expect(job.status).toBe('success')
+      expect(job.triggered_by).toBe('self')
     })
   })
 })

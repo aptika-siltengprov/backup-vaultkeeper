@@ -335,3 +335,90 @@ export function updateStatus(
   if (!updated) throw new AppError('Failed to retrieve updated job', 500)
   return updated
 }
+
+export function rejectActiveForApp(appId: number): number {
+  const now = new Date().toISOString()
+  const result = db
+    .prepare(
+      `UPDATE backup_jobs
+     SET status = 'rejected', error_message = 'App was deleted', updated_at = ?
+     WHERE app_id = ? AND status IN ('triggered', 'in_progress')`,
+    )
+    .run(now, appId)
+  return result.changes
+}
+
+export function markInProgress(jobId: string, appId: number, targetId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Referenced backup job not found', 404)
+  }
+  if (job.app_id !== appId) {
+    throw new AppError('Forbidden', 403)
+  }
+  if (job.storage_target_id !== targetId) {
+    throw new AppError('Job does not reference this storage target', 400)
+  }
+  if (job.status === 'triggered') {
+    return updateStatus(jobId, 'in_progress', {
+      started_at: new Date().toISOString(),
+    })
+  }
+  return job
+}
+
+interface ReportResultData {
+  status: 'success' | 'failed'
+  bytes_uploaded?: number | null
+  duration_seconds?: number | null
+  error_message?: string | null
+}
+
+export function reportResult(jobId: string, appId: number, data: ReportResultData): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if (job.app_id !== appId) {
+    throw new AppError('Backup job not found', 404)
+  }
+  return updateStatus(jobId, data.status, {
+    completed_at: new Date().toISOString(),
+    bytes_uploaded: data.bytes_uploaded ?? null,
+    duration_seconds: data.duration_seconds ?? null,
+    error_message: data.error_message ?? null,
+  })
+}
+
+interface SelfReportData {
+  storage_target_id: number
+  status: 'success' | 'failed'
+  bytes_uploaded?: number | null
+  duration_seconds?: number | null
+  error_message?: string | null
+}
+
+export function selfReport(appId: number, data: SelfReportData): BackupJob {
+  const target = db
+    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
+    .get(data.storage_target_id) as
+    | { id: number; status: string; deleted_at: string | null }
+    | undefined
+  if (!target || target.deleted_at !== null || target.status !== 'active') {
+    throw new AppError('Storage target not found or is inactive', 400)
+  }
+
+  const now = new Date().toISOString()
+  return createJob({
+    app_id: appId,
+    storage_target_id: data.storage_target_id,
+    triggered_by: 'self',
+    status: data.status,
+    bytes_uploaded: data.bytes_uploaded ?? null,
+    duration_seconds: data.duration_seconds ?? null,
+    error_message: data.error_message ?? null,
+    triggered_at: now,
+    started_at: now,
+    completed_at: now,
+  })
+}
