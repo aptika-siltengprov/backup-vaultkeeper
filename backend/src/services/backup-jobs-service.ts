@@ -4,6 +4,7 @@ import { logger } from '../utils/logger.js'
 import { AppError } from '../utils/app-error.js'
 import { config } from '../config/index.js'
 import { getDecryptedTriggerToken } from './apps-service.js'
+import { sendTrigger } from './trigger-sender.js'
 import {
   createBackupJobSchema,
   updateBackupJobStatusSchema,
@@ -179,7 +180,7 @@ export function hasActiveJob(appId: number): boolean {
   return !!row
 }
 
-export function triggerBackupJob(
+function triggerBackupJob(
   appId: number,
   storageTargetId?: number,
 ): { job: BackupJob; appUrl: string; triggerToken: string; callbackUrl: string } {
@@ -245,6 +246,25 @@ export function triggerBackupJob(
   })
 
   return doTrigger()
+}
+
+export async function triggerManual(appId: number, storageTargetId?: number): Promise<BackupJob> {
+  const { job, appUrl, triggerToken, callbackUrl } = triggerBackupJob(appId, storageTargetId)
+
+  const result = await sendTrigger(appUrl, triggerToken, job.id, callbackUrl)
+
+  if (!result.success) {
+    updateStatus(job.id, 'rejected', {
+      error_message: result.error || `App returned ${result.status}`,
+    })
+    const updatedJob = getJobById(job.id)
+    if (!updatedJob) {
+      throw new AppError('Failed to retrieve updated backup job', 500)
+    }
+    return updatedJob
+  }
+
+  return job
 }
 
 /**

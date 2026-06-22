@@ -5,7 +5,7 @@ import {
   createJob,
   getJobById,
   updateStatus,
-  triggerBackupJob,
+  triggerManual,
   listBackupJobsForApp,
 } from '../services/backup-jobs-service.js'
 import {
@@ -13,7 +13,6 @@ import {
   resultCallbackSchema,
   triggerBackupSchema,
 } from '../types/backup-jobs-schemas.js'
-import { sendTrigger } from '../services/trigger-sender.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
 import { parseOrThrow } from '../utils/validation.js'
@@ -46,21 +45,12 @@ router.post(
   wrap(async (req, res) => {
     const body = parseOrThrow(triggerBackupSchema, req.body)
 
-    const { job, appUrl, triggerToken, callbackUrl } = triggerBackupJob(
-      body.app_id,
-      body.storage_target_id,
-    )
+    const job = await triggerManual(body.app_id, body.storage_target_id)
 
-    const result = await sendTrigger(appUrl, triggerToken, job.id, callbackUrl)
-
-    if (result.success) {
+    if (job.status === 'triggered') {
       res.status(201).json(job)
     } else {
-      updateStatus(job.id, 'rejected', {
-        error_message: result.error || `App returned ${result.status}`,
-      })
-      const updatedJob = getJobById(job.id)!
-      res.status(502).json(updatedJob)
+      res.status(502).json(job)
     }
   }),
 )
