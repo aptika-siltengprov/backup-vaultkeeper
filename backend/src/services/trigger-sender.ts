@@ -1,3 +1,6 @@
+import { validateUrlNotSSRF } from './ssrf-guard.js'
+import { config } from '../config/index.js'
+
 export interface TriggerResult {
   success: boolean
   status?: number
@@ -9,7 +12,18 @@ export async function sendTrigger(
   triggerToken: string,
   jobId: string,
   callbackUrl: string,
+  options?: { ssrfEnabled?: boolean },
 ): Promise<TriggerResult> {
+  try {
+    await validateUrlNotSSRF(appUrl, { enabled: options?.ssrfEnabled ?? config.isProd })
+  } catch (error) {
+    return {
+      success: false,
+      status: undefined,
+      error: error instanceof Error ? error.message : 'App URL resolve check failed',
+    }
+  }
+
   try {
     const response = await fetch(`${appUrl}/api/backup/trigger`, {
       method: 'POST',
@@ -19,6 +33,7 @@ export async function sendTrigger(
       },
       body: JSON.stringify({ job_id: jobId, callback_url: callbackUrl }),
       signal: AbortSignal.timeout(10_000),
+      redirect: 'manual',
     })
 
     if (response.ok) {

@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: implemented
 
 ## What to build
 
@@ -34,12 +34,12 @@ Add tests:
 
 ## Acceptance criteria
 
-- [ ] `trigger-sender` (or `triggerBackupJob`) resolves the App URL hostname and blocks private/reserved IP ranges before making the outbound request
-- [ ] Blocked requests return a `TriggerResult` with `success: false` and a descriptive error message
-- [ ] The SSRF check is disabled in development/test environments via config (so localhost App URLs still work)
-- [ ] The operator trigger route returns 502 with the SSRF error message when the check triggers
-- [ ] Unit tests cover blocked IPs (loopback, private, link-local) and allowed IPs (public)
-- [ ] Existing trigger-sender and route tests still pass
+- [x] `trigger-sender` (or `triggerBackupJob`) resolves the App URL hostname and blocks private/reserved IP ranges before making the outbound request
+- [x] Blocked requests return a `TriggerResult` with `success: false` and a descriptive error message
+- [x] The SSRF check is disabled in development/test environments via config (so localhost App URLs still work)
+- [x] The operator trigger route returns 502 with the SSRF error message when the check triggers
+- [x] Unit tests cover blocked IPs (loopback, private, link-local) and allowed IPs (public)
+- [x] Existing trigger-sender and route tests still pass
 
 ## Blocked by
 

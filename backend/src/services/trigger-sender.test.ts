@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { lookup } from 'node:dns/promises'
+
+vi.mock('node:dns/promises', () => ({
+  lookup: vi.fn(),
+}))
+
 import { sendTrigger } from './trigger-sender.js'
 
 describe('sendTrigger', () => {
@@ -6,6 +12,7 @@ describe('sendTrigger', () => {
   const triggerToken = 'tr_abc123'
   const jobId = 'bk_001'
   const callbackUrl = 'http://monitor:3000/api/backup-jobs/bk_001/result'
+  const mockLookup = vi.mocked(lookup)
 
   beforeEach(() => {
     vi.stubGlobal(
@@ -15,6 +22,7 @@ describe('sendTrigger', () => {
         status: 200,
       }),
     )
+    mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
   })
 
   afterEach(() => {
@@ -107,5 +115,35 @@ describe('sendTrigger', () => {
     const callArgs = (fetch as ReturnType<typeof vi.fn>).mock.calls[0]
     const options = callArgs[1]
     expect(options.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  describe('SSRF guard integration', () => {
+    const ssrfAppUrl = 'http://evil.com:8080'
+
+    it('returns success: false when URL resolves to blocked IP and does not call fetch', async () => {
+      mockLookup.mockResolvedValue({ address: '127.0.0.1', family: 4 })
+
+      const result = await sendTrigger(ssrfAppUrl, triggerToken, jobId, callbackUrl, {
+        ssrfEnabled: true,
+      })
+
+      expect(result).toEqual({
+        success: false,
+        status: undefined,
+        error: 'App URL resolves to a blocked network range (loopback)',
+      })
+      expect(fetch).not.toHaveBeenCalled()
+    })
+
+    it('allows URLs resolving to public IPs when SSRF guard is enabled', async () => {
+      mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
+
+      const result = await sendTrigger(ssrfAppUrl, triggerToken, jobId, callbackUrl, {
+        ssrfEnabled: true,
+      })
+
+      expect(result.success).toBe(true)
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
   })
 })

@@ -1,0 +1,128 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { lookup } from 'node:dns/promises'
+
+vi.mock('node:dns/promises', () => ({
+  lookup: vi.fn(),
+}))
+
+import { validateUrlNotSSRF } from './ssrf-guard.js'
+
+describe('validateUrlNotSSRF', () => {
+  const mockLookup = vi.mocked(lookup)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('rejects URLs resolving to 127.0.0.1 (loopback)', async () => {
+    mockLookup.mockResolvedValue({ address: '127.0.0.1', family: 4 })
+
+    await expect(
+      validateUrlNotSSRF('http://evil.com/api/backup/trigger', { enabled: true }),
+    ).rejects.toThrow('blocked network range')
+  })
+
+  it('rejects URLs resolving to 10.x.x.x (private)', async () => {
+    mockLookup.mockResolvedValue({ address: '10.0.0.5', family: 4 })
+
+    await expect(
+      validateUrlNotSSRF('http://internal.service/api', { enabled: true }),
+    ).rejects.toThrow('blocked network range')
+  })
+
+  it('rejects URLs resolving to 172.16.x.x (private)', async () => {
+    mockLookup.mockResolvedValue({ address: '172.16.0.1', family: 4 })
+
+    await expect(validateUrlNotSSRF('http://corp.internal/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+  })
+
+  it('rejects URLs resolving to 192.168.x.x (private)', async () => {
+    mockLookup.mockResolvedValue({ address: '192.168.1.100', family: 4 })
+
+    await expect(validateUrlNotSSRF('http://router.local/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+  })
+
+  it('rejects URLs resolving to 169.254.169.254 (link-local / AWS metadata)', async () => {
+    mockLookup.mockResolvedValue({ address: '169.254.169.254', family: 4 })
+
+    await expect(
+      validateUrlNotSSRF('http://metadata.service/api', { enabled: true }),
+    ).rejects.toThrow('blocked network range')
+  })
+
+  it('rejects ::1 (IPv6 loopback) without DNS lookup', async () => {
+    await expect(validateUrlNotSSRF('http://[::1]:8080/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('rejects fc00::/7 (IPv6 unique local) without DNS lookup', async () => {
+    await expect(validateUrlNotSSRF('http://[fc00::1]/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('rejects fe80::/10 (IPv6 link-local) without DNS lookup', async () => {
+    await expect(validateUrlNotSSRF('http://[fe80::1]/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('allows URLs resolving to public IPs', async () => {
+    mockLookup.mockResolvedValue({ address: '93.184.216.34', family: 4 })
+
+    await expect(
+      validateUrlNotSSRF('http://example.com/api', { enabled: true }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('rejects direct IP 127.0.0.1 without DNS lookup', async () => {
+    await expect(
+      validateUrlNotSSRF('http://127.0.0.1:3000/api', { enabled: true }),
+    ).rejects.toThrow('blocked network range')
+
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('rejects direct IP 0.0.0.0 without DNS lookup', async () => {
+    await expect(validateUrlNotSSRF('http://0.0.0.0:3000/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('allows all URLs when SSRF check is disabled', async () => {
+    await expect(
+      validateUrlNotSSRF('http://127.0.0.1/api', { enabled: false }),
+    ).resolves.toBeUndefined()
+
+    await expect(
+      validateUrlNotSSRF('http://192.168.1.1/api', { enabled: false }),
+    ).resolves.toBeUndefined()
+
+    await expect(
+      validateUrlNotSSRF('http://169.254.169.254/api', { enabled: false }),
+    ).resolves.toBeUndefined()
+
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('strips IPv4-mapped IPv6 prefix before checking', async () => {
+    mockLookup.mockResolvedValue({ address: '::ffff:127.0.0.1', family: 6 })
+
+    await expect(validateUrlNotSSRF('http://evil.com/api', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+  })
+})
