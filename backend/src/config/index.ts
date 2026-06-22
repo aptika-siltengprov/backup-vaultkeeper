@@ -19,6 +19,8 @@ interface Config {
   corsOrigin: string
   rateLimitWindowMs: number
   rateLimitMaxRequests: number
+  authRateLimitWindowMs: number
+  authRateLimitMaxRequests: number
   isDev: boolean
   isProd: boolean
   authMode: 'password' | 'full'
@@ -65,6 +67,8 @@ export const config: Config = {
   corsOrigin: getEnvVar('CORS_ORIGIN', 'http://localhost:5173'),
   rateLimitWindowMs: Number(getEnvVar('RATE_LIMIT_WINDOW_MS', '900000')),
   rateLimitMaxRequests: Number(getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100')),
+  authRateLimitWindowMs: Number(getEnvVar('AUTH_RATE_LIMIT_WINDOW_MS', '300000')),
+  authRateLimitMaxRequests: Number(getEnvVar('AUTH_RATE_LIMIT_MAX_REQUESTS', '20')),
   isDev: nodeEnv === 'development',
   isProd: nodeEnv === 'production',
   authMode,

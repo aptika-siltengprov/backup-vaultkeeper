@@ -19,16 +19,27 @@ app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
 // 1. CORS runs first with credentials: true
 app.use(cors({ origin: config.corsOrigin, credentials: true }))
 
-// 2. Sign-up guard blocks public registration in full mode
-app.use('/api/auth/ba', signUpGuard(config.authMode))
+// 2. Security headers — must run before Better Auth to cover auth routes
+app.use(helmet())
 
-// 3. Better Auth node handler mounted on narrower prefix
+// 3. Auth-specific rate limiter — tighter limits on auth endpoints
+const authLimiter = rateLimit({
+  windowMs: config.authRateLimitWindowMs,
+  max: config.authRateLimitMaxRequests,
+  standardHeaders: true,
+  legacyHeaders: false,
+})
+app.use('/api/auth/ba', authLimiter)
+
+// 4. Sign-up guard blocks public registration in both modes
+app.use('/api/auth/ba', signUpGuard())
+
+// 5. Better Auth node handler mounted on narrower prefix
 app.all('/api/auth/ba/*splat', (req, res) => {
   void handler(req, res)
 })
 
-// 4. Middlewares that apply to all other routes (and auth config)
-app.use(helmet())
+// 6. Middlewares that apply to all other routes
 app.use(express.json({ limit: '10kb' }))
 app.use(express.urlencoded({ extended: true, limit: '10kb' }))
 
@@ -42,7 +53,7 @@ const limiter = rateLimit({
 })
 app.use(limiter)
 
-// 5. API Router
+// 7. API Router
 app.use('/api', apiRouter)
 
 app.use(notFoundHandler)
