@@ -26,13 +26,14 @@ if (typeof window !== 'undefined' && !window.PointerEvent) {
 
 const mockGetSession = vi.fn()
 const mockSignOut = vi.fn()
+const mockUseSession = vi.fn()
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: () => mockGetSession(),
     signOut: (...args: unknown[]) => mockSignOut(...args),
   },
-  useSession: () => ({ data: null, isPending: false }),
+  useSession: () => mockUseSession(),
 }))
 
 function renderAuthRoute(initialRoute = '/') {
@@ -78,6 +79,13 @@ function renderAuthRoute(initialRoute = '/') {
 describe('Auth Route and Layout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockUseSession.mockReturnValue({
+      data: {
+        session: { id: 'session-id' },
+        user: { name: 'shadcn', email: 'm@example.com' },
+      },
+      isPending: false,
+    })
   })
 
   it('redirects to /login when not authenticated', async () => {

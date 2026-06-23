@@ -108,3 +108,21 @@ export interface BackupJobResponse {
 export interface BackupJobWithTargetResponse extends BackupJobResponse {
   storage_target_name: string
 }
+
+export interface DashboardBackupJobResponse extends BackupJobResponse {
+  app_name: string
+  storage_target_name: string
+}
+
+export interface DashboardStatsResponse {
+  apps_count: number
+  storage_targets_count: number
+  recent_jobs: DashboardBackupJobResponse[]
+  jobs_by_status: {
+    success: number
+    failed: number
+    rejected: number
+    in_progress: number
+  }
+  active_jobs_count: number
+}

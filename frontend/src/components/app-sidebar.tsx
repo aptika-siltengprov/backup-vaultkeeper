@@ -21,20 +21,11 @@ import {
   RiUserLine,
 } from '@remixicon/react'
 import type { ComponentProps } from 'react'
+import { useSession } from '@/lib/auth-client'
 
 const data: {
-  user: {
-    name: string
-    email: string
-    avatar: string
-  }
   navMain: SidebarNavItem[]
 } = {
-  user: {
-    name: 'shadcn',
-    email: 'm@example.com',
-    avatar: 'https://api.dicebear.com/10.x/notionists-neutral/svg',
-  },
   navMain: [
     {
       title: 'Dashboard',
@@ -65,6 +56,16 @@ const data: {
 }
 
 export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
+  const { data: session } = useSession()
+
+  const user = {
+    name: session?.user?.name || 'Loading...',
+    email: session?.user?.email || '...',
+    avatar:
+      session?.user?.image ||
+      `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(session?.user?.email || 'default')}`,
+  }
+
   return (
     <Sidebar variant="inset" {...props}>
       <SidebarHeader>
@@ -80,7 +81,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         <NavMain items={data.navMain} />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>
   )
