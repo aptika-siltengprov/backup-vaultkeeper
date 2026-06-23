@@ -135,7 +135,7 @@ export function TriggerBackupDialog({
         storageTargetId: app.defaultStorageTargetId ?? null,
       })
     }
-  }, [open, app.defaultStorageTargetId])
+  }, [open, app.defaultStorageTargetId, form])
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

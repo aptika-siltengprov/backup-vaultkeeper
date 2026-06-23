@@ -66,7 +66,7 @@ function LayoutBreadcrumbs() {
   )
 }
 
-export function RootLayout() {
+export function RootLayout({ children }: { children?: React.ReactNode } = {}) {
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -78,9 +78,7 @@ export function RootLayout() {
               <LayoutBreadcrumbs />
             </div>
           </header>
-          <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-            <Outlet />
-          </div>
+          <div className="flex flex-1 flex-col gap-4 p-4 pt-0">{children || <Outlet />}</div>
         </SidebarInset>
       </SidebarProvider>
       <Toaster

@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## What to build
 
@@ -37,12 +37,12 @@ Add an `errorComponent` to the root route that:
 
 ## Acceptance criteria
 
-- [ ] Unknown URLs render a friendly 404 page with navigation back to home
-- [ ] 404 page is styled consistently with the rest of the app
-- [ ] `__root.tsx` has an `errorComponent` for unhandled errors
-- [ ] Error component shows actionable message and recovery buttons
-- [ ] Error component shows detailed error in dev mode, generic message in production
-- [ ] Tests cover 404 rendering and error boundary behavior
+- [x] Unknown URLs render a friendly 404 page with navigation back to home
+- [x] 404 page is styled consistently with the rest of the app
+- [x] `__root.tsx` has an `errorComponent` for unhandled errors
+- [x] Error component shows actionable message and recovery buttons
+- [x] Error component shows detailed error in dev mode, generic message in production
+- [x] Tests cover 404 rendering and error boundary behavior
 
 ## Blocked by
 
