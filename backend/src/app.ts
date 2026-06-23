@@ -14,7 +14,20 @@ import path from 'node:path'
 const app = express()
 
 // Serve uploads directory statically
-app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')))
+app.use(
+  '/uploads',
+  express.static(path.resolve(process.cwd(), 'uploads'), {
+    setHeaders: (res, filePath) => {
+      if (path.extname(filePath).toLowerCase() === '.svg') {
+        res.setHeader(
+          'Content-Security-Policy',
+          "default-src 'none'; style-src 'self' 'unsafe-inline'; sandbox",
+        )
+        res.setHeader('Content-Disposition', 'inline')
+      }
+    },
+  }),
+)
 
 // 1. CORS runs first with credentials: true
 app.use(cors({ origin: config.corsOrigin, credentials: true }))

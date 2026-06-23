@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: completed
 
 ## What to build
 
@@ -48,13 +48,13 @@ The upload middleware (`upload-middleware.ts`) currently accepts the file and wr
 
 ## Acceptance criteria
 
-- [ ] SVG uploads are sanitized server-side before writing to disk
-- [ ] `<script>`, event handlers, `<foreignObject>`, `<iframe>`, and `javascript:` URLs are stripped
-- [ ] Visual SVG content (paths, shapes, text, gradients) is preserved
-- [ ] Non-SVG uploads (PNG, JPG, WebP) are unaffected
-- [ ] SVGs that become empty/invalid after sanitization are rejected with 400
-- [ ] Defense-in-depth: SVGs served with appropriate security headers
-- [ ] Tests cover all dangerous SVG patterns and clean passthrough
+- [x] SVG uploads are sanitized server-side before writing to disk
+- [x] `<script>`, event handlers, `<foreignObject>`, `<iframe>`, and `javascript:` URLs are stripped
+- [x] Visual SVG content (paths, shapes, text, gradients) is preserved
+- [x] Non-SVG uploads (PNG, JPG, WebP) are unaffected
+- [x] SVGs that become empty/invalid after sanitization are rejected with 400
+- [x] Defense-in-depth: SVGs served with appropriate security headers
+- [x] Tests cover all dangerous SVG patterns and clean passthrough
 
 ## Blocked by
 
