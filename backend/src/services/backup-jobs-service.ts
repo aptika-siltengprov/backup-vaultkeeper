@@ -17,6 +17,8 @@ const allowedTransitions: Record<string, string[]> = {
   in_progress: ['success', 'failed'],
 }
 
+const TRIGGERED_TIMEOUT_MS = 30_000
+
 /**
  * Creates a new backup job record in the database.
  * Enforces app/target existence and checks concurrency guard for active jobs.
@@ -134,9 +136,29 @@ export function listBackupJobsForApp(
 }
 
 /**
+ * Expires triggered jobs that have exceeded the timeout (30s).
+ * Marks them as rejected with 'Job timed out'.
+ */
+export function expireStaleTriggeredJobs(appId: number): number {
+  const cutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
+  const now = new Date().toISOString()
+  const result = db
+    .prepare(
+      `UPDATE backup_jobs
+       SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
+       WHERE app_id = ? AND status = 'triggered' AND triggered_at < ?`,
+    )
+    .run(now, now, appId, cutoff)
+  return result.changes
+}
+
+/**
  * Checks if there is any active job ('triggered' or 'in_progress') for the App.
+ * Automatically expires stale triggered jobs before checking.
  */
 export function hasActiveJob(appId: number): boolean {
+  expireStaleTriggeredJobs(appId)
+
   const row = db
     .prepare(
       `
@@ -316,6 +338,25 @@ export function rejectActiveForApp(appId: number): number {
     )
     .run(now, appId)
   return result.changes
+}
+
+export function cancelJob(jobId: string, appId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if (job.app_id !== appId) {
+    throw new AppError('Forbidden', 403)
+  }
+  if (job.status !== 'triggered' && job.status !== 'in_progress') {
+    throw new AppError('Only active jobs can be cancelled', 400)
+  }
+
+  const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
+  return updateStatus(jobId, targetStatus, {
+    error_message: 'Cancelled by user',
+    completed_at: new Date().toISOString(),
+  })
 }
 
 export function markInProgress(jobId: string, appId: number, targetId: number): BackupJob {

@@ -487,6 +487,93 @@ describe('Backup Jobs API Endpoints', () => {
     })
   })
 
+  describe('POST /api/backup-jobs/:id/cancel', () => {
+    it('returns 401 without session cookie', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const res = await request(app).post(`/api/backup-jobs/${job.id}/cancel?app_id=${appId}`)
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 400 when app_id query parameter is missing', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const res = await request(app)
+        .post(`/api/backup-jobs/${job.id}/cancel`)
+        .set('Cookie', sessionCookie)
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('app_id')
+    })
+
+    it('cancels a triggered job to rejected', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const res = await request(app)
+        .post(`/api/backup-jobs/${job.id}/cancel?app_id=${appId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      expect(res.body.status).toBe('rejected')
+      expect(res.body.error_message).toBe('Cancelled by user')
+    })
+
+    it('cancels an in_progress job to failed', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      const res = await request(app)
+        .post(`/api/backup-jobs/${job.id}/cancel?app_id=${appId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      expect(res.body.status).toBe('failed')
+      expect(res.body.error_message).toBe('Cancelled by user')
+    })
+
+    it('returns 404 for non-existent job', async () => {
+      const res = await request(app)
+        .post('/api/backup-jobs/bk_nonexistent/cancel?app_id=1')
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 400 for terminal job', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'success',
+      })
+
+      const res = await request(app)
+        .post(`/api/backup-jobs/${job.id}/cancel?app_id=${appId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(400)
+      expect(res.body.message).toBe('Only active jobs can be cancelled')
+    })
+  })
+
   describe('GET /api/backup-jobs', () => {
     it('returns 401 without session cookie', async () => {
       const res = await request(app).get('/api/backup-jobs').query({ app_id: appId })

@@ -9,6 +9,8 @@ import {
   updateStatus,
   triggerManual,
   rejectActiveForApp,
+  expireStaleTriggeredJobs,
+  cancelJob,
   markInProgress,
   reportResult,
   selfReport,
@@ -356,6 +358,146 @@ describe('backup-jobs-service', () => {
 
     it('returns false if app has no jobs', () => {
       expect(hasActiveJob(testAppId)).toBe(false)
+    })
+
+    it('auto-expires triggered jobs older than 30s when checking', () => {
+      const past = new Date(Date.now() - 31_000).toISOString()
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+        triggered_at: past,
+      })
+
+      expect(hasActiveJob(testAppId)).toBe(false)
+
+      const refreshed = getJobById(job.id)
+      expect(refreshed?.status).toBe('rejected')
+      expect(refreshed?.error_message).toBe('Job timed out')
+      expect(refreshed?.completed_at).not.toBeNull()
+    })
+
+    it('does NOT auto-expire recent triggered jobs', () => {
+      const recent = new Date(Date.now() - 10_000).toISOString()
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+        triggered_at: recent,
+      })
+
+      expect(hasActiveJob(testAppId)).toBe(true)
+    })
+  })
+
+  describe('expireStaleTriggeredJobs', () => {
+    it('marks old triggered jobs as rejected', () => {
+      const past = new Date(Date.now() - 31_000).toISOString()
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+        triggered_at: past,
+      })
+
+      const changes = expireStaleTriggeredJobs(testAppId)
+      expect(changes).toBe(1)
+
+      const refreshed = getJobById(job.id)
+      expect(refreshed?.status).toBe('rejected')
+      expect(refreshed?.error_message).toBe('Job timed out')
+    })
+
+    it('does not affect recent triggered jobs', () => {
+      const recent = new Date(Date.now() - 10_000).toISOString()
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+        triggered_at: recent,
+      })
+
+      const changes = expireStaleTriggeredJobs(testAppId)
+      expect(changes).toBe(0)
+    })
+  })
+
+  describe('cancelJob', () => {
+    it('cancels a triggered job to rejected', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const updated = cancelJob(job.id, testAppId)
+
+      expect(updated.status).toBe('rejected')
+      expect(updated.error_message).toBe('Cancelled by user')
+      expect(updated.completed_at).not.toBeNull()
+    })
+
+    it('cancels an in_progress job to failed', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'in_progress',
+      })
+
+      const updated = cancelJob(job.id, testAppId)
+
+      expect(updated.status).toBe('failed')
+      expect(updated.error_message).toBe('Cancelled by user')
+      expect(updated.completed_at).not.toBeNull()
+    })
+
+    it('throws 404 if job not found', () => {
+      expect(() => cancelJob('bk_nonexistent', testAppId)).toThrow(AppError)
+      try {
+        cancelJob('bk_nonexistent', testAppId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+      }
+    })
+
+    it('throws 403 if job belongs to another app', () => {
+      const otherApp = createApp({ name: 'Other App', url: 'http://other.com', status: 'active' })
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      expect(() => cancelJob(job.id, otherApp.id)).toThrow(AppError)
+      try {
+        cancelJob(job.id, otherApp.id)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(403)
+      }
+    })
+
+    it('throws 400 if job is already terminal', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+      })
+
+      expect(() => cancelJob(job.id, testAppId)).toThrow(AppError)
+      try {
+        cancelJob(job.id, testAppId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toBe('Only active jobs can be cancelled')
+      }
     })
   })
 

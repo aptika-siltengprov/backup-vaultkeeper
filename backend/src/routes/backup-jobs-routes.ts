@@ -3,6 +3,7 @@ import { requireAuth, requireAppKey } from '../services/auth-service.js'
 import {
   triggerManual,
   listBackupJobsForApp,
+  cancelJob,
   reportResult,
   selfReport,
 } from '../services/backup-jobs-service.js'
@@ -50,6 +51,29 @@ router.post(
     } else {
       res.status(502).json(job)
     }
+  }),
+)
+
+// POST /api/backup-jobs/:id/cancel
+router.post(
+  '/:id/cancel',
+  requireAuth,
+  wrap((req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+    const { app_id } = req.query
+    if (app_id === undefined) {
+      throw new AppError('app_id query parameter is required', 400)
+    }
+    const appId = Number(app_id)
+    if (isNaN(appId) || !Number.isInteger(appId)) {
+      throw new AppError('app_id must be an integer', 400)
+    }
+
+    const job = cancelJob(jobId, appId)
+    res.status(200).json(job)
   }),
 )
 

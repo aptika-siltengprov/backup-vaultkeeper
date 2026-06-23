@@ -1,12 +1,14 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { BackupJob } from '@/types'
-import { RiLoaderLine, RiPlayLine } from '@remixicon/react'
+import { RiLoaderLine, RiPlayLine, RiStopLine } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ActionMenu } from '@/components/shared/action-menu'
+import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { formatBytes, formatDuration } from '@/lib/formatters'
 import { formatRelativeTime } from '@/lib/date'
 import { triggerBackup } from '@/services/trigger-backup'
+import { cancelBackupJob } from '@/services/cancel-backup-job'
 import { toast } from 'sonner'
 import * as React from 'react'
 
@@ -18,6 +20,7 @@ interface BackupRowActionsProps {
 
 function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
   const [loading, setLoading] = React.useState(false)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = React.useState(false)
   const abortControllerRef = React.useRef<AbortController | null>(null)
 
   React.useEffect(() => {
@@ -25,10 +28,6 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
       abortControllerRef.current?.abort()
     }
   }, [])
-
-  if (job.status !== 'failed' && job.status !== 'rejected') {
-    return null
-  }
 
   const handleRetry = async () => {
     abortControllerRef.current?.abort()
@@ -54,17 +53,69 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
     }
   }
 
+  const handleCancel = async () => {
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = new AbortController()
+    setLoading(true)
+
+    try {
+      const result = await cancelBackupJob(appId, job.id)
+
+      if (result.success) {
+        toast.success('Backup job cancelled')
+        setCancelConfirmOpen(false)
+        onSuccess?.()
+      } else {
+        toast.error(result.error || 'Failed to cancel backup')
+      }
+    } catch {
+      toast.error('Failed to cancel backup')
+    } finally {
+      abortControllerRef.current = null
+      setLoading(false)
+    }
+  }
+
+  const isActive = job.status === 'triggered' || job.status === 'in_progress'
+  const isTerminalFailed = job.status === 'failed' || job.status === 'rejected'
+
+  if (!isActive && !isTerminalFailed) {
+    return null
+  }
+
   return (
-    <ActionMenu
-      items={[
-        {
-          label: 'Retry',
-          icon: RiPlayLine,
-          onClick: handleRetry,
-          loading,
-        },
-      ]}
-    />
+    <>
+      <ActionMenu
+        items={
+          isActive
+            ? [
+                {
+                  label: 'Cancel',
+                  icon: RiStopLine,
+                  onClick: () => setCancelConfirmOpen(true),
+                  loading,
+                },
+              ]
+            : [
+                {
+                  label: 'Retry',
+                  icon: RiPlayLine,
+                  onClick: handleRetry,
+                  loading,
+                },
+              ]
+        }
+      />
+      <ConfirmDialog
+        open={cancelConfirmOpen}
+        onOpenChange={setCancelConfirmOpen}
+        title="Cancel Backup"
+        description="Are you sure you want to cancel this backup job?"
+        confirmText="Cancel Job"
+        onConfirm={handleCancel}
+        loading={loading}
+      />
+    </>
   )
 }
 

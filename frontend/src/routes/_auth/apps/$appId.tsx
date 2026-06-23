@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
+import { RegenerateTriggerDialog } from '@/routes/_auth/apps/-components/regenerate-trigger-dialog'
 import { TriggerBackupDialog } from '@/routes/_auth/apps/-components/trigger-backup-dialog'
 import { getBackupColumns } from '@/routes/_auth/apps/-components/backup-columns'
 import { fetchApp } from '@/services/fetch-apps'
@@ -14,7 +15,7 @@ import { fetchAppKeys } from '@/services/fetch-app-keys'
 import { listBackupJobs } from '@/services/list-backup-jobs'
 import { list as listStorageTargets } from '@/services/storage-targets-api'
 import type { App, AppKeyMetadata, StorageTarget, BackupJob } from '@/types'
-import { RiAddLine, RiPlayLine } from '@remixicon/react'
+import { RiAddLine, RiPlayLine, RiRestartLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 
@@ -128,6 +129,7 @@ function AppDetailPage() {
   }
   const { appId } = Route.useParams()
   const [createOpen, setCreateOpen] = React.useState(false)
+  const [triggerRegenOpen, setTriggerRegenOpen] = React.useState(false)
   const [triggerOpen, setTriggerOpen] = React.useState(false)
   const [storageTargets, setStorageTargets] = React.useState<StorageTarget[]>([])
 
@@ -172,14 +174,25 @@ function AppDetailPage() {
             <>
               <AppInfoSection app={app as App} />
               <div className="space-y-4">
-                <Button onClick={() => setCreateOpen(true)}>
-                  <RiAddLine />
-                  Create Key
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button onClick={() => setCreateOpen(true)}>
+                    <RiAddLine />
+                    Create Key
+                  </Button>
+                  <Button variant="outline" onClick={() => setTriggerRegenOpen(true)}>
+                    <RiRestartLine />
+                    Regenerate Trigger Token
+                  </Button>
+                </div>
                 <CreateKeyDialog
                   appId={Number(appId)}
                   open={createOpen}
                   onOpenChange={setCreateOpen}
+                />
+                <RegenerateTriggerDialog
+                  appId={Number(appId)}
+                  open={triggerRegenOpen}
+                  onOpenChange={setTriggerRegenOpen}
                 />
                 <ConfirmDialog
                   open={revokeTarget !== null}

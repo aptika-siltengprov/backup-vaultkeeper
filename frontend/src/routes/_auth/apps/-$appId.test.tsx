@@ -148,6 +148,23 @@ const getMockBackupJobs = () => [
     created_at: new Date(Date.now() - 60 * 1000).toISOString(),
     updated_at: new Date(Date.now() - 60 * 1000).toISOString(),
   },
+  {
+    id: 'bk_5',
+    app_id: 1,
+    storage_target_id: 101,
+    storage_target_name: 'Default Target',
+    triggered_by: 'manual',
+    status: 'triggered',
+    triggered_at: new Date(Date.now() - 30 * 1000).toISOString(),
+    started_at: null,
+    completed_at: null,
+    bytes_uploaded: null,
+    duration_seconds: null,
+    error_message: null,
+    callback_url: null,
+    created_at: new Date(Date.now() - 30 * 1000).toISOString(),
+    updated_at: new Date(Date.now() - 30 * 1000).toISOString(),
+  },
 ]
 
 function renderAppDetailRoute({
@@ -719,6 +736,75 @@ describe('App Detail Route', () => {
       })
 
       expect(await screen.findByText('Backup triggered successfully')).toBeInTheDocument()
+    })
+
+    it('shows Cancel button only on triggered/in_progress jobs', async () => {
+      renderAppDetailRoute()
+
+      await screen.findByText('Success')
+
+      const rows = screen.getAllByRole('row')
+
+      const triggeredRow = rows.find((r) => within(r).queryByText('Triggered'))!
+      const inProgressRow = rows.find((r) => within(r).queryByText('In Progress'))!
+      const successRow = rows.find((r) => within(r).queryByText('Success'))!
+      const failedRow = rows.find((r) => within(r).queryByText('Failed'))!
+      const rejectedRow = rows.find((r) => within(r).queryByText('Rejected'))!
+
+      expect(triggeredRow).toBeDefined()
+      expect(inProgressRow).toBeDefined()
+      expect(successRow).toBeDefined()
+      expect(failedRow).toBeDefined()
+      expect(rejectedRow).toBeDefined()
+
+      expect(within(triggeredRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
+      expect(within(inProgressRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
+      expect(within(successRow).queryByRole('button', { name: /open menu/i })).toBeNull()
+      expect(within(failedRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
+      expect(within(rejectedRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
+    })
+
+    it('opens cancel confirm dialog and calls cancel API on confirm for in_progress job', async () => {
+      const cancelSpy = vi.fn()
+
+      renderAppDetailRoute({
+        customFetch: (url, init) => {
+          if (url.includes('/cancel') && init?.method === 'POST') {
+            cancelSpy(url)
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 'bk_4',
+                  app_id: 1,
+                  status: 'failed',
+                  error_message: 'Cancelled by user',
+                }),
+            } as Response)
+          }
+          return null
+        },
+      })
+
+      await screen.findByText('Success')
+
+      const rows = screen.getAllByRole('row')
+      const inProgressRow = rows.find((r) => r.textContent?.includes('In Progress'))!
+      const actionBtn = within(inProgressRow).getByRole('button', { name: /open menu/i })
+      fireEvent.pointerDown(actionBtn, { button: 0 })
+
+      const cancelBtn = await screen.findByText('Cancel')
+      fireEvent.click(cancelBtn)
+
+      await screen.findByText('Cancel Backup')
+      fireEvent.click(screen.getByRole('button', { name: /cancel job/i }))
+
+      await waitFor(() => {
+        expect(cancelSpy).toHaveBeenCalledTimes(1)
+        expect(cancelSpy).toHaveBeenCalledWith('/api/backup-jobs/bk_4/cancel?app_id=1')
+      })
+
+      expect(await screen.findByText('Backup job cancelled')).toBeInTheDocument()
     })
   })
 })
