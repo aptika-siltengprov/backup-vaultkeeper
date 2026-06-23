@@ -5,7 +5,7 @@ import { rejectActiveForApp } from './backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
-import { generateTriggerToken, hashKey, constantTimeEqual } from '../utils/crypto.js'
+import { generateTriggerToken, hashKey } from '../utils/crypto.js'
 import { encrypt, decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
 
@@ -344,17 +344,6 @@ export function listAllTags(): string[] {
     .all() as { name: string }[]
 
   return rows.map((r) => r.name)
-}
-
-export function validateTriggerToken(appId: number, plainToken: string): boolean {
-  const app = db
-    .prepare('SELECT trigger_token_hash FROM apps WHERE id = ? AND deleted_at IS NULL')
-    .get(appId) as { trigger_token_hash: string | null } | undefined
-  if (!app || !app.trigger_token_hash) {
-    return false
-  }
-  const incomingHash = hashKey(plainToken)
-  return constantTimeEqual(app.trigger_token_hash, incomingHash)
 }
 
 export function getDecryptedTriggerToken(appId: number): string | null {

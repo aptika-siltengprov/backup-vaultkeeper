@@ -19,17 +19,6 @@ export interface UserResponse {
   updatedAt: string
 }
 
-export interface AppKeyRow {
-  id: number
-  app_id: number
-  label: string
-  key_hash: string
-  key_prefix: string
-  last_used_at: string | null
-  revoked_at: string | null
-  created_at: string
-}
-
 export interface CreateAppKeyResponse {
   id: number
   label: string
@@ -88,7 +77,7 @@ export interface StorageTargetResponse {
   sftp_path: string | null
 }
 
-export interface BackupJobResponse {
+export interface DashboardBackupJobResponse {
   id: string
   app_id: number
   storage_target_id: number
@@ -103,13 +92,6 @@ export interface BackupJobResponse {
   callback_url: string | null
   created_at: string
   updated_at: string
-}
-
-export interface BackupJobWithTargetResponse extends BackupJobResponse {
-  storage_target_name: string
-}
-
-export interface DashboardBackupJobResponse extends BackupJobResponse {
   app_name: string
   storage_target_name: string
 }

@@ -4,7 +4,6 @@ import { initDatabase } from '../db-init-service.js'
 import {
   createJob,
   getJobById,
-  listJobsByApp,
   listBackupJobsForApp,
   hasActiveJob,
   updateStatus,
@@ -230,58 +229,6 @@ describe('backup-jobs-service', () => {
     it('returns null if job is not found', () => {
       const found = getJobById('bk_nonexistent')
       expect(found).toBeNull()
-    })
-  })
-
-  describe('listJobsByApp', () => {
-    it('returns all jobs for the app sorted by triggered_at desc joining storage target name', () => {
-      const job1 = createJob({
-        app_id: testAppId,
-        storage_target_id: testTargetId,
-        triggered_by: 'manual',
-        status: 'rejected',
-        triggered_at: '2026-06-21T10:00:00.000Z',
-      })
-
-      const job2 = createJob({
-        app_id: testAppId,
-        storage_target_id: testTargetId,
-        triggered_by: 'self',
-        status: 'success',
-        triggered_at: '2026-06-21T11:00:00.000Z',
-      })
-
-      const jobs = listJobsByApp(testAppId)
-
-      expect(jobs).toHaveLength(2)
-      // Check sorting order: triggered_at desc
-      expect(jobs[0].id).toBe(job2.id)
-      expect(jobs[0].storage_target_name).toBe('Test Target')
-      expect(jobs[1].id).toBe(job1.id)
-      expect(jobs[1].storage_target_name).toBe('Test Target')
-    })
-
-    it('returns empty array when app has no jobs', () => {
-      const jobs = listJobsByApp(testAppId)
-      expect(jobs).toEqual([])
-    })
-
-    it('throws AppError(404) if app does not exist', () => {
-      expect(() => listJobsByApp(999999)).toThrow(AppError)
-    })
-
-    it('still returns jobs when app is soft-deleted', () => {
-      createJob({
-        app_id: testAppId,
-        storage_target_id: testTargetId,
-        triggered_by: 'self',
-        status: 'success',
-      })
-
-      deleteApp(testAppId)
-
-      const jobs = listJobsByApp(testAppId)
-      expect(jobs).toHaveLength(1)
     })
   })
 
@@ -757,7 +704,7 @@ describe('backup-jobs-service', () => {
 
       rejectActiveForApp(testAppId)
 
-      const jobs = listJobsByApp(testAppId)
+      const jobs = listBackupJobsForApp(testAppId)
       expect(jobs).toHaveLength(2)
       expect(jobs[0].status).toBe('failed')
       expect(jobs[1].status).toBe('success')

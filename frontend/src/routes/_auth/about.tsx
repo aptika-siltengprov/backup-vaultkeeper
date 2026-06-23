@@ -12,11 +12,10 @@ export function AboutPage() {
   return (
     <div className="flex flex-col items-center gap-8 py-12">
       <section className="max-w-3xl text-center">
-        <h1 className="text-4xl font-bold tracking-tight mb-4">About This Starter</h1>
+        <h1 className="text-4xl font-bold tracking-tight mb-4">About MeeBackup</h1>
         <p className="text-lg text-muted-foreground">
-          "Grill on Scaffolding" is a modern full-stack starter template designed to get you from
-          zero to shipped fast. It pairs a robust Express backend with a delightful React frontend —
-          no cruft, just good defaults.
+          MeeBackup is a modern full-stack application designed to manage, run, and monitor your
+          application backups. It pairs a robust Express backend with a delightful React frontend.
         </p>
       </section>
 
@@ -70,10 +69,10 @@ export function AboutPage() {
                 <strong>shadcn/ui</strong> — Accessible component primitives
               </li>
               <li>
-                <strong>React Router v7</strong> — Client-side routing
+                <strong>TanStack Router</strong> — Client-side routing
               </li>
               <li>
-                <strong>Lucide</strong> — Beautiful icons
+                <strong>Remix Icons</strong> — Beautiful icons
               </li>
             </ul>
           </CardContent>

@@ -1,7 +1,7 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatDate, formatTimeAgo } from '@/lib/date'
+import { formatDate, formatRelativeTime } from '@/lib/date'
 import type { AppKeyMetadata } from '@/types'
 import { RiAlertLine } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
@@ -45,7 +45,7 @@ export function getBaseKeyColumns<T extends AppKeyMetadata>(
         if (!lastUsed) return <span className="text-xs text-muted-foreground">Never</span>
         return (
           <span title={lastUsed} className="text-xs text-muted-foreground">
-            {formatTimeAgo(lastUsed)}
+            {formatRelativeTime(lastUsed)}
           </span>
         )
       },

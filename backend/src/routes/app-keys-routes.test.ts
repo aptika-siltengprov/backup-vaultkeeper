@@ -3,7 +3,7 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
-import type { AppKeyRow, AppKeyMetadataResponse, GlobalAppKeyResponse } from '../types/index.js'
+import type { AppKeyMetadataResponse, GlobalAppKeyResponse } from '../types/index.js'
 
 describe('App Keys API Endpoints', () => {
   let app: Express
@@ -75,7 +75,7 @@ describe('App Keys API Endpoints', () => {
 
       // Verify DB row exists
       const dbRow = db.prepare('SELECT * FROM app_keys WHERE id = ?').get(body.id) as
-        | AppKeyRow
+        | { label: string }
         | undefined
       expect(dbRow).toBeDefined()
       expect(dbRow!.label).toBe('My Active Key')

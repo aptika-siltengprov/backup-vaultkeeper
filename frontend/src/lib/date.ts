@@ -1,29 +1,26 @@
-const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+export function formatRelativeTime(isoString: string | Date | null | undefined): string {
+  if (!isoString) return ''
+  const date = new Date(isoString)
+  if (isNaN(date.getTime())) return ''
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffSecs = Math.floor(diffMs / 1000)
+  const diffMins = Math.floor(diffSecs / 60)
+  const diffHours = Math.floor(diffMins / 60)
+  const diffDays = Math.floor(diffHours / 24)
 
-function formatUnit(unit: Intl.RelativeTimeFormatUnit, value: number): string {
-  return rtf.format(-value, unit)
-}
+  if (diffSecs < 10) return 'just now'
+  if (diffSecs < 60) return `${diffSecs}s ago`
+  if (diffMins < 60) return `${diffMins} min ago`
+  if (diffHours < 24) return `${diffHours} hours ago`
+  if (diffDays === 1) return 'yesterday'
+  if (diffDays < 30) return `${diffDays} days ago`
 
-export function formatTimeAgo(date: string | Date): string {
-  const diffMs = Date.now() - new Date(date).getTime()
+  const diffMonths = Math.floor(diffDays / 30)
+  if (diffMonths < 12) return diffMonths === 1 ? 'last month' : `${diffMonths} months ago`
 
-  const seconds = Math.floor(diffMs / 1000)
-  if (seconds < 60) return 'just now'
-
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return formatUnit('minute', minutes)
-
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return formatUnit('hour', hours)
-
-  const days = Math.floor(hours / 24)
-  if (days < 30) return formatUnit('day', days)
-
-  const months = Math.floor(days / 30)
-  if (months < 12) return formatUnit('month', months)
-
-  const years = Math.floor(months / 12)
-  return formatUnit('year', years)
+  const diffYears = Math.floor(diffMonths / 12)
+  return diffYears === 1 ? 'last year' : `${diffYears} years ago`
 }
 
 export function formatDate(dateStr: string): string {

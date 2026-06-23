@@ -1,6 +1,6 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { formatTimeAgo } from '@/lib/date'
+import { formatRelativeTime } from '@/lib/date'
 import type { UserResponse } from '@/types'
 import type { ColumnDef } from '@tanstack/react-table'
 
@@ -52,7 +52,7 @@ export const columns: ColumnDef<UserResponse>[] = [
     header: ({ column }) => <DataTableColumnHeader column={column} title="Created At" />,
     cell: ({ row }) => {
       const createdAt = row.original.createdAt
-      return <span title={createdAt}>{formatTimeAgo(createdAt)}</span>
+      return <span title={createdAt}>{formatRelativeTime(createdAt)}</span>
     },
   },
 ]

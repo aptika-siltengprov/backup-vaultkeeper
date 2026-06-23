@@ -12,7 +12,6 @@ import {
 import { createApp } from './apps-service.js'
 import { db } from '../db.js'
 import { initDatabase } from '../db-init-service.js'
-import type { AppKeyRow } from '../types/index.js'
 
 describe('app-keys-service', () => {
   beforeAll(() => {
@@ -170,7 +169,15 @@ describe('app-keys-service', () => {
 
       // Check database state
       const dbRow = db.prepare('SELECT * FROM app_keys WHERE id = ?').get(result.id) as
-        | AppKeyRow
+        | {
+            app_id: number
+            label: string
+            key_prefix: string
+            key_hash: string
+            revoked_at: string | null
+            last_used_at: string | null
+            created_at: string
+          }
         | undefined
       expect(dbRow).toBeDefined()
       expect(dbRow!.app_id).toBe(app.id)
@@ -192,7 +199,15 @@ describe('app-keys-service', () => {
       const result = createAppKey(app.id, 'My Key Label')
 
       const dbRow = db.prepare('SELECT * FROM app_keys WHERE id = ?').get(result.id) as
-        | AppKeyRow
+        | {
+            app_id: number
+            label: string
+            key_prefix: string
+            key_hash: string
+            revoked_at: string | null
+            last_used_at: string | null
+            created_at: string
+          }
         | undefined
       expect(dbRow).toBeDefined()
 

@@ -1,5 +1,3 @@
-'use client'
-
 import { useTheme } from '@/components/theme-provider'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -116,9 +114,9 @@ export function NavUser({
               Theme {isDarkActive ? 'Light' : 'Dark'}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="cursor-pointer">
+            <DropdownMenuItem disabled>
               <RiTranslate />
-              Langguage English
+              Language English (coming soon)
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

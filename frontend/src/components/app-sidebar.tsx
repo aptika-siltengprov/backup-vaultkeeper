@@ -1,5 +1,3 @@
-'use client'
-
 import { AppLogo } from '@/components/app-logo'
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'

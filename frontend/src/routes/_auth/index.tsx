@@ -23,7 +23,8 @@ import { TriggerBackupDialog } from '@/routes/_auth/apps/-components/trigger-bac
 import { fetchDashboardStats } from '@/services/fetch-dashboard-stats'
 import { fetchApps } from '@/services/fetch-apps'
 import { list as listStorageTargets } from '@/services/storage-targets-api'
-import { formatDuration, formatRelativeTime } from '@/lib/formatters'
+import { formatDuration } from '@/lib/formatters'
+import { formatRelativeTime } from '@/lib/date'
 import type { App, StorageTarget, DashboardStats } from '@/types'
 import {
   RiApps2AddLine,

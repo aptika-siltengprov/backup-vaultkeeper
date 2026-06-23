@@ -10,7 +10,6 @@ import {
   listApps,
   getAppById,
   listAllTags,
-  validateTriggerToken,
   getDecryptedTriggerToken,
   regenerateTriggerToken,
 } from './apps-service.js'
@@ -428,20 +427,6 @@ describe('apps-service', () => {
       expect(dbRow.trigger_token_encrypted).not.toBe(app.trigger_token)
     })
 
-    it('validateTriggerToken returns true for correct token and false for incorrect/missing one', () => {
-      const app = createApp({
-        name: 'Validation App',
-        url: 'http://localhost:3000',
-        status: 'active' as const,
-      })
-
-      const plainToken = app.trigger_token
-
-      expect(validateTriggerToken(app.id, plainToken)).toBe(true)
-      expect(validateTriggerToken(app.id, 'tr_invalidtoken12345678901234567890')).toBe(false)
-      expect(validateTriggerToken(999999, plainToken)).toBe(false)
-    })
-
     it('getDecryptedTriggerToken returns the correct plain token', () => {
       const app = createApp({
         name: 'Decryption App',
@@ -464,7 +449,7 @@ describe('apps-service', () => {
       })
 
       const originalToken = app.trigger_token
-      expect(validateTriggerToken(app.id, originalToken)).toBe(true)
+      expect(getDecryptedTriggerToken(app.id)).toBe(originalToken)
 
       const result = regenerateTriggerToken(app.id)
       const newToken = result.trigger_token
@@ -473,26 +458,10 @@ describe('apps-service', () => {
       expect(newToken).toMatch(/^tr_[0-9a-f]{32}$/)
       expect(newToken).not.toBe(originalToken)
 
-      // Old token should no longer work
-      expect(validateTriggerToken(app.id, originalToken)).toBe(false)
+      // Old token should no longer work decrypting from DB
+      expect(getDecryptedTriggerToken(app.id)).not.toBe(originalToken)
       // New token should work
-      expect(validateTriggerToken(app.id, newToken)).toBe(true)
-      // Decrypting from DB should return the new token
       expect(getDecryptedTriggerToken(app.id)).toBe(newToken)
-    })
-
-    it('validateTriggerToken returns false when stored hash is null (post soft-delete)', () => {
-      const app = createApp({
-        name: 'Null Hash App',
-        url: 'http://localhost:3000',
-        status: 'active' as const,
-      })
-
-      const plainToken = app.trigger_token
-      expect(validateTriggerToken(app.id, plainToken)).toBe(true)
-
-      deleteApp(app.id)
-      expect(validateTriggerToken(app.id, plainToken)).toBe(false)
     })
 
     it('soft-deleting an App nulls out both trigger token columns', () => {

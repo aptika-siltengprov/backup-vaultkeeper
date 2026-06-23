@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { formatDuration, formatBytes, formatRelativeTime } from './formatters'
+import { formatDuration, formatBytes } from './formatters'
+import { formatRelativeTime } from './date'
 
 describe('formatters', () => {
   describe('formatDuration', () => {
