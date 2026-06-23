@@ -14,8 +14,10 @@ export const backupJobSchema = z.object({
   started_at: z.string().trim().nullable().optional(),
   completed_at: z.string().trim().nullable().optional(),
   bytes_uploaded: z.number().int().nonnegative().nullable().optional(),
-  duration_seconds: z.number().int().nonnegative().nullable().optional(),
+  duration_seconds: z.number().nonnegative().nullable().optional(),
   error_message: z.string().trim().nullable().optional(),
+  file_name: z.string().trim().nullable().optional(),
+  file_path: z.string().trim().nullable().optional(),
   callback_url: z
     .string()
     .trim()
@@ -47,8 +49,10 @@ export const createBackupJobSchema = z.object({
   started_at: z.string().trim().nullable().optional(),
   completed_at: z.string().trim().nullable().optional(),
   bytes_uploaded: z.number().int().nonnegative().nullable().optional(),
-  duration_seconds: z.number().int().nonnegative().nullable().optional(),
+  duration_seconds: z.number().nonnegative().nullable().optional(),
   error_message: z.string().trim().nullable().optional(),
+  file_name: z.string().trim().nullable().optional(),
+  file_path: z.string().trim().nullable().optional(),
   callback_url: z
     .string()
     .trim()
@@ -65,8 +69,10 @@ export const updateBackupJobStatusSchema = z.object({
   started_at: z.string().trim().nullable().optional(),
   completed_at: z.string().trim().nullable().optional(),
   bytes_uploaded: z.number().int().nonnegative().nullable().optional(),
-  duration_seconds: z.number().int().nonnegative().nullable().optional(),
+  duration_seconds: z.number().nonnegative().nullable().optional(),
   error_message: z.string().trim().nullable().optional(),
+  file_name: z.string().trim().nullable().optional(),
+  file_path: z.string().trim().nullable().optional(),
 })
 
 export const triggerBackupSchema = z.object({
@@ -87,8 +93,10 @@ export const selfReportBackupSchema = z
       message: "status must be either 'success' or 'failed'",
     }),
     bytes_uploaded: z.number().int().nonnegative().optional().nullable(),
-    duration_seconds: z.number().int().nonnegative().optional().nullable(),
+    duration_seconds: z.number().nonnegative().optional().nullable(),
     error_message: z.string().trim().optional().nullable(),
+    file_name: z.string().trim().optional().nullable(),
+    file_path: z.string().trim().optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.status === 'failed') {
@@ -108,8 +116,10 @@ export const resultCallbackSchema = z
       message: "status must be either 'success' or 'failed'",
     }),
     bytes_uploaded: z.number().int().nonnegative().optional().nullable(),
-    duration_seconds: z.number().int().nonnegative().optional().nullable(),
+    duration_seconds: z.number().nonnegative().optional().nullable(),
     error_message: z.string().trim().optional().nullable(),
+    file_name: z.string().trim().optional().nullable(),
+    file_path: z.string().trim().optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.status === 'failed') {

@@ -6,7 +6,9 @@ import {
   cancelJob,
   reportResult,
   selfReport,
+  getJobById,
 } from '../services/backup-jobs-service.js'
+import { getBackupFileStream } from '../services/backup-download-service.js'
 import {
   selfReportBackupSchema,
   resultCallbackSchema,
@@ -102,6 +104,53 @@ router.post(
     const updatedJob = reportResult(jobId, req.appId!, body)
 
     res.status(200).json(updatedJob)
+  }),
+)
+
+// GET /api/backup-jobs/:id
+router.get(
+  '/:id',
+  requireAuth,
+  wrap((req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+
+    const job = getJobById(jobId)
+    if (!job) {
+      throw new AppError('Backup job not found', 404)
+    }
+
+    res.status(200).json(job)
+  }),
+)
+
+// GET /api/backup-jobs/:id/download
+router.get(
+  '/:id/download',
+  requireAuth,
+  wrap(async (req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+
+    const { stream, fileName, contentType, contentLength } = await getBackupFileStream(jobId)
+
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
+    res.setHeader('Content-Type', contentType)
+    if (contentLength !== undefined) {
+      res.setHeader('Content-Length', contentLength)
+    }
+
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Failed to stream backup file' })
+      }
+    })
+
+    stream.pipe(res)
   }),
 )
 

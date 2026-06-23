@@ -346,6 +346,8 @@ export interface BackupJob {
   bytesUploaded: number | null
   durationSeconds: number | null
   errorMessage: string | null
+  fileName: string | null
+  filePath: string | null
   callbackUrl: string | null
   createdAt: string
   updatedAt: string
@@ -364,6 +366,8 @@ export interface BackupJobResponse {
   bytes_uploaded: number | null
   duration_seconds: number | null
   error_message: string | null
+  file_name: string | null
+  file_path: string | null
   callback_url: string | null
   created_at: string
   updated_at: string
@@ -386,6 +390,8 @@ export function mapBackupJobResponse(job: BackupJobResponse): BackupJob {
     bytesUploaded: job.bytes_uploaded,
     durationSeconds: job.duration_seconds,
     errorMessage: job.error_message,
+    fileName: job.file_name,
+    filePath: job.file_path,
     callbackUrl: job.callback_url,
     createdAt: job.created_at,
     updatedAt: job.updated_at,

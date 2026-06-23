@@ -375,6 +375,7 @@ describe('Backup Jobs API Endpoints', () => {
         expect.stringMatching(/^tr_[0-9a-f]{32}$/),
         res.body.id,
         res.body.callback_url,
+        targetId,
       )
 
       // Verify DB row

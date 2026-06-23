@@ -18,6 +18,15 @@ describe('selfReportBackupSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('passes for float duration_seconds', () => {
+    const result = selfReportBackupSchema.safeParse({
+      storage_target_id: 1,
+      status: 'success',
+      duration_seconds: 0.5,
+    })
+    expect(result.success).toBe(true)
+  })
+
   it('passes for valid failed payload with error_message', () => {
     const payload = {
       storage_target_id: 1,
@@ -53,6 +62,15 @@ describe('selfReportBackupSchema', () => {
     })
     expect(result.success).toBe(false)
   })
+
+  it('rejects negative float duration_seconds', () => {
+    const result = selfReportBackupSchema.safeParse({
+      storage_target_id: 1,
+      status: 'success',
+      duration_seconds: -0.5,
+    })
+    expect(result.success).toBe(false)
+  })
 })
 
 describe('resultCallbackSchema', () => {
@@ -63,6 +81,14 @@ describe('resultCallbackSchema', () => {
       duration_seconds: 120,
     }
     const result = resultCallbackSchema.safeParse(payload)
+    expect(result.success).toBe(true)
+  })
+
+  it('passes for float duration_seconds', () => {
+    const result = resultCallbackSchema.safeParse({
+      status: 'success',
+      duration_seconds: 0.1,
+    })
     expect(result.success).toBe(true)
   })
 
@@ -154,6 +180,14 @@ describe('backupJobResponseSchema', () => {
 
   it('passes for a valid backup job response with storage_target_name', () => {
     const result = backupJobResponseSchema.safeParse(validJob)
+    expect(result.success).toBe(true)
+  })
+
+  it('passes for float duration_seconds', () => {
+    const result = backupJobResponseSchema.safeParse({
+      ...validJob,
+      duration_seconds: 0.25,
+    })
     expect(result.success).toBe(true)
   })
 

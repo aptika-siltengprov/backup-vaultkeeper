@@ -1,7 +1,8 @@
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined) return ''
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
+  const rounded = Math.round(seconds)
+  const mins = Math.floor(rounded / 60)
+  const secs = rounded % 60
   if (mins === 0) {
     return `${secs}s`
   }

@@ -13,7 +13,7 @@ import {
 import { parseOrThrow } from '../utils/validation.js'
 
 const allowedTransitions: Record<string, string[]> = {
-  triggered: ['in_progress', 'rejected'],
+  triggered: ['in_progress', 'rejected', 'failed'],
   in_progress: ['success', 'failed'],
 }
 
@@ -55,8 +55,8 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     INSERT INTO backup_jobs (
       id, app_id, storage_target_id, triggered_by, status, triggered_at,
       started_at, completed_at, bytes_uploaded, duration_seconds, error_message,
-      callback_url, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      file_name, file_path, callback_url, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `,
   ).run(
     id,
@@ -70,6 +70,8 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     data.bytes_uploaded ?? null,
     data.duration_seconds ?? null,
     data.error_message ?? null,
+    data.file_name ?? null,
+    data.file_path ?? null,
     data.callback_url ?? null,
     now,
     now,
@@ -92,7 +94,7 @@ export function getJobById(id: string): BackupJob | null {
       `
       SELECT id, app_id, storage_target_id, triggered_by, status, triggered_at,
              started_at, completed_at, bytes_uploaded, duration_seconds, error_message,
-             callback_url, created_at, updated_at
+             file_name, file_path, callback_url, created_at, updated_at
       FROM backup_jobs
       WHERE id = ?
     `,
@@ -122,7 +124,7 @@ export function listBackupJobsForApp(
       `
       SELECT bj.id, bj.app_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
              bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
-             bj.callback_url, bj.created_at, bj.updated_at,
+             bj.file_name, bj.file_path, bj.callback_url, bj.created_at, bj.updated_at,
              COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
@@ -243,7 +245,7 @@ function triggerBackupJob(
 export async function triggerManual(appId: number, storageTargetId?: number): Promise<BackupJob> {
   const { job, appUrl, triggerToken, callbackUrl } = triggerBackupJob(appId, storageTargetId)
 
-  const result = await sendTrigger(appUrl, triggerToken, job.id, callbackUrl)
+  const result = await sendTrigger(appUrl, triggerToken, job.id, callbackUrl, job.storage_target_id)
 
   if (!result.success) {
     updateStatus(job.id, 'rejected', {
@@ -310,6 +312,14 @@ export function updateStatus(
     if ('error_message' in metadata) {
       setClauses.push('error_message = ?')
       values.push(payload.error_message ?? null)
+    }
+    if ('file_name' in metadata) {
+      setClauses.push('file_name = ?')
+      values.push(payload.file_name ?? null)
+    }
+    if ('file_path' in metadata) {
+      setClauses.push('file_path = ?')
+      values.push(payload.file_path ?? null)
     }
   }
 
@@ -383,6 +393,8 @@ interface ReportResultData {
   bytes_uploaded?: number | null
   duration_seconds?: number | null
   error_message?: string | null
+  file_name?: string | null
+  file_path?: string | null
 }
 
 export function reportResult(jobId: string, appId: number, data: ReportResultData): BackupJob {
@@ -398,6 +410,8 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
     bytes_uploaded: data.bytes_uploaded ?? null,
     duration_seconds: data.duration_seconds ?? null,
     error_message: data.error_message ?? null,
+    file_name: data.file_name ?? null,
+    file_path: data.file_path ?? null,
   })
 }
 
@@ -407,6 +421,8 @@ interface SelfReportData {
   bytes_uploaded?: number | null
   duration_seconds?: number | null
   error_message?: string | null
+  file_name?: string | null
+  file_path?: string | null
 }
 
 export function selfReport(appId: number, data: SelfReportData): BackupJob {
@@ -428,6 +444,8 @@ export function selfReport(appId: number, data: SelfReportData): BackupJob {
     bytes_uploaded: data.bytes_uploaded ?? null,
     duration_seconds: data.duration_seconds ?? null,
     error_message: data.error_message ?? null,
+    file_name: data.file_name ?? null,
+    file_path: data.file_path ?? null,
     triggered_at: now,
     started_at: now,
     completed_at: now,

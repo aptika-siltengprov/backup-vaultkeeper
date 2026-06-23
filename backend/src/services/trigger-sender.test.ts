@@ -13,6 +13,7 @@ describe('sendTrigger', () => {
   const triggerToken = 'tr_abc123'
   const jobId = 'bk_001'
   const callbackUrl = 'http://monitor:3000/api/backup-jobs/bk_001/result'
+  const storageTargetId = 1
   type DnsLookupAll = (hostname: string, options: { all: true }) => Promise<LookupAddress[]>
   const mockLookup = vi.mocked(lookup as unknown as DnsLookupAll)
 
@@ -32,7 +33,7 @@ describe('sendTrigger', () => {
   })
 
   it('sends POST to appUrl/api/backup/trigger with Authorization header and JSON body', async () => {
-    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl, storageTargetId)
 
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(fetch).toHaveBeenCalledWith(
@@ -43,7 +44,11 @@ describe('sendTrigger', () => {
           'Content-Type': 'application/json',
           Authorization: 'Bearer tr_abc123',
         },
-        body: JSON.stringify({ job_id: 'bk_001', callback_url: callbackUrl }),
+        body: JSON.stringify({
+          job_id: 'bk_001',
+          callback_url: callbackUrl,
+          storage_target_id: storageTargetId,
+        }),
       }),
     )
     expect(result).toEqual({ success: true, status: 200 })
@@ -59,7 +64,7 @@ describe('sendTrigger', () => {
       }),
     )
 
-    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl, storageTargetId)
 
     expect(result).toEqual({
       success: false,
@@ -78,7 +83,7 @@ describe('sendTrigger', () => {
       }),
     )
 
-    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl, storageTargetId)
 
     expect(result).toEqual({
       success: false,
@@ -90,7 +95,7 @@ describe('sendTrigger', () => {
   it('returns success: false with error on network failure', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('getaddrinfo ENOTFOUND my-app')))
 
-    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl, storageTargetId)
 
     expect(result).toEqual({
       success: false,
@@ -102,7 +107,7 @@ describe('sendTrigger', () => {
   it('returns success: false on DNS failure', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
 
-    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+    const result = await sendTrigger(appUrl, triggerToken, jobId, callbackUrl, storageTargetId)
 
     expect(result).toEqual({
       success: false,
@@ -112,7 +117,7 @@ describe('sendTrigger', () => {
   })
 
   it('uses a timeout signal with AbortSignal.timeout', async () => {
-    await sendTrigger(appUrl, triggerToken, jobId, callbackUrl)
+    await sendTrigger(appUrl, triggerToken, jobId, callbackUrl, storageTargetId)
 
     const callArgs = (fetch as ReturnType<typeof vi.fn>).mock.calls[0]
     const options = callArgs[1]
@@ -125,9 +130,16 @@ describe('sendTrigger', () => {
     it('returns success: false when URL resolves to blocked IP and does not call fetch', async () => {
       mockLookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }])
 
-      const result = await sendTrigger(ssrfAppUrl, triggerToken, jobId, callbackUrl, {
-        ssrfEnabled: true,
-      })
+      const result = await sendTrigger(
+        ssrfAppUrl,
+        triggerToken,
+        jobId,
+        callbackUrl,
+        storageTargetId,
+        {
+          ssrfEnabled: true,
+        },
+      )
 
       expect(result).toEqual({
         success: false,
@@ -140,9 +152,16 @@ describe('sendTrigger', () => {
     it('allows URLs resolving to public IPs when SSRF guard is enabled', async () => {
       mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
 
-      const result = await sendTrigger(ssrfAppUrl, triggerToken, jobId, callbackUrl, {
-        ssrfEnabled: true,
-      })
+      const result = await sendTrigger(
+        ssrfAppUrl,
+        triggerToken,
+        jobId,
+        callbackUrl,
+        storageTargetId,
+        {
+          ssrfEnabled: true,
+        },
+      )
 
       expect(result.success).toBe(true)
       expect(fetch).toHaveBeenCalledTimes(1)

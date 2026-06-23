@@ -757,11 +757,10 @@ describe('App Detail Route', () => {
       expect(failedRow).toBeDefined()
       expect(rejectedRow).toBeDefined()
 
-      expect(within(triggeredRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
-      expect(within(inProgressRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
-      expect(within(successRow).queryByRole('button', { name: /open menu/i })).toBeNull()
-      expect(within(failedRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
-      expect(within(rejectedRow).queryByRole('button', { name: /open menu/i })).not.toBeNull()
+      const allRows = [triggeredRow, inProgressRow, successRow, failedRow, rejectedRow]
+      for (const row of allRows) {
+        expect(within(row).queryByRole('button', { name: /open menu/i })).not.toBeNull()
+      }
     })
 
     it('opens cancel confirm dialog and calls cancel API on confirm for in_progress job', async () => {

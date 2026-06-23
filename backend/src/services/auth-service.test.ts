@@ -76,16 +76,16 @@ describe('seedOwner', () => {
   })
 
   it('skips seeding when owner already exists', async () => {
-    mockDbGet.mockReturnValue({ id: 'existing-id' })
+    mockSignUpEmail.mockRejectedValue(new Error('User already exists'))
 
     await seedOwner()
 
-    expect(mockSignUpEmail).not.toHaveBeenCalled()
+    expect(mockSignUpEmail).toHaveBeenCalledTimes(1)
     expect(mockLogger.info).toHaveBeenCalledWith('Owner account already exists (owner@mail.local)')
   })
 
   it('creates owner when not found and password is set', async () => {
-    mockDbGet.mockReturnValue(undefined)
+    mockSignUpEmail.mockResolvedValue({ token: 'test-token', user: { id: 'new-owner' } })
 
     await seedOwner()
 
@@ -99,17 +99,7 @@ describe('seedOwner', () => {
     expect(mockLogger.info).toHaveBeenCalledWith('Owner account successfully seeded')
   })
 
-  it('throws when DB query fails', async () => {
-    mockDbGet.mockImplementation(() => {
-      throw new Error('DB query failed')
-    })
-
-    await expect(seedOwner()).rejects.toThrow('DB query failed')
-    expect(mockLogger.error).toHaveBeenCalled()
-  })
-
   it('throws when signUpEmail fails', async () => {
-    mockDbGet.mockReturnValue(undefined)
     mockSignUpEmail.mockRejectedValue(new Error('Signup failed'))
 
     await expect(seedOwner()).rejects.toThrow('Signup failed')

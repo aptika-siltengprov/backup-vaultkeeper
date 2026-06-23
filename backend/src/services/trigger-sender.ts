@@ -12,6 +12,7 @@ export async function sendTrigger(
   triggerToken: string,
   jobId: string,
   callbackUrl: string,
+  storageTargetId: number,
   options?: { ssrfEnabled?: boolean },
 ): Promise<TriggerResult> {
   try {
@@ -31,7 +32,11 @@ export async function sendTrigger(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${triggerToken}`,
       },
-      body: JSON.stringify({ job_id: jobId, callback_url: callbackUrl }),
+      body: JSON.stringify({
+        job_id: jobId,
+        callback_url: callbackUrl,
+        storage_target_id: storageTargetId,
+      }),
       signal: AbortSignal.timeout(10_000),
       redirect: 'manual',
     })

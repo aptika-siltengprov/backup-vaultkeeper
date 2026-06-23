@@ -1,7 +1,13 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { BackupJob } from '@/types'
-import { RiLoaderLine, RiPlayLine, RiStopLine } from '@remixicon/react'
+import {
+  RiDownload2Line,
+  RiInformationLine,
+  RiLoaderLine,
+  RiPlayLine,
+  RiStopLine,
+} from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ActionMenu } from '@/components/shared/action-menu'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
@@ -9,6 +15,7 @@ import { formatBytes, formatDuration } from '@/lib/formatters'
 import { formatRelativeTime } from '@/lib/date'
 import { triggerBackup } from '@/services/trigger-backup'
 import { cancelBackupJob } from '@/services/cancel-backup-job'
+import { BackupDetailDialog } from '@/routes/_auth/apps/-components/backup-detail-dialog'
 import { toast } from 'sonner'
 import * as React from 'react'
 
@@ -20,24 +27,37 @@ interface BackupRowActionsProps {
 
 function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
   const [loading, setLoading] = React.useState(false)
+  const [downloading, setDownloading] = React.useState(false)
   const [cancelConfirmOpen, setCancelConfirmOpen] = React.useState(false)
-  const abortControllerRef = React.useRef<AbortController | null>(null)
+  const [detailOpen, setDetailOpen] = React.useState(false)
 
-  React.useEffect(() => {
-    return () => {
-      abortControllerRef.current?.abort()
+  const handleDownload = async () => {
+    setDownloading(true)
+    try {
+      const res = await fetch(`/api/backup-jobs/${job.id}/download`)
+      if (!res.ok) throw new Error('Download failed')
+
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = job.fileName || `backup-${job.id}`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch {
+      toast.error('Failed to download backup file')
+    } finally {
+      setDownloading(false)
     }
-  }, [])
+  }
 
-  const handleRetry = async () => {
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = new AbortController()
+  const handleRetry = React.useCallback(async () => {
     setLoading(true)
 
     try {
-      const result = await triggerBackup(appId, job.storageTargetId, {
-        signal: abortControllerRef.current.signal,
-      })
+      const result = await triggerBackup(appId, job.storageTargetId)
 
       if (result.success) {
         toast.success('Backup triggered successfully')
@@ -48,14 +68,11 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
     } catch {
       toast.error('Failed to trigger backup')
     } finally {
-      abortControllerRef.current = null
       setLoading(false)
     }
-  }
+  }, [appId, job.storageTargetId, onSuccess])
 
-  const handleCancel = async () => {
-    abortControllerRef.current?.abort()
-    abortControllerRef.current = new AbortController()
+  const handleCancel = React.useCallback(async () => {
     setLoading(true)
 
     try {
@@ -71,41 +88,49 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
     } catch {
       toast.error('Failed to cancel backup')
     } finally {
-      abortControllerRef.current = null
       setLoading(false)
     }
-  }
+  }, [appId, job.id, onSuccess])
 
   const isActive = job.status === 'triggered' || job.status === 'in_progress'
   const isTerminalFailed = job.status === 'failed' || job.status === 'rejected'
+  const menuItems: import('@/components/shared/action-menu').ActionMenuItem[] = [
+    { label: 'Detail', icon: RiInformationLine, onClick: () => setDetailOpen(true) },
+  ]
 
-  if (!isActive && !isTerminalFailed) {
-    return null
+  if (isActive) {
+    menuItems.push({
+      label: 'Cancel',
+      icon: RiStopLine,
+      onClick: () => setCancelConfirmOpen(true),
+    })
+  } else if (isTerminalFailed) {
+    menuItems.push({
+      label: 'Retry',
+      icon: RiPlayLine,
+      onClick: handleRetry,
+    })
   }
 
   return (
     <>
-      <ActionMenu
-        items={
-          isActive
-            ? [
-                {
-                  label: 'Cancel',
-                  icon: RiStopLine,
-                  onClick: () => setCancelConfirmOpen(true),
-                  loading,
-                },
-              ]
-            : [
-                {
-                  label: 'Retry',
-                  icon: RiPlayLine,
-                  onClick: handleRetry,
-                  loading,
-                },
-              ]
-        }
-      />
+      <div className="flex items-center gap-1">
+        {job.filePath && (
+          <button
+            onClick={handleDownload}
+            disabled={downloading}
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium h-8 w-8 hover:bg-accent hover:text-accent-foreground"
+            title="Download backup file"
+          >
+            {downloading ? (
+              <RiLoaderLine className="h-4 w-4 animate-spin" />
+            ) : (
+              <RiDownload2Line className="h-4 w-4" />
+            )}
+          </button>
+        )}
+        <ActionMenu items={menuItems} />
+      </div>
       <ConfirmDialog
         open={cancelConfirmOpen}
         onOpenChange={setCancelConfirmOpen}
@@ -115,6 +140,7 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
         onConfirm={handleCancel}
         loading={loading}
       />
+      <BackupDetailDialog job={job} open={detailOpen} onOpenChange={setDetailOpen} />
     </>
   )
 }

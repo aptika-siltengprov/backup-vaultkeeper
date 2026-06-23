@@ -38,7 +38,7 @@ sequenceDiagram
 ### Key Security Designs
 
 1. **Two-Step Credential Flow (ADR-0008)**: 
-   Outbound triggers (webhook push) from the manager to client Apps carry **only** a `job_id` and a `callback_url`. They contain no target credentials. Client Apps then make an inbound, App Key-authenticated pull request to fetch credentials from the manager. This prevents secrets from being logged or exposed in the webhook push channel.
+   Outbound triggers (webhook push) from the manager to client Apps carry a `job_id`, `callback_url`, and `storage_target_id`. They contain no target credentials. The `storage_target_id` tells the client which target's credentials to fetch. Client Apps then make an inbound, App Key-authenticated pull request to fetch credentials from the manager. This prevents secrets from being logged or exposed in the webhook push channel.
 2. **Dual-Secret App Setup**:
    Each client App uses two distinct secrets:
    - **Trigger Token**: Encrypted at rest in the manager's SQLite DB using `BETTER_AUTH_SECRET`. Used by the manager to sign outbound triggers, and verified by the client App.
@@ -128,7 +128,6 @@ Configure the client App with the following credentials obtained from the manage
 BACKUP_MANAGER_URL=http://localhost:3000
 BACKUP_APP_KEY=mw_...              # Generated App Key (Shown once)
 BACKUP_TRIGGER_TOKEN=tr_...        # Generated Trigger Token (Shown once)
-BACKUP_STORAGE_TARGET_ID=1          # ID of the Target where backups should go
 ```
 
 ### 2. Implement the Inbound Webhook: `POST /api/backup/trigger`
@@ -144,9 +143,12 @@ Content-Type: application/json
 ```json
 {
   "job_id": "bk_8ea2f35...",
-  "callback_url": "http://localhost:3000/api/backup-jobs/bk_8ea2f35.../result"
+  "callback_url": "http://localhost:3000/api/backup-jobs/bk_8ea2f35.../result",
+  "storage_target_id": 1
 }
 ```
+
+*Note: The `storage_target_id` tells your client which Storage Target's credentials to fetch in the next step. Use this value rather than a hardcoded or pre-configured target ID.*
 
 #### Client Behavior:
 1. **Validate Authorization**: Compare the `Bearer` token with your local `BACKUP_TRIGGER_TOKEN`. Reject with `401 Unauthorized` if it doesn't match.
@@ -156,11 +158,11 @@ Content-Type: application/json
 ---
 
 ### 3. Fetch Storage Target Credentials (Background Worker)
-The background worker must request credentials from the manager.
+The background worker must request credentials from the manager. Use the `storage_target_id` received in the trigger payload to determine which target's credentials to fetch.
 
 #### Request:
 ```http
-GET <BACKUP_MANAGER_URL>/api/storage-targets/<BACKUP_STORAGE_TARGET_ID>/credentials?job_id=<job_id>
+GET <BACKUP_MANAGER_URL>/api/storage-targets/<storage_target_id>/credentials?job_id=<job_id>
 Authorization: Bearer <BACKUP_APP_KEY>
 ```
 *Note: Passing the `job_id` query parameter transitions the job status from `triggered` to `in_progress` in the manager database and sets `started_at` to the current time.*
@@ -217,7 +219,9 @@ Content-Type: application/json
 {
   "status": "success",
   "bytes_uploaded": 52428800,   // Optional: Size in bytes
-  "duration_seconds": 32        // Optional: Time taken in seconds
+  "duration_seconds": 32,       // Optional: Time taken in seconds
+  "file_name": "prod-db-2026-06-23.sql.gz",  // Optional: Backup filename
+  "file_path": "app-1/bk_xxx/prod-db-2026-06-23.sql.gz"  // Optional: Storage-relative path
 }
 ```
 
@@ -248,7 +252,9 @@ Content-Type: application/json
   "status": "success",          // Or "failed"
   "bytes_uploaded": 4512000,    // Optional
   "duration_seconds": 15,       // Optional
-  "error_message": null         // Required if status is failed
+  "error_message": null,        // Required if status is failed
+  "file_name": "nightly-dump.sql.gz",  // Optional: Backup filename
+  "file_path": "cron/app-1/nightly-dump.sql.gz"  // Optional: Storage-relative path
 }
 ```
 

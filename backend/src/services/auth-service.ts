@@ -54,18 +54,7 @@ export async function seedOwner(): Promise<void> {
   }
 
   try {
-    const owner = db.prepare('SELECT id FROM user WHERE email = ?').get(OWNER_EMAIL)
-    if (owner) {
-      logger.info(`Owner account already exists (${OWNER_EMAIL})`)
-      return
-    }
-  } catch (error) {
-    logger.error('Failed to query database for owner account during seeding check', error)
-    throw error
-  }
-
-  try {
-    logger.info('Owner account not found. Seeding owner account...')
+    logger.info('Seeding owner account...')
 
     await auth.api.signUpEmail({
       body: {
@@ -77,6 +66,14 @@ export async function seedOwner(): Promise<void> {
 
     logger.info('Owner account successfully seeded')
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (
+      message.toLowerCase().includes('already exists') ||
+      message.toLowerCase().includes('already used')
+    ) {
+      logger.info(`Owner account already exists (${OWNER_EMAIL})`)
+      return
+    }
     logger.error('Failed to seed owner account', error)
     throw error
   }

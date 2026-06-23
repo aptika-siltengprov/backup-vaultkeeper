@@ -199,7 +199,7 @@ export function initDatabase(): void {
         started_at TEXT,
         completed_at TEXT,
         bytes_uploaded INTEGER,
-        duration_seconds INTEGER,
+        duration_seconds REAL,
         error_message TEXT,
         callback_url TEXT,
         created_at TEXT NOT NULL,
@@ -214,6 +214,21 @@ export function initDatabase(): void {
       CREATE INDEX IF NOT EXISTS idx_backup_jobs_app_triggered
       ON backup_jobs(app_id, triggered_at DESC);
     `)
+
+    // Add file_name and file_path columns if missing
+    const backupJobsColumns = db.prepare('PRAGMA table_info(backup_jobs)').all() as {
+      name: string
+    }[]
+    const hasFileName = backupJobsColumns.some((col) => col.name === 'file_name')
+    if (!hasFileName) {
+      logger.info('Adding file_name column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN file_name TEXT;')
+    }
+    const hasFilePath = backupJobsColumns.some((col) => col.name === 'file_path')
+    if (!hasFilePath) {
+      logger.info('Adding file_path column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN file_path TEXT;')
+    }
 
     logger.info('SQLite database schema initialized successfully')
     migrateStorageSecrets()
