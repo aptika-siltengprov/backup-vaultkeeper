@@ -111,6 +111,11 @@ export function initDatabase(): void {
       logger.info('Adding backup_schedule column to apps table...')
       db.exec('ALTER TABLE apps ADD COLUMN backup_schedule TEXT;')
     }
+    const hasVerificationSchedule = appsColumns.some((col) => col.name === 'verification_schedule')
+    if (!hasVerificationSchedule) {
+      logger.info('Adding verification_schedule column to apps table...')
+      db.exec('ALTER TABLE apps ADD COLUMN verification_schedule TEXT;')
+    }
 
     // Create partial unique index for active apps' name uniqueness
     db.exec(`

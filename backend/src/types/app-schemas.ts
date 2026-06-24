@@ -30,6 +30,7 @@ export const appValidationSchema = z.object({
     .nullable()
     .optional(),
   backup_schedule: z.string().nullable().optional(),
+  verification_schedule: z.string().nullable().optional(),
 })
 
 export type AppValidationInput = z.infer<typeof appValidationSchema>

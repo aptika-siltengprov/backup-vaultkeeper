@@ -27,6 +27,7 @@ export interface App {
     status: 'active' | 'inactive'
   } | null
   backup_schedule: string | null
+  verification_schedule: string | null
 }
 
 interface AppRow {
@@ -44,6 +45,7 @@ interface AppRow {
   default_storage_target_name: string | null
   default_storage_target_status: 'active' | 'inactive' | null
   backup_schedule: string | null
+  verification_schedule: string | null
 }
 
 function mapRowToApp(row: AppRow): App {
@@ -66,6 +68,7 @@ function mapRowToApp(row: AppRow): App {
         }
       : null,
     backup_schedule: row.backup_schedule,
+    verification_schedule: row.verification_schedule,
   }
 }
 
@@ -163,6 +166,16 @@ export function validateAppInput(body: Record<string, unknown>): ValidatedAppInp
     })
   }
 
+  if (
+    data.verification_schedule &&
+    data.verification_schedule.trim() !== '' &&
+    !cron.validate(data.verification_schedule)
+  ) {
+    throw new AppError('Validation failed', 400, true, {
+      verification_schedule: ['Invalid cron expression'],
+    })
+  }
+
   return { data, clearLogo }
 }
 
@@ -236,8 +249,8 @@ export function createApp(
   // Insert app
   const finalLogoPath = logoPath ?? null
   const stmt = db.prepare(`
-    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, default_storage_target_id, backup_schedule, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, default_storage_target_id, backup_schedule, verification_schedule, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const result = stmt.run(
     data.name,
@@ -249,6 +262,7 @@ export function createApp(
     encrypted,
     data.default_storage_target_id ?? null,
     data.backup_schedule ?? null,
+    data.verification_schedule ?? null,
     now,
     now,
   )
@@ -295,7 +309,7 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
   db.prepare(
     `
     UPDATE apps
-    SET name = ?, url = ?, description = ?, status = ?, logo_path = ?, default_storage_target_id = ?, backup_schedule = ?, updated_at = ?
+    SET name = ?, url = ?, description = ?, status = ?, logo_path = ?, default_storage_target_id = ?, backup_schedule = ?, verification_schedule = ?, updated_at = ?
     WHERE id = ?
   `,
   ).run(
@@ -308,6 +322,9 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
       ? data.default_storage_target_id
       : existingApp.default_storage_target_id,
     data.backup_schedule !== undefined ? data.backup_schedule : existingApp.backup_schedule,
+    data.verification_schedule !== undefined
+      ? data.verification_schedule
+      : existingApp.verification_schedule,
     now,
     id,
   )

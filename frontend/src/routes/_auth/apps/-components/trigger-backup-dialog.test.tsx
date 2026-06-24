@@ -16,6 +16,7 @@ const mockApp: App = {
   defaultStorageTargetId: null,
   defaultStorageTarget: null,
   backupSchedule: null,
+  verificationSchedule: null,
 }
 
 const mockActiveTargets: StorageTarget[] = [

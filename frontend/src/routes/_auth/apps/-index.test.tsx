@@ -54,6 +54,7 @@ const mockAppsRaw: AppResponse[] = [
     created_at: '2026-06-16T12:00:00.000Z',
     updated_at: '2026-06-16T12:00:00.000Z',
     backup_schedule: null,
+    verification_schedule: null,
   },
   {
     id: 2,
@@ -80,6 +81,7 @@ const manyMockAppsRaw: AppResponse[] = Array.from({ length: 20 }, (_, i) => ({
   created_at: new Date(2026, 0, i + 1).toISOString(),
   updated_at: new Date(2026, 0, i + 1).toISOString(),
   backup_schedule: null,
+  verification_schedule: null,
 }))
 
 function renderAppsRoute({
@@ -1032,9 +1034,10 @@ describe('Apps Route', () => {
       const newAppBtn = screen.getByRole('button', { name: /new app/i })
       fireEvent.click(newAppBtn)
 
-      expect(screen.getByText('Hourly')).toBeInTheDocument()
-      expect(screen.getByText('Daily at 2 AM')).toBeInTheDocument()
-      expect(screen.getByText('Weekly on Sunday')).toBeInTheDocument()
+      const hourlyBtns = screen.getAllByText('Hourly')
+      expect(hourlyBtns.length).toBe(2)
+      expect(screen.getAllByText('Daily at 2 AM').length).toBe(2)
+      expect(screen.getAllByText('Weekly on Sunday').length).toBe(2)
     })
 
     it('clicking Hourly preset fills the input with "0 * * * *"', async () => {
@@ -1045,8 +1048,8 @@ describe('Apps Route', () => {
       const newAppBtn = screen.getByRole('button', { name: /new app/i })
       fireEvent.click(newAppBtn)
 
-      const hourlyBtn = screen.getByText('Hourly')
-      fireEvent.click(hourlyBtn)
+      const hourlyBtns = screen.getAllByText('Hourly')
+      fireEvent.click(hourlyBtns[0])
 
       const input = screen.getByLabelText(/backup schedule/i) as HTMLInputElement
       expect(input.value).toBe('0 * * * *')
@@ -1065,8 +1068,8 @@ describe('Apps Route', () => {
       fireEvent.change(nameInput, { target: { value: 'Scheduled App' } })
       fireEvent.change(urlInput, { target: { value: 'https://scheduled.com' } })
 
-      const hourlyBtn = screen.getByText('Hourly')
-      fireEvent.click(hourlyBtn)
+      const hourlyBtns = screen.getAllByText('Hourly')
+      fireEvent.click(hourlyBtns[0])
 
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
         const method = init?.method || 'GET'
@@ -1118,6 +1121,119 @@ describe('Apps Route', () => {
 
       const formData = options?.body as FormData
       expect(formData.get('backup_schedule')).toBe('0 * * * *')
+    })
+  })
+
+  describe('Verification Schedule Field', () => {
+    it('shows Verification Schedule (Cron) field in create modal', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      expect(screen.getByText('Add App')).toBeInTheDocument()
+      expect(screen.getByLabelText(/verification schedule/i)).toBeInTheDocument()
+    })
+
+    it('renders preset buttons for common cron schedules', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const hourlyBtns = screen.getAllByText('Hourly')
+      expect(hourlyBtns.length).toBe(2)
+      expect(screen.getAllByText('Daily at 2 AM').length).toBe(2)
+      expect(screen.getAllByText('Weekly on Sunday').length).toBe(2)
+    })
+
+    it('clicking Hourly preset fills the input with "0 * * * *"', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const hourlyBtns = screen.getAllByText('Hourly')
+      // Second Hourly button belongs to verification schedule
+      fireEvent.click(hourlyBtns[1])
+
+      const input = screen.getByLabelText(/verification schedule/i) as HTMLInputElement
+      expect(input.value).toBe('0 * * * *')
+    })
+
+    it('submits verificationSchedule value in FormData', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const nameInput = screen.getByLabelText(/name/i)
+      const urlInput = screen.getByLabelText(/url/i)
+      fireEvent.change(nameInput, { target: { value: 'Verification App' } })
+      fireEvent.change(urlInput, { target: { value: 'https://verification.com' } })
+
+      const hourlyBtns = screen.getAllByText('Hourly')
+      fireEvent.click(hourlyBtns[1])
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const method = init?.method || 'GET'
+        if (typeof input === 'string') {
+          if (input === '/api/apps' && method === 'POST') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 5,
+                  name: 'Verification App',
+                  url: 'https://verification.com',
+                  description: null,
+                  status: 'active',
+                  logo_path: null,
+                  tags: [],
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                  backup_schedule: null,
+                  verification_schedule: '0 * * * *',
+                }),
+            } as Response)
+          }
+          if (input === '/api/apps' && method === 'GET') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(mockAppsRaw),
+            } as Response)
+          }
+          if (input === '/api/storage-targets') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve([]),
+            } as Response)
+          }
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+      })
+
+      const saveBtn = screen.getByRole('button', { name: /save app/i })
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Add App')).not.toBeInTheDocument()
+      })
+
+      const [, options] = fetchSpy.mock.calls.find(
+        ([url, init]) => url === '/api/apps' && init?.method === 'POST',
+      )!
+
+      const formData = options?.body as FormData
+      expect(formData.get('verification_schedule')).toBe('0 * * * *')
     })
   })
 })

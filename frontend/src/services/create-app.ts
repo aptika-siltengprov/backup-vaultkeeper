@@ -31,6 +31,12 @@ export async function createApp(options: CreateAppOptions): Promise<AppResult> {
   if (values.backupSchedule !== undefined) {
     formData.append('backup_schedule', values.backupSchedule === null ? '' : values.backupSchedule)
   }
+  if (values.verificationSchedule !== undefined) {
+    formData.append(
+      'verification_schedule',
+      values.verificationSchedule === null ? '' : values.verificationSchedule,
+    )
+  }
 
   try {
     const response = await fetch('/api/apps', {

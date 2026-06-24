@@ -47,6 +47,7 @@ describe('apps-service', () => {
     expect(colNames).toContain('trigger_token_encrypted')
     expect(colNames).toContain('default_storage_target_id')
     expect(colNames).toContain('backup_schedule')
+    expect(colNames).toContain('verification_schedule')
   })
 
   describe('Backup Schedule Validation', () => {
@@ -174,6 +175,134 @@ describe('apps-service', () => {
       const found = apps.find((a) => a.name === 'List Schedule App')
       expect(found).toBeDefined()
       expect(found!.backup_schedule).toBe('0 2 * * *')
+    })
+  })
+
+  describe('Verification Schedule Validation', () => {
+    it('validateAppInput accepts a valid cron expression for verification_schedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 2 * * *',
+      })
+      expect(result.data.verification_schedule).toBe('0 2 * * *')
+    })
+
+    it('validateAppInput accepts null verificationSchedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: null,
+      })
+      expect(result.data.verification_schedule).toBeNull()
+    })
+
+    it('validateAppInput accepts undefined verificationSchedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      expect(result.data.verification_schedule).toBeUndefined()
+    })
+
+    it('validateAppInput accepts empty string verificationSchedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '',
+      })
+      expect(result.data.verification_schedule).toBe('')
+    })
+
+    it('validateAppInput rejects invalid cron expression for verification_schedule with field error', () => {
+      expect(() =>
+        validateAppInput({
+          name: 'Test App',
+          url: 'http://localhost:3000',
+          status: 'active',
+          verification_schedule: 'invalid-cron',
+        }),
+      ).toThrow('Validation failed')
+    })
+  })
+
+  describe('Verification Schedule CRUD', () => {
+    it('createApp persists verification_schedule and returns it', () => {
+      const app = createApp({
+        name: 'Scheduled Verification App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 2 * * *',
+      })
+      expect(app.verification_schedule).toBe('0 2 * * *')
+
+      const found = getAppById(app.id)
+      expect(found!.verification_schedule).toBe('0 2 * * *')
+    })
+
+    it('createApp defaults verification_schedule to null when not provided', () => {
+      const app = createApp({
+        name: 'No Verification Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      expect(app.verification_schedule).toBeNull()
+    })
+
+    it('updateApp changes verification_schedule', () => {
+      const app = createApp({
+        name: 'Update Verification App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 * * * *',
+      })
+      expect(app.verification_schedule).toBe('0 * * * *')
+
+      const updated = updateApp(app.id, {
+        name: 'Update Verification App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 2 * * 0',
+      })
+      expect(updated.verification_schedule).toBe('0 2 * * 0')
+
+      const found = getAppById(app.id)
+      expect(found!.verification_schedule).toBe('0 2 * * 0')
+    })
+
+    it('updateApp clears verification_schedule when set to null', () => {
+      const app = createApp({
+        name: 'Clear Verification App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 * * * *',
+      })
+      expect(app.verification_schedule).toBe('0 * * * *')
+
+      const updated = updateApp(app.id, {
+        name: 'Clear Verification App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: null,
+      })
+      expect(updated.verification_schedule).toBeNull()
+    })
+
+    it('listApps includes verification_schedule', () => {
+      createApp({
+        name: 'List Verification App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 2 * * *',
+      })
+      const apps = listApps()
+      const found = apps.find((a) => a.name === 'List Verification App')
+      expect(found).toBeDefined()
+      expect(found!.verification_schedule).toBe('0 2 * * *')
     })
   })
 

@@ -662,4 +662,66 @@ describe('Apps API Endpoints', () => {
       expect(getRes.body.backup_schedule).toBe('30 4 * * *')
     })
   })
+
+  describe('Verification Schedule API Integration', () => {
+    it('creates an app with valid verification_schedule', async () => {
+      const res = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Verification App',
+        url: 'http://localhost:8080',
+        status: 'active',
+        verification_schedule: '0 2 * * *',
+      })
+
+      expect(res.status).toBe(201)
+      expect(res.body.verification_schedule).toBe('0 2 * * *')
+    })
+
+    it('rejects creation with invalid verification_schedule', async () => {
+      const res = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Bad Verification App',
+        url: 'http://localhost:8080',
+        status: 'active',
+        verification_schedule: 'not-a-cron',
+      })
+
+      expect(res.status).toBe(400)
+    })
+
+    it('updates verification_schedule via PUT', async () => {
+      const createRes = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Update Verification',
+        url: 'http://localhost:8080',
+        status: 'active',
+        verification_schedule: '0 * * * *',
+      })
+      const appId = createRes.body.id
+
+      const updateRes = await request(app)
+        .put(`/api/apps/${appId}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          name: 'Update Verification',
+          url: 'http://localhost:8080',
+          status: 'active',
+          verification_schedule: '0 2 * * 0',
+        })
+
+      expect(updateRes.status).toBe(200)
+      expect(updateRes.body.verification_schedule).toBe('0 2 * * 0')
+    })
+
+    it('returns verification_schedule in GET response', async () => {
+      const createRes = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Get Verification',
+        url: 'http://localhost:8080',
+        status: 'active',
+        verification_schedule: '30 4 * * *',
+      })
+      const appId = createRes.body.id
+
+      const getRes = await request(app).get(`/api/apps/${appId}`).set('Cookie', sessionCookie)
+      expect(getRes.status).toBe(200)
+      expect(getRes.body.verification_schedule).toBe('30 4 * * *')
+    })
+  })
 })

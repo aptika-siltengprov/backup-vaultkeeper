@@ -38,6 +38,7 @@ export type App = {
     status: 'active' | 'inactive'
   } | null
   backupSchedule: string | null
+  verificationSchedule: string | null
 }
 
 export interface AppResponse {
@@ -56,6 +57,7 @@ export interface AppResponse {
     status: 'active' | 'inactive'
   } | null
   backup_schedule?: string | null
+  verification_schedule?: string | null
 }
 
 export function mapAppResponse(app: AppResponse): App {
@@ -73,6 +75,8 @@ export function mapAppResponse(app: AppResponse): App {
       app.default_storage_target_id !== undefined ? app.default_storage_target_id : null,
     defaultStorageTarget: app.default_storage_target || null,
     backupSchedule: app.backup_schedule !== undefined ? app.backup_schedule : null,
+    verificationSchedule:
+      app.verification_schedule !== undefined ? app.verification_schedule : null,
   }
 }
 
@@ -84,6 +88,7 @@ export interface AppInput {
   tags: string[]
   defaultStorageTargetId?: number | null
   backupSchedule?: string | null
+  verificationSchedule?: string | null
 }
 
 export interface AppKeyMetadata {
