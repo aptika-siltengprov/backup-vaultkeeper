@@ -15,6 +15,7 @@ import {
   reportResult,
   selfReport,
   scheduleBackup,
+  triggerScheduled,
 } from './backup-jobs-service.js'
 import { createApp, deleteApp } from './apps-service.js'
 import { createStorageTarget } from './storage-targets-service.js'
@@ -827,6 +828,161 @@ describe('backup-jobs-service', () => {
         expect(err.statusCode).toBe(404)
         expect(err.message).toBe('Storage target not found')
       }
+    })
+  })
+
+  describe('triggerScheduled', () => {
+    beforeEach(() => {
+      vi.mocked(sendTrigger).mockClear()
+      vi.mocked(sendTrigger).mockResolvedValue({ success: true, status: 200 })
+    })
+
+    it('creates triggered job with triggered_by=scheduled and sends webhook when no active job exists', async () => {
+      const app = createApp({
+        name: 'Scheduled Trigger App',
+        url: 'http://scheduled-app:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+
+      const result = await triggerScheduled(app.id)
+
+      expect(result.status).toBe('triggered')
+      expect(result.triggered_by).toBe('scheduled')
+      expect(result.app_id).toBe(app.id)
+      expect(result.storage_target_id).toBe(testTargetId)
+      expect(sendTrigger).toHaveBeenCalledOnce()
+      expect(sendTrigger).toHaveBeenCalledWith(
+        'http://scheduled-app:8080',
+        expect.any(String),
+        result.id,
+        expect.stringMatching(/^http:\/\/localhost:3000\/api\/backup-jobs\/bk_[a-f0-9]+\/result$/),
+        testTargetId,
+      )
+    })
+
+    it('creates rejected job with concurrency message when an active job exists and does not send webhook', async () => {
+      const app = createApp({
+        name: 'Concurrency App',
+        url: 'http://concurrency-app:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+
+      createJob({
+        app_id: app.id,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      vi.mocked(sendTrigger).mockClear()
+
+      const result = await triggerScheduled(app.id)
+
+      expect(result.triggered_by).toBe('scheduled')
+      expect(result.status).toBe('rejected')
+      expect(result.error_message).toBe(
+        'Scheduled backup skipped: another backup job is already in progress',
+      )
+      expect(sendTrigger).not.toHaveBeenCalled()
+    })
+
+    it('marks job rejected when webhook fails and persists the error message', async () => {
+      const app = createApp({
+        name: 'Webhook Fail App',
+        url: 'http://webhook-fail:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+
+      vi.mocked(sendTrigger).mockResolvedValue({
+        success: false,
+        status: 500,
+        error: 'App returned 500: Internal Server Error',
+      })
+
+      const result = await triggerScheduled(app.id)
+
+      expect(result.status).toBe('rejected')
+      expect(result.triggered_by).toBe('scheduled')
+      expect(result.error_message).toBe('App returned 500: Internal Server Error')
+    })
+
+    it('marks job rejected when app is unreachable', async () => {
+      const app = createApp({
+        name: 'Unreachable App',
+        url: 'http://unreachable:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+
+      vi.mocked(sendTrigger).mockResolvedValue({
+        success: false,
+        status: undefined,
+        error: 'App unreachable: getaddrinfo ENOTFOUND localhost',
+      })
+
+      const result = await triggerScheduled(app.id)
+
+      expect(result.status).toBe('rejected')
+      expect(result.error_message).toBe('App unreachable: getaddrinfo ENOTFOUND localhost')
+    })
+
+    it('marks job rejected when app has no trigger token', async () => {
+      const app = createApp({
+        name: 'No Token App',
+        url: 'http://notoken:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+      db.prepare(
+        'UPDATE apps SET trigger_token_hash = NULL, trigger_token_encrypted = NULL WHERE id = ?',
+      ).run(app.id)
+
+      const result = await triggerScheduled(app.id)
+
+      expect(result.status).toBe('rejected')
+      expect(result.triggered_by).toBe('scheduled')
+      expect(result.error_message).toBe('App has no trigger token configured')
+      expect(sendTrigger).not.toHaveBeenCalled()
+    })
+
+    it('throws AppError(404) when app does not exist', async () => {
+      await expect(triggerScheduled(999999)).rejects.toThrow(AppError)
+      await expect(triggerScheduled(999999)).rejects.toMatchObject({
+        statusCode: 404,
+        message: 'App not found',
+      })
+    })
+
+    it('throws AppError(404) when app is soft-deleted', async () => {
+      const app = createApp({
+        name: 'Deleted App',
+        url: 'http://deleted:8080',
+        status: 'active',
+        default_storage_target_id: testTargetId,
+      })
+      deleteApp(app.id)
+
+      await expect(triggerScheduled(app.id)).rejects.toThrow(AppError)
+      await expect(triggerScheduled(app.id)).rejects.toMatchObject({
+        statusCode: 404,
+        message: 'App not found',
+      })
+    })
+
+    it('throws AppError(400) when app has no default storage target', async () => {
+      const app = createApp({
+        name: 'No Default Target',
+        url: 'http://nodefault:8080',
+        status: 'active',
+      })
+
+      await expect(triggerScheduled(app.id)).rejects.toMatchObject({
+        statusCode: 400,
+        message: 'App has no default storage target',
+      })
     })
   })
 

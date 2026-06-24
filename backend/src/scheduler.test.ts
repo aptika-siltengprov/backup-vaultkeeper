@@ -9,8 +9,14 @@ vi.mock('./scheduler-cron.js', () => ({
   cronMatches: vi.fn(),
 }))
 
+vi.mock('./services/trigger-sender.js', () => ({
+  sendTrigger: vi.fn(),
+}))
+
 import { cronMatches } from './scheduler-cron.js'
 import { executeTick } from './scheduler.js'
+
+import { sendTrigger } from './services/trigger-sender.js'
 
 describe('scheduler executeTick', () => {
   let appId: number
@@ -36,6 +42,8 @@ describe('scheduler executeTick', () => {
     targetId = target.id
 
     vi.mocked(cronMatches).mockReset()
+    vi.mocked(sendTrigger).mockReset()
+    vi.mocked(sendTrigger).mockResolvedValue({ success: true, status: 200 })
   })
 
   it('creates a scheduled backup job when backup_schedule matches', async () => {

@@ -2,7 +2,7 @@ import { db } from './db.js'
 import { initDatabase } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
-import { scheduleBackup } from './services/backup-jobs-service.js'
+import { triggerScheduled } from './services/backup-jobs-service.js'
 import { scheduleVerification } from './services/backup-verification-service.js'
 
 const TICK_INTERVAL_MS = 60_000
@@ -38,22 +38,14 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
   for (const app of apps) {
     if (app.backup_schedule && cronMatches(app.backup_schedule, now)) {
       try {
-        if (!app.default_storage_target_id) {
-          logger.warn(
-            'Skipping scheduled backup for app %s (%d): no default storage target',
-            app.name,
-            app.id,
-          )
-        } else {
-          const job = scheduleBackup(app.id, app.default_storage_target_id)
-          logger.info(
-            'Scheduled backup for app %s (%d): job %s status %s',
-            app.name,
-            app.id,
-            job.id,
-            job.status,
-          )
-        }
+        const job = await triggerScheduled(app.id)
+        logger.info(
+          'Scheduled backup for app %s (%d): job %s status %s',
+          app.name,
+          app.id,
+          job.id,
+          job.status,
+        )
       } catch (err) {
         logger.error('Failed to schedule backup for app %s (%d): %s', app.name, app.id, err)
       }

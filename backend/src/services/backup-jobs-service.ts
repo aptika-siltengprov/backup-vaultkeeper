@@ -300,6 +300,70 @@ export async function triggerManual(appId: number, storageTargetId?: number): Pr
 }
 
 /**
+ * Triggers a scheduled backup for an App.
+ * Uses the App's default storage target and trigger token.
+ * Handles concurrency via scheduleBackup (creates rejected job if active job exists).
+ * Sends the outbound webhook to the App if the job was created as 'triggered'.
+ */
+export async function triggerScheduled(appId: number): Promise<BackupJob> {
+  const app = db
+    .prepare(
+      'SELECT id, url, default_storage_target_id FROM apps WHERE id = ? AND deleted_at IS NULL',
+    )
+    .get(appId) as { id: number; url: string; default_storage_target_id: number | null } | undefined
+
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  if (!app.default_storage_target_id) {
+    throw new AppError('App has no default storage target', 400)
+  }
+
+  const job = scheduleBackup(appId, app.default_storage_target_id)
+
+  if (job.status === 'rejected') {
+    return job
+  }
+
+  const triggerToken = getDecryptedTriggerToken(appId)
+  if (!triggerToken) {
+    updateStatus(job.id, 'rejected', {
+      error_message: 'App has no trigger token configured',
+    })
+    const updatedJob = getJobById(job.id)
+    if (!updatedJob) {
+      throw new AppError('Failed to retrieve updated backup job', 500)
+    }
+    return updatedJob
+  }
+
+  const origin = new URL(config.betterAuthUrl).origin
+  const callbackUrl = `${origin}/api/backup-jobs/${job.id}/result`
+
+  const result = await sendTrigger(
+    app.url,
+    triggerToken,
+    job.id,
+    callbackUrl,
+    job.storage_target_id,
+  )
+
+  if (!result.success) {
+    updateStatus(job.id, 'rejected', {
+      error_message: result.error || `App returned ${result.status}`,
+    })
+    const updatedJob = getJobById(job.id)
+    if (!updatedJob) {
+      throw new AppError('Failed to retrieve updated backup job', 500)
+    }
+    return updatedJob
+  }
+
+  return getJobById(job.id)!
+}
+
+/**
  * Updates status and optional metadata fields, enforcing state transitions.
  */
 export function updateStatus(
