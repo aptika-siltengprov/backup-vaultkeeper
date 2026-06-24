@@ -55,6 +55,7 @@ vi.mock('ssh2', async () => {
   return { Client: MockClient }
 })
 
+import { logger } from '../utils/logger.js'
 import {
   verifyBackupFile,
   getVerificationsForJob,
@@ -413,8 +414,45 @@ describe('Backup File Verification Service', () => {
     })
 
     it('returns empty array when no successful backup jobs exist', async () => {
+      const warnSpy = vi.spyOn(logger, 'warn').mockReturnValue(logger)
+
       const results = await scheduleVerification(appId)
       expect(results).toEqual([])
+
+      expect(warnSpy).toHaveBeenCalledTimes(1)
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('No successful backup jobs found for app'),
+        appId,
+      )
+      warnSpy.mockRestore()
+    })
+
+    it('logs a warning when all scheduled verification attempts in the fallback loop fail', async () => {
+      for (let i = 0; i < 3; i++) {
+        createJob({
+          app_id: appId,
+          storage_target_id: localTargetId,
+          triggered_by: 'manual',
+          status: 'success',
+          bytes_uploaded: 1000,
+          file_path: `all-fail-job${i}.tar.gz`,
+          triggered_at: `2026-06-21T${10 + i}:00:00.000Z`,
+        })
+      }
+
+      mockStat.mockRejectedValue(new Error('File not found'))
+
+      const warnSpy = vi.spyOn(logger, 'warn').mockReturnValue(logger)
+
+      const results = await scheduleVerification(appId)
+
+      expect(results).toHaveLength(3)
+      expect(results.every((r) => r.status === 'failed')).toBe(true)
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('All scheduled verification attempts failed for app'),
+        appId,
+      )
+      warnSpy.mockRestore()
     })
   })
 })

@@ -17,6 +17,7 @@ import { cronMatches } from './scheduler-cron.js'
 import { executeTick } from './scheduler.js'
 
 import { sendTrigger } from './services/trigger-sender.js'
+import { logger } from './utils/logger.js'
 
 describe('scheduler executeTick', () => {
   let appId: number
@@ -189,5 +190,59 @@ describe('scheduler executeTick', () => {
 
     const verifications = db.prepare('SELECT id FROM backup_file_verifications').all() as any[]
     expect(verifications).toHaveLength(0)
+  })
+
+  it('logs a warning when verification schedule matches but no successful backup jobs exist', async () => {
+    const app = createApp({
+      name: 'No Success Jobs App',
+      url: 'http://localhost:3000',
+      status: 'active',
+      verification_schedule: '0 3 * * *',
+    })
+    appId = app.id
+
+    vi.mocked(cronMatches).mockReturnValue(true)
+    const warnSpy = vi.spyOn(logger, 'warn').mockReturnValue(logger)
+
+    await executeTick(new Date(2026, 5, 24, 3, 0))
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('No successful backup jobs found for app'),
+      app.id,
+    )
+    warnSpy.mockRestore()
+  })
+
+  it('logs a warning when all scheduled verification attempts in the fallback loop fail', async () => {
+    const app = createApp({
+      name: 'All Fail Verification App',
+      url: 'http://localhost:3000',
+      status: 'active',
+      verification_schedule: '0 3 * * *',
+    })
+    appId = app.id
+
+    for (let i = 0; i < 3; i++) {
+      createJob({
+        app_id: appId,
+        storage_target_id: targetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: `sched-all-fail-job${i}.tar.gz`,
+        triggered_at: `2026-06-21T${10 + i}:00:00.000Z`,
+      })
+    }
+
+    vi.mocked(cronMatches).mockReturnValue(true)
+    const warnSpy = vi.spyOn(logger, 'warn').mockReturnValue(logger)
+
+    await executeTick(new Date(2026, 5, 24, 3, 0))
+
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('All scheduled verification attempts failed for app'),
+      app.id,
+    )
+    warnSpy.mockRestore()
   })
 })

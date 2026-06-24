@@ -5,6 +5,7 @@ import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { Client } from 'ssh2'
 import type { ConnectConfig, SFTPWrapper, Stats } from 'ssh2'
 import { db } from '../db.js'
+import { logger } from '../utils/logger.js'
 import { AppError } from '../utils/app-error.js'
 import { getJobById } from './backup-jobs-service.js'
 import { getStorageTargetWithSecrets } from './storage-targets-service.js'
@@ -214,13 +215,20 @@ export async function scheduleVerification(appId: number): Promise<BackupFileVer
     )
     .all(appId, SCHEDULED_VERIFICATION_LIMIT) as { id: string; triggered_at: string }[]
 
-  if (jobs.length === 0) return []
+  if (jobs.length === 0) {
+    logger.warn('No successful backup jobs found for app %d', appId)
+    return []
+  }
 
   const results: BackupFileVerification[] = []
   for (const job of jobs) {
     const result = await verifyBackupFile(job.id, 'system')
     results.push(result)
     if (result.status === 'success') break
+  }
+
+  if (results.length > 0 && results.every((r) => r.status === 'failed')) {
+    logger.warn('All scheduled verification attempts failed for app %d', appId)
   }
 
   return results
