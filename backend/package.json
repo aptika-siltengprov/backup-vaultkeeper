@@ -14,6 +14,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "dev:scheduler": "tsx src/scheduler.ts",
     "db:migrate": "npx auth@latest migrate --config src/services/auth-service.ts",
     "user:create": "tsx src/scripts/create-user.ts",
     "user:reset-password": "tsx src/scripts/reset-password.ts"

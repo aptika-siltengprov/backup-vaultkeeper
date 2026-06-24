@@ -193,3 +193,35 @@ export async function verifyBackupFile(
 
   return created
 }
+
+const SCHEDULED_VERIFICATION_LIMIT = 3
+
+/**
+ * Verifies the latest successful backup job for an App.
+ * If the latest fails, falls back to preceding successful jobs up to N=3.
+ * Returns all verification results attempted in order.
+ */
+export async function scheduleVerification(appId: number): Promise<BackupFileVerification[]> {
+  const jobs = db
+    .prepare(
+      `
+      SELECT id, triggered_at
+      FROM backup_jobs
+      WHERE app_id = ? AND status = 'success'
+      ORDER BY triggered_at DESC
+      LIMIT ?
+    `,
+    )
+    .all(appId, SCHEDULED_VERIFICATION_LIMIT) as { id: string; triggered_at: string }[]
+
+  if (jobs.length === 0) return []
+
+  const results: BackupFileVerification[] = []
+  for (const job of jobs) {
+    const result = await verifyBackupFile(job.id, 'system')
+    results.push(result)
+    if (result.status === 'success') break
+  }
+
+  return results
+}

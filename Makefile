@@ -1,15 +1,18 @@
-.PHONY: dev dev-backend dev-frontend build build-backend build-frontend
+.PHONY: dev dev-backend dev-frontend dev-scheduler build build-backend build-frontend
 .PHONY: typecheck typecheck-backend typecheck-frontend
 .PHONY: test test-backend lint lint-backend lint-frontend lint-fix
 .PHONY: format format-check install
 
-dev: dev-backend dev-frontend
+dev: dev-backend dev-frontend dev-scheduler
 
 dev-backend:
 	cd backend && npm run dev
 
 dev-frontend:
 	cd frontend && npm run dev
+
+dev-scheduler:
+	cd backend && npm run dev:scheduler
 
 build: build-backend build-frontend
 

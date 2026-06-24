@@ -1,0 +1,31 @@
+import cron from 'node-cron'
+
+interface CronFields {
+  second: number[]
+  minute: number[]
+  hour: number[]
+  dayOfMonth: number[]
+  month: number[]
+  dayOfWeek: number[]
+}
+
+/**
+ * Checks if a cron expression matches the given date (to minute precision).
+ * Uses node-cron's parse to expand the expression into value arrays.
+ */
+export function cronMatches(expression: string, date: Date): boolean {
+  const fields = cron.parse(expression) as unknown as CronFields
+  const m = date.getMinutes()
+  const h = date.getHours()
+  const d = date.getDate()
+  const mo = date.getMonth() + 1
+  const dw = date.getDay()
+
+  return (
+    fields.minute.includes(m) &&
+    fields.hour.includes(h) &&
+    fields.dayOfMonth.includes(d) &&
+    fields.month.includes(mo) &&
+    (fields.dayOfWeek.includes(dw) || fields.dayOfWeek.includes(7))
+  )
+}

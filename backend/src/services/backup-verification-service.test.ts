@@ -55,7 +55,11 @@ vi.mock('ssh2', async () => {
   return { Client: MockClient }
 })
 
-import { verifyBackupFile, getVerificationsForJob } from './backup-verification-service.js'
+import {
+  verifyBackupFile,
+  getVerificationsForJob,
+  scheduleVerification,
+} from './backup-verification-service.js'
 
 describe('Backup File Verification Service', () => {
   let appId: number
@@ -274,6 +278,143 @@ describe('Backup File Verification Service', () => {
       const res = await verifyBackupFile(job.id, 'user')
       expect(res.status).toBe('failed')
       expect(res.error_message).toContain('SFTP file not found')
+    })
+  })
+
+  describe('scheduleVerification', () => {
+    it('verifies the latest successful backup job', async () => {
+      createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'schedule-verify-job1.tar.gz',
+        triggered_at: '2026-06-21T10:00:00.000Z',
+      })
+      createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'schedule-verify-job2.tar.gz',
+        triggered_at: '2026-06-21T11:00:00.000Z',
+      })
+      const job3 = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'schedule-verify-job3.tar.gz',
+        triggered_at: '2026-06-21T12:00:00.000Z',
+      })
+
+      mockStat.mockResolvedValue({ size: 1000 })
+
+      const results = await scheduleVerification(appId)
+
+      expect(results).toHaveLength(1)
+      expect(results[0].backup_job_id).toBe(job3.id)
+      expect(results[0].status).toBe('success')
+      expect(results[0].verified_by).toBe('system')
+    })
+
+    it('falls back to preceding successful jobs when the latest fails', async () => {
+      createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'fallback-job1.tar.gz',
+        triggered_at: '2026-06-21T10:00:00.000Z',
+      })
+      const job2 = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'fallback-job2.tar.gz',
+        triggered_at: '2026-06-21T11:00:00.000Z',
+      })
+      const job3 = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'fallback-job3.tar.gz',
+        triggered_at: '2026-06-21T12:00:00.000Z',
+      })
+
+      mockStat
+        .mockRejectedValueOnce(new Error('File not found')) // job3 fails
+        .mockResolvedValueOnce({ size: 1000 }) // job2 succeeds
+
+      const results = await scheduleVerification(appId)
+
+      expect(results).toHaveLength(2)
+      expect(results[0].backup_job_id).toBe(job3.id)
+      expect(results[0].status).toBe('failed')
+      expect(results[1].backup_job_id).toBe(job2.id)
+      expect(results[1].status).toBe('success')
+    })
+
+    it('stops after N=3 failed attempts and does not check older jobs', async () => {
+      createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'limit-job1.tar.gz',
+        triggered_at: '2026-06-21T09:00:00.000Z',
+      })
+      const job2 = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'limit-job2.tar.gz',
+        triggered_at: '2026-06-21T10:00:00.000Z',
+      })
+      const job3 = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'limit-job3.tar.gz',
+        triggered_at: '2026-06-21T11:00:00.000Z',
+      })
+      const job4 = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'limit-job4.tar.gz',
+        triggered_at: '2026-06-21T12:00:00.000Z',
+      })
+
+      mockStat.mockRejectedValue(new Error('File not found'))
+
+      const results = await scheduleVerification(appId)
+
+      expect(results).toHaveLength(3)
+      expect(results[0].backup_job_id).toBe(job4.id)
+      expect(results[1].backup_job_id).toBe(job3.id)
+      expect(results[2].backup_job_id).toBe(job2.id)
+      expect(results.every((r) => r.status === 'failed')).toBe(true)
+    })
+
+    it('returns empty array when no successful backup jobs exist', async () => {
+      const results = await scheduleVerification(appId)
+      expect(results).toEqual([])
     })
   })
 })
