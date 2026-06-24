@@ -67,12 +67,11 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
   }
 }
 
-function alignToMinute(): number {
-  const now = new Date()
+export function alignToMinute(now: Date = new Date()): number {
   return (60 - now.getSeconds()) * 1000
 }
 
-function main(): void {
+export function startScheduler(): void {
   initDatabase()
   logger.info('Scheduler process started')
 
@@ -90,7 +89,7 @@ function main(): void {
   }, delay)
 }
 
-function gracefulShutdown(signal: string): void {
+export function gracefulShutdown(signal: string, exitProcess = true): void {
   logger.info('%s received — shutting down scheduler', signal)
 
   if (tickInterval) {
@@ -99,10 +98,14 @@ function gracefulShutdown(signal: string): void {
   }
 
   logger.info('Scheduler stopped')
-  process.exit(0)
+  if (exitProcess) {
+    process.exit(0)
+  }
 }
 
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
-process.on('SIGINT', () => gracefulShutdown('SIGINT'))
+if (process.env.NODE_ENV !== 'test') {
+  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
+  process.on('SIGINT', () => gracefulShutdown('SIGINT'))
 
-main()
+  startScheduler()
+}

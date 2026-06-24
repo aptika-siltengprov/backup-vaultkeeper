@@ -1,9 +1,9 @@
-import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
-import { db } from './db.js'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initDatabase } from './db-init-service.js'
+import { db } from './db.js'
 import { createApp } from './services/apps-service.js'
-import { createStorageTarget } from './services/storage-targets-service.js'
 import { createJob } from './services/backup-jobs-service.js'
+import { createStorageTarget } from './services/storage-targets-service.js'
 
 vi.mock('./scheduler-cron.js', () => ({
   cronMatches: vi.fn(),
@@ -14,7 +14,7 @@ vi.mock('./services/trigger-sender.js', () => ({
 }))
 
 import { cronMatches } from './scheduler-cron.js'
-import { executeTick } from './scheduler.js'
+import { alignToMinute, executeTick, gracefulShutdown, startScheduler } from './scheduler.js'
 
 import { sendTrigger } from './services/trigger-sender.js'
 import { logger } from './utils/logger.js'
@@ -244,5 +244,49 @@ describe('scheduler executeTick', () => {
       app.id,
     )
     warnSpy.mockRestore()
+  })
+
+  describe('scheduler process lifecycle', () => {
+    it('aligns to minute correctly', () => {
+      const now1 = new Date(2026, 5, 24, 12, 30, 45) // 45 seconds
+      expect(alignToMinute(now1)).toBe(15000)
+
+      const now2 = new Date(2026, 5, 24, 12, 30, 0) // 0 seconds
+      expect(alignToMinute(now2)).toBe(60000)
+    })
+
+    it('gracefully shuts down without crashing', () => {
+      const infoSpy = vi.spyOn(logger, 'info').mockReturnValue(logger)
+
+      gracefulShutdown('SIGTERM', false)
+
+      expect(infoSpy).toHaveBeenCalledWith(
+        expect.stringContaining('%s received — shutting down scheduler'),
+        'SIGTERM',
+      )
+      expect(infoSpy).toHaveBeenCalledWith('Scheduler stopped')
+
+      infoSpy.mockRestore()
+    })
+
+    it('starts scheduler process successfully', () => {
+      const infoSpy = vi.spyOn(logger, 'info').mockReturnValue(logger)
+      const debugSpy = vi.spyOn(logger, 'debug').mockReturnValue(logger)
+      vi.spyOn(globalThis, 'setTimeout').mockImplementation(() => {
+        return 123 as any
+      })
+
+      startScheduler()
+
+      expect(infoSpy).toHaveBeenCalledWith('Scheduler process started')
+      expect(debugSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Scheduler aligning to next minute'),
+        expect.any(Number),
+      )
+
+      infoSpy.mockRestore()
+      debugSpy.mockRestore()
+      vi.restoreAllMocks()
+    })
   })
 })

@@ -1,6 +1,6 @@
 # Issue 04: Standalone Scheduler Process & Dev Workflow
 
-Status: ready-for-agent
+Status: implemented
 
 ## Parent
 

@@ -4,4 +4,6 @@ dist/
 *.log
 data/
 uploads/
+coverage/
+
 

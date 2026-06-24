@@ -3,7 +3,8 @@
 .PHONY: test test-backend lint lint-backend lint-frontend lint-fix
 .PHONY: format format-check install
 
-dev: dev-backend dev-frontend dev-scheduler
+dev:
+	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & wait)
 
 dev-backend:
 	cd backend && npm run dev

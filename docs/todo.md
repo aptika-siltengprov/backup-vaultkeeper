@@ -49,19 +49,9 @@ Features identified during the production-readiness audit that are deferred to f
 
 ---
 
-## 4. Scheduled/Recurring Backup Triggers
+## 4. Scheduled/Recurring Backup Triggers (Implemented)
 
-**Context:** Backup jobs can only be triggered manually by the operator or self-reported by Apps. There is no way to schedule automatic recurring backups (e.g., "every day at 2 AM" or "every Sunday").
-
-**Scope:**
-- Backend: cron-like scheduler that auto-triggers backups based on App-level schedule config
-- Schedule stored per App (e.g., cron expression or simple interval + time-of-day)
-- Frontend: schedule configuration UI on the App detail page (cron picker or simple form)
-- Display next scheduled run time
-- Respect concurrency guard (skip if a job is already active)
-- Notification when a scheduled trigger fails
-
-**Effort:** Large
+*Completed in the Scheduler release.*
 
 ---
 
