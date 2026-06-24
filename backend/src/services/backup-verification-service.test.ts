@@ -1,0 +1,279 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { db } from '../db.js'
+import { createApp } from './apps-service.js'
+import { createStorageTarget } from './storage-targets-service.js'
+import { createJob } from './backup-jobs-service.js'
+
+// Mock fs/promises
+const mockStat = vi.fn()
+vi.mock('node:fs/promises', () => ({
+  stat: (...args: any[]) => mockStat(...args),
+}))
+
+// Mock S3Client
+const mockSend = vi.fn()
+vi.mock('@aws-sdk/client-s3', () => {
+  return {
+    S3Client: class {
+      send = mockSend
+    },
+    HeadObjectCommand: class {
+      constructor(public params: any) {}
+    },
+  }
+})
+
+// Mock ssh2
+const mockState = {
+  shouldFail: false,
+  size: 500,
+}
+vi.mock('ssh2', async () => {
+  const { EventEmitter } = await import('node:events')
+  class MockClient extends EventEmitter {
+    connect() {
+      process.nextTick(() => this.emit('ready'))
+    }
+    sftp(callback: (err: any, sftp: any) => void) {
+      process.nextTick(() => {
+        const sftpMock = {
+          stat: (_path: string, statCallback: (err: any, stats?: any) => void) => {
+            process.nextTick(() => {
+              if (mockState.shouldFail) {
+                statCallback(new Error('SFTP file not found'))
+              } else {
+                statCallback(null, { size: mockState.size })
+              }
+            })
+          },
+        }
+        callback(null, sftpMock)
+      })
+    }
+    end() {}
+  }
+  return { Client: MockClient }
+})
+
+import { verifyBackupFile, getVerificationsForJob } from './backup-verification-service.js'
+
+describe('Backup File Verification Service', () => {
+  let appId: number
+  let localTargetId: number
+  let s3TargetId: number
+  let sftpTargetId: number
+
+  beforeEach(() => {
+    db.prepare('DELETE FROM backup_file_verifications').run()
+    db.prepare('DELETE FROM backup_jobs').run()
+    db.prepare('DELETE FROM apps').run()
+    db.prepare('DELETE FROM storage_targets').run()
+
+    // Create App
+    const app = createApp({
+      name: 'Verify Test App',
+      url: 'http://localhost:3000',
+      status: 'active',
+    })
+    appId = app.id
+
+    // Create Local Target
+    const local = createStorageTarget({
+      name: 'Local Target',
+      type: 'local',
+      local_path: '/tmp/test-local-verify',
+    })
+    localTargetId = local.id
+
+    // Create S3 Target
+    const s3 = createStorageTarget({
+      name: 'S3 Target',
+      type: 's3',
+      s3_endpoint: 'http://s3.localhost',
+      s3_bucket: 'my-bucket',
+      s3_access_key: 'access',
+      s3_secret_key: 'secret',
+    })
+    s3TargetId = s3.id
+
+    // Create SFTP Target
+    const sftp = createStorageTarget({
+      name: 'SFTP Target',
+      type: 'sftp',
+      sftp_host: 'localhost',
+      sftp_port: 22,
+      sftp_username: 'sftp-user',
+      sftp_password: 'sftp-password',
+      sftp_path: '/backups',
+    })
+    sftpTargetId = sftp.id
+
+    mockStat.mockReset()
+    mockSend.mockReset()
+    mockState.shouldFail = false
+    mockState.size = 500
+  })
+
+  it('throws 404 for nonexistent job ID', async () => {
+    await expect(verifyBackupFile('bk_nonexistent', 'user')).rejects.toThrowError(
+      'Backup job not found',
+    )
+  })
+
+  it('throws 400 for non-successful backup job', async () => {
+    const job = createJob({
+      app_id: appId,
+      storage_target_id: localTargetId,
+      triggered_by: 'manual',
+      status: 'in_progress',
+    })
+    await expect(verifyBackupFile(job.id, 'user')).rejects.toThrowError(
+      'Only successful backup jobs can be verified',
+    )
+  })
+
+  it('throws 400 if backup job has no file path', async () => {
+    const job = createJob({
+      app_id: appId,
+      storage_target_id: localTargetId,
+      triggered_by: 'manual',
+      status: 'success',
+    })
+    await expect(verifyBackupFile(job.id, 'user')).rejects.toThrowError(
+      'Backup job has no file path recorded',
+    )
+  })
+
+  describe('Local Verification', () => {
+    it('creates a success verification record when file exists and size matches', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'backup-123.tar.gz',
+      })
+
+      mockStat.mockResolvedValueOnce({ size: 1000 })
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('success')
+      expect(res.file_size_on_target).toBe(1000)
+      expect(res.error_message).toBeNull()
+      expect(res.verified_by).toBe('user')
+
+      const history = getVerificationsForJob(job.id)
+      expect(history).toHaveLength(1)
+      expect(history[0].status).toBe('success')
+    })
+
+    it('creates a failed verification record when file size mismatches', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'backup-123.tar.gz',
+      })
+
+      mockStat.mockResolvedValueOnce({ size: 850 })
+
+      const res = await verifyBackupFile(job.id, 'system')
+      expect(res.status).toBe('failed')
+      expect(res.file_size_on_target).toBe(850)
+      expect(res.error_message).toContain('Size mismatch: expected 1000 bytes, found 850 bytes')
+      expect(res.verified_by).toBe('system')
+    })
+
+    it('creates a failed verification record when file stats throws error', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'backup-123.tar.gz',
+      })
+
+      mockStat.mockRejectedValueOnce(new Error('ENOENT: no such file or directory'))
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('failed')
+      expect(res.error_message).toContain('ENOENT')
+      expect(res.file_size_on_target).toBeNull()
+    })
+  })
+
+  describe('S3 Verification', () => {
+    it('succeeds when S3 HeadObject returns matching size', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: s3TargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 5000,
+        file_path: 'subfolder/backup.zip',
+      })
+
+      mockSend.mockResolvedValueOnce({ ContentLength: 5000 })
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('success')
+      expect(res.file_size_on_target).toBe(5000)
+    })
+
+    it('fails when S3 client throws error', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: s3TargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 5000,
+        file_path: 'subfolder/backup.zip',
+      })
+
+      mockSend.mockRejectedValueOnce(new Error('Access Denied'))
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('failed')
+      expect(res.error_message).toBe('Access Denied')
+      expect(res.file_size_on_target).toBeNull()
+    })
+  })
+
+  describe('SFTP Verification', () => {
+    it('succeeds when SFTP stat returns matching size', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: sftpTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 500,
+        file_path: 'backup.tgz',
+      })
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('success')
+      expect(res.file_size_on_target).toBe(500)
+    })
+
+    it('fails when SFTP stat fails', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: sftpTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 500,
+        file_path: 'backup.tgz',
+      })
+
+      mockState.shouldFail = true
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('failed')
+      expect(res.error_message).toContain('SFTP file not found')
+    })
+  })
+})

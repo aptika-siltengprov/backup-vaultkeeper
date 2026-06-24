@@ -3,8 +3,15 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatBytes, formatDuration } from '@/lib/formatters'
 import { formatRelativeTime } from '@/lib/date'
-import { RiDownload2Line, RiLoaderLine } from '@remixicon/react'
-import type { BackupJob } from '@/types'
+import {
+  RiDownload2Line,
+  RiLoaderLine,
+  RiShieldCheckLine,
+  RiCloseCircleLine,
+} from '@remixicon/react'
+import type { BackupJob, BackupFileVerification } from '@/types'
+import { verifyBackupFile } from '@/services/verify-backup-file'
+import { listBackupVerifications } from '@/services/list-backup-verifications'
 import { toast } from 'sonner'
 import * as React from 'react'
 
@@ -27,6 +34,50 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 
 export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDialogProps) {
   const [downloading, setDownloading] = React.useState(false)
+  const [verifications, setVerifications] = React.useState<BackupFileVerification[]>([])
+  const [loadingHistory, setLoadingHistory] = React.useState(false)
+  const [verifying, setVerifying] = React.useState(false)
+
+  const fetchHistory = React.useCallback(async () => {
+    setLoadingHistory(true)
+    try {
+      const data = await listBackupVerifications(job.id)
+      setVerifications(data)
+    } catch {
+      toast.error('Failed to load verification history')
+    } finally {
+      setLoadingHistory(false)
+    }
+  }, [job.id])
+
+  React.useEffect(() => {
+    if (open && job.status === 'success') {
+      Promise.resolve().then(() => {
+        fetchHistory()
+      })
+    }
+  }, [open, job.status, fetchHistory])
+
+  const handleVerify = async () => {
+    setVerifying(true)
+    try {
+      const result = await verifyBackupFile(job.id)
+      if (result.success && result.verification) {
+        if (result.verification.status === 'success') {
+          toast.success('Backup file verified successfully')
+        } else {
+          toast.error(result.verification.errorMessage || 'Backup file verification failed')
+        }
+        fetchHistory()
+      } else {
+        toast.error(result.error || 'Failed to verify backup file')
+      }
+    } catch {
+      toast.error('Failed to verify backup file')
+    } finally {
+      setVerifying(false)
+    }
+  }
 
   const handleDownload = async () => {
     setDownloading(true)
@@ -115,7 +166,85 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+        {/* Verification History Section */}
+        {job.status === 'success' && (
+          <div className="border-t pt-4 space-y-3">
+            <h4 className="text-sm font-semibold flex items-center gap-2">
+              <RiShieldCheckLine className="h-4 w-4 text-primary" />
+              Verification History
+            </h4>
+
+            {loadingHistory ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                <RiLoaderLine className="h-4 w-4 animate-spin" />
+                Loading verification records...
+              </div>
+            ) : verifications.length === 0 ? (
+              <p className="text-xs text-muted-foreground italic py-1">
+                No verification history recorded for this backup.
+              </p>
+            ) : (
+              <div className="max-h-[150px] overflow-y-auto border rounded-md divide-y bg-background/50">
+                {verifications.map((ver) => (
+                  <div
+                    key={ver.id}
+                    className="p-2.5 flex items-start justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5 font-medium">
+                        {ver.status === 'success' ? (
+                          <span className="text-green-600 dark:text-green-400 flex items-center gap-1">
+                            <RiShieldCheckLine className="h-3.5 w-3.5 fill-green-600/20" />
+                            Verified Successfully
+                          </span>
+                        ) : (
+                          <span className="text-destructive flex items-center gap-1">
+                            <RiCloseCircleLine className="h-3.5 w-3.5 fill-destructive/20" />
+                            Verification Failed
+                          </span>
+                        )}
+                        <span className="text-muted-foreground text-[10px]">
+                          via {ver.verifiedBy === 'user' ? 'manual check' : 'system'}
+                        </span>
+                      </div>
+
+                      {ver.errorMessage && (
+                        <p className="text-destructive font-mono text-[11px] leading-relaxed break-all">
+                          {ver.errorMessage}
+                        </p>
+                      )}
+
+                      {ver.status === 'success' && ver.fileSizeOnTarget !== null && (
+                        <p className="text-muted-foreground text-[11px]">
+                          Detected size: {formatBytes(ver.fileSizeOnTarget)}
+                        </p>
+                      )}
+                    </div>
+
+                    <span
+                      className="text-[10px] text-muted-foreground shrink-0"
+                      title={ver.verifiedAt}
+                    >
+                      {formatRelativeTime(ver.verifiedAt)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-2 border-t mt-4">
+          {job.status === 'success' && job.filePath && (
+            <Button variant="outline" onClick={handleVerify} disabled={verifying || loadingHistory}>
+              {verifying ? (
+                <RiLoaderLine className="h-4 w-4 animate-spin" />
+              ) : (
+                <RiShieldCheckLine className="h-4 w-4" />
+              )}
+              Verify Now
+            </Button>
+          )}
           {job.filePath && (
             <Button onClick={handleDownload} disabled={downloading}>
               {downloading ? (

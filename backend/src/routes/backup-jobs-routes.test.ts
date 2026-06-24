@@ -12,6 +12,11 @@ vi.mock('../services/trigger-sender.js', () => ({
   sendTrigger: vi.fn(),
 }))
 
+vi.mock('../services/backup-verification-service.js', () => ({
+  verifyBackupFile: vi.fn(),
+  getVerificationsForJob: vi.fn(),
+}))
+
 describe('Backup Jobs API Endpoints', () => {
   let app: Express
   let appKey: string
@@ -679,6 +684,64 @@ describe('Backup Jobs API Endpoints', () => {
       expect(res.status).toBe(200)
       expect(res.body).toHaveLength(1)
       expect(res.body[0].storage_target_name).toBe('Route Test Target')
+    })
+  })
+
+  describe('Verification Endpoints', () => {
+    it('returns 401 for POST /api/backup-jobs/:id/verify without session', async () => {
+      const res = await request(app).post('/api/backup-jobs/bk_123/verify')
+      expect(res.status).toBe(401)
+    })
+
+    it('returns 401 for GET /api/backup-jobs/:id/verifications without session', async () => {
+      const res = await request(app).get('/api/backup-jobs/bk_123/verifications')
+      expect(res.status).toBe(401)
+    })
+
+    it('POST /api/backup-jobs/:id/verify triggers verification and returns 201', async () => {
+      const { verifyBackupFile } = await import('../services/backup-verification-service.js')
+      const mockVerification = {
+        id: 1,
+        backup_job_id: 'bk_123',
+        status: 'success' as const,
+        verified_at: '2026-06-24T12:00:00Z',
+        error_message: null,
+        file_size_on_target: 1000,
+        verified_by: 'user' as const,
+      }
+      vi.mocked(verifyBackupFile).mockResolvedValueOnce(mockVerification)
+
+      const res = await request(app)
+        .post('/api/backup-jobs/bk_123/verify')
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(201)
+      expect(res.body).toEqual(mockVerification)
+      expect(verifyBackupFile).toHaveBeenCalledWith('bk_123', 'user')
+    })
+
+    it('GET /api/backup-jobs/:id/verifications returns history and 200', async () => {
+      const { getVerificationsForJob } = await import('../services/backup-verification-service.js')
+      const mockHistory = [
+        {
+          id: 1,
+          backup_job_id: 'bk_123',
+          status: 'success' as const,
+          verified_at: '2026-06-24T12:00:00Z',
+          error_message: null,
+          file_size_on_target: 1000,
+          verified_by: 'user' as const,
+        },
+      ]
+      vi.mocked(getVerificationsForJob).mockReturnValueOnce(mockHistory)
+
+      const res = await request(app)
+        .get('/api/backup-jobs/bk_123/verifications')
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual(mockHistory)
+      expect(getVerificationsForJob).toHaveBeenCalledWith('bk_123')
     })
   })
 })

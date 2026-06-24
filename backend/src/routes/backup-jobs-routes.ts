@@ -10,6 +10,10 @@ import {
 } from '../services/backup-jobs-service.js'
 import { getBackupFileStream } from '../services/backup-download-service.js'
 import {
+  verifyBackupFile,
+  getVerificationsForJob,
+} from '../services/backup-verification-service.js'
+import {
   selfReportBackupSchema,
   resultCallbackSchema,
   triggerBackupSchema,
@@ -151,6 +155,36 @@ router.get(
     })
 
     stream.pipe(res)
+  }),
+)
+
+// POST /api/backup-jobs/:id/verify
+router.post(
+  '/:id/verify',
+  requireAuth,
+  wrap(async (req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+
+    const verification = await verifyBackupFile(jobId, 'user')
+    res.status(201).json(verification)
+  }),
+)
+
+// GET /api/backup-jobs/:id/verifications
+router.get(
+  '/:id/verifications',
+  requireAuth,
+  wrap((req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+
+    const verifications = getVerificationsForJob(jobId)
+    res.status(200).json(verifications)
   }),
 )
 

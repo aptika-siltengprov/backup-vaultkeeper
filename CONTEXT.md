@@ -192,3 +192,11 @@ any active Storage Target. The system does not automatically check
 availability — the operator decides, with the Status badge serving
 as a visual hint.
 _Avoid_: Primary target, assigned target, preferred target
+
+**Backup File Verification**:
+A check that validates the actual existence and size/integrity of a specific successful Backup Job's file on its associated Storage Target. It can be initiated manually by the operator (user) or automatically (system). Each check execution is recorded in a historical log.
+_Avoid_: Backup health check, file check, connection test
+
+
+
+

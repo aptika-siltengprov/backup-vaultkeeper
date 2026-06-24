@@ -7,6 +7,7 @@ import {
   RiLoaderLine,
   RiPlayLine,
   RiStopLine,
+  RiShieldCheckLine,
 } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ActionMenu } from '@/components/shared/action-menu'
@@ -15,6 +16,7 @@ import { formatBytes, formatDuration } from '@/lib/formatters'
 import { formatRelativeTime } from '@/lib/date'
 import { triggerBackup } from '@/services/trigger-backup'
 import { cancelBackupJob } from '@/services/cancel-backup-job'
+import { verifyBackupFile } from '@/services/verify-backup-file'
 import { BackupDetailDialog } from '@/routes/_auth/apps/-components/backup-detail-dialog'
 import { toast } from 'sonner'
 import * as React from 'react'
@@ -28,8 +30,30 @@ interface BackupRowActionsProps {
 function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
   const [loading, setLoading] = React.useState(false)
   const [downloading, setDownloading] = React.useState(false)
+  const [verifying, setVerifying] = React.useState(false)
   const [cancelConfirmOpen, setCancelConfirmOpen] = React.useState(false)
   const [detailOpen, setDetailOpen] = React.useState(false)
+
+  const handleVerify = React.useCallback(async () => {
+    setVerifying(true)
+    try {
+      const result = await verifyBackupFile(job.id)
+      if (result.success && result.verification) {
+        if (result.verification.status === 'success') {
+          toast.success('Backup file verified successfully')
+        } else {
+          toast.error(result.verification.errorMessage || 'Backup file verification failed')
+        }
+        onSuccess?.()
+      } else {
+        toast.error(result.error || 'Failed to verify backup file')
+      }
+    } catch {
+      toast.error('Failed to verify backup file')
+    } finally {
+      setVerifying(false)
+    }
+  }, [job.id, onSuccess])
 
   const handleDownload = async () => {
     setDownloading(true)
@@ -109,6 +133,13 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
       label: 'Retry',
       icon: RiPlayLine,
       onClick: handleRetry,
+    })
+  } else if (job.status === 'success' && job.filePath) {
+    menuItems.push({
+      label: 'Verify File',
+      icon: RiShieldCheckLine,
+      onClick: handleVerify,
+      disabled: verifying,
     })
   }
 

@@ -230,6 +230,26 @@ export function initDatabase(): void {
       db.exec('ALTER TABLE backup_jobs ADD COLUMN file_path TEXT;')
     }
 
+    // Create backup_file_verifications table
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS backup_file_verifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        backup_job_id TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('success', 'failed')),
+        verified_at TEXT NOT NULL,
+        error_message TEXT,
+        file_size_on_target INTEGER,
+        verified_by TEXT NOT NULL CHECK(verified_by IN ('user', 'system')),
+        FOREIGN KEY (backup_job_id) REFERENCES backup_jobs(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Create index on backup_job_id and verified_at for efficient queries
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_backup_verifications_job_time
+      ON backup_file_verifications(backup_job_id, verified_at DESC);
+    `)
+
     logger.info('SQLite database schema initialized successfully')
     migrateStorageSecrets()
   } catch (error) {

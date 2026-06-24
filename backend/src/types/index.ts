@@ -108,3 +108,13 @@ export interface DashboardStatsResponse {
   }
   active_jobs_count: number
 }
+
+export interface BackupFileVerificationResponse {
+  id: number
+  backup_job_id: string
+  status: 'success' | 'failed'
+  verified_at: string
+  error_message: string | null
+  file_size_on_target: number | null
+  verified_by: 'user' | 'system'
+}

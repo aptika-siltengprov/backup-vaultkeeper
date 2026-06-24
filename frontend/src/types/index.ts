@@ -433,3 +433,41 @@ export function mapDashboardStatsResponse(res: DashboardStatsResponse): Dashboar
     activeJobsCount: res.active_jobs_count,
   }
 }
+
+// ============================================================================
+// Backup File Verification Types
+// ============================================================================
+
+export interface BackupFileVerification {
+  id: number
+  backupJobId: string
+  status: 'success' | 'failed'
+  verifiedAt: string
+  errorMessage: string | null
+  fileSizeOnTarget: number | null
+  verifiedBy: 'user' | 'system'
+}
+
+export interface BackupFileVerificationResponse {
+  id: number
+  backup_job_id: string
+  status: 'success' | 'failed'
+  verified_at: string
+  error_message: string | null
+  file_size_on_target: number | null
+  verified_by: 'user' | 'system'
+}
+
+export function mapBackupFileVerificationResponse(
+  r: BackupFileVerificationResponse,
+): BackupFileVerification {
+  return {
+    id: r.id,
+    backupJobId: r.backup_job_id,
+    status: r.status,
+    verifiedAt: r.verified_at,
+    errorMessage: r.error_message,
+    fileSizeOnTarget: r.file_size_on_target,
+    verifiedBy: r.verified_by,
+  }
+}
