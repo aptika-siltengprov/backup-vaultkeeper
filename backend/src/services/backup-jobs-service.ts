@@ -138,6 +138,44 @@ export function listBackupJobsForApp(
 }
 
 /**
+ * Creates a backup job triggered by the scheduler.
+ * If the App has an active job, creates a rejected record instead of throwing.
+ */
+export function scheduleBackup(appId: number, storageTargetId: number): BackupJob {
+  // Verify App exists and is not soft-deleted
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  // Verify Storage Target exists and is not soft-deleted
+  const target = db
+    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(storageTargetId)
+  if (!target) {
+    throw new AppError('Storage target not found', 404)
+  }
+
+  if (hasActiveJob(appId)) {
+    return createJob({
+      app_id: appId,
+      storage_target_id: storageTargetId,
+      triggered_by: 'scheduled',
+      status: 'rejected',
+      error_message: 'Scheduled backup skipped: another backup job is already in progress',
+      completed_at: new Date().toISOString(),
+    })
+  }
+
+  return createJob({
+    app_id: appId,
+    storage_target_id: storageTargetId,
+    triggered_by: 'scheduled',
+    status: 'triggered',
+  })
+}
+
+/**
  * Expires triggered jobs that have exceeded the timeout (30s).
  * Marks them as rejected with 'Job timed out'.
  */

@@ -211,6 +211,9 @@ export const getBackupColumns = (appId: number, onSuccess?: () => void): ColumnD
       if (triggeredBy === 'manual') {
         return <Badge variant="secondary">Manual</Badge>
       }
+      if (triggeredBy === 'scheduled') {
+        return <Badge variant="info">Scheduled</Badge>
+      }
       return <Badge variant="outline">Self</Badge>
     },
   },

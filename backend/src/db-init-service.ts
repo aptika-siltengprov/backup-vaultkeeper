@@ -192,13 +192,61 @@ export function initDatabase(): void {
       ON storage_targets(name) WHERE deleted_at IS NULL;
     `)
 
+    // Migrate backup_jobs table if it has the old triggered_by CHECK constraint
+    const backupJobsSql = db
+      .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='backup_jobs'")
+      .get() as { sql: string } | undefined
+    if (backupJobsSql && !backupJobsSql.sql.includes('scheduled')) {
+      logger.info('Migrating backup_jobs table to add scheduled trigger...')
+      db.transaction(() => {
+        try {
+          db.exec('PRAGMA foreign_keys = OFF;')
+
+          db.exec(`
+            CREATE TABLE backup_jobs_new (
+              id TEXT PRIMARY KEY,
+              app_id INTEGER NOT NULL,
+              storage_target_id INTEGER NOT NULL,
+              triggered_by TEXT NOT NULL CHECK(triggered_by IN ('manual', 'self', 'scheduled')),
+              status TEXT NOT NULL CHECK(status IN ('triggered', 'in_progress', 'success', 'failed', 'rejected')),
+              triggered_at TEXT NOT NULL,
+              started_at TEXT,
+              completed_at TEXT,
+              bytes_uploaded INTEGER,
+              duration_seconds REAL,
+              error_message TEXT,
+              callback_url TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL,
+              FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE,
+              FOREIGN KEY (storage_target_id) REFERENCES storage_targets(id) ON DELETE CASCADE
+            );
+          `)
+
+          db.exec(`
+            INSERT INTO backup_jobs_new (id, app_id, storage_target_id, triggered_by, status, triggered_at,
+              started_at, completed_at, bytes_uploaded, duration_seconds, error_message, callback_url, created_at, updated_at)
+            SELECT id, app_id, storage_target_id, triggered_by, status, triggered_at,
+              started_at, completed_at, bytes_uploaded, duration_seconds, error_message, callback_url, created_at, updated_at
+            FROM backup_jobs;
+          `)
+
+          db.exec('DROP TABLE backup_jobs;')
+          db.exec('ALTER TABLE backup_jobs_new RENAME TO backup_jobs;')
+        } finally {
+          db.exec('PRAGMA foreign_keys = ON;')
+        }
+      })()
+      logger.info('backup_jobs table migrated successfully')
+    }
+
     // Create backup_jobs table
     db.exec(`
       CREATE TABLE IF NOT EXISTS backup_jobs (
         id TEXT PRIMARY KEY,
         app_id INTEGER NOT NULL,
         storage_target_id INTEGER NOT NULL,
-        triggered_by TEXT NOT NULL CHECK(triggered_by IN ('manual', 'self')),
+        triggered_by TEXT NOT NULL CHECK(triggered_by IN ('manual', 'self', 'scheduled')),
         status TEXT NOT NULL CHECK(status IN ('triggered', 'in_progress', 'success', 'failed', 'rejected')),
         triggered_at TEXT NOT NULL,
         started_at TEXT,

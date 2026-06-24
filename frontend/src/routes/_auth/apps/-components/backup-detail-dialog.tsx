@@ -133,6 +133,8 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
           <DetailRow label="Trigger">
             {job.triggeredBy === 'manual' ? (
               <Badge variant="secondary">Manual</Badge>
+            ) : job.triggeredBy === 'scheduled' ? (
+              <Badge variant="info">Scheduled</Badge>
             ) : (
               <Badge variant="outline">Self</Badge>
             )}

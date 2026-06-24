@@ -47,6 +47,23 @@ it('sends GET to /api/backup-jobs?app_id=:id and returns mapped BackupJob[]', as
   expect(result[0].errorMessage).toBeNull()
 })
 
+it('maps triggered_by=scheduled correctly', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: () =>
+      Promise.resolve([
+        {
+          ...mockJobResponse[0],
+          triggered_by: 'scheduled',
+        },
+      ]),
+  } as Response)
+
+  const result = await listBackupJobs(1)
+
+  expect(result[0].triggeredBy).toBe('scheduled')
+})
+
 it('throws error on non-ok response', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: false,

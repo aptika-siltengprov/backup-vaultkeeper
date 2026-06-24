@@ -14,6 +14,7 @@ import {
   markInProgress,
   reportResult,
   selfReport,
+  scheduleBackup,
 } from './backup-jobs-service.js'
 import { createApp, deleteApp } from './apps-service.js'
 import { createStorageTarget } from './storage-targets-service.js'
@@ -191,6 +192,20 @@ describe('backup-jobs-service', () => {
         expect(err.message).toBe('An active backup job already exists for this app')
         expect(err.statusCode).toBe(409)
       }
+    })
+
+    it('accepts triggered_by as scheduled and creates the job', () => {
+      const input = {
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'scheduled' as const,
+        status: 'triggered',
+      }
+
+      const job = createJob(input)
+
+      expect(job.triggered_by).toBe('scheduled')
+      expect(job.status).toBe('triggered')
     })
 
     it('bypasses concurrency guard for completed/failed/rejected statuses', () => {
@@ -761,6 +776,57 @@ describe('backup-jobs-service', () => {
         statusCode: 400,
         message: expect.stringContaining('no trigger token'),
       })
+    })
+  })
+
+  describe('scheduleBackup', () => {
+    it('creates a triggered job with triggered_by=scheduled when no active job exists', () => {
+      const job = scheduleBackup(testAppId, testTargetId)
+
+      expect(job.app_id).toBe(testAppId)
+      expect(job.storage_target_id).toBe(testTargetId)
+      expect(job.triggered_by).toBe('scheduled')
+      expect(job.status).toBe('triggered')
+      expect(job.id).toMatch(/^bk_[a-f0-9]+$/)
+      expect(job.triggered_at).toBeDefined()
+    })
+
+    it('creates a rejected job with concurrency message when an active job exists', () => {
+      createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'triggered',
+      })
+
+      const job = scheduleBackup(testAppId, testTargetId)
+
+      expect(job.triggered_by).toBe('scheduled')
+      expect(job.status).toBe('rejected')
+      expect(job.error_message).toBe(
+        'Scheduled backup skipped: another backup job is already in progress',
+      )
+      expect(job.completed_at).not.toBeNull()
+    })
+
+    it('throws AppError(404) when app does not exist', () => {
+      expect(() => scheduleBackup(999999, testTargetId)).toThrow(AppError)
+      try {
+        scheduleBackup(999999, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('App not found')
+      }
+    })
+
+    it('throws AppError(404) when storage target does not exist', () => {
+      expect(() => scheduleBackup(testAppId, 999999)).toThrow(AppError)
+      try {
+        scheduleBackup(testAppId, 999999)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(404)
+        expect(err.message).toBe('Storage target not found')
+      }
     })
   })
 
