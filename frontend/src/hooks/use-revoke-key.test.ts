@@ -3,7 +3,7 @@ import { revokeAppKey } from '@/services/revoke-app-key'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/services/revoke-app-key', () => ({
+vi.mock(import('@/services/revoke-app-key'), () => ({
   revokeAppKey: vi.fn(),
 }))
 

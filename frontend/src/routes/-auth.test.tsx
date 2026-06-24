@@ -28,13 +28,17 @@ const mockGetSession = vi.fn()
 const mockSignOut = vi.fn()
 const mockUseSession = vi.fn()
 
-vi.mock('@/lib/auth-client', () => ({
-  authClient: {
-    getSession: () => mockGetSession(),
-    signOut: (...args: unknown[]) => mockSignOut(...args),
-  },
-  useSession: () => mockUseSession(),
-}))
+vi.mock(
+  import('@/lib/auth-client'),
+  () =>
+    ({
+      authClient: {
+        getSession: () => mockGetSession(),
+        signOut: (...args: unknown[]) => mockSignOut(...args),
+      },
+      useSession: () => mockUseSession(),
+    }) as unknown as Partial<typeof import('@/lib/auth-client')>,
+)
 
 function renderAuthRoute(initialRoute = '/') {
   const rootRoute = createRootRoute({

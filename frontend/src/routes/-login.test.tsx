@@ -13,17 +13,21 @@ const mockSignInUsername = vi.fn()
 const mockUseSession = vi.fn()
 const mockFetchAuthMode = vi.fn()
 
-vi.mock('@/lib/auth-client', () => ({
-  useSession: () => mockUseSession(),
-  authClient: {
-    signIn: {
-      email: (...args: unknown[]) => mockSignInEmail(...args),
-      username: (...args: unknown[]) => mockSignInUsername(...args),
-    },
-  },
-  fetchAuthMode: () => mockFetchAuthMode(),
-  OWNER_EMAIL: 'owner@mail.local',
-}))
+vi.mock(
+  import('@/lib/auth-client'),
+  () =>
+    ({
+      useSession: () => mockUseSession(),
+      authClient: {
+        signIn: {
+          email: (...args: unknown[]) => mockSignInEmail(...args),
+          username: (...args: unknown[]) => mockSignInUsername(...args),
+        },
+      },
+      fetchAuthMode: () => mockFetchAuthMode(),
+      OWNER_EMAIL: 'owner@mail.local',
+    }) as unknown as Partial<typeof import('@/lib/auth-client')>,
+)
 
 import { LoginPage } from './login'
 

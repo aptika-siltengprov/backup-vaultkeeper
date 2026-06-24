@@ -34,13 +34,17 @@ if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
 
 const mockGetSession = vi.fn()
 
-vi.mock('@/lib/auth-client', () => ({
-  authClient: {
-    getSession: () => mockGetSession(),
-    signOut: () => Promise.resolve(),
-  },
-  useSession: () => ({ data: null, isPending: false }),
-}))
+vi.mock(
+  import('@/lib/auth-client'),
+  () =>
+    ({
+      authClient: {
+        getSession: () => mockGetSession(),
+        signOut: () => Promise.resolve(),
+      },
+      useSession: () => ({ data: null, isPending: false }),
+    }) as unknown as Partial<typeof import('@/lib/auth-client')>,
+)
 
 const mockAppsRaw: AppResponse[] = [
   {

@@ -5,11 +5,11 @@ import { createApp } from './services/apps-service.js'
 import { createJob } from './services/backup-jobs-service.js'
 import { createStorageTarget } from './services/storage-targets-service.js'
 
-vi.mock('./scheduler-cron.js', () => ({
+vi.mock(import('./scheduler-cron.js'), () => ({
   cronMatches: vi.fn(),
 }))
 
-vi.mock('./services/trigger-sender.js', () => ({
+vi.mock(import('./services/trigger-sender.js'), () => ({
   sendTrigger: vi.fn(),
 }))
 

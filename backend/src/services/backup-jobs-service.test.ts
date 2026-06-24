@@ -21,7 +21,7 @@ import { createApp, deleteApp } from './apps-service.js'
 import { createStorageTarget } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
 
-vi.mock('./trigger-sender.js', () => ({
+vi.mock(import('./trigger-sender.js'), () => ({
   sendTrigger: vi.fn(),
 }))
 

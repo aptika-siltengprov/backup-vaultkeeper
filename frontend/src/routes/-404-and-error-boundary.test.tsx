@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import {
   createMemoryHistory,
@@ -30,13 +30,17 @@ const mockGetSession = vi.fn()
 const mockSignOut = vi.fn()
 const mockUseSession = vi.fn()
 
-vi.mock('@/lib/auth-client', () => ({
-  authClient: {
-    getSession: () => mockGetSession(),
-    signOut: (...args: unknown[]) => mockSignOut(...args),
-  },
-  useSession: () => mockUseSession(),
-}))
+vi.mock(
+  import('@/lib/auth-client'),
+  () =>
+    ({
+      authClient: {
+        getSession: () => mockGetSession(),
+        signOut: (...args: unknown[]) => mockSignOut(...args),
+      },
+      useSession: () => mockUseSession(),
+    }) as unknown as Partial<typeof import('@/lib/auth-client')>,
+)
 
 function createTestRouter(initialRoute = '/') {
   const rootRoute = createRootRoute({

@@ -6,13 +6,13 @@ import { createJob } from './backup-jobs-service.js'
 
 // Mock fs/promises
 const mockStat = vi.fn()
-vi.mock('node:fs/promises', () => ({
+vi.mock(import('node:fs/promises'), () => ({
   stat: (...args: any[]) => mockStat(...args),
 }))
 
 // Mock S3Client
 const mockSend = vi.fn()
-vi.mock('@aws-sdk/client-s3', () => {
+vi.mock(import('@aws-sdk/client-s3'), () => {
   return {
     S3Client: class {
       send = mockSend
@@ -20,7 +20,7 @@ vi.mock('@aws-sdk/client-s3', () => {
     HeadObjectCommand: class {
       constructor(public params: any) {}
     },
-  }
+  } as any
 })
 
 // Mock ssh2
@@ -28,7 +28,7 @@ const mockState = {
   shouldFail: false,
   size: 500,
 }
-vi.mock('ssh2', async () => {
+vi.mock(import('ssh2'), async () => {
   const { EventEmitter } = await import('node:events')
   class MockClient extends EventEmitter {
     connect() {
@@ -52,7 +52,7 @@ vi.mock('ssh2', async () => {
     }
     end() {}
   }
-  return { Client: MockClient }
+  return { Client: MockClient } as any
 })
 
 import { logger } from '../utils/logger.js'

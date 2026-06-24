@@ -25,34 +25,58 @@ const mockConfig = vi.hoisted(() => ({
 }))
 const mockLogger = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
 
-vi.mock('better-sqlite3', () => ({ default: mockDatabase }))
+vi.mock(import('better-sqlite3'), () => ({ default: mockDatabase }) as any)
 
-vi.mock('bcryptjs', () => ({
-  default: { hash: mockBcryptHash },
-  hash: mockBcryptHash,
-}))
+vi.mock(
+  import('bcryptjs'),
+  () =>
+    ({
+      default: { hash: mockBcryptHash },
+      hash: mockBcryptHash,
+    }) as any,
+)
 
-vi.mock('better-auth', () => ({
-  betterAuth: vi.fn(() => ({
-    api: { signUpEmail: mockSignUpEmail, getSession: mockGetSession },
-  })),
-}))
+vi.mock(
+  import('better-auth'),
+  () =>
+    ({
+      betterAuth: vi.fn(() => ({
+        api: { signUpEmail: mockSignUpEmail, getSession: mockGetSession },
+      })),
+    }) as any,
+)
 
-vi.mock('better-auth/node', () => ({
-  toNodeHandler: vi.fn(() => vi.fn()),
-}))
+vi.mock(
+  import('better-auth/node'),
+  () =>
+    ({
+      toNodeHandler: vi.fn(() => vi.fn()),
+    }) as any,
+)
 
-vi.mock('better-auth/plugins', () => ({
-  username: vi.fn(() => ({ id: 'username' })),
-}))
+vi.mock(
+  import('better-auth/plugins'),
+  () =>
+    ({
+      username: vi.fn(() => ({ id: 'username' })),
+    }) as any,
+)
 
-vi.mock('../config/index.js', () => ({
-  config: mockConfig,
-}))
+vi.mock(
+  import('../config/index.js'),
+  () =>
+    ({
+      config: mockConfig,
+    }) as any,
+)
 
-vi.mock('../utils/logger.js', () => ({
-  logger: mockLogger,
-}))
+vi.mock(
+  import('../utils/logger.js'),
+  () =>
+    ({
+      logger: mockLogger,
+    }) as any,
+)
 
 import { seedOwner, createUser, resetPassword, listUsers, requireAuth } from './auth-service.js'
 import type { UserResponse } from '../types/index.js'

@@ -8,11 +8,11 @@ import { createAppKey } from '../services/app-keys-service.js'
 import { createStorageTarget } from '../services/storage-targets-service.js'
 import { createJob } from '../services/backup-jobs-service.js'
 
-vi.mock('../services/trigger-sender.js', () => ({
+vi.mock(import('../services/trigger-sender.js'), () => ({
   sendTrigger: vi.fn(),
 }))
 
-vi.mock('../services/backup-verification-service.js', () => ({
+vi.mock(import('../services/backup-verification-service.js'), () => ({
   verifyBackupFile: vi.fn(),
   getVerificationsForJob: vi.fn(),
 }))

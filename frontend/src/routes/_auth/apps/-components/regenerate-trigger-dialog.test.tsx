@@ -4,9 +4,13 @@ import { RegenerateTriggerDialog } from './regenerate-trigger-dialog'
 
 const mockInvalidate = vi.fn()
 
-vi.mock('@tanstack/react-router', () => ({
-  useRouter: () => ({ invalidate: mockInvalidate }),
-}))
+vi.mock(
+  import('@tanstack/react-router'),
+  () =>
+    ({
+      useRouter: () => ({ invalidate: mockInvalidate }),
+    }) as unknown as Partial<typeof import('@tanstack/react-router')>,
+)
 
 if (typeof window !== 'undefined' && !window.PointerEvent) {
   class MockPointerEvent extends Event {

@@ -16,7 +16,7 @@ const mockState = {
 
 let mockLastConnectConfig: ConnectConfig | null = null
 
-vi.mock('ssh2', async () => {
+vi.mock(import('ssh2'), async () => {
   const { EventEmitter } = await import('node:events')
 
   class MockClient extends EventEmitter {
@@ -66,7 +66,7 @@ vi.mock('ssh2', async () => {
 
   return {
     Client: MockClient,
-  }
+  } as any
 })
 
 // Import testSftpConnection after mocking
