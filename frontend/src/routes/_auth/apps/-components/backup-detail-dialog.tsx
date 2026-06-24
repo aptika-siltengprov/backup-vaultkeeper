@@ -120,7 +120,7 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Backup Detail</DialogTitle>
         </DialogHeader>

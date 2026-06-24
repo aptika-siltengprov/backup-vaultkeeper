@@ -17,7 +17,7 @@ const logFormat = winston.format.combine(
 )
 
 export const logger = winston.createLogger({
-  level: config.isDev ? 'debug' : 'info',
+  level: config.isTest ? 'silent' : config.isDev ? 'debug' : 'info',
   format: logFormat,
   defaultMeta: { service: 'grill-backend' },
   transports: [new winston.transports.Console()],

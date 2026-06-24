@@ -139,7 +139,7 @@ export function TriggerBackupDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Trigger Backup</DialogTitle>
         </DialogHeader>

@@ -95,6 +95,7 @@ function createTestRouter(initialRoute = '/') {
 describe('404 Page and Global Error Boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     // Default mock: authenticated
     mockUseSession.mockReturnValue({
       data: {
@@ -111,6 +112,10 @@ describe('404 Page and Global Error Boundary', () => {
     })
     // Reset DEV mode to true
     import.meta.env.DEV = true
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('renders 404 page with sidebar when navigating to /nonexistent as authenticated user', async () => {

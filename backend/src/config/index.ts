@@ -4,14 +4,16 @@ import fs from 'node:fs'
 
 const envNodeEnv = process.env.NODE_ENV || 'development'
 
+const dotenvOptions = { quiet: envNodeEnv === 'test' }
+
 if (envNodeEnv === 'test') {
   const testEnvPath = path.resolve(process.cwd(), '.env.test')
   if (fs.existsSync(testEnvPath)) {
-    dotenv.config({ path: testEnvPath })
+    dotenv.config({ path: testEnvPath, ...dotenvOptions })
   }
 }
 
-dotenv.config()
+dotenv.config(dotenvOptions)
 
 interface Config {
   nodeEnv: string
@@ -23,6 +25,7 @@ interface Config {
   authRateLimitMaxRequests: number
   isDev: boolean
   isProd: boolean
+  isTest: boolean
   authMode: 'password' | 'full'
   betterAuthSecret: string
   betterAuthUrl: string
@@ -71,6 +74,7 @@ export const config: Config = {
   authRateLimitMaxRequests: Number(getEnvVar('AUTH_RATE_LIMIT_MAX_REQUESTS', '20')),
   isDev: nodeEnv === 'development',
   isProd: nodeEnv === 'production',
+  isTest: nodeEnv === 'test',
   authMode,
   betterAuthSecret,
   betterAuthUrl,

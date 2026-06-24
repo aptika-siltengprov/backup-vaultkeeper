@@ -210,9 +210,11 @@ describe('Storage Targets Route Page States', () => {
   })
 
   it('renders error state when fetch fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     renderStorageTargetsRoute({ shouldFail: true })
 
     expect(await screen.findByText(/Failed to load Storage Targets/i)).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })
 

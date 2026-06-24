@@ -280,9 +280,11 @@ describe('Apps Route', () => {
   })
 
   it('renders error state when fetch fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     renderAppsRoute({ shouldFail: true })
 
     expect(await screen.findByText('Failed to load apps. Please try again.')).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 
   it('renders pagination controls and works', async () => {
@@ -691,6 +693,12 @@ describe('Apps Route', () => {
           } as Response)
         }
         if (url.startsWith('/api/backup-jobs')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
+          } as Response)
+        }
+        if (url === '/api/storage-targets') {
           return Promise.resolve({
             ok: true,
             json: () => Promise.resolve([]),

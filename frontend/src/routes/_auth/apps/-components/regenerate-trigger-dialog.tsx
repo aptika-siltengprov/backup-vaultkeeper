@@ -182,7 +182,7 @@ export function RegenerateTriggerDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Regenerate Trigger Token</DialogTitle>
         </DialogHeader>

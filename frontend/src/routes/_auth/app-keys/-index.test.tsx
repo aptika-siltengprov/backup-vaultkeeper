@@ -232,11 +232,13 @@ describe('App Keys Route', () => {
   })
 
   it('renders error state when fetch fails', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     renderAppKeysRoute({ shouldFail: true })
 
     expect(
       await screen.findByText('Failed to load App Keys. Please try again.'),
     ).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 
   it('renders pagination controls with many keys', async () => {

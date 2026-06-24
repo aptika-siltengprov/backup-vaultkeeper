@@ -392,7 +392,7 @@ export function StorageTargetModal({
 }: StorageTargetModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Add Target' : 'Edit Target'}</DialogTitle>
         </DialogHeader>

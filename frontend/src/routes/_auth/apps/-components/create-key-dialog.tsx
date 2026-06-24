@@ -240,7 +240,7 @@ export function CreateKeyDialog({ appId, open, onOpenChange }: CreateKeyDialogPr
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Create Key</DialogTitle>
         </DialogHeader>

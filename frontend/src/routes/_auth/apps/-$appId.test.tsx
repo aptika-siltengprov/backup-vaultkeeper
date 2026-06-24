@@ -390,11 +390,13 @@ describe('App Detail Route', () => {
   })
 
   it('renders error state on fetch failure', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     renderAppDetailRoute({ shouldFail: true })
 
     expect(
       await screen.findByText('Failed to load app details. Please try again.'),
     ).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 
   it('renders Create Key button', async () => {

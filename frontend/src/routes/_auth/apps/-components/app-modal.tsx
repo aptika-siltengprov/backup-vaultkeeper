@@ -547,7 +547,7 @@ interface AppModalProps {
 export function AppModal({ isOpen, onOpenChange, mode, app }: AppModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>{mode === 'create' ? 'Add App' : 'Edit App'}</DialogTitle>
         </DialogHeader>

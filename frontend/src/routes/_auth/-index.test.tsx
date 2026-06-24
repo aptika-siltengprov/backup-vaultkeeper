@@ -292,11 +292,13 @@ describe('Dashboard Route', () => {
   })
 
   it('renders error component on fetch failure', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     renderDashboardRoute({ shouldFail: true })
 
     expect(
       await screen.findByText('Failed to load dashboard. Please try again.'),
     ).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 
   it('renders trigger backup dialog when clicking quick-trigger', async () => {
