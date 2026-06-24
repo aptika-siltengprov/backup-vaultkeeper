@@ -13,6 +13,9 @@ import path from 'node:path'
 
 const app = express()
 
+// Trust first proxy so express-rate-limit reads x-forwarded-for correctly
+app.set('trust proxy', 1)
+
 // Serve uploads directory statically
 app.use(
   '/uploads',
@@ -35,12 +38,16 @@ app.use(cors({ origin: config.corsOrigin, credentials: true }))
 // 2. Security headers — must run before Better Auth to cover auth routes
 app.use(helmet())
 
-// 3. Auth-specific rate limiter — tighter limits on auth endpoints
+// 3. Auth-specific rate limiter — tighter limits on sensitive auth endpoints only
+//    /get-session is excluded: it's read-only and called on every navigation.
+const AUTH_SENSITIVE_PATHS =
+  /\/(sign-in|sign-up|forget-password|reset-password|change-password|change-email|delete-user|revoke-session|revoke-other-sessions)\/?.*/i
 const authLimiter = rateLimit({
   windowMs: config.authRateLimitWindowMs,
   max: config.authRateLimitMaxRequests,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => !AUTH_SENSITIVE_PATHS.test(req.path),
 })
 app.use('/api/auth/ba', authLimiter)
 
@@ -63,6 +70,8 @@ const limiter = rateLimit({
   max: config.rateLimitMaxRequests,
   standardHeaders: true,
   legacyHeaders: false,
+  // Auth routes have their own dedicated limiter — skip them here to avoid double-counting.
+  skip: (req) => req.path.startsWith('/api/auth/ba'),
 })
 app.use(limiter)
 

@@ -36,6 +36,11 @@ export const Route = createFileRoute('/_auth')({
   component: RootLayout,
 })
 
+function AsyncCrumbLabel({ label }: { label: string | Promise<string> }) {
+  const resolved = typeof label === 'string' ? label : React.use(label)
+  return <>{resolved}</>
+}
+
 function LayoutBreadcrumbs() {
   const breadcrumbs = useBreadcrumbs()
 
@@ -50,10 +55,18 @@ function LayoutBreadcrumbs() {
             <React.Fragment key={index}>
               <BreadcrumbItem className={!isLast ? 'hidden md:block' : ''}>
                 {isLast || !crumb.to ? (
-                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                  <BreadcrumbPage>
+                    <React.Suspense fallback="…">
+                      <AsyncCrumbLabel label={crumb.label} />
+                    </React.Suspense>
+                  </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild>
-                    <Link to={crumb.to}>{crumb.label}</Link>
+                    <Link to={crumb.to}>
+                      <React.Suspense fallback="…">
+                        <AsyncCrumbLabel label={crumb.label} />
+                      </React.Suspense>
+                    </Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

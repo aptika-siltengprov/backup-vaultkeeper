@@ -36,6 +36,14 @@ const auth = betterAuth({
   secret: config.betterAuthSecret,
   baseURL: config.betterAuthUrl,
   trustedOrigins: [config.corsOrigin],
+  rateLimit: {
+    // Disabled in dev; in prod only applies to non-exempt paths.
+    enabled: config.isProd,
+    customRules: {
+      // get-session is called on every navigation — never rate-limit it.
+      '/get-session': false,
+    },
+  },
 })
 
 // Used by Better Auth CLI (migrate, generate) for schema detection.

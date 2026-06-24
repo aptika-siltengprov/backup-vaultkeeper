@@ -1,9 +1,10 @@
+import { ActionMenu } from '@/components/shared/action-menu'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { App } from '@/types'
 import { RiDeleteBin5Line, RiEdit2Line, RiKey2Line } from '@remixicon/react'
+import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ActionMenu } from '@/components/shared/action-menu'
 
 function RowActions({
   app,
@@ -69,6 +70,18 @@ export const getColumns = (
   {
     accessorKey: 'name',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
+    cell: ({ row }) => {
+      const name = row.original.name
+      return (
+        <Link
+          to="/apps/$appId"
+          params={{ appId: String(row.original.id) }}
+          className="font-medium hover:underline"
+        >
+          {name}
+        </Link>
+      )
+    },
   },
   {
     accessorKey: 'url',

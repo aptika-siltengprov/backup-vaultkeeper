@@ -13,9 +13,6 @@ import { toast } from 'sonner'
 import { AppModal } from './-components/app-modal'
 
 export const Route = createFileRoute('/_auth/apps/')({
-  staticData: {
-    breadcrumb: 'Apps',
-  },
   loader: async () => {
     const appsPromise = fetchApps()
     return { appsPromise }

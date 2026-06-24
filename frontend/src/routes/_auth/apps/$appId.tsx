@@ -6,15 +6,15 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
+import { getBackupColumns } from '@/routes/_auth/apps/-components/backup-columns'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
 import { RegenerateTriggerDialog } from '@/routes/_auth/apps/-components/regenerate-trigger-dialog'
 import { TriggerBackupDialog } from '@/routes/_auth/apps/-components/trigger-backup-dialog'
-import { getBackupColumns } from '@/routes/_auth/apps/-components/backup-columns'
-import { fetchApp } from '@/services/fetch-apps'
 import { fetchAppKeys } from '@/services/fetch-app-keys'
+import { fetchApp } from '@/services/fetch-apps'
 import { listBackupJobs } from '@/services/list-backup-jobs'
 import { list as listStorageTargets } from '@/services/storage-targets-api'
-import type { App, AppKeyMetadata, StorageTarget, BackupJob } from '@/types'
+import type { App, AppKeyMetadata, BackupJob, StorageTarget } from '@/types'
 import { RiAddLine, RiPlayLine, RiRestartLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
@@ -22,8 +22,11 @@ import * as React from 'react'
 export const Route = createFileRoute('/_auth/apps/$appId')({
   staticData: {
     breadcrumb: (data: unknown) => {
-      const loader = data as { app?: App } | undefined
-      return loader?.app?.name ?? 'App Detail'
+      const loaderData = data as { appPromise?: Promise<{ name: string }> } | undefined
+      if (loaderData?.appPromise) {
+        return loaderData.appPromise.then((app) => app.name ?? 'App Detail')
+      }
+      return 'App Detail'
     },
   },
   loader: async ({ params: { appId } }) => {
