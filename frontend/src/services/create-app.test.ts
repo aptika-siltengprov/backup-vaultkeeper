@@ -20,6 +20,7 @@ const mockAppResponse = {
   tags: ['tag1', 'tag2'],
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
+  backup_schedule: null,
 }
 
 beforeEach(() => {
@@ -83,6 +84,22 @@ it('includes name, url, description, status, tags in FormData', async () => {
   expect(body.get('description')).toBe('A test app')
   expect(body.get('status')).toBe('active')
   expect(body.get('tags')).toBe(JSON.stringify(['tag1', 'tag2']))
+})
+
+it('includes backup_schedule in FormData when provided', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: () => Promise.resolve(mockAppResponse),
+  } as Response)
+
+  await createApp({
+    values: { ...validInput, backupSchedule: '0 2 * * *' },
+    file: null,
+  })
+
+  const init = fetchSpy.mock.calls[0][1]
+  const body = init?.body as FormData
+  expect(body.get('backup_schedule')).toBe('0 2 * * *')
 })
 
 it('includes defaultStorageTargetId in FormData when provided', async () => {

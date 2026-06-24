@@ -33,6 +33,9 @@ export async function updateApp(options: UpdateAppOptions): Promise<AppResult> {
       values.defaultStorageTargetId === null ? '' : String(values.defaultStorageTargetId),
     )
   }
+  if (values.backupSchedule !== undefined) {
+    formData.append('backup_schedule', values.backupSchedule === null ? '' : values.backupSchedule)
+  }
 
   try {
     const response = await fetch(`/api/apps/${appId}`, {

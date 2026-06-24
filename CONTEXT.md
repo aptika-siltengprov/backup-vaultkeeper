@@ -193,9 +193,18 @@ availability — the operator decides, with the Status badge serving
 as a visual hint.
 _Avoid_: Primary target, assigned target, preferred target
 
+**Backup Schedule**:
+A cron expression configured per App that defines when the monitoring system should automatically trigger a backup. Stored as a nullable string on the App record.
+_Avoid_: Trigger schedule, automatic trigger schedule, cron trigger
+
+**Verification Schedule**:
+A cron expression configured per App that defines when the monitoring system should automatically run a Backup File Verification check. Stored as a nullable string on the App record.
+_Avoid_: Health check schedule, automatic check schedule, file check cron
+
 **Backup File Verification**:
 A check that validates the actual existence and size/integrity of a specific successful Backup Job's file on its associated Storage Target. It can be initiated manually by the operator (user) or automatically (system). Each check execution is recorded in a historical log.
 _Avoid_: Backup health check, file check, connection test
+
 
 
 

@@ -12,6 +12,7 @@ import {
   listAllTags,
   getDecryptedTriggerToken,
   regenerateTriggerToken,
+  validateAppInput,
 } from './apps-service.js'
 
 describe('apps-service', () => {
@@ -39,12 +40,141 @@ describe('apps-service', () => {
     }
   })
 
-  it('should have trigger_token_hash, trigger_token_encrypted, and default_storage_target_id columns on the apps table', () => {
+  it('should have trigger_token_hash, trigger_token_encrypted, default_storage_target_id, and backup_schedule columns on the apps table', () => {
     const columns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
     const colNames = columns.map((col) => col.name)
     expect(colNames).toContain('trigger_token_hash')
     expect(colNames).toContain('trigger_token_encrypted')
     expect(colNames).toContain('default_storage_target_id')
+    expect(colNames).toContain('backup_schedule')
+  })
+
+  describe('Backup Schedule Validation', () => {
+    it('validateAppInput accepts a valid cron expression', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+      expect(result.data.backup_schedule).toBe('0 2 * * *')
+    })
+
+    it('validateAppInput accepts null backupSchedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: null,
+      })
+      expect(result.data.backup_schedule).toBeNull()
+    })
+
+    it('validateAppInput accepts undefined backupSchedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      expect(result.data.backup_schedule).toBeUndefined()
+    })
+
+    it('validateAppInput accepts empty string backupSchedule', () => {
+      const result = validateAppInput({
+        name: 'Test App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '',
+      })
+      expect(result.data.backup_schedule).toBe('')
+    })
+
+    it('validateAppInput rejects invalid cron expression with field error', () => {
+      expect(() =>
+        validateAppInput({
+          name: 'Test App',
+          url: 'http://localhost:3000',
+          status: 'active',
+          backup_schedule: 'invalid-cron',
+        }),
+      ).toThrow('Validation failed')
+    })
+  })
+
+  describe('Backup Schedule CRUD', () => {
+    it('createApp persists backup_schedule and returns it', () => {
+      const app = createApp({
+        name: 'Scheduled App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+      expect(app.backup_schedule).toBe('0 2 * * *')
+
+      const found = getAppById(app.id)
+      expect(found!.backup_schedule).toBe('0 2 * * *')
+    })
+
+    it('createApp defaults backup_schedule to null when not provided', () => {
+      const app = createApp({
+        name: 'No Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+      expect(app.backup_schedule).toBeNull()
+    })
+
+    it('updateApp changes backup_schedule', () => {
+      const app = createApp({
+        name: 'Update Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 * * * *',
+      })
+      expect(app.backup_schedule).toBe('0 * * * *')
+
+      const updated = updateApp(app.id, {
+        name: 'Update Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * 0',
+      })
+      expect(updated.backup_schedule).toBe('0 2 * * 0')
+
+      const found = getAppById(app.id)
+      expect(found!.backup_schedule).toBe('0 2 * * 0')
+    })
+
+    it('updateApp clears backup_schedule when set to null', () => {
+      const app = createApp({
+        name: 'Clear Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 * * * *',
+      })
+      expect(app.backup_schedule).toBe('0 * * * *')
+
+      const updated = updateApp(app.id, {
+        name: 'Clear Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: null,
+      })
+      expect(updated.backup_schedule).toBeNull()
+    })
+
+    it('listApps includes backup_schedule', () => {
+      createApp({
+        name: 'List Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+      const apps = listApps()
+      const found = apps.find((a) => a.name === 'List Schedule App')
+      expect(found).toBeDefined()
+      expect(found!.backup_schedule).toBe('0 2 * * *')
+    })
   })
 
   describe('Default Storage Target', () => {

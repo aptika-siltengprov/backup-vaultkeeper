@@ -1,0 +1,29 @@
+# Scheduler Architecture and Concurrency
+
+To implement Scheduled/Recurring Backup Triggers and Scheduled Backup File Verification, the monitoring system needs a scheduler mechanism. This document outlines the architectural decisions and trade-offs made for the scheduler process, schedule monitoring, verification strategy, and concurrency.
+
+## Considered Options
+
+- **In-process scheduler** vs **Separate process**:
+  - *In-process (rejected)*: Running the scheduler inside the main Express process. Simple to deploy, but risks orphaned processes, blocking the event loop on heavy tasks, and tighter coupling.
+  - *Separate process (chosen)*: Running the scheduler as a standalone Node.js process using a separate CLI entry point. Provides clean process boundaries, better memory isolation, and avoids crashing the web server if a scheduled task has an uncaught exception.
+
+- **Dynamic in-memory timers** vs **Stateless minute-tick polling**:
+  - *Dynamic timers (rejected)*: Setting up `node-cron` timers in memory and tracking database updates to dynamically cancel/reschedule them. Complex and prone to synchronization bugs.
+  - *Stateless tick-polling (chosen)*: Running a simple, stateless loop that ticks every 60 seconds, queries active schedules from the database, evaluates if their cron expressions match the current minute using `node-cron`, and fires execution. Simple, bug-free, and handles database updates automatically on the next tick.
+
+- **Trigger concurrency conflict**:
+  - *Silent skip (rejected)*: Log the conflict and do nothing. Hides details from the operator.
+  - *Wait/Queue (rejected)*: Queue the task until the active backup finishes. Can lead to backlog cascades if a backup hangs.
+  - *Rejected job record (chosen)*: Create a backup job record in the database immediately with status `rejected` and an error message about the concurrency conflict. Displays the reason clearly in the dashboard history.
+
+- **Scheduled Verification target and fallback**:
+  - *Latest successful job only (rejected)*: Verify only the most recent successful job. If it fails, stop.
+  - *Limit-bounded fallback loop (chosen)*: Verify the latest successful job. If it fails, automatically check preceding successful jobs up to $N = 3$ to find the most recent valid backup.
+
+## Consequences
+
+- The project Makefile is updated with a `dev-scheduler` target, and `make dev` runs both the backend, frontend, and scheduler in parallel.
+- A new CLI entry point `src/scheduler.ts` runs the stateless minute-tick loop.
+- The `backup_jobs` table's `triggered_by` column constraint is updated to include `'scheduled'`.
+- SQLite database tables are reset during development to accommodate the check constraint change.

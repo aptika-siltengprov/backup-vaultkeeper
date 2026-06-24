@@ -15,6 +15,7 @@ const mockApp: App = {
   updatedAt: '2026-06-16T12:00:00.000Z',
   defaultStorageTargetId: null,
   defaultStorageTarget: null,
+  backupSchedule: null,
 }
 
 const mockActiveTargets: StorageTarget[] = [

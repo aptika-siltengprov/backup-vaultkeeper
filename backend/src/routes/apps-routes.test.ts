@@ -600,4 +600,66 @@ describe('Apps API Endpoints', () => {
       )
     })
   })
+
+  describe('Backup Schedule API Integration', () => {
+    it('creates an app with valid backup_schedule', async () => {
+      const res = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Scheduled App',
+        url: 'http://localhost:8080',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+
+      expect(res.status).toBe(201)
+      expect(res.body.backup_schedule).toBe('0 2 * * *')
+    })
+
+    it('rejects creation with invalid backup_schedule', async () => {
+      const res = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Bad Schedule App',
+        url: 'http://localhost:8080',
+        status: 'active',
+        backup_schedule: 'not-a-cron',
+      })
+
+      expect(res.status).toBe(400)
+    })
+
+    it('updates backup_schedule via PUT', async () => {
+      const createRes = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Update Schedule',
+        url: 'http://localhost:8080',
+        status: 'active',
+        backup_schedule: '0 * * * *',
+      })
+      const appId = createRes.body.id
+
+      const updateRes = await request(app)
+        .put(`/api/apps/${appId}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          name: 'Update Schedule',
+          url: 'http://localhost:8080',
+          status: 'active',
+          backup_schedule: '0 2 * * 0',
+        })
+
+      expect(updateRes.status).toBe(200)
+      expect(updateRes.body.backup_schedule).toBe('0 2 * * 0')
+    })
+
+    it('returns backup_schedule in GET response', async () => {
+      const createRes = await request(app).post('/api/apps').set('Cookie', sessionCookie).send({
+        name: 'Get Schedule',
+        url: 'http://localhost:8080',
+        status: 'active',
+        backup_schedule: '30 4 * * *',
+      })
+      const appId = createRes.body.id
+
+      const getRes = await request(app).get(`/api/apps/${appId}`).set('Cookie', sessionCookie)
+      expect(getRes.status).toBe(200)
+      expect(getRes.body.backup_schedule).toBe('30 4 * * *')
+    })
+  })
 })

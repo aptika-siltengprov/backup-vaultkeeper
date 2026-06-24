@@ -29,6 +29,7 @@ export const appValidationSchema = z.object({
     .int({ message: 'default_storage_target_id must be an integer' })
     .nullable()
     .optional(),
+  backup_schedule: z.string().nullable().optional(),
 })
 
 export type AppValidationInput = z.infer<typeof appValidationSchema>

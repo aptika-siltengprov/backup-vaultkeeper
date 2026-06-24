@@ -20,6 +20,7 @@ const mockAppResponse = {
   tags: ['tag1'],
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-02T00:00:00Z',
+  backup_schedule: null,
 }
 
 beforeEach(() => {
@@ -79,6 +80,24 @@ it('omits clearLogo when false', async () => {
   const init = fetchSpy.mock.calls[0][1]
   const body = init?.body as FormData
   expect(body.get('clearLogo')).toBeNull()
+})
+
+it('includes backup_schedule in FormData when provided', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    json: () => Promise.resolve(mockAppResponse),
+  } as Response)
+
+  await updateApp({
+    appId: 1,
+    values: { ...validInput, backupSchedule: '0 2 * * *' },
+    file: null,
+    clearLogo: false,
+  })
+
+  const init = fetchSpy.mock.calls[0][1]
+  const body = init?.body as FormData
+  expect(body.get('backup_schedule')).toBe('0 2 * * *')
 })
 
 it('includes defaultStorageTargetId in FormData when provided', async () => {

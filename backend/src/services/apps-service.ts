@@ -8,6 +8,7 @@ import type { AppValidationInput } from '../types/app-schemas.js'
 import { generateTriggerToken, hashKey } from '../utils/crypto.js'
 import { encrypt, decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
+import cron from 'node-cron'
 
 export interface App {
   id: number
@@ -25,6 +26,7 @@ export interface App {
     name: string
     status: 'active' | 'inactive'
   } | null
+  backup_schedule: string | null
 }
 
 interface AppRow {
@@ -41,6 +43,7 @@ interface AppRow {
   default_storage_target_id: number | null
   default_storage_target_name: string | null
   default_storage_target_status: 'active' | 'inactive' | null
+  backup_schedule: string | null
 }
 
 function mapRowToApp(row: AppRow): App {
@@ -62,6 +65,7 @@ function mapRowToApp(row: AppRow): App {
           status: row.default_storage_target_status || 'active',
         }
       : null,
+    backup_schedule: row.backup_schedule,
   }
 }
 
@@ -148,7 +152,18 @@ export function validateAppInput(body: Record<string, unknown>): ValidatedAppInp
     throw new AppError('Validation failed', 400, true, fieldErrors)
   }
 
-  return { data: parseResult.data, clearLogo }
+  const data = parseResult.data
+  if (
+    data.backup_schedule &&
+    data.backup_schedule.trim() !== '' &&
+    !cron.validate(data.backup_schedule)
+  ) {
+    throw new AppError('Validation failed', 400, true, {
+      backup_schedule: ['Invalid cron expression'],
+    })
+  }
+
+  return { data, clearLogo }
 }
 
 export function listApps(): App[] {
@@ -221,8 +236,8 @@ export function createApp(
   // Insert app
   const finalLogoPath = logoPath ?? null
   const stmt = db.prepare(`
-    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, default_storage_target_id, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO apps (name, url, description, status, logo_path, trigger_token_hash, trigger_token_encrypted, default_storage_target_id, backup_schedule, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const result = stmt.run(
     data.name,
@@ -233,6 +248,7 @@ export function createApp(
     hash,
     encrypted,
     data.default_storage_target_id ?? null,
+    data.backup_schedule ?? null,
     now,
     now,
   )
@@ -279,7 +295,7 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
   db.prepare(
     `
     UPDATE apps
-    SET name = ?, url = ?, description = ?, status = ?, logo_path = ?, default_storage_target_id = ?, updated_at = ?
+    SET name = ?, url = ?, description = ?, status = ?, logo_path = ?, default_storage_target_id = ?, backup_schedule = ?, updated_at = ?
     WHERE id = ?
   `,
   ).run(
@@ -291,6 +307,7 @@ export function updateApp(id: number, data: AppValidationInput, newLogoPath?: st
     data.default_storage_target_id !== undefined
       ? data.default_storage_target_id
       : existingApp.default_storage_target_id,
+    data.backup_schedule !== undefined ? data.backup_schedule : existingApp.backup_schedule,
     now,
     id,
   )

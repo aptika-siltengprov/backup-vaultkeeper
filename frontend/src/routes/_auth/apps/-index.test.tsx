@@ -53,6 +53,7 @@ const mockAppsRaw: AppResponse[] = [
     tags: ['tag1'],
     created_at: '2026-06-16T12:00:00.000Z',
     updated_at: '2026-06-16T12:00:00.000Z',
+    backup_schedule: null,
   },
   {
     id: 2,
@@ -64,6 +65,7 @@ const mockAppsRaw: AppResponse[] = [
     tags: ['tag2'],
     created_at: '2026-06-16T13:00:00.000Z',
     updated_at: '2026-06-16T13:00:00.000Z',
+    backup_schedule: null,
   },
 ]
 
@@ -77,6 +79,7 @@ const manyMockAppsRaw: AppResponse[] = Array.from({ length: 20 }, (_, i) => ({
   tags: [],
   created_at: new Date(2026, 0, i + 1).toISOString(),
   updated_at: new Date(2026, 0, i + 1).toISOString(),
+  backup_schedule: null,
 }))
 
 function renderAppsRoute({
@@ -404,6 +407,7 @@ describe('Apps Route', () => {
                   tags: [],
                   created_at: new Date().toISOString(),
                   updated_at: new Date().toISOString(),
+                  backup_schedule: null,
                 }),
             } as Response)
           }
@@ -497,6 +501,7 @@ describe('Apps Route', () => {
                   tags: ['tag1'],
                   created_at: mockAppsRaw[0].created_at,
                   updated_at: new Date().toISOString(),
+                  backup_schedule: null,
                 }),
             } as Response)
           }
@@ -838,6 +843,7 @@ describe('Apps Route', () => {
                   tags: [],
                   created_at: new Date().toISOString(),
                   updated_at: new Date().toISOString(),
+                  backup_schedule: null,
                 }),
             } as Response)
           }
@@ -955,6 +961,7 @@ describe('Apps Route', () => {
                   default_storage_target_id: 101,
                   created_at: new Date().toISOString(),
                   updated_at: new Date().toISOString(),
+                  backup_schedule: null,
                 }),
             } as Response)
           }
@@ -1001,6 +1008,116 @@ describe('Apps Route', () => {
       expect(formData.get('name')).toBe('Targeted App')
       expect(formData.get('url')).toBe('https://targeted.com')
       expect(formData.get('default_storage_target_id')).toBe('101')
+    })
+  })
+
+  describe('Backup Schedule Field', () => {
+    it('shows Backup Schedule (Cron) field in create modal', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      expect(screen.getByText('Add App')).toBeInTheDocument()
+      expect(screen.getByLabelText(/backup schedule/i)).toBeInTheDocument()
+    })
+
+    it('renders preset buttons for common cron schedules', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      expect(screen.getByText('Hourly')).toBeInTheDocument()
+      expect(screen.getByText('Daily at 2 AM')).toBeInTheDocument()
+      expect(screen.getByText('Weekly on Sunday')).toBeInTheDocument()
+    })
+
+    it('clicking Hourly preset fills the input with "0 * * * *"', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const hourlyBtn = screen.getByText('Hourly')
+      fireEvent.click(hourlyBtn)
+
+      const input = screen.getByLabelText(/backup schedule/i) as HTMLInputElement
+      expect(input.value).toBe('0 * * * *')
+    })
+
+    it('submits backupSchedule value in FormData', async () => {
+      renderAppsRoute({ apps: mockAppsRaw })
+
+      expect(await screen.findByText('App One')).toBeInTheDocument()
+
+      const newAppBtn = screen.getByRole('button', { name: /new app/i })
+      fireEvent.click(newAppBtn)
+
+      const nameInput = screen.getByLabelText(/name/i)
+      const urlInput = screen.getByLabelText(/url/i)
+      fireEvent.change(nameInput, { target: { value: 'Scheduled App' } })
+      fireEvent.change(urlInput, { target: { value: 'https://scheduled.com' } })
+
+      const hourlyBtn = screen.getByText('Hourly')
+      fireEvent.click(hourlyBtn)
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const method = init?.method || 'GET'
+        if (typeof input === 'string') {
+          if (input === '/api/apps' && method === 'POST') {
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  id: 5,
+                  name: 'Scheduled App',
+                  url: 'https://scheduled.com',
+                  description: null,
+                  status: 'active',
+                  logo_path: null,
+                  tags: [],
+                  created_at: new Date().toISOString(),
+                  updated_at: new Date().toISOString(),
+                  backup_schedule: '0 * * * *',
+                }),
+            } as Response)
+          }
+          if (input === '/api/apps' && method === 'GET') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve(mockAppsRaw),
+            } as Response)
+          }
+          if (input === '/api/storage-targets') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve([]),
+            } as Response)
+          }
+        }
+        return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+      })
+
+      const saveBtn = screen.getByRole('button', { name: /save app/i })
+      fireEvent.click(saveBtn)
+
+      await waitFor(() => {
+        expect(screen.queryByText('Add App')).not.toBeInTheDocument()
+      })
+
+      const [, options] = fetchSpy.mock.calls.find(
+        ([url, init]) => url === '/api/apps' && init?.method === 'POST',
+      )!
+
+      const formData = options?.body as FormData
+      expect(formData.get('backup_schedule')).toBe('0 * * * *')
     })
   })
 })

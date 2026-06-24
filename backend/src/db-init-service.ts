@@ -106,6 +106,11 @@ export function initDatabase(): void {
         'ALTER TABLE apps ADD COLUMN default_storage_target_id INTEGER REFERENCES storage_targets(id);',
       )
     }
+    const hasBackupSchedule = appsColumns.some((col) => col.name === 'backup_schedule')
+    if (!hasBackupSchedule) {
+      logger.info('Adding backup_schedule column to apps table...')
+      db.exec('ALTER TABLE apps ADD COLUMN backup_schedule TEXT;')
+    }
 
     // Create partial unique index for active apps' name uniqueness
     db.exec(`
