@@ -158,6 +158,14 @@ services:
     restart: unless-stopped
     expose:
       - "22"
+    entrypoint:
+      - sh
+      - -c
+      - |
+        mkdir -p "/home/$${SFTP_USER:-backupuser}/backups"
+        chown -R 1001:100 "/home/$${SFTP_USER:-backupuser}/backups"
+        exec /entrypoint "$$@"
+      - --
     command: "${SFTP_USER:-backupuser}:${SFTP_PASSWORD:?Set SFTP_PASSWORD}:1001:100:backups"
     volumes:
       - sftp-data:/home/${SFTP_USER:-backupuser}/backups
