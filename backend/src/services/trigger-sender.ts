@@ -16,7 +16,7 @@ export async function sendTrigger(
   options?: { ssrfEnabled?: boolean },
 ): Promise<TriggerResult> {
   try {
-    await validateUrlNotSSRF(appUrl, { enabled: options?.ssrfEnabled ?? config.isProd })
+    await validateUrlNotSSRF(appUrl, { enabled: options?.ssrfEnabled ?? config.ssrfGuardEnabled })
   } catch (error) {
     return {
       success: false,

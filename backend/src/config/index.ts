@@ -31,6 +31,7 @@ interface Config {
   betterAuthUrl: string
   authOwnerPassword?: string
   databasePath: string
+  ssrfGuardEnabled: boolean
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -80,4 +81,6 @@ export const config: Config = {
   betterAuthUrl,
   authOwnerPassword,
   databasePath: getEnvVar('DATABASE_PATH', 'data/auth.db'),
+  ssrfGuardEnabled:
+    getEnvVar('SSRF_GUARD_ENABLED', nodeEnv === 'production' ? 'true' : 'false') === 'true',
 }

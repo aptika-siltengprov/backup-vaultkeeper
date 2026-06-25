@@ -58,7 +58,7 @@ const BLOCKED_RANGES: BlockedRange[] = [
 ]
 
 export async function validateUrlNotSSRF(url: string, options?: SSRFGuardOptions): Promise<void> {
-  const enabled = options?.enabled ?? config.isProd
+  const enabled = options?.enabled ?? config.ssrfGuardEnabled
   if (!enabled) return
 
   const parsed = new URL(url)
