@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requireAuth, requireAppKey } from '../services/auth-service.js'
 import {
-  triggerManual,
+  triggerBackup,
   listBackupJobsForApp,
   cancelJob,
   reportResult,
@@ -50,7 +50,10 @@ router.post(
   wrap(async (req, res) => {
     const body = parseOrThrow(triggerBackupSchema, req.body)
 
-    const job = await triggerManual(body.app_id, body.storage_target_id)
+    const job = await triggerBackup(body.app_id, {
+      mode: 'manual',
+      storageTargetId: body.storage_target_id,
+    })
 
     if (job.status === 'triggered') {
       res.status(201).json(job)

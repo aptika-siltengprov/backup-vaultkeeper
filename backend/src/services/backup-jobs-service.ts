@@ -1,6 +1,5 @@
 import crypto from 'node:crypto'
 import { db } from '../db.js'
-import { logger } from '../utils/logger.js'
 import { AppError } from '../utils/app-error.js'
 import { config } from '../config/index.js'
 import { getDecryptedTriggerToken } from './apps-service.js'
@@ -18,6 +17,143 @@ const allowedTransitions: Record<string, string[]> = {
 }
 
 const TRIGGERED_TIMEOUT_MS = 30_000
+
+export interface TriggerBackupOpts {
+  mode: 'manual' | 'scheduled'
+  storageTargetId?: number
+}
+
+export async function triggerBackup(appId: number, opts: TriggerBackupOpts): Promise<BackupJob> {
+  const ctx = db.transaction(
+    ():
+      | { earlyExit: true; job: BackupJob }
+      | {
+          earlyExit: false
+          job: BackupJob
+          appUrl: string
+          triggerToken: string
+          callbackUrl: string
+        } => {
+      // Validate App exists and is not soft-deleted
+      const app = db
+        .prepare(
+          'SELECT id, url, default_storage_target_id FROM apps WHERE id = ? AND deleted_at IS NULL',
+        )
+        .get(appId) as
+        | { id: number; url: string; default_storage_target_id: number | null }
+        | undefined
+
+      if (!app) {
+        throw new AppError('App not found', 404)
+      }
+
+      // Resolve storage target
+      const resolvedTargetId = opts.storageTargetId ?? app.default_storage_target_id
+      if (!resolvedTargetId) {
+        throw new AppError('No storage target specified and App has no default storage target', 400)
+      }
+
+      // Validate Storage Target exists, is not soft-deleted, and is active
+      const target = db
+        .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
+        .get(resolvedTargetId) as
+        | { id: number; status: string; deleted_at: string | null }
+        | undefined
+
+      if (!target || target.deleted_at !== null || target.status !== 'active') {
+        throw new AppError('Storage target not found or is inactive', 400)
+      }
+
+      // Concurrency guard
+      if (hasActiveJob(appId)) {
+        const modeLabel =
+          opts.mode === 'scheduled'
+            ? 'Scheduled'
+            : opts.mode.charAt(0).toUpperCase() + opts.mode.slice(1)
+        if (opts.mode === 'manual') {
+          throw new AppError('A backup is already in progress for this App', 409)
+        }
+
+        return {
+          earlyExit: true as const,
+          job: createJob({
+            app_id: appId,
+            storage_target_id: resolvedTargetId,
+            triggered_by: opts.mode,
+            status: 'rejected',
+            error_message: `${modeLabel} backup skipped: another backup job is already in progress`,
+            completed_at: new Date().toISOString(),
+          }),
+        }
+      }
+
+      // Get decrypted trigger token
+      const triggerToken = getDecryptedTriggerToken(appId)
+
+      if (!triggerToken) {
+        if (opts.mode === 'manual') {
+          throw new AppError('App has no trigger token configured', 400)
+        }
+
+        return {
+          earlyExit: true as const,
+          job: createJob({
+            app_id: appId,
+            storage_target_id: resolvedTargetId,
+            triggered_by: opts.mode,
+            status: 'rejected',
+            error_message: 'App has no trigger token configured',
+            completed_at: new Date().toISOString(),
+          }),
+        }
+      }
+
+      const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`
+      const origin = new URL(config.betterAuthUrl).origin
+      const callbackUrl = `${origin}/api/backup-jobs/${jobId}/result`
+
+      const job = createJob({
+        id: jobId,
+        app_id: appId,
+        storage_target_id: resolvedTargetId,
+        triggered_by: opts.mode,
+        status: 'triggered',
+        callback_url: callbackUrl,
+      })
+
+      return {
+        earlyExit: false as const,
+        job,
+        appUrl: app.url,
+        triggerToken,
+        callbackUrl,
+      }
+    },
+  )()
+
+  if (ctx.earlyExit) return ctx.job
+
+  const result = await sendTrigger(
+    ctx.appUrl,
+    ctx.triggerToken,
+    ctx.job.id,
+    ctx.callbackUrl,
+    ctx.job.storage_target_id,
+  )
+
+  if (!result.success) {
+    updateStatus(ctx.job.id, 'rejected', {
+      error_message: result.error || `App returned ${result.status}`,
+    })
+    const updatedJob = getJobById(ctx.job.id)
+    if (!updatedJob) {
+      throw new AppError('Failed to retrieve updated backup job', 500)
+    }
+    return updatedJob
+  }
+
+  return getJobById(ctx.job.id)!
+}
 
 /**
  * Creates a new backup job record in the database.
@@ -38,13 +174,6 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     .get(data.storage_target_id)
   if (!target) {
     throw new AppError('Storage target not found', 404)
-  }
-
-  // Concurrency Guard: only one active job (triggered or in_progress) allowed at a time
-  if (data.status === 'triggered' || data.status === 'in_progress') {
-    if (hasActiveJob(data.app_id)) {
-      throw new AppError('An active backup job already exists for this app', 409)
-    }
   }
 
   const id = data.id ?? `bk_${crypto.randomBytes(16).toString('hex')}`
@@ -138,44 +267,6 @@ export function listBackupJobsForApp(
 }
 
 /**
- * Creates a backup job triggered by the scheduler.
- * If the App has an active job, creates a rejected record instead of throwing.
- */
-export function scheduleBackup(appId: number, storageTargetId: number): BackupJob {
-  // Verify App exists and is not soft-deleted
-  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
-  if (!app) {
-    throw new AppError('App not found', 404)
-  }
-
-  // Verify Storage Target exists and is not soft-deleted
-  const target = db
-    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(storageTargetId)
-  if (!target) {
-    throw new AppError('Storage target not found', 404)
-  }
-
-  if (hasActiveJob(appId)) {
-    return createJob({
-      app_id: appId,
-      storage_target_id: storageTargetId,
-      triggered_by: 'scheduled',
-      status: 'rejected',
-      error_message: 'Scheduled backup skipped: another backup job is already in progress',
-      completed_at: new Date().toISOString(),
-    })
-  }
-
-  return createJob({
-    app_id: appId,
-    storage_target_id: storageTargetId,
-    triggered_by: 'scheduled',
-    status: 'triggered',
-  })
-}
-
-/**
  * Expires triggered jobs that have exceeded the timeout (30s).
  * Marks them as rejected with 'Job timed out'.
  */
@@ -210,157 +301,6 @@ export function hasActiveJob(appId: number): boolean {
     .get(appId)
 
   return !!row
-}
-
-function triggerBackupJob(
-  appId: number,
-  storageTargetId?: number,
-): { job: BackupJob; appUrl: string; triggerToken: string; callbackUrl: string } {
-  const doTrigger = db.transaction(() => {
-    // Validate App exists and is not soft-deleted
-    const app = db
-      .prepare(
-        'SELECT id, url, default_storage_target_id FROM apps WHERE id = ? AND deleted_at IS NULL',
-      )
-      .get(appId) as
-      | { id: number; url: string; default_storage_target_id: number | null }
-      | undefined
-
-    if (!app) {
-      throw new AppError('App not found', 404)
-    }
-
-    // Resolve Storage Target
-    const resolvedTargetId = storageTargetId ?? app.default_storage_target_id
-    if (!resolvedTargetId) {
-      throw new AppError('No storage target specified and App has no default storage target', 400)
-    }
-
-    // Validate Storage Target exists, is not soft-deleted, and is active
-    const target = db
-      .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
-      .get(resolvedTargetId) as
-      | { id: number; status: string; deleted_at: string | null }
-      | undefined
-
-    if (!target || target.deleted_at !== null || target.status !== 'active') {
-      throw new AppError('Storage target not found or is inactive', 400)
-    }
-
-    // Concurrency guard
-    if (hasActiveJob(appId)) {
-      throw new AppError('A backup is already in progress for this App', 409)
-    }
-
-    // Get decrypted trigger token
-    const triggerToken = getDecryptedTriggerToken(appId)
-    if (!triggerToken) {
-      throw new AppError('App has no trigger token configured', 400)
-    }
-
-    // Generate ID and construct callback URL atomically
-    const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`
-    const origin = new URL(config.betterAuthUrl).origin
-    const callbackUrl = `${origin}/api/backup-jobs/${jobId}/result`
-    logger.debug('Trigger callback URL: %s', callbackUrl)
-
-    // Create the job with callback_url set in a single insert
-    const job = createJob({
-      id: jobId,
-      app_id: appId,
-      storage_target_id: resolvedTargetId,
-      triggered_by: 'manual',
-      status: 'triggered',
-      callback_url: callbackUrl,
-    })
-
-    return { job, appUrl: app.url, triggerToken, callbackUrl }
-  })
-
-  return doTrigger()
-}
-
-export async function triggerManual(appId: number, storageTargetId?: number): Promise<BackupJob> {
-  const { job, appUrl, triggerToken, callbackUrl } = triggerBackupJob(appId, storageTargetId)
-
-  const result = await sendTrigger(appUrl, triggerToken, job.id, callbackUrl, job.storage_target_id)
-
-  if (!result.success) {
-    updateStatus(job.id, 'rejected', {
-      error_message: result.error || `App returned ${result.status}`,
-    })
-    const updatedJob = getJobById(job.id)
-    if (!updatedJob) {
-      throw new AppError('Failed to retrieve updated backup job', 500)
-    }
-    return updatedJob
-  }
-
-  return job
-}
-
-/**
- * Triggers a scheduled backup for an App.
- * Uses the App's default storage target and trigger token.
- * Handles concurrency via scheduleBackup (creates rejected job if active job exists).
- * Sends the outbound webhook to the App if the job was created as 'triggered'.
- */
-export async function triggerScheduled(appId: number): Promise<BackupJob> {
-  const app = db
-    .prepare(
-      'SELECT id, url, default_storage_target_id FROM apps WHERE id = ? AND deleted_at IS NULL',
-    )
-    .get(appId) as { id: number; url: string; default_storage_target_id: number | null } | undefined
-
-  if (!app) {
-    throw new AppError('App not found', 404)
-  }
-
-  if (!app.default_storage_target_id) {
-    throw new AppError('App has no default storage target', 400)
-  }
-
-  const job = scheduleBackup(appId, app.default_storage_target_id)
-
-  if (job.status === 'rejected') {
-    return job
-  }
-
-  const triggerToken = getDecryptedTriggerToken(appId)
-  if (!triggerToken) {
-    updateStatus(job.id, 'rejected', {
-      error_message: 'App has no trigger token configured',
-    })
-    const updatedJob = getJobById(job.id)
-    if (!updatedJob) {
-      throw new AppError('Failed to retrieve updated backup job', 500)
-    }
-    return updatedJob
-  }
-
-  const origin = new URL(config.betterAuthUrl).origin
-  const callbackUrl = `${origin}/api/backup-jobs/${job.id}/result`
-
-  const result = await sendTrigger(
-    app.url,
-    triggerToken,
-    job.id,
-    callbackUrl,
-    job.storage_target_id,
-  )
-
-  if (!result.success) {
-    updateStatus(job.id, 'rejected', {
-      error_message: result.error || `App returned ${result.status}`,
-    })
-    const updatedJob = getJobById(job.id)
-    if (!updatedJob) {
-      throw new AppError('Failed to retrieve updated backup job', 500)
-    }
-    return updatedJob
-  }
-
-  return getJobById(job.id)!
 }
 
 /**

@@ -81,7 +81,7 @@ export interface DashboardBackupJobResponse {
   id: string
   app_id: number
   storage_target_id: number
-  triggered_by: 'manual' | 'self'
+  triggered_by: 'manual' | 'self' | 'scheduled'
   status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
   triggered_at: string
   started_at: string | null

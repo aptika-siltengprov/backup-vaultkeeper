@@ -1,7 +1,7 @@
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
-import { triggerScheduled } from './services/backup-jobs-service.js'
+import { triggerBackup } from './services/backup-jobs-service.js'
 import { scheduleVerification } from './services/backup-verification-service.js'
 import { listSchedulableApps } from './services/apps-service.js'
 
@@ -21,7 +21,7 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
   for (const app of apps) {
     if (app.backup_schedule && cronMatches(app.backup_schedule, now)) {
       try {
-        const job = await triggerScheduled(app.id)
+        const job = await triggerBackup(app.id, { mode: 'scheduled' })
         logger.info(
           'Scheduled backup for app %s (%d): job %s status %s',
           app.name,
