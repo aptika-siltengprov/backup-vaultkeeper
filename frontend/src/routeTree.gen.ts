@@ -230,9 +230,7 @@ const AuthAppsRouteChildren: AuthAppsRouteChildren = {
   AuthAppsIndexRoute: AuthAppsIndexRoute,
 }
 
-const AuthAppsRouteWithChildren = AuthAppsRoute._addFileChildren(
-  AuthAppsRouteChildren,
-)
+const AuthAppsRouteWithChildren = AuthAppsRoute._addFileChildren(AuthAppsRouteChildren)
 
 interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute

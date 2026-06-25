@@ -269,14 +269,14 @@ describe('scheduler executeTick', () => {
       infoSpy.mockRestore()
     })
 
-    it('starts scheduler process successfully', () => {
+    it('starts scheduler process successfully', async () => {
       const infoSpy = vi.spyOn(logger, 'info').mockReturnValue(logger)
       const debugSpy = vi.spyOn(logger, 'debug').mockReturnValue(logger)
       vi.spyOn(globalThis, 'setTimeout').mockImplementation(() => {
         return 123 as any
       })
 
-      startScheduler()
+      await startScheduler()
 
       expect(infoSpy).toHaveBeenCalledWith('Scheduler process started')
       expect(debugSpy).toHaveBeenCalledWith(

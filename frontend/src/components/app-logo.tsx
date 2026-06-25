@@ -7,8 +7,8 @@ export function AppLogo() {
         <RiFolderCloudFill className="size-5" />
       </div>
       <div className="grid flex-1 text-left text-sm leading-tight">
-        <span className="truncate font-medium mt-0.5">Mee At Work</span>
-        <span className="truncate text-xs text-muted-foreground -mt-0.5">MeeBackup</span>
+        <span className="truncate font-medium mt-0.5">Vaultkeeper</span>
+        <span className="truncate text-xs text-muted-foreground -mt-0.5">Backup Manager</span>
       </div>
     </a>
   )

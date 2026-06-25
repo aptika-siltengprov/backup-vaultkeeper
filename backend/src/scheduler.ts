@@ -1,5 +1,5 @@
 import { db } from './db.js'
-import { initDatabase } from './db-init-service.js'
+import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
 import { triggerScheduled } from './services/backup-jobs-service.js'
@@ -71,8 +71,9 @@ export function alignToMinute(now: Date = new Date()): number {
   return (60 - now.getSeconds()) * 1000
 }
 
-export function startScheduler(): void {
+export async function startScheduler(): Promise<void> {
   initDatabase()
+  await runAuthMigrations()
   logger.info('Scheduler process started')
 
   // Align first tick to the start of the next minute
@@ -107,5 +108,8 @@ if (process.env.NODE_ENV !== 'test') {
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
   process.on('SIGINT', () => gracefulShutdown('SIGINT'))
 
-  startScheduler()
+  startScheduler().catch((err) => {
+    logger.error('Failed to start scheduler: %s', err)
+    process.exit(1)
+  })
 }

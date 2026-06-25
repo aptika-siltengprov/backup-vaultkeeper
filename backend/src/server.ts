@@ -2,7 +2,7 @@ import { app } from './app.js'
 import { config } from './config/index.js'
 import { logger } from './utils/logger.js'
 import { seedOwner } from './services/auth-service.js'
-import { initDatabase } from './db-init-service.js'
+import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import type { Server } from 'node:http'
 
 let server: Server
@@ -11,6 +11,7 @@ async function startServer() {
   try {
     // Run schema initialization and owner seed logic before starting the HTTP server
     initDatabase()
+    await runAuthMigrations()
     await seedOwner()
 
     server = app.listen(config.port, () => {

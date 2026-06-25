@@ -370,3 +370,25 @@ function migrateStorageSecrets(): void {
     throw error
   }
 }
+
+export async function runAuthMigrations(): Promise<void> {
+  try {
+    logger.info('Running Better Auth database migrations...')
+    const { getMigrations } = await import('better-auth/db/migration')
+    const { auth } = await import('./services/auth-service.js')
+
+    const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options)
+    if (toBeCreated.length > 0 || toBeAdded.length > 0) {
+      logger.info(
+        `Better Auth: creating ${toBeCreated.length} tables, adding ${toBeAdded.length} columns...`,
+      )
+      await runMigrations()
+      logger.info('Better Auth migrations completed successfully')
+    } else {
+      logger.info('Better Auth database schema is up to date')
+    }
+  } catch (error) {
+    logger.error('Failed to run Better Auth database migrations', error)
+    throw error
+  }
+}

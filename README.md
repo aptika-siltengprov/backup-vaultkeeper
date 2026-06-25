@@ -1,4 +1,4 @@
-# Mee-at-Work Backup Manager
+# Vaultkeeper Backup Manager
 
 A secure, self-hosted backup orchestration and monitoring system. It allows operators to configure central Storage Targets (S3, SFTP, and Local filesystems), register client Apps, trigger backups on-demand, and monitor backup event history.
 
@@ -90,6 +90,47 @@ make dev
 ```
 * **Frontend Dashboard**: `http://localhost:5173`
 * **Backend API**: `http://localhost:3000`
+
+---
+
+## Running with Docker Compose (Production)
+
+Vaultkeeper is designed to run in production out-of-the-box using Docker Compose. All services are routed through a single Nginx gateway.
+
+### 1. Production Settings
+Copy the root environment template to `.env.production`:
+```bash
+cp .env.example .env.production
+```
+Open `.env.production` and configure your settings. The default production domain is configured as `mee-at-vaultkeeper.null`:
+* `CORS_ORIGIN=http://mee-at-vaultkeeper.null`
+* `BETTER_AUTH_URL=http://mee-at-vaultkeeper.null/api/auth/ba`
+* `HOST_PORT=80` (or `443` if SSL-terminated externally)
+* `BETTER_AUTH_SECRET`: A secure 32-character string (generate with `openssl rand -base64 32`).
+* `AUTH_MODE`: `password` (single owner) or `full` (multi-user).
+* `AUTH_OWNER_PASSWORD`: Password for the default owner account in `password` auth mode.
+* `RUSTFS_ACCESS_KEY` & `RUSTFS_SECRET_KEY`: Credentials for the S3-compatible storage engine.
+* `SFTP_USER` & `SFTP_PASSWORD`: Credentials for the SFTP storage engine.
+
+### 2. DNS Resolution for Staging/Testing
+To test the containerized system locally using the production domain `mee-at-vaultkeeper.null` (to resolve connection testing and pre-signed URL loopbacks):
+1. Add `mee-at-vaultkeeper.null` to your host machine's `/etc/hosts` file:
+   ```text
+   127.0.0.1 mee-at-vaultkeeper.null
+   ```
+2. Inside `compose.yaml`, a network alias is defined for the `gateway` container to respond to `mee-at-vaultkeeper.null`. This ensures that when the `backend` container calls the storage services using the public domain, the internal Docker DNS routes the requests directly through the gateway.
+
+### 3. Deploying the Stack
+Run the stack using Docker Compose:
+```bash
+docker compose -f compose.yaml --env-file .env.production up -d --build
+```
+This will launch:
+* **Gateway (Nginx)**: Proxying port 80 to backend/frontend services.
+* **Backend API & Scheduler**: Running the Node/Express app and backup trigger schedules.
+* **Frontend Dashboard**: Served statically via Nginx on `http://mee-at-vaultkeeper.null`.
+* **RustFS**: S3-compatible storage engine (configured with the bucket `backups`).
+* **SFTP**: Local SFTP target server.
 
 ---
 

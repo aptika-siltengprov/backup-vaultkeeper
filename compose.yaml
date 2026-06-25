@@ -1,0 +1,176 @@
+# compose.yaml — Production deployment
+#
+# Usage:
+#   cp .env.production.example .env.production
+#   # edit .env.production with real secrets
+#   docker compose -f compose.yaml --env-file .env.production up -d --build
+#
+# Data persisted in named volumes:
+#   meebackup-db       → SQLite database
+#   meebackup-uploads  → Uploaded logos/files
+#   rustfs-data         → RustFS (S3-compatible) object store
+
+services:
+  # ── Backend API + Scheduler ────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://mee-at-vaultkeeper.null}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
+      AUTH_MODE: ${AUTH_MODE:-password}
+      AUTH_OWNER_PASSWORD: ${AUTH_OWNER_PASSWORD:-}
+      DATABASE_PATH: /app/data/auth.db
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-900000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-100}
+      AUTH_RATE_LIMIT_WINDOW_MS: ${AUTH_RATE_LIMIT_WINDOW_MS:-300000}
+      AUTH_RATE_LIMIT_MAX_REQUESTS: ${AUTH_RATE_LIMIT_MAX_REQUESTS:-20}
+    volumes:
+      - meebackup-db:/app/data
+      - meebackup-uploads:/app/uploads
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Scheduler (cron-based backup triggers) ─────────────────
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["node", "dist/scheduler.js"]
+    environment:
+      NODE_ENV: production
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
+      AUTH_MODE: ${AUTH_MODE:-password}
+      AUTH_OWNER_PASSWORD: ${AUTH_OWNER_PASSWORD:-}
+      DATABASE_PATH: /app/data/auth.db
+    volumes:
+      - meebackup-db:/app/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Gateway (Nginx Router & Frontend Server) ───────────────
+  gateway:
+    build:
+      context: .
+      dockerfile: ./nginx/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-80}:80"
+      - "${SFTP_PORT:-2222}:2222"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - mee-at-vaultkeeper.null
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+
+  # ── RustFS (S3-compatible object store) ────────────────────
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY}
+    volumes:
+      - rustfs-data:/data
+    expose:
+      - "9000"
+      - "9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health/live"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── Init: create default S3 bucket ─────────────────────────
+  bucket-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: >
+      sh -c "aws --endpoint-url http://rustfs:9000 s3 mb s3://backups || true"
+    restart: "no"
+
+  # ── SFTP server (for SFTP storage targets) ─────────────────
+  sftp:
+    image: atmoz/sftp:latest
+    restart: unless-stopped
+    expose:
+      - "22"
+    command: "${SFTP_USER:-backupuser}:${SFTP_PASSWORD:?Set SFTP_PASSWORD}:1001:100:backups"
+    volumes:
+      - sftp-data:/home/${SFTP_USER:-backupuser}/backups
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  meebackup-db:
+    name: meebackup-db
+  meebackup-uploads:
+    name: meebackup-uploads
+  rustfs-data:
+    name: meebackup-rustfs
+  sftp-data:
+    name: meebackup-sftp

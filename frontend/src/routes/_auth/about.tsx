@@ -12,9 +12,9 @@ export function AboutPage() {
   return (
     <div className="flex flex-col items-center gap-8 py-12">
       <section className="max-w-3xl text-center">
-        <h1 className="text-4xl font-bold tracking-tight mb-4">About MeeBackup</h1>
+        <h1 className="text-4xl font-bold tracking-tight mb-4">About Vaultkeeper</h1>
         <p className="text-lg text-muted-foreground">
-          MeeBackup is a modern full-stack application designed to manage, run, and monitor your
+          Vaultkeeper is a modern full-stack application designed to manage, run, and monitor your
           application backups. It pairs a robust Express backend with a delightful React frontend.
         </p>
       </section>

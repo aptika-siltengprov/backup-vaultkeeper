@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+uploads/
+coverage/
+.vitest/
+.env
+.env.*
+*.log
+.vscode/
