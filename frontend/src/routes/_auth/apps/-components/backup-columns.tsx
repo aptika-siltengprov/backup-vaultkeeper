@@ -1,5 +1,6 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
+import { TriggerBadge } from '@/components/shared/trigger-badge'
 import type { BackupJob } from '@/types'
 import {
   RiDownload2Line,
@@ -206,16 +207,7 @@ export const getBackupColumns = (appId: number, onSuccess?: () => void): ColumnD
   {
     accessorKey: 'triggeredBy',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Trigger" />,
-    cell: ({ row }) => {
-      const triggeredBy = row.original.triggeredBy
-      if (triggeredBy === 'manual') {
-        return <Badge variant="secondary">Manual</Badge>
-      }
-      if (triggeredBy === 'scheduled') {
-        return <Badge variant="info">Scheduled</Badge>
-      }
-      return <Badge variant="outline">Self</Badge>
-    },
+    cell: ({ row }) => <TriggerBadge triggeredBy={row.original.triggeredBy} />,
   },
   {
     accessorKey: 'storageTargetName',

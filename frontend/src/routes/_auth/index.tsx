@@ -2,6 +2,7 @@ import { Await, createFileRoute, Link, useNavigate, useRouter } from '@tanstack/
 import * as React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { TriggerBadge } from '@/components/shared/trigger-badge'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -72,13 +73,6 @@ function renderStatusBadge(status: string) {
     default:
       return <Badge variant="muted">{status}</Badge>
   }
-}
-
-function renderTriggerBadge(triggeredBy: string) {
-  if (triggeredBy === 'manual') {
-    return <Badge variant="secondary">Manual</Badge>
-  }
-  return <Badge variant="outline">Self</Badge>
 }
 
 export function DashboardPage() {
@@ -296,7 +290,9 @@ export function DashboardPage() {
                               </TableCell>
                               <TableCell>{job.storageTargetName}</TableCell>
                               <TableCell>{renderStatusBadge(job.status)}</TableCell>
-                              <TableCell>{renderTriggerBadge(job.triggeredBy)}</TableCell>
+                              <TableCell>
+                                {<TriggerBadge triggeredBy={job.triggeredBy} />}
+                              </TableCell>
                               <TableCell className="text-xs text-muted-foreground">
                                 {formatRelativeTime(job.triggeredAt)}
                               </TableCell>

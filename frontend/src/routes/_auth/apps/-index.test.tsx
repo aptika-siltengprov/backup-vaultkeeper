@@ -1025,8 +1025,8 @@ describe('Apps Route', () => {
     })
   })
 
-  describe('Backup Schedule Field', () => {
-    it('shows Backup Schedule (Cron) field in create modal', async () => {
+  describe('Cron Schedule Fields', () => {
+    it('shows both cron schedule fields in create modal', async () => {
       renderAppsRoute({ apps: mockAppsRaw })
 
       expect(await screen.findByText('App One')).toBeInTheDocument()
@@ -1036,35 +1036,7 @@ describe('Apps Route', () => {
 
       expect(screen.getByText('Add App')).toBeInTheDocument()
       expect(screen.getByLabelText(/backup schedule/i)).toBeInTheDocument()
-    })
-
-    it('renders preset buttons for common cron schedules', async () => {
-      renderAppsRoute({ apps: mockAppsRaw })
-
-      expect(await screen.findByText('App One')).toBeInTheDocument()
-
-      const newAppBtn = screen.getByRole('button', { name: /new app/i })
-      fireEvent.click(newAppBtn)
-
-      const hourlyBtns = screen.getAllByText('Hourly')
-      expect(hourlyBtns.length).toBe(2)
-      expect(screen.getAllByText('Daily at 2 AM').length).toBe(2)
-      expect(screen.getAllByText('Weekly on Sunday').length).toBe(2)
-    })
-
-    it('clicking Hourly preset fills the input with "0 * * * *"', async () => {
-      renderAppsRoute({ apps: mockAppsRaw })
-
-      expect(await screen.findByText('App One')).toBeInTheDocument()
-
-      const newAppBtn = screen.getByRole('button', { name: /new app/i })
-      fireEvent.click(newAppBtn)
-
-      const hourlyBtns = screen.getAllByText('Hourly')
-      fireEvent.click(hourlyBtns[0])
-
-      const input = screen.getByLabelText(/backup schedule/i) as HTMLInputElement
-      expect(input.value).toBe('0 * * * *')
+      expect(screen.getByLabelText(/verification schedule/i)).toBeInTheDocument()
     })
 
     it('submits backupSchedule value in FormData', async () => {
@@ -1133,50 +1105,6 @@ describe('Apps Route', () => {
 
       const formData = options?.body as FormData
       expect(formData.get('backup_schedule')).toBe('0 * * * *')
-    })
-  })
-
-  describe('Verification Schedule Field', () => {
-    it('shows Verification Schedule (Cron) field in create modal', async () => {
-      renderAppsRoute({ apps: mockAppsRaw })
-
-      expect(await screen.findByText('App One')).toBeInTheDocument()
-
-      const newAppBtn = screen.getByRole('button', { name: /new app/i })
-      fireEvent.click(newAppBtn)
-
-      expect(screen.getByText('Add App')).toBeInTheDocument()
-      expect(screen.getByLabelText(/verification schedule/i)).toBeInTheDocument()
-    })
-
-    it('renders preset buttons for common cron schedules', async () => {
-      renderAppsRoute({ apps: mockAppsRaw })
-
-      expect(await screen.findByText('App One')).toBeInTheDocument()
-
-      const newAppBtn = screen.getByRole('button', { name: /new app/i })
-      fireEvent.click(newAppBtn)
-
-      const hourlyBtns = screen.getAllByText('Hourly')
-      expect(hourlyBtns.length).toBe(2)
-      expect(screen.getAllByText('Daily at 2 AM').length).toBe(2)
-      expect(screen.getAllByText('Weekly on Sunday').length).toBe(2)
-    })
-
-    it('clicking Hourly preset fills the input with "0 * * * *"', async () => {
-      renderAppsRoute({ apps: mockAppsRaw })
-
-      expect(await screen.findByText('App One')).toBeInTheDocument()
-
-      const newAppBtn = screen.getByRole('button', { name: /new app/i })
-      fireEvent.click(newAppBtn)
-
-      const hourlyBtns = screen.getAllByText('Hourly')
-      // Second Hourly button belongs to verification schedule
-      fireEvent.click(hourlyBtns[1])
-
-      const input = screen.getByLabelText(/verification schedule/i) as HTMLInputElement
-      expect(input.value).toBe('0 * * * *')
     })
 
     it('submits verificationSchedule value in FormData', async () => {

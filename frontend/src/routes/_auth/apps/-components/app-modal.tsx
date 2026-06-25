@@ -1,3 +1,4 @@
+import { CronScheduleField } from '@/components/shared/cron-schedule-field'
 import { getFieldErrors } from '@/components/shared/field-errors'
 import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { TagInput } from '@/components/shared/tag-input'
@@ -370,100 +371,24 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       <form.Field
         name="backupSchedule"
         children={(field) => (
-          <FieldWrapper
+          <CronScheduleField
             label="Backup Schedule (Cron)"
-            htmlFor={field.name}
-            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
-            errors={[
-              ...getFieldErrors(field.state.meta.errors),
-              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-            ]}
-          >
-            <Input
-              id={field.name}
-              name={field.name}
-              value={field.state.value ?? ''}
-              onBlur={field.handleBlur}
-              onChange={(e) => {
-                field.handleChange(e.target.value || null)
-                clearServerError(field.name)
-              }}
-              placeholder="0 2 * * *"
-            />
-            <div className="flex gap-2 mt-2">
-              <button
-                type="button"
-                onClick={() => field.handleChange('0 * * * *')}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
-              >
-                Hourly
-              </button>
-              <button
-                type="button"
-                onClick={() => field.handleChange('0 2 * * *')}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
-              >
-                Daily at 2 AM
-              </button>
-              <button
-                type="button"
-                onClick={() => field.handleChange('0 2 * * 0')}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
-              >
-                Weekly on Sunday
-              </button>
-            </div>
-          </FieldWrapper>
+            field={field}
+            serverFieldErrors={serverFieldErrors}
+            clearServerError={clearServerError}
+          />
         )}
       />
 
       <form.Field
         name="verificationSchedule"
         children={(field) => (
-          <FieldWrapper
+          <CronScheduleField
             label="Verification Schedule (Cron)"
-            htmlFor={field.name}
-            invalid={field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]}
-            errors={[
-              ...getFieldErrors(field.state.meta.errors),
-              ...(serverFieldErrors[field.name]?.map((msg) => ({ message: msg })) || []),
-            ]}
-          >
-            <Input
-              id={field.name}
-              name={field.name}
-              value={field.state.value ?? ''}
-              onBlur={field.handleBlur}
-              onChange={(e) => {
-                field.handleChange(e.target.value || null)
-                clearServerError(field.name)
-              }}
-              placeholder="0 2 * * *"
-            />
-            <div className="flex gap-2 mt-2">
-              <button
-                type="button"
-                onClick={() => field.handleChange('0 * * * *')}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
-              >
-                Hourly
-              </button>
-              <button
-                type="button"
-                onClick={() => field.handleChange('0 2 * * *')}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
-              >
-                Daily at 2 AM
-              </button>
-              <button
-                type="button"
-                onClick={() => field.handleChange('0 2 * * 0')}
-                className="text-xs text-muted-foreground underline hover:text-foreground"
-              >
-                Weekly on Sunday
-              </button>
-            </div>
-          </FieldWrapper>
+            field={field}
+            serverFieldErrors={serverFieldErrors}
+            clearServerError={clearServerError}
+          />
         )}
       />
 

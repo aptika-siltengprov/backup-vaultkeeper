@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { TriggerBadge } from '@/components/shared/trigger-badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatBytes, formatDuration } from '@/lib/formatters'
@@ -131,13 +132,7 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
           </DetailRow>
           <DetailRow label="Status">{statusBadge()}</DetailRow>
           <DetailRow label="Trigger">
-            {job.triggeredBy === 'manual' ? (
-              <Badge variant="secondary">Manual</Badge>
-            ) : job.triggeredBy === 'scheduled' ? (
-              <Badge variant="info">Scheduled</Badge>
-            ) : (
-              <Badge variant="outline">Self</Badge>
-            )}
+            <TriggerBadge triggeredBy={job.triggeredBy} />
           </DetailRow>
           <DetailRow label="Storage Target">{job.storageTargetName}</DetailRow>
           <DetailRow label="Triggered At">
