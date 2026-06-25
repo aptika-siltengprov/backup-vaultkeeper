@@ -8,7 +8,6 @@ import type { AppValidationInput } from '../types/app-schemas.js'
 import { generateTriggerToken, hashKey } from '../utils/crypto.js'
 import { encrypt, decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
-import cron from 'node-cron'
 
 export interface App {
   id: number
@@ -156,25 +155,6 @@ export function validateAppInput(body: Record<string, unknown>): ValidatedAppInp
   }
 
   const data = parseResult.data
-  if (
-    data.backup_schedule &&
-    data.backup_schedule.trim() !== '' &&
-    !cron.validate(data.backup_schedule)
-  ) {
-    throw new AppError('Validation failed', 400, true, {
-      backup_schedule: ['Invalid cron expression'],
-    })
-  }
-
-  if (
-    data.verification_schedule &&
-    data.verification_schedule.trim() !== '' &&
-    !cron.validate(data.verification_schedule)
-  ) {
-    throw new AppError('Validation failed', 400, true, {
-      verification_schedule: ['Invalid cron expression'],
-    })
-  }
 
   return { data, clearLogo }
 }

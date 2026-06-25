@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cronMatches } from './scheduler-cron.js'
+import { cronMatches, validate } from './scheduler-cron.js'
 
 describe('cronMatches', () => {
   it('matches * * * * * for any minute', () => {
@@ -76,5 +76,39 @@ describe('cronMatches', () => {
   it('does not match non-matching month', () => {
     const date = new Date(2026, 6, 24, 2, 0)
     expect(cronMatches('0 2 * 6 *', date)).toBe(false)
+  })
+})
+
+describe('validate', () => {
+  it('returns true for valid 5-field cron expression', () => {
+    expect(validate('0 2 * * *')).toBe(true)
+  })
+
+  it('returns true for valid cron with step values', () => {
+    expect(validate('*/5 * * * *')).toBe(true)
+  })
+
+  it('returns true for valid cron with range values', () => {
+    expect(validate('10-20 * * * *')).toBe(true)
+  })
+
+  it('returns true for valid cron with list values', () => {
+    expect(validate('5,15,25 * * * *')).toBe(true)
+  })
+
+  it('returns false for invalid cron expression', () => {
+    expect(validate('invalid-cron')).toBe(false)
+  })
+
+  it('returns false for random string', () => {
+    expect(validate('abc def ghi')).toBe(false)
+  })
+
+  it('returns false for empty string', () => {
+    expect(validate('')).toBe(false)
+  })
+
+  it('returns false for too few fields', () => {
+    expect(validate('* * *')).toBe(false)
   })
 })

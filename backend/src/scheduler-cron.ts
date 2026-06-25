@@ -13,6 +13,10 @@ interface CronFields {
  * Checks if a cron expression matches the given date (to minute precision).
  * Uses node-cron's parse to expand the expression into value arrays.
  */
+export function validate(expression: string): boolean {
+  return cron.validate(expression)
+}
+
 export function cronMatches(expression: string, date: Date): boolean {
   const fields = cron.parse(expression) as unknown as CronFields
   const m = date.getMinutes()

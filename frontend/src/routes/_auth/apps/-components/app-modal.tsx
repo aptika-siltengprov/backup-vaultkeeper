@@ -29,6 +29,7 @@ import { useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { validateCron } from '@/lib/cron-validate'
 
 const MAX_FILE_SIZE = 500 * 1024
 
@@ -51,8 +52,18 @@ const appFormSchema = z.object({
   status: z.enum(['active', 'inactive']),
   tags: z.array(z.string().min(1).max(30)),
   defaultStorageTargetId: z.number().int().nullable(),
-  backupSchedule: z.string().nullable(),
-  verificationSchedule: z.string().nullable(),
+  backupSchedule: z
+    .string()
+    .nullable()
+    .refine((val) => val === null || val === '' || validateCron(val), {
+      message: 'Invalid cron expression',
+    }),
+  verificationSchedule: z
+    .string()
+    .nullable()
+    .refine((val) => val === null || val === '' || validateCron(val), {
+      message: 'Invalid cron expression',
+    }),
 })
 
 interface AppFormProps {

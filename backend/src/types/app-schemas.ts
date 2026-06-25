@@ -1,4 +1,15 @@
 import { z } from 'zod'
+import { validate } from '../scheduler-cron.js'
+
+const cronRefinement = (val: string | null | undefined, ctx: z.RefinementCtx): void => {
+  if (val === null || val === undefined || val === '') return
+  if (!validate(val)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Invalid cron expression',
+    })
+  }
+}
 
 export const appValidationSchema = z.object({
   name: z
@@ -29,8 +40,8 @@ export const appValidationSchema = z.object({
     .int({ message: 'default_storage_target_id must be an integer' })
     .nullable()
     .optional(),
-  backup_schedule: z.string().nullable().optional(),
-  verification_schedule: z.string().nullable().optional(),
+  backup_schedule: z.string().nullable().optional().superRefine(cronRefinement),
+  verification_schedule: z.string().nullable().optional().superRefine(cronRefinement),
 })
 
 export type AppValidationInput = z.infer<typeof appValidationSchema>
