@@ -179,6 +179,22 @@ export function validateAppInput(body: Record<string, unknown>): ValidatedAppInp
   return { data, clearLogo }
 }
 
+export type SchedulableApp = Pick<
+  App,
+  'id' | 'name' | 'default_storage_target_id' | 'backup_schedule' | 'verification_schedule'
+>
+
+export function listSchedulableApps(): SchedulableApp[] {
+  return db
+    .prepare(
+      `SELECT id, name, default_storage_target_id, backup_schedule, verification_schedule
+       FROM apps
+       WHERE deleted_at IS NULL
+         AND (backup_schedule IS NOT NULL OR verification_schedule IS NOT NULL)`,
+    )
+    .all() as SchedulableApp[]
+}
+
 export function listApps(): App[] {
   const rows = db
     .prepare(

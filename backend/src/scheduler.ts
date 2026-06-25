@@ -1,19 +1,11 @@
-import { db } from './db.js'
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
 import { triggerScheduled } from './services/backup-jobs-service.js'
 import { scheduleVerification } from './services/backup-verification-service.js'
+import { listSchedulableApps } from './services/apps-service.js'
 
 const TICK_INTERVAL_MS = 60_000
-
-interface SchedulableApp {
-  id: number
-  name: string
-  default_storage_target_id: number | null
-  backup_schedule: string | null
-  verification_schedule: string | null
-}
 
 let tickInterval: ReturnType<typeof setInterval> | null = null
 
@@ -22,16 +14,7 @@ let tickInterval: ReturnType<typeof setInterval> | null = null
  * and triggers matching backups and verifications.
  */
 export async function executeTick(now: Date = new Date()): Promise<void> {
-  const apps = db
-    .prepare(
-      `
-      SELECT id, name, default_storage_target_id, backup_schedule, verification_schedule
-      FROM apps
-      WHERE deleted_at IS NULL
-        AND (backup_schedule IS NOT NULL OR verification_schedule IS NOT NULL)
-    `,
-    )
-    .all() as SchedulableApp[]
+  const apps = listSchedulableApps()
 
   logger.debug('Scheduler tick: evaluating %d apps', apps.length)
 

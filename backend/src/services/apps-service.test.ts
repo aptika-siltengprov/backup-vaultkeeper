@@ -8,6 +8,7 @@ import {
   updateApp,
   deleteApp,
   listApps,
+  listSchedulableApps,
   getAppById,
   listAllTags,
   getDecryptedTriggerToken,
@@ -740,6 +741,83 @@ describe('apps-service', () => {
       }
       expect(dbRow.trigger_token_hash).toBeNull()
       expect(dbRow.trigger_token_encrypted).toBeNull()
+    })
+  })
+
+  describe('listSchedulableApps', () => {
+    beforeEach(() => {
+      db.prepare('DELETE FROM app_tags').run()
+      db.prepare('DELETE FROM tags').run()
+      db.prepare('DELETE FROM apps').run()
+    })
+
+    it('returns app with backup_schedule', () => {
+      createApp({
+        name: 'Sched App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+
+      const apps = listSchedulableApps()
+      expect(apps).toHaveLength(1)
+      expect(apps[0].backup_schedule).toBe('0 2 * * *')
+    })
+
+    it('returns app with verification_schedule', () => {
+      createApp({
+        name: 'Verif App',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 3 * * *',
+      })
+
+      const apps = listSchedulableApps()
+      expect(apps).toHaveLength(1)
+      expect(apps[0].verification_schedule).toBe('0 3 * * *')
+    })
+
+    it('excludes app with both schedules null', () => {
+      createApp({
+        name: 'No Schedule App',
+        url: 'http://localhost:3000',
+        status: 'active',
+      })
+
+      const apps = listSchedulableApps()
+      expect(apps).toHaveLength(0)
+    })
+
+    it('excludes soft-deleted app even with schedule', () => {
+      const app = createApp({
+        name: 'Delete Me',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+
+      deleteApp(app.id)
+
+      const apps = listSchedulableApps()
+      expect(apps).toHaveLength(0)
+    })
+
+    it('returns both apps when both have schedules', () => {
+      createApp({
+        name: 'App One',
+        url: 'http://localhost:3000',
+        status: 'active',
+        backup_schedule: '0 2 * * *',
+      })
+      createApp({
+        name: 'App Two',
+        url: 'http://localhost:3000',
+        status: 'active',
+        verification_schedule: '0 3 * * *',
+      })
+
+      const apps = listSchedulableApps()
+      expect(apps).toHaveLength(2)
     })
   })
 })
