@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      PORT: "3000"
+      PORT: '3000'
       CORS_ORIGIN: ${CORS_ORIGIN:-http://mee-at-vaultkeeper.null}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
@@ -31,15 +31,13 @@ services:
       AUTH_RATE_LIMIT_WINDOW_MS: ${AUTH_RATE_LIMIT_WINDOW_MS:-300000}
       AUTH_RATE_LIMIT_MAX_REQUESTS: ${AUTH_RATE_LIMIT_MAX_REQUESTS:-20}
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - meebackup-db:/app/data
       - meebackup-uploads:/app/uploads
     expose:
-      - "3000"
+      - '3000'
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000/api/health']
       interval: 30s
       timeout: 5s
       start_period: 15s
@@ -51,8 +49,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
   # ── Scheduler (cron-based backup triggers) ─────────────────
   scheduler:
@@ -60,7 +58,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
-    command: ["node", "dist/scheduler.js"]
+    command: ['node', 'dist/scheduler.js']
     environment:
       NODE_ENV: production
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
@@ -69,8 +67,6 @@ services:
       AUTH_OWNER_PASSWORD: ${AUTH_OWNER_PASSWORD:-}
       DATABASE_PATH: /app/data/auth.db
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - meebackup-db:/app/data
     deploy:
@@ -80,8 +76,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
   # ── Gateway (Nginx Router & Frontend Server) ───────────────
   gateway:
@@ -90,8 +86,8 @@ services:
       dockerfile: ./nginx/Dockerfile
     restart: unless-stopped
     ports:
-      - "${HOST_PORT:-80}:80"
-      - "${SFTP_PORT:-2222}:2222"
+      - '${HOST_PORT:-80}:80'
+      - '${SFTP_PORT:-2222}:2222'
     depends_on:
       backend:
         condition: service_healthy
@@ -103,12 +99,16 @@ services:
       resources:
         limits:
           memory: 128M
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -f http://localhost || wget -q --spider http://localhost || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
-
+        max-size: '10m'
+        max-file: '3'
 
   # ── RustFS (S3-compatible object store) ────────────────────
   rustfs:
@@ -120,10 +120,10 @@ services:
     volumes:
       - rustfs-data:/data
     expose:
-      - "9000"
-      - "9001"
+      - '9000'
+      - '9001'
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/health/live"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:9000/health/live']
       interval: 30s
       timeout: 5s
       start_period: 10s
@@ -135,8 +135,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
   # ── Init: create default S3 bucket ─────────────────────────
   bucket-init:
@@ -150,14 +150,14 @@ services:
       AWS_DEFAULT_REGION: us-east-1
     entrypoint: >
       sh -c "aws --endpoint-url http://rustfs:9000 s3 mb s3://backups || true"
-    restart: "no"
+    restart: 'no'
 
   # ── SFTP server (for SFTP storage targets) ─────────────────
   sftp:
     image: atmoz/sftp:latest
     restart: unless-stopped
     expose:
-      - "22"
+      - '22'
     entrypoint:
       - sh
       - -c
@@ -166,9 +166,17 @@ services:
         chown -R 1001:100 "/home/$${SFTP_USER:-backupuser}/backups"
         exec /entrypoint "$$@"
       - --
-    command: "${SFTP_USER:-backupuser}:${SFTP_PASSWORD:?Set SFTP_PASSWORD}:1001:100:backups"
+    command: '${SFTP_USER:-backupuser}::1001:100:backups'
     volumes:
       - sftp-data:/home/${SFTP_USER:-backupuser}/backups
+      # Mount public key for passwordless auth (replace with your actual public key path)
+      - ./sftp-keys/id_ed25519.pub:/home/${SFTP_USER:-backupuser}/.ssh/keys/id_rsa.pub:ro
+    healthcheck:
+      # Netcat is typically available to check if SSH port is open
+      test: ['CMD-SHELL', 'nc -z localhost 22 || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
@@ -176,8 +184,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "10m"
-        max-file: "3"
+        max-size: '10m'
+        max-file: '3'
 
 volumes:
   meebackup-db:
@@ -188,3 +196,7 @@ volumes:
     name: meebackup-rustfs
   sftp-data:
     name: meebackup-sftp
+
+networks:
+  default:
+    name: meebackup-network
