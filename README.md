@@ -1,6 +1,6 @@
 # Vaultkeeper Backup Manager
 
-A secure, self-hosted backup orchestration and monitoring system. It allows operators to configure central Storage Targets (S3, SFTP, and Local filesystems), register client Apps, trigger backups on-demand, and monitor backup event history.
+A secure, self-hosted backup orchestration and monitoring system. It allows operators to configure central Storage Targets (S3, SFTP, and Local filesystems), register client Apps, trigger backups on-demand or via scheduled crons, verify backup file integrity, and monitor backup event history.
 
 ## System Architecture & Security Model
 
@@ -10,13 +10,18 @@ The system utilizes a secure **Two-Step Credential Flow** and a **Dual-Secret Au
 sequenceDiagram
     autonumber
     actor Operator
+    participant Scheduler as Cron Scheduler
     participant Dashboard as Monitor Dashboard
     participant Backend as Monitor Backend (SQLite)
     participant Client as Client App (Self-Hosted)
     participant Storage as Storage Target (S3/SFTP/Local)
 
-    Operator->>Dashboard: Click "Trigger Backup"
-    Dashboard->>Backend: POST /api/backup-jobs/trigger (Session Auth)
+    alt Manual Trigger
+        Operator->>Dashboard: Click "Trigger Backup"
+        Dashboard->>Backend: POST /api/backup-jobs/trigger (Session Auth)
+    else Scheduled Trigger
+        Scheduler->>Backend: Auto-trigger (Cron)
+    end
     Note over Backend: Create Job (status: triggered)<br/>Decrypt Trigger Token
     Backend->>Client: POST /api/backup/trigger (Auth: Bearer Trigger Token)
     Note over Client: Verify Trigger Token<br/>Acknowledge immediately (200 OK)
@@ -54,7 +59,7 @@ sequenceDiagram
 
 | Layer | Technology |
 |---|---|
-| **Backend** | Node.js, Express 5, Better-SQLite3, Better Auth, Winston, Morgan, Helmet, Zod |
+| **Backend** | Node.js, Express 5, Better-SQLite3, Better Auth, Winston, Morgan, Helmet, Zod, node-cron |
 | **Frontend** | React 19, Vite 8, TanStack Router v1, TanStack Form, TanStack Table, Tailwind CSS v4, shadcn/ui |
 | **Language** | TypeScript (Strict mode enabled in both apps) |
 | **Modules** | ESM (`"type": "module"` in packages) |
@@ -84,12 +89,14 @@ Open `backend/.env` and configure the settings:
 * `AUTH_OWNER_PASSWORD`: Password for the default owner account in `password` auth mode.
 
 ### 4. Running the Dev Servers
-Run both backend and frontend development servers in parallel:
+
+Run the backend, frontend, and scheduler development servers in parallel:
 ```bash
 make dev
 ```
 * **Frontend Dashboard**: `http://localhost:5173`
 * **Backend API**: `http://localhost:3000`
+* **Scheduler**: Runs in the background
 
 ---
 
@@ -127,7 +134,8 @@ docker compose -f compose.yaml --env-file .env.production up -d --build
 ```
 This will launch:
 * **Gateway (Nginx)**: Proxying port 80 to backend/frontend services.
-* **Backend API & Scheduler**: Running the Node/Express app and backup trigger schedules.
+* **Backend API**: Running the Node/Express app.
+* **Scheduler**: Running the backup trigger schedules and file verification schedules.
 * **Frontend Dashboard**: Served statically via Nginx on `http://mee-at-vaultkeeper.null`.
 * **RustFS**: S3-compatible storage engine (configured with the bucket `backups`).
 * **SFTP**: Local SFTP target server.
@@ -161,7 +169,15 @@ npm run user:reset-password -- --email <email> --new-password <new-password>
 
 ## Client-Side Integration Guide
 
-See [`CLIENT.md`](./CLIENT.md) for a standalone guide to integrate your App with the backup manager — implementing the trigger webhook, fetching credentials, reporting results, and downloading backup files.
+See [`CLIENT.md`](./CLIENT.md) for a standalone guide to integrate your App with the backup manager. A fully compliant Client App needs to handle:
+
+1. **Inbound Webhooks**: Acknowledging `/api/backup/trigger` requests.
+2. **Credential Fetching**: Retrieving temporary storage credentials via App Key.
+3. **Execution & Upload**: Creating the backup artifact and uploading it directly to the designated Storage Target.
+4. **Result Reporting**: Posting success or failure back to the manager.
+5. **Self-Reporting (Optional)**: If the client runs its own cron, pushing backup results directly without waiting for a trigger.
+
+*(Note: Downloading backup files is done by the operator via the Manager UI, not the client App).*
 
 ---
 
