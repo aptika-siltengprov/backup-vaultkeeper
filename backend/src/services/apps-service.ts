@@ -170,6 +170,7 @@ export function listSchedulableApps(): SchedulableApp[] {
       `SELECT id, name, default_storage_target_id, backup_schedule, verification_schedule
        FROM apps
        WHERE deleted_at IS NULL
+         AND status = 'active'
          AND (backup_schedule IS NOT NULL OR verification_schedule IS NOT NULL)`,
     )
     .all() as SchedulableApp[]

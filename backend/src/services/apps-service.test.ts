@@ -819,5 +819,17 @@ describe('apps-service', () => {
       const apps = listSchedulableApps()
       expect(apps).toHaveLength(2)
     })
+
+    it('excludes inactive apps even with schedule', () => {
+      createApp({
+        name: 'Inactive App',
+        url: 'http://localhost:3000',
+        status: 'inactive',
+        backup_schedule: '0 2 * * *',
+      })
+
+      const apps = listSchedulableApps()
+      expect(apps).toHaveLength(0)
+    })
   })
 })
