@@ -670,17 +670,20 @@ describe('backup-jobs-service', () => {
     })
 
     it('leaves terminal jobs (success, failed, rejected) untouched', () => {
+      const baseTime = Date.now()
       createJob({
         app_id: testAppId,
         storage_target_id: testTargetId,
         triggered_by: 'manual',
         status: 'success',
+        triggered_at: new Date(baseTime - 2000).toISOString(),
       })
       createJob({
         app_id: testAppId,
         storage_target_id: testTargetId,
         triggered_by: 'self',
         status: 'failed',
+        triggered_at: new Date(baseTime - 1000).toISOString(),
       })
 
       rejectActiveForApp(testAppId)

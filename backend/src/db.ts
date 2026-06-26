@@ -13,4 +13,5 @@ if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true })
 }
 
-export const db: BetterSqlite3Database = new Database(dbPath)
+export const db: BetterSqlite3Database = new Database(dbPath, { timeout: 5000 })
+db.pragma('journal_mode = WAL')

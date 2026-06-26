@@ -6,10 +6,11 @@ const mockDbAll = vi.hoisted(() => vi.fn())
 const mockPrepare = vi.hoisted(() =>
   vi.fn(() => ({ get: mockDbGet, run: mockDbRun, all: mockDbAll })),
 )
+const mockPragma = vi.hoisted(() => vi.fn())
 const mockDatabase = vi.hoisted(
   () =>
     function () {
-      return { prepare: mockPrepare }
+      return { prepare: mockPrepare, pragma: mockPragma }
     },
 )
 const mockBcryptHash = vi.hoisted(() => vi.fn())
