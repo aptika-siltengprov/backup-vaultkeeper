@@ -86,6 +86,20 @@ describe('CronScheduleField', () => {
     expect(handleChange).toHaveBeenCalledWith('0 * * * *')
   })
 
+  it('clicking preset button calls clearServerError', () => {
+    const clearServerError = vi.fn()
+    render(
+      <CronScheduleField
+        label="Backup Schedule (Cron)"
+        field={createField()}
+        clearServerError={clearServerError}
+      />,
+    )
+
+    fireEvent.click(screen.getByText('Hourly'))
+    expect(clearServerError).toHaveBeenCalledWith('backupSchedule')
+  })
+
   it('displays field-level errors', () => {
     render(
       <CronScheduleField

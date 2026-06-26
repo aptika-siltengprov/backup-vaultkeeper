@@ -55,7 +55,10 @@ function CronScheduleField({
             type="button"
             variant="link"
             size="xs"
-            onClick={() => field.handleChange(preset.value)}
+            onClick={() => {
+              field.handleChange(preset.value)
+              clearServerError?.(field.name)
+            }}
           >
             {preset.label}
           </Button>
