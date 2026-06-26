@@ -9,6 +9,7 @@ import { getJobById } from './backup-jobs-service.js'
 import { getStorageTargetWithSecrets } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
 import type { StorageTargetResponse } from '../types/index.js'
+import { safeJoin, validateRelativePath } from '../utils/path-validator.js'
 
 export interface DownloadResult {
   stream: Readable
@@ -22,13 +23,15 @@ export async function getBackupFileStream(jobId: string): Promise<DownloadResult
   if (!job) throw new AppError('Backup job not found', 404)
   if (!job.file_path) throw new AppError('No backup file recorded for this job', 404)
 
+  validateRelativePath(job.file_path)
+
   const target = getStorageTargetWithSecrets(job.storage_target_id)
   const fileName = job.file_name || `backup-${jobId}`
 
   switch (target.type) {
     case 'local': {
       const basePath = target.local_path!
-      const resolvedPath = join(basePath, job.file_path)
+      const resolvedPath = safeJoin(basePath, job.file_path)
       const stream = createReadStream(resolvedPath)
       return { stream, fileName, contentType: 'application/octet-stream' }
     }

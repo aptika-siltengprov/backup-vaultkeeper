@@ -11,6 +11,7 @@ import { getJobById } from './backup-jobs-service.js'
 import { getStorageTargetWithSecrets } from './storage-targets-service.js'
 import type { BackupFileVerification } from '../types/backup-file-verifications-schemas.js'
 import type { StorageTargetResponse } from '../types/index.js'
+import { safeJoin, validateRelativePath } from '../utils/path-validator.js'
 
 /**
  * Helper to stat a remote file on an SFTP storage target.
@@ -99,6 +100,8 @@ export async function verifyBackupFile(
     throw new AppError('Backup job has no file path recorded', 400)
   }
 
+  validateRelativePath(job.file_path)
+
   const target = getStorageTargetWithSecrets(job.storage_target_id)
   const now = new Date().toISOString()
 
@@ -110,7 +113,7 @@ export async function verifyBackupFile(
     switch (target.type) {
       case 'local': {
         const basePath = target.local_path!
-        const resolvedPath = join(basePath, job.file_path)
+        const resolvedPath = safeJoin(basePath, job.file_path)
         const fileStats = await stat(resolvedPath)
         fileSizeOnTarget = fileStats.size
         break

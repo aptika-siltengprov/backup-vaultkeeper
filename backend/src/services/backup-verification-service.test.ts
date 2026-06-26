@@ -455,4 +455,60 @@ describe('Backup File Verification Service', () => {
       warnSpy.mockRestore()
     })
   })
+
+  describe('Path Traversal Prevention', () => {
+    it('throws a 400 AppError if local target path traversal is detected', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: '../../etc/passwd',
+      })
+
+      await expect(verifyBackupFile(job.id, 'user')).rejects.toThrowError(
+        expect.objectContaining({
+          message: expect.stringContaining('Path traversal detected'),
+          statusCode: 400,
+        }),
+      )
+    })
+
+    it('throws a 400 AppError if S3 target path traversal is detected', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: s3TargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: '../../etc/passwd',
+      })
+
+      await expect(verifyBackupFile(job.id, 'user')).rejects.toThrowError(
+        expect.objectContaining({
+          message: expect.stringContaining('Path traversal detected'),
+          statusCode: 400,
+        }),
+      )
+    })
+
+    it('throws a 400 AppError if SFTP target path traversal is detected', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: sftpTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: '../../etc/passwd',
+      })
+
+      await expect(verifyBackupFile(job.id, 'user')).rejects.toThrowError(
+        expect.objectContaining({
+          message: expect.stringContaining('Path traversal detected'),
+          statusCode: 400,
+        }),
+      )
+    })
+  })
 })
