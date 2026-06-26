@@ -80,7 +80,7 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
   }
 
   const handleDownload = () => {
-    window.location.assign(`/api/backup-jobs/${job.id}/download`)
+    window.open(`/api/backup-jobs/${job.id}/download`, '_blank')
   }
 
   const statusBadge = () => {

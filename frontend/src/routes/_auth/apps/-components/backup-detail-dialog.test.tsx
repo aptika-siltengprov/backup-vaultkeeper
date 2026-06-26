@@ -58,22 +58,20 @@ describe('BackupDetailDialog', () => {
     filePath: '/var/backups/backup-456.tar.gz',
   }
 
-  const assignSpy = vi.fn()
+  const openSpy = vi.fn()
 
   beforeEach(() => {
     vi.clearAllMocks()
 
-    // Mock window.location.assign
-    Object.defineProperty(window, 'location', {
-      value: {
-        assign: assignSpy,
-      },
+    // Mock window.open
+    Object.defineProperty(window, 'open', {
+      value: openSpy,
       writable: true,
       configurable: true,
     })
   })
 
-  it('triggers download using window.location.assign', async () => {
+  it('triggers download using window.open', async () => {
     render(<BackupDetailDialog job={mockJob} open={true} onOpenChange={vi.fn()} />)
 
     const downloadButton = screen.getByRole('button', { name: /download/i })
@@ -82,11 +80,11 @@ describe('BackupDetailDialog', () => {
     // Trigger download click
     fireEvent.click(downloadButton)
 
-    // In the new implementation, it should synchronously trigger window.location.assign
+    // In the new implementation, it should synchronously trigger window.open
     // and NOT invoke fetch.
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
 
-    expect(assignSpy).toHaveBeenCalledWith('/api/backup-jobs/bk_456/download')
+    expect(openSpy).toHaveBeenCalledWith('/api/backup-jobs/bk_456/download', '_blank')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

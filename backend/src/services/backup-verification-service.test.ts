@@ -457,6 +457,23 @@ describe('Backup File Verification Service', () => {
   })
 
   describe('Path Traversal Prevention', () => {
+    it('allows valid filenames containing .. without traversing', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'folder/..env',
+      })
+
+      mockStat.mockResolvedValueOnce({ size: 1000 })
+
+      const res = await verifyBackupFile(job.id, 'user')
+      expect(res.status).toBe('success')
+      expect(res.file_size_on_target).toBe(1000)
+    })
+
     it('throws a 400 AppError if local target path traversal is detected', async () => {
       const job = createJob({
         app_id: appId,

@@ -1,4 +1,4 @@
-import { resolve, relative, isAbsolute, normalize } from 'node:path'
+import { resolve, relative, isAbsolute, normalize, sep } from 'node:path'
 import { AppError } from './app-error.js'
 
 /**
@@ -15,7 +15,10 @@ export function safeJoin(basePath: string, relativePath: string): string {
   const relativePathFromBase = relative(absoluteBase, absoluteTarget)
 
   // If relative path starts with '..' or is absolute, it has escaped the base directory
-  const isOutside = relativePathFromBase.startsWith('..') || isAbsolute(relativePathFromBase)
+  const isOutside =
+    relativePathFromBase === '..' ||
+    relativePathFromBase.startsWith(`..${sep}`) ||
+    isAbsolute(relativePathFromBase)
 
   if (isOutside) {
     throw new AppError('Path traversal detected: Path escapes the base directory', 400)
@@ -32,12 +35,8 @@ export function validateRelativePath(relativePath: string): void {
   // Normalize the relative path to resolve relative segments
   const normalized = normalize(relativePath)
 
-  // Reject paths that contain traversal sequences (e.g. starting with '..' or containing '/../')
-  if (
-    normalized.startsWith('..') ||
-    normalized.split('/').includes('..') ||
-    isAbsolute(normalized)
-  ) {
+  // Reject paths that contain traversal sequences (e.g. containing '/../')
+  if (normalized.split(sep).includes('..') || isAbsolute(normalized)) {
     throw new AppError('Path traversal detected: Path contains traversal sequences', 400)
   }
 }

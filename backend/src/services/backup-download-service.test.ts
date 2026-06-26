@@ -121,6 +121,23 @@ describe('Backup Download Service', () => {
   })
 
   describe('Path Traversal Prevention', () => {
+    it('allows valid filenames containing .. without traversing', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: localTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'folder/..env',
+      })
+
+      const dummyStream = Readable.from([])
+      mockCreateReadStream.mockReturnValueOnce(dummyStream)
+
+      const res = await getBackupFileStream(job.id)
+      expect(res.stream).toBe(dummyStream)
+    })
+
     it('throws a 400 AppError if local target path traversal is detected', async () => {
       const job = createJob({
         app_id: appId,

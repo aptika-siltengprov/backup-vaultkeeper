@@ -56,7 +56,7 @@ export function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProp
   }, [job.id, onSuccess])
 
   const handleDownload = () => {
-    window.location.assign(`/api/backup-jobs/${job.id}/download`)
+    window.open(`/api/backup-jobs/${job.id}/download`, '_blank')
   }
 
   const handleRetry = React.useCallback(async () => {
