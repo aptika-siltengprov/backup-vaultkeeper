@@ -422,6 +422,12 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   if (job.storage_target_id !== targetId) {
     throw new AppError('Job does not reference this storage target', 400)
   }
+  if (job.status === 'rejected' || job.status === 'failed') {
+    throw new AppError(
+      `Cannot mark job in progress: job is already in terminal state '${job.status}'`,
+      400,
+    )
+  }
   if (job.status === 'triggered') {
     return updateStatus(jobId, 'in_progress', {
       started_at: new Date().toISOString(),

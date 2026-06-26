@@ -1330,5 +1330,33 @@ describe('Storage Targets API Endpoints', () => {
       expect(res.status).toBe(404)
       expect(res.body.message).toBe('Referenced backup job not found')
     })
+
+    it('returns 400 when job_id references a job that is already rejected', async () => {
+      const now = new Date().toISOString()
+      const { lastInsertRowid: targetId } = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Local Target Rejected Job', 'local', 'active', now, now, '/var/backups')
+
+      const { createJob } = await import('../services/backup-jobs-service.js')
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: Number(targetId),
+        triggered_by: 'manual',
+        status: 'rejected',
+      })
+
+      // Act — request with job_id referencing a rejected job
+      const res = await request(app)
+        .get(`/api/storage-targets/${targetId}/credentials`)
+        .query({ job_id: job.id })
+        .set('Authorization', `Bearer ${appKey}`)
+
+      // Assert
+      expect(res.status).toBe(400)
+      expect(res.body.message).toContain('Cannot mark job in progress')
+    })
   })
 })

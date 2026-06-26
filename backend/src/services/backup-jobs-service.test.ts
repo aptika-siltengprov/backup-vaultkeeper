@@ -831,6 +831,40 @@ describe('backup-jobs-service', () => {
         expect(err.message).toBe('Job does not reference this storage target')
       }
     })
+
+    it('throws 400 when job status is rejected', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'rejected',
+      })
+
+      expect(() => markInProgress(job.id, testAppId, testTargetId)).toThrow(AppError)
+      try {
+        markInProgress(job.id, testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('already in terminal state')
+      }
+    })
+
+    it('throws 400 when job status is failed', () => {
+      const job = createJob({
+        app_id: testAppId,
+        storage_target_id: testTargetId,
+        triggered_by: 'manual',
+        status: 'failed',
+      })
+
+      expect(() => markInProgress(job.id, testAppId, testTargetId)).toThrow(AppError)
+      try {
+        markInProgress(job.id, testAppId, testTargetId)
+      } catch (err: any) {
+        expect(err.statusCode).toBe(400)
+        expect(err.message).toContain('already in terminal state')
+      }
+    })
   })
 
   describe('reportResult', () => {
