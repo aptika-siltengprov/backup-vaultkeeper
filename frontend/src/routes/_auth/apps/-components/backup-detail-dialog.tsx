@@ -34,7 +34,6 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
 }
 
 export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDialogProps) {
-  const [downloading, setDownloading] = React.useState(false)
   const [verifications, setVerifications] = React.useState<BackupFileVerification[]>([])
   const [loadingHistory, setLoadingHistory] = React.useState(false)
   const [verifying, setVerifying] = React.useState(false)
@@ -80,26 +79,8 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
     }
   }
 
-  const handleDownload = async () => {
-    setDownloading(true)
-    try {
-      const res = await fetch(`/api/backup-jobs/${job.id}/download`)
-      if (!res.ok) throw new Error('Download failed')
-
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = job.fileName || `backup-${job.id}`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
-    } catch {
-      toast.error('Failed to download backup file')
-    } finally {
-      setDownloading(false)
-    }
+  const handleDownload = () => {
+    window.location.assign(`/api/backup-jobs/${job.id}/download`)
   }
 
   const statusBadge = () => {
@@ -243,12 +224,8 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
             </Button>
           )}
           {job.filePath && (
-            <Button onClick={handleDownload} disabled={downloading}>
-              {downloading ? (
-                <RiLoaderLine className="h-4 w-4 animate-spin" />
-              ) : (
-                <RiDownload2Line className="h-4 w-4" />
-              )}
+            <Button onClick={handleDownload}>
+              <RiDownload2Line className="h-4 w-4" />
               Download
             </Button>
           )}

@@ -28,9 +28,8 @@ interface BackupRowActionsProps {
   onSuccess?: () => void
 }
 
-function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
+export function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
   const [loading, setLoading] = React.useState(false)
-  const [downloading, setDownloading] = React.useState(false)
   const [verifying, setVerifying] = React.useState(false)
   const [cancelConfirmOpen, setCancelConfirmOpen] = React.useState(false)
   const [detailOpen, setDetailOpen] = React.useState(false)
@@ -56,26 +55,8 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
     }
   }, [job.id, onSuccess])
 
-  const handleDownload = async () => {
-    setDownloading(true)
-    try {
-      const res = await fetch(`/api/backup-jobs/${job.id}/download`)
-      if (!res.ok) throw new Error('Download failed')
-
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = job.fileName || `backup-${job.id}`
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
-    } catch {
-      toast.error('Failed to download backup file')
-    } finally {
-      setDownloading(false)
-    }
+  const handleDownload = () => {
+    window.location.assign(`/api/backup-jobs/${job.id}/download`)
   }
 
   const handleRetry = React.useCallback(async () => {
@@ -150,15 +131,10 @@ function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProps) {
         {job.filePath && (
           <button
             onClick={handleDownload}
-            disabled={downloading}
             className="inline-flex items-center justify-center rounded-md text-sm font-medium h-8 w-8 hover:bg-accent hover:text-accent-foreground"
             title="Download backup file"
           >
-            {downloading ? (
-              <RiLoaderLine className="h-4 w-4 animate-spin" />
-            ) : (
-              <RiDownload2Line className="h-4 w-4" />
-            )}
+            <RiDownload2Line className="h-4 w-4" />
           </button>
         )}
         <ActionMenu items={menuItems} />
