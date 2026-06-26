@@ -9,3 +9,4 @@ docs/temp
 coverage/
 sftp-keys/*
 compose.local.yaml
+docs/.scratch/
