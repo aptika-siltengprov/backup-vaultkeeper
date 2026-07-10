@@ -45,7 +45,8 @@ export async function main(argv: string[]): Promise<void> {
   }
 }
 
-const isMain = process.argv[1]?.endsWith('reset-password.ts')
+const isMain = process.argv[1]?.replace(/\.[jt]s$/, '').endsWith('reset-password')
 if (isMain) {
   void main(process.argv.slice(2))
 }
+

@@ -51,7 +51,8 @@ export async function main(argv: string[]): Promise<void> {
   }
 }
 
-const isMain = process.argv[1]?.endsWith('create-user.ts')
+const isMain = process.argv[1]?.replace(/\.[jt]s$/, '').endsWith('create-user')
 if (isMain) {
   void main(process.argv.slice(2))
 }
+
