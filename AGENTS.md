@@ -1,14 +1,20 @@
 # AGENTS.md
 
-Project-wide conventions for AI coding agents.
+Conventions for AI coding agents.
 
-**Vaultkeeper Backup Manager** — self-hosted backup orchestrator. Operators configure Storage Targets (S3 / SFTP / Local), register client Apps, trigger backups manually or by cron, verify backup files, and review job history. See `README.md` for the security model and `CLIENT.md` for the client-app integration guide.
+**Vaultkeeper Backup Manager** — self-hosted backup orchestrator. Operators configure Storage Targets (S3 / SFTP / Local), register client Apps, trigger backups manual or cron, verify backup files, review job history. See `README.md` for security model, `CLIENT.md` for client-app integration guide.
 
 ## Read first
 
-- `GLOSSARY.md` — domain vocabulary (Owner, App, Storage Target, App Key, Trigger Token, Auth Mode …). Use these terms in code, tests, commits, and issues; don't drift to the listed _Avoid_ synonyms.
-- `docs/adr/` — ADRs 0001–0011. Read those touching the area you edit. If a change contradicts one, say so explicitly instead of silently overriding.
+- `GLOSSARY.md` — domain vocabulary (Owner, App, Storage Target, App Key, Trigger Token, Auth Mode …). Use terms in code, tests, commits, issues; avoid listed synonyms.
+- `docs/adr/` — ADRs 0001–0011. Read relevant ADRs. Explicitly state contradictions; do not silently override.
 - `docs/agents/` — issue tracker, triage labels, domain-doc rules (see [Agent skills](#agent-skills)).
+
+## Domain guidelines
+
+Domain-specific conventions, tech stack details, and testing configurations are isolated in dedicated guidelines:
+- `apps/backend/AGENTS.md` — Express 5 API, better-sqlite3, Better Auth, scheduler, crypto, testers.
+- `apps/frontend/AGENTS.md` — React 19 SPA, TanStack Router/Form/Table, shadcn/ui, Tailwind v4.
 
 ## Architecture
 
@@ -78,7 +84,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `vaultkeeper-backend
 
 ## Commands
 
-Run from repo root via the `Makefile`. **Only common ones are listed — read [`Makefile`](./Makefile) for the full set** (`dev-scheduler`, per-app `build-*`/`typecheck-*`/`lint-*`, `lint-fix`, `format-check`, `db-seed`, `db-reset`, …).
+Run from repo root via `Makefile`. **Common commands listed — read [`Makefile`](./Makefile) for full set** (`dev-scheduler`, per-app `build-*`/`typecheck-*`/`lint-*`, `lint-fix`, `format-check`, `db-seed`, `db-reset`, …).
 
 | Command          | Description                                              |
 | ---------------- | -------------------------------------------------------- |
@@ -96,62 +102,26 @@ User admin CLI (backend): `pnpm --filter vaultkeeper-backend run user:create` / 
 
 ## Conventions
 
-### Backend
-
-- **Two-layer**: Routes → Services. Routes handle HTTP concerns (param parsing, status codes, middleware). Services hold logic (pure fns, testable, no Express types). Routes call services directly. Use `wrap()` from `utils/wrap.ts` for synchronous handlers so thrown `AppError`s route to Express `next(error)` (Express 5 natively catches unhandled promise rejections in `async` handlers). No controller layer (ADR-0003).
-- **Route authorization**: Every route under `/api` must explicitly mount either `requireAuth` (operator sessions via Better Auth cookie) or `requireAppKey` (client apps via `Authorization: Bearer <key>`, setting `req.appId`). Only `/health` is public.
-- **Input validation & ID parsing**: Route bodies must be validated with `parseOrThrow(schema, req.body)` from `utils/validation.ts` (throws 400 `AppError` with field-level errors). Parse ID route params and queries using `parseId(val, label)` from `utils/validation.ts` (enforces positive integer, throws 400). Never use raw `isNaN()` checks.
-- **Database & transactions**: SQLite via `db.ts` only; don't import `better-sqlite3` elsewhere in app code. Multi-statement mutations must be wrapped in `db.transaction(() => { ... })()`. **Never pass `async` functions to `db.transaction()`** — better-sqlite3 transactions are strictly synchronous; perform network/crypto calls before or after.
-- **Soft deletion**: `apps` and `storage_targets` use soft deletion (`deleted_at TEXT`). Every query reading, selecting, or verifying existence must filter `WHERE deleted_at IS NULL`. Schema changes go in `db-init-service.ts` as idempotent migrations; never edit an existing migration step.
-- **Error handling**: Throw `AppError` from `utils/app-error.ts`. Global handler in `middlewares/error-handler.ts` catches the rest.
-- **Logging**: Shared `logger` from `utils/logger.ts`. No `console.log`. Winston: colorized in dev, JSON in prod.
-- **Env vars**: Read only in `config/index.ts` via `getEnvVar()`; add new vars there with default or required, and mirror in `apps/backend/.env.example`, `.env.test`, and `compose*.yaml`.
-- **File extensions**: Use `.js` in import paths (`import { foo } from './bar.js'`) — NodeNext.
-- **New routes**: Service in `services/`, route in `routes/`, register router in `routes/index.ts` (mounted under `/api`).
-- **Secrets**: Trigger tokens encrypted at rest (ADR-0007); App Keys bcrypt-hashed, shown once. Storage-target secrets are masked in operator-facing responses and returned unmasked only through the credentials endpoint for an active job (ADR-0008). Never log secrets.
-- **Outbound requests**: Webhook/app URLs go through `ssrf-guard.ts`; paths for backup download/verify go through `utils/path-validator.ts` (`safeJoin`). Don't bypass either.
-- **Scheduler**: `scheduler.ts` is a separate process from `server.ts` (ADR-0011). Backup triggers (manual and scheduled) share one code path in `backup-jobs-service.ts`.
-
-### Frontend
-
-- **Path alias**: `@/` for imports from `src/` (`import { Button } from '@/components/ui/button'`).
-- **Routing**: TanStack Router file-based under `src/routes/`. `_auth.tsx` = authenticated layout (renders `<Outlet />`), `__root.tsx` = root. Dynamic segments as `$appId.tsx`. Files/dirs prefixed `-` (`-components/`, `-index.test.tsx`) are ignored by the router: use them to colocate page-local components and tests. `routeTree.gen.ts` is generated — don't edit. Use `<Link>`, `useNavigate` from `@tanstack/react-router`.
-- **Deferred data loading**: Route `loader`s return promises (e.g. `{ appsPromise: fetchApps() }`) unwrapped in page components via `<Await promise={...} fallback={<TableSkeleton />}>`. After modal actions or mutations (create/update/delete), trigger cache re-fetch using `const router = useRouter(); router.invalidate()`. Set `staticData: { breadcrumb: 'Title' }` on route configs for `use-breadcrumbs.ts`.
-- **API services**: Located in `src/services/`. Split by intent:
-  - **Queries (GET)**: Return `Promise<T>` and throw `Error` on `!res.ok` (so Router `<Await>` and `errorComponent` catch loading/error states). Accept optional `signal?: AbortSignal`.
-  - **Mutations (POST/PUT/DELETE)**: Return discriminated union `{ success: true, data } | { success: false, error, fieldErrors? }` so modals and forms display field errors and toasts without try/catch.
-  - Include colocated `*.test.ts`. Map backend snake_case to frontend camelCase in `types/`.
-- **Forms & error binding**: TanStack Form (`useForm`) with Zod; inputs wrapped in `FieldWrapper` (`@/components/shared/field-wrapper`). Bind server errors into field error displays using `mergeErrors(field.state.meta.errors, serverFieldErrors?.[field.name])` from `@/components/shared/field-errors`.
-- **UI primitives & icons**:
-  - **Icons**: Exclusively `@remixicon/react` (`RiAddLine`, `RiDeleteBinLine`, etc.). NEVER import `lucide-react` or write inline SVGs.
-  - **Placeholders**: Use `@/components/shared/placeholder-states` (`TableSkeleton`, `EmptyState`, `ErrorState`).
-  - **Dialogs**: Use `ConfirmDialog` (`@/components/shared/confirm-dialog`) for destructive confirmations.
-- **Styling**: Tailwind utilities. Theme colors = CSS vars in `index.css` under `@theme`. Dark mode via `.dark` class on `<html>`.
-- **shadcn/ui**: In `components/ui/`. Add via `pnpm dlx shadcn@latest add <component>` (run in `apps/frontend`) or write manually (CVA + `cn`).
-- **No forwardRef**: React 19 passes `ref` as a normal prop. Plain function components.
-- **Feedback**: Toasts via Sonner.
-
 ### Testing
 
-- Vitest in both apps; tests colocated as `*.test.ts(x)` next to the source (`src/**`).
-- `restoreMocks: true` is on in both configs. Mock modules with `vi.mock(...)` + `await import(...)` rather than require-style hacks.
-- Backend: `fileParallelism: false` (shared SQLite file `data/test.db`, `vitest.globalSetup.ts`). Use `test-utils/build-app.ts` `buildApp()` + supertest for route tests; env comes from `vitest.config.ts`/`.env.test`.
-- Frontend: Testing Library + jsdom; global polyfills (`PointerEvent`, `scrollIntoView`, `matchMedia`, `scrollTo`) are in `src/test/setup.ts` — do not repeat them in individual test files.
-- Bug fix or new behavior → add/adjust a test in the same change. Run `make test` plus `make typecheck` and `make lint` before committing.
+- Vitest in both apps; tests colocated as `*.test.ts(x)` next to source (`src/**`).
+- `restoreMocks: true` active in both configs. Mock modules with `vi.mock(...)` + `await import(...)`, avoid require hacks.
+- Bug fix or new behavior → add/adjust test in same change. Run `make test`, `make typecheck`, `make lint` before commit.
+- App-specific testing rules (SQLite test DB, supertest, jsdom polyfills) in `apps/backend/AGENTS.md` and `apps/frontend/AGENTS.md`.
 
 ### General
 
-- **TypeScript strict**: Both apps. No `any` unless justified.
-- **No console.log** in backend — Winston. Frontend OK for debug, but don't commit leftovers.
-- **Named exports** preferred. No default exports except where a tool requires them (e.g. config files).
-- **File naming**: kebab-case for source files (`apps-service.ts`). Router special files (`_auth.tsx`, `__root.tsx`, `$appId.tsx`, `-components/`) and config/metadata (`.gitignore`, `package.json`, `AGENTS.md`) are exempt.
-- **Package manager**: pnpm only. Don't run `npm install` or add `package-lock.json`.
-- **Formatting**: Prettier config at repo root (`.prettierrc`); don't hand-format. Run `make format` before committing.
+- **TypeScript strict**: Both apps. No `any` without justification.
+- **No console.log** in backend — use Winston `logger`. Frontend OK for debug, do not commit.
+- **Named exports** preferred. No default exports unless tool requires (e.g. configs).
+- **File naming**: kebab-case for source files (`apps-service.ts`). Router special files (`_auth.tsx`, `__root.tsx`, `$appId.tsx`, `-components/`) and config/metadata (`.gitignore`, `package.json`, `AGENTS.md`) exempt.
+- **Package manager**: pnpm only. Do not run `npm install` or add `package-lock.json`.
+- **Formatting**: Prettier config at root (`.prettierrc`); no hand-format. Run `make format` before commit.
 - **Do not commit**: `.env*` (except `.env.example`), `sftp-keys/`, `data/`, `uploads/`, `docs/temp/`, `compose.local.yaml`.
 
 ## Git commits
 
-[Conventional Commits](https://www.conventionalcommits.org/), matching existing history:
+[Conventional Commits](https://www.conventionalcommits.org/), match existing history:
 
 ```
 <type>(<scope>): <subject>
@@ -162,21 +132,21 @@ User admin CLI (backend): `pnpm --filter vaultkeeper-backend run user:create` / 
 - **type**: `feat` | `fix` | `refactor` | `chore` | `docs` | `test` | `security` (security fixes/hardening).
 - **scope** (optional): feature slug (`backup-trigger`, `connection-test`, `storage-targets`), app (`frontend`, `backend`), or `agents` for agent/skill config.
 - **subject**: imperative, lowercase, no trailing period, ≤72 chars. Say what changed, not how.
-- **body**: only when the subject isn't enough. Reference ADRs/issues (`ADR-0008`, `.scratch/<slug>/issues/NN-…`) where relevant.
-- One logical change per commit; don't mix refactor with behavior change.
-- Breaking change: `!` after type/scope and a `BREAKING CHANGE:` footer.
+- **body**: only when subject insufficient. Reference ADRs/issues (`ADR-0008`, `.scratch/<slug>/issues/NN-…`).
+- One logical change per commit; do not mix refactor with behavior change.
+- Breaking change: `!` after type/scope, `BREAKING CHANGE:` footer.
 - Examples: `feat(backup-trigger): add manual trigger dialog`, `fix: reject credential fetch for jobs in terminal state`, `security: add path traversal prevention to backup download`.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues and specs live as markdown files under `.scratch/<feature-slug>/` (`spec.md`, `issues/NN-<slug>.md`). See `docs/agents/issue-tracker.md`.
+Issues and specs live as markdown files in `.scratch/<feature-slug>/` (`spec.md`, `issues/NN-<slug>.md`). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Five canonical triage roles mapped 1:1 to their label names (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
+Five canonical triage roles map 1:1 to label names (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context — one `GLOSSARY.md` at root plus `docs/adr/` for architectural decisions. See `docs/agents/domain.md`.
+Single-context — `GLOSSARY.md` at root plus `docs/adr/` for architectural decisions. See `docs/agents/domain.md`.
