@@ -14,12 +14,13 @@ services:
   # ── Backend API + Scheduler ────────────────────────────────
   backend:
     build:
-      context: ./backend
+      context: ./apps/backend
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
       NODE_ENV: production
       PORT: '3000'
+      BACKEND_PORT: '3000'
       CORS_ORIGIN: ${CORS_ORIGIN:-http://mee-at-vaultkeeper.null}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
@@ -55,7 +56,7 @@ services:
   # ── Scheduler (cron-based backup triggers) ─────────────────
   scheduler:
     build:
-      context: ./backend
+      context: ./apps/backend
       dockerfile: Dockerfile
     restart: unless-stopped
     command: ['node', 'dist/scheduler.js']
@@ -86,7 +87,7 @@ services:
       dockerfile: ./nginx/Dockerfile
     restart: unless-stopped
     ports:
-      - '${HOST_PORT:-80}:80'
+      - '${GATEWAY_HTTP_PORT:-${HOST_PORT:-80}}:80'
       - '${SFTP_PORT:-2222}:2222'
     depends_on:
       backend:

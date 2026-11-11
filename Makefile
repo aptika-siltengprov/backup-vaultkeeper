@@ -2,63 +2,72 @@
 .PHONY: typecheck typecheck-backend typecheck-frontend
 .PHONY: test test-backend lint lint-backend lint-frontend lint-fix
 .PHONY: format format-check install
+.PHONY: db-migrate db-seed db-reset
 
 dev:
 	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & wait)
 
 dev-backend:
-	cd backend && npm run dev
+	pnpm --filter grill-backend run dev
 
 dev-frontend:
-	cd frontend && npm run dev
+	pnpm --filter grill-frontend run dev
 
 dev-scheduler:
-	cd backend && npm run dev:scheduler
+	pnpm --filter grill-backend run dev:scheduler
 
 build: build-backend build-frontend
 
 build-backend:
-	cd backend && npm run build
+	pnpm --filter grill-backend run build
 
 build-frontend:
-	cd frontend && npm run build
+	pnpm --filter grill-frontend run build
 
 typecheck: typecheck-backend typecheck-frontend
 
 typecheck-backend:
-	cd backend && npm run typecheck
+	pnpm --filter grill-backend run typecheck
 
 typecheck-frontend:
-	cd frontend && npx tsc -b --noEmit
+	pnpm --filter grill-frontend exec tsc -b --noEmit
 
 test: test-backend test-frontend
 
 test-backend:
-	cd backend && npm run test
+	pnpm --filter grill-backend run test
 
 test-frontend:
-	cd frontend && npm run test
+	pnpm --filter grill-frontend run test
 
 lint: lint-backend lint-frontend
 
 lint-backend:
-	cd backend && npm run lint
+	pnpm --filter grill-backend run lint
 
 lint-frontend:
-	cd frontend && npm run lint
+	pnpm --filter grill-frontend run lint
 
 lint-fix:
-	cd backend && npm run lint:fix
-	cd frontend && npm run lint:fix
+	pnpm --filter grill-backend run lint:fix
+	pnpm --filter grill-frontend run lint:fix
 
 format:
-	cd backend && npm run format
-	cd frontend && npm run format
+	pnpm --filter grill-backend run format
+	pnpm --filter grill-frontend run format
 
 format-check:
-	cd backend && npm run format:check
-	cd frontend && npm run format:check
+	pnpm --filter grill-backend run format:check
+	pnpm --filter grill-frontend run format:check
 
 install:
-	cd backend && npm install
-	cd frontend && npm install
+	pnpm install
+
+db-migrate:
+	pnpm --filter grill-backend run db:migrate
+
+db-seed:
+	pnpm --filter grill-backend run db:seed
+
+db-reset:
+	pnpm --filter grill-backend run db:reset

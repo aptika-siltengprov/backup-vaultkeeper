@@ -9,24 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthRouteImport } from './routes/_auth'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthIndexRouteImport } from './routes/_auth/index'
-import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthAboutRouteImport } from './routes/_auth/about'
-import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
-import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
-import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
+import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthAppKeysIndexRouteImport } from './routes/_auth/app-keys/index'
+import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
 import { Route as AuthAppsAppIdRouteImport } from './routes/_auth/apps/$appId'
+import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
+import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
 
+const AuthRoute = AuthRouteImport.update({
+  id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/_auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthIndexRoute = AuthIndexRouteImport.update({
@@ -34,24 +34,19 @@ const AuthIndexRoute = AuthIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthAppsRoute = AuthAppsRouteImport.update({
-  id: '/apps',
-  path: '/apps',
-  getParentRoute: () => AuthRoute,
-} as any)
 const AuthAboutRoute = AuthAboutRouteImport.update({
   id: '/about',
   path: '/about',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthUsersIndexRoute = AuthUsersIndexRouteImport.update({
-  id: '/users/',
-  path: '/users/',
+const AuthAppsRoute = AuthAppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
   getParentRoute: () => AuthRoute,
 } as any)
-const AuthStorageTargetsIndexRoute = AuthStorageTargetsIndexRouteImport.update({
-  id: '/storage-targets/',
-  path: '/storage-targets/',
+const AuthAppKeysIndexRoute = AuthAppKeysIndexRouteImport.update({
+  id: '/app-keys/',
+  path: '/app-keys/',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthAppsIndexRoute = AuthAppsIndexRouteImport.update({
@@ -59,15 +54,20 @@ const AuthAppsIndexRoute = AuthAppsIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthAppsRoute,
 } as any)
-const AuthAppKeysIndexRoute = AuthAppKeysIndexRouteImport.update({
-  id: '/app-keys/',
-  path: '/app-keys/',
-  getParentRoute: () => AuthRoute,
-} as any)
 const AuthAppsAppIdRoute = AuthAppsAppIdRouteImport.update({
   id: '/$appId',
   path: '/$appId',
   getParentRoute: () => AuthAppsRoute,
+} as any)
+const AuthStorageTargetsIndexRoute = AuthStorageTargetsIndexRouteImport.update({
+  id: '/storage-targets/',
+  path: '/storage-targets/',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthUsersIndexRoute = AuthUsersIndexRouteImport.update({
+  id: '/users/',
+  path: '/users/',
+  getParentRoute: () => AuthRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -147,18 +147,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_auth': {
       id: '/_auth'
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/': {
@@ -168,13 +168,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthIndexRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/apps': {
-      id: '/_auth/apps'
-      path: '/apps'
-      fullPath: '/apps'
-      preLoaderRoute: typeof AuthAppsRouteImport
-      parentRoute: typeof AuthRoute
-    }
     '/_auth/about': {
       id: '/_auth/about'
       path: '/about'
@@ -182,18 +175,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAboutRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/users/': {
-      id: '/_auth/users/'
-      path: '/users'
-      fullPath: '/users/'
-      preLoaderRoute: typeof AuthUsersIndexRouteImport
+    '/_auth/apps': {
+      id: '/_auth/apps'
+      path: '/apps'
+      fullPath: '/apps'
+      preLoaderRoute: typeof AuthAppsRouteImport
       parentRoute: typeof AuthRoute
     }
-    '/_auth/storage-targets/': {
-      id: '/_auth/storage-targets/'
-      path: '/storage-targets'
-      fullPath: '/storage-targets/'
-      preLoaderRoute: typeof AuthStorageTargetsIndexRouteImport
+    '/_auth/app-keys/': {
+      id: '/_auth/app-keys/'
+      path: '/app-keys'
+      fullPath: '/app-keys/'
+      preLoaderRoute: typeof AuthAppKeysIndexRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/apps/': {
@@ -203,19 +196,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAppsIndexRouteImport
       parentRoute: typeof AuthAppsRoute
     }
-    '/_auth/app-keys/': {
-      id: '/_auth/app-keys/'
-      path: '/app-keys'
-      fullPath: '/app-keys/'
-      preLoaderRoute: typeof AuthAppKeysIndexRouteImport
-      parentRoute: typeof AuthRoute
-    }
     '/_auth/apps/$appId': {
       id: '/_auth/apps/$appId'
       path: '/$appId'
       fullPath: '/apps/$appId'
       preLoaderRoute: typeof AuthAppsAppIdRouteImport
       parentRoute: typeof AuthAppsRoute
+    }
+    '/_auth/storage-targets/': {
+      id: '/_auth/storage-targets/'
+      path: '/storage-targets'
+      fullPath: '/storage-targets/'
+      preLoaderRoute: typeof AuthStorageTargetsIndexRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/users/': {
+      id: '/_auth/users/'
+      path: '/users'
+      fullPath: '/users/'
+      preLoaderRoute: typeof AuthUsersIndexRouteImport
+      parentRoute: typeof AuthRoute
     }
   }
 }

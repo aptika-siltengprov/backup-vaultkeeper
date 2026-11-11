@@ -1,0 +1,17 @@
+{
+  "name": "mee-at-work-backup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backup management monorepo",
+  "type": "module",
+  "scripts": {
+    "dev": "make dev",
+    "build": "make build",
+    "typecheck": "make typecheck",
+    "test": "make test",
+    "lint": "make lint",
+    "format": "make format",
+    "format:check": "make format:check"
+  },
+  "packageManager": "pnpm@12.15.0"
+}

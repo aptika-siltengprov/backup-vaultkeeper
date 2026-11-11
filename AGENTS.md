@@ -6,29 +6,33 @@ Project-wide conventions for AI coding agents.
 
 ```
 .
-├── backend/
-│   ├── src/
-│   │   ├── config/            # Typed env config (dotenv)
-│   │   ├── middlewares/       # Error, 404, request log, signup-guard, upload
-│   │   ├── routes/            # Express Router defs
-│   │   ├── scripts/           # CLI entry points (delegate to services)
-│   │   ├── services/          # Biz logic (pure fns, no HTTP)
-│   │   ├── test-utils/        # Test helpers (buildApp, query helpers)
-│   │   ├── types/             # Shared interfaces, Zod schemas
-│   │   ├── utils/             # Logger (Winston), AppError, wrap(), crypto
-│   │   ├── db.ts              # SQLite connection (sole better-sqlite3 importer)
-│   │   ├── db-init-service.ts # Schema creation + migrations
-│   │   ├── app.ts             # Express app assembly (middleware chain)
-│   │   └── server.ts          # Entry point + graceful shutdown
-...
-│   │   ├── components/ui/     # shadcn/ui primitives (Button, Card, etc.)
-│   │   ├── layouts/           # Page shells w/ <Outlet />
-│   │   ├── pages/             # Route-level pages
-│   │   ├── lib/               # Utils (cn() helper)
-│   │   ├── app.ts             # BrowserRouter + Routes
-│   │   ├── main.tsx           # React root mount
-│   │   └── index.css          # Tailwind v4 + CSS variable theme
-...
+├── apps/
+│   ├── backend/
+│   │   ├── src/
+│   │   │   ├── config/            # Typed env config (dotenv)
+│   │   │   ├── middlewares/       # Error, 404, request log, signup-guard, upload
+│   │   │   ├── routes/            # Express Router defs
+│   │   │   ├── scripts/           # CLI entry points (delegate to services)
+│   │   │   ├── services/          # Biz logic (pure fns, no HTTP)
+│   │   │   ├── test-utils/        # Test helpers (buildApp, query helpers)
+│   │   │   ├── types/             # Shared interfaces, Zod schemas
+│   │   │   ├── utils/             # Logger (Winston), AppError, wrap(), crypto
+│   │   │   ├── db.ts              # SQLite connection (sole better-sqlite3 importer)
+│   │   │   ├── db-init-service.ts # Schema creation + migrations
+│   │   │   ├── app.ts             # Express app assembly (middleware chain)
+│   │   │   └── server.ts          # Entry point + graceful shutdown
+│   │   └── package.json
+│   └── frontend/
+│       ├── src/
+│       │   ├── components/ui/     # shadcn/ui primitives (Button, Card, etc.)
+│       │   ├── layouts/           # Page shells w/ <Outlet />
+│       │   ├── routes/            # Route-level pages
+│       │   ├── lib/               # Utils (cn() helper)
+│       │   ├── main.tsx           # React root mount
+│       │   └── index.css          # Tailwind v4 + CSS variable theme
+│       └── package.json
+├── pnpm-workspace.yaml
+├── package.json
 └── AGENTS.md                  # This file
 ```
 

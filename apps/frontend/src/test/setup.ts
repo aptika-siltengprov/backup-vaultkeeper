@@ -1,4 +1,6 @@
 import '@testing-library/jest-dom/vitest'
+import { afterEach } from 'vitest'
+import { toast } from 'sonner'
 
 const originalConsoleError = console.error
 console.error = (...args) => {
@@ -49,4 +51,8 @@ Object.defineProperty(window, 'matchMedia', {
     removeEventListener: () => {},
     dispatchEvent: () => false,
   }),
+})
+
+afterEach(() => {
+  toast.dismiss()
 })

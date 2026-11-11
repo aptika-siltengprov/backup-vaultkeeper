@@ -75,8 +75,7 @@ describe('App Keys API Endpoints', () => {
 
       // Verify DB row exists
       const dbRow = db.prepare('SELECT * FROM app_keys WHERE id = ?').get(body.id) as
-        | { label: string }
-        | undefined
+        { label: string } | undefined
       expect(dbRow).toBeDefined()
       expect(dbRow!.label).toBe('My Active Key')
     })

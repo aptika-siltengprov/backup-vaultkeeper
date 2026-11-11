@@ -27,8 +27,7 @@ export function queryUser(email: string) {
   const db = new Database(dbPath)
   try {
     return db.prepare('SELECT id, email, name FROM user WHERE email = ?').get(email) as
-      | { id: string; email: string; name: string }
-      | undefined
+      { id: string; email: string; name: string } | undefined
   } finally {
     db.close()
   }

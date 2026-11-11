@@ -4,14 +4,14 @@ FROM node:24-slim AS frontend-build
 WORKDIR /app
 
 # Install deps first (layer cache)
-COPY frontend/package.json frontend/package-lock.json ./
+COPY apps/frontend/package.json apps/frontend/package-lock.json ./
 RUN npm ci
 
 # Copy source and build assets
-COPY frontend/index.html frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/vite.config.ts ./
-COPY frontend/components.json ./
-COPY frontend/src/ src/
-COPY frontend/public/ public/
+COPY apps/frontend/index.html apps/frontend/tsconfig.json apps/frontend/tsconfig.app.json apps/frontend/tsconfig.node.json apps/frontend/vite.config.ts ./
+COPY apps/frontend/components.json ./
+COPY apps/frontend/src/ src/
+COPY apps/frontend/public/ public/
 RUN npm run build
 
 # ── Production stage: Nginx Gateway ───────────────────────────

@@ -40,8 +40,7 @@ export async function triggerBackup(appId: number, opts: TriggerBackupOpts): Pro
           'SELECT id, url, default_storage_target_id FROM apps WHERE id = ? AND deleted_at IS NULL',
         )
         .get(appId) as
-        | { id: number; url: string; default_storage_target_id: number | null }
-        | undefined
+        { id: number; url: string; default_storage_target_id: number | null } | undefined
 
       if (!app) {
         throw new AppError('App not found', 404)
@@ -57,8 +56,7 @@ export async function triggerBackup(appId: number, opts: TriggerBackupOpts): Pro
       const target = db
         .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
         .get(resolvedTargetId) as
-        | { id: number; status: string; deleted_at: string | null }
-        | undefined
+        { id: number; status: string; deleted_at: string | null } | undefined
 
       if (!target || target.deleted_at !== null || target.status !== 'active') {
         throw new AppError('Storage target not found or is inactive', 400)
@@ -477,8 +475,7 @@ export function selfReport(appId: number, data: SelfReportData): BackupJob {
   const target = db
     .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
     .get(data.storage_target_id) as
-    | { id: number; status: string; deleted_at: string | null }
-    | undefined
+    { id: number; status: string; deleted_at: string | null } | undefined
   if (!target || target.deleted_at !== null || target.status !== 'active') {
     throw new AppError('Storage target not found or is inactive', 400)
   }

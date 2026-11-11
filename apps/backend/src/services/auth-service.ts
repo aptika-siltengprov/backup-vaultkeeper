@@ -9,9 +9,12 @@ import { authenticateAppKey } from './app-keys-service.js'
 import type { UserResponse } from '../types/index.js'
 import { logger } from '../utils/logger.js'
 
-declare module 'express-serve-static-core' {
-  interface Request {
-    appId?: number
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      appId?: number
+    }
   }
 }
 
@@ -108,8 +111,7 @@ export async function createUser(args: CreateUserArgs): Promise<string> {
 
 export async function resetPassword(email: string, newPassword: string): Promise<void> {
   const user = db.prepare('SELECT id FROM user WHERE email = ?').get(email) as
-    | { id: string }
-    | undefined
+    { id: string } | undefined
 
   if (!user) {
     throw new Error('User not found')

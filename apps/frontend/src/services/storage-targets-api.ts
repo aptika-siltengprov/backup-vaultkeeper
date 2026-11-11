@@ -233,8 +233,7 @@ export async function testConnection(
     }
 
     const data = (await response.json()) as
-      | { success: true; message: string }
-      | { success: false; error: string }
+      { success: true; message: string } | { success: false; error: string }
 
     if (data.success) {
       return { success: true, message: data.message }

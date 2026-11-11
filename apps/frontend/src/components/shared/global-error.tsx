@@ -31,8 +31,8 @@ export function GlobalErrorComponent({ error, reset }: ErrorComponentProps) {
         <EmptyDescription className="max-w-md text-sm text-muted-foreground w-full">
           {isDev ? (
             <span className="block text-left bg-muted p-3 font-mono text-xs overflow-auto max-h-40 border mt-2">
-              {error.message || String(error)}
-              {error.stack && (
+              {(error instanceof Error ? error.message : null) || String(error)}
+              {error instanceof Error && error.stack && (
                 <span className="block text-[10px] text-muted-foreground mt-1 whitespace-pre">
                   {error.stack}
                 </span>

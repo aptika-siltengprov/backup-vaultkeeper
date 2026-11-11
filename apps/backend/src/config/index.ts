@@ -13,7 +13,19 @@ if (envNodeEnv === 'test') {
   }
 }
 
-dotenv.config(dotenvOptions)
+// Load environment files:
+// 1. Monorepo root .env (primary source of truth)
+// 2. Local app .env (if present, can override or add app-specific vars)
+const rootEnvCandidates = [
+  path.resolve(process.cwd(), '../../.env'),
+  path.resolve(process.cwd(), '../.env'),
+  path.resolve(process.cwd(), '.env'),
+]
+for (const candidate of rootEnvCandidates) {
+  if (fs.existsSync(candidate)) {
+    dotenv.config({ path: candidate, override: true, ...dotenvOptions })
+  }
+}
 
 interface Config {
   nodeEnv: string
@@ -67,8 +79,12 @@ if (authMode === 'password' && !authOwnerPassword) {
 
 export const config: Config = {
   nodeEnv,
-  port: Number(getEnvVar('PORT', '3000')),
-  corsOrigin: getEnvVar('CORS_ORIGIN', 'http://localhost:5173'),
+  port: Number(process.env.BACKEND_PORT || getEnvVar('PORT', '3000')),
+  corsOrigin:
+    process.env.CORS_ORIGIN ||
+    (process.env.VITE_PORT ? `http://localhost:${process.env.VITE_PORT}` : null) ||
+    (process.env.FRONTEND_PORT ? `http://localhost:${process.env.FRONTEND_PORT}` : null) ||
+    'http://localhost:5173',
   rateLimitWindowMs: Number(getEnvVar('RATE_LIMIT_WINDOW_MS', '900000')),
   rateLimitMaxRequests: Number(getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100')),
   authRateLimitWindowMs: Number(getEnvVar('AUTH_RATE_LIMIT_WINDOW_MS', '300000')),
