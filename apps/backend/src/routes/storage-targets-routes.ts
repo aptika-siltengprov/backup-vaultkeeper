@@ -11,6 +11,7 @@ import {
 } from '../services/storage-targets-service.js'
 import { markInProgress } from '../services/backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
+import { parseId } from '../utils/validation.js'
 import { wrap } from '../utils/wrap.js'
 import { logger } from '../utils/logger.js'
 
@@ -20,7 +21,7 @@ router.get(
   '/:id/credentials',
   requireAppKey,
   wrap((req, res) => {
-    const id = Number(req.params.id)
+    const id = parseId(req.params.id, 'storage target ID')
 
     const jobId = req.query.job_id
     if (typeof jobId === 'string' && jobId.trim() !== '') {
@@ -52,7 +53,7 @@ router.get(
 router.get(
   '/:id',
   wrap((req, res) => {
-    const id = Number(req.params.id)
+    const id = parseId(req.params.id, 'storage target ID')
     const target = getStorageTargetById(id)
     if (!target) throw new AppError('Storage target not found', 404)
     res.status(200).json(target)
@@ -70,7 +71,7 @@ router.post(
 router.put(
   '/:id',
   wrap((req, res) => {
-    const id = Number(req.params.id)
+    const id = parseId(req.params.id, 'storage target ID')
     const target = updateStorageTarget(id, req.body as Record<string, unknown>)
     res.status(200).json(target)
   }),
@@ -79,7 +80,7 @@ router.put(
 router.delete(
   '/:id',
   wrap((req, res) => {
-    const id = Number(req.params.id)
+    const id = parseId(req.params.id, 'storage target ID')
     deleteStorageTarget(id)
     res.status(204).end()
   }),
@@ -88,7 +89,7 @@ router.delete(
 router.post(
   '/:id/test',
   wrap(async (req, res) => {
-    const id = Number(req.params.id)
+    const id = parseId(req.params.id, 'storage target ID')
     const result = await testStorageTargetConnection(id)
     res.status(200).json(result)
   }),

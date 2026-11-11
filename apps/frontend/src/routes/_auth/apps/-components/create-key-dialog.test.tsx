@@ -12,27 +12,6 @@ vi.mock(
     }) as unknown as Partial<typeof import('@tanstack/react-router')>,
 )
 
-if (typeof window !== 'undefined' && !window.PointerEvent) {
-  class MockPointerEvent extends Event {
-    button: number
-    ctrlKey: boolean
-    constructor(type: string, props: Record<string, unknown> = {}) {
-      super(type, props)
-      this.button = (props.button as number) || 0
-      this.ctrlKey = (props.ctrlKey as boolean) || false
-    }
-  }
-  window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
-}
-
-if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = vi.fn()
-}
-
-if (typeof window !== 'undefined' && !window.scrollTo) {
-  window.scrollTo = vi.fn()
-}
-
 const mockRawKey = 'mw_7f3a8c2e9b1d4f6a0c3e5d8b7a9f0c2e4d6a8b0c3e5f7a9b1d4f6a0c2e3d5f7'
 
 const mockCreateResponse = {

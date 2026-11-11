@@ -47,27 +47,6 @@ const mockActiveTargets: StorageTarget[] = [
   },
 ]
 
-if (typeof window !== 'undefined' && !window.PointerEvent) {
-  class MockPointerEvent extends Event {
-    button: number
-    ctrlKey: boolean
-    constructor(type: string, props: Record<string, unknown> = {}) {
-      super(type, props)
-      this.button = (props.button as number) || 0
-      this.ctrlKey = (props.ctrlKey as boolean) || false
-    }
-  }
-  window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
-}
-
-if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = vi.fn()
-}
-
-if (typeof window !== 'undefined' && !window.scrollTo) {
-  window.scrollTo = vi.fn()
-}
-
 function renderDialog({
   app = mockApp,
   activeTargets = mockActiveTargets,

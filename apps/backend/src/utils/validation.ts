@@ -28,3 +28,21 @@ export function parseOrThrow<T>(
   }
   return result.data
 }
+
+/**
+ * Parses and validates an ID parameter or query value, requiring a positive integer.
+ * Throws a 400 AppError if missing or invalid.
+ */
+export function parseId(value: unknown, label = 'id'): number {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+    throw new AppError(`${label} is required`, 400)
+  }
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw new AppError(`${label} must be a positive integer`, 400)
+  }
+  const num = Number(value)
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new AppError(`${label} must be a positive integer`, 400)
+  }
+  return num
+}

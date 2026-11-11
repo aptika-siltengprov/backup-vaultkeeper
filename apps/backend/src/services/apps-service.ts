@@ -3,6 +3,7 @@ import { revokeAllKeysForApp } from './app-keys-service.js'
 import { removeLogo } from './logo-store.js'
 import { rejectActiveForApp } from './backup-jobs-service.js'
 import { AppError } from '../utils/app-error.js'
+import { parseOrThrow } from '../utils/validation.js'
 import { appValidationSchema } from '../types/app-schemas.js'
 import type { AppValidationInput } from '../types/app-schemas.js'
 import { generateTriggerToken, hashKey } from '../utils/crypto.js'
@@ -141,20 +142,7 @@ export function validateAppInput(body: Record<string, unknown>): ValidatedAppInp
   const clearLogo = body.clearLogo === 'true' || body.clearLogo === true
   delete body.clearLogo
 
-  const parseResult = appValidationSchema.safeParse(body)
-  if (!parseResult.success) {
-    const fieldErrors: Record<string, string[]> = {}
-    for (const issue of parseResult.error.issues) {
-      const field = issue.path.join('.')
-      if (!fieldErrors[field]) {
-        fieldErrors[field] = []
-      }
-      fieldErrors[field].push(issue.message)
-    }
-    throw new AppError('Validation failed', 400, true, fieldErrors)
-  }
-
-  const data = parseResult.data
+  const data = parseOrThrow(appValidationSchema, body)
 
   return { data, clearLogo }
 }

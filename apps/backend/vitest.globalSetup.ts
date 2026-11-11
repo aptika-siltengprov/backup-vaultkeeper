@@ -18,9 +18,11 @@ export async function setup() {
 
   const dataDir = path.dirname(dbPath)
 
-  // Clean up existing test database
-  if (fs.existsSync(dbPath)) {
-    fs.unlinkSync(dbPath)
+  // Clean up existing test database and SQLite journal files
+  for (const file of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+    if (fs.existsSync(file)) {
+      fs.unlinkSync(file)
+    }
   }
 
   // Ensure data directory exists

@@ -3,24 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BackupDetailDialog } from './backup-detail-dialog'
 import type { BackupJob } from '@/types'
 
-// Mock PointerEvent, scrollIntoView and other window APIs if needed
-if (typeof window !== 'undefined' && !window.PointerEvent) {
-  class MockPointerEvent extends Event {
-    button: number
-    ctrlKey: boolean
-    constructor(type: string, props: Record<string, unknown> = {}) {
-      super(type, props)
-      this.button = (props.button as number) || 0
-      this.ctrlKey = (props.ctrlKey as boolean) || false
-    }
-  }
-  window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
-}
-
-if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = vi.fn()
-}
-
 // Mock the services that BackupDetailDialog imports
 vi.mock('@/services/verify-backup-file', () => ({
   verifyBackupFile: vi.fn(),

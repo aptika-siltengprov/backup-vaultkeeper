@@ -20,7 +20,7 @@ import {
 } from '../types/backup-jobs-schemas.js'
 import { AppError } from '../utils/app-error.js'
 import { wrap } from '../utils/wrap.js'
-import { parseOrThrow } from '../utils/validation.js'
+import { parseId, parseOrThrow } from '../utils/validation.js'
 
 const router = Router()
 
@@ -29,14 +29,7 @@ router.get(
   '/',
   requireAuth,
   wrap((req, res) => {
-    const { app_id } = req.query
-    if (app_id === undefined) {
-      throw new AppError('app_id query parameter is required', 400)
-    }
-    const appId = Number(app_id)
-    if (isNaN(appId) || !Number.isInteger(appId)) {
-      throw new AppError('app_id must be an integer', 400)
-    }
+    const appId = parseId(req.query.app_id, 'app_id')
 
     const jobs = listBackupJobsForApp(appId)
     res.status(200).json(jobs)
@@ -72,14 +65,7 @@ router.post(
     if (typeof jobId !== 'string') {
       throw new AppError('Invalid job ID', 400)
     }
-    const { app_id } = req.query
-    if (app_id === undefined) {
-      throw new AppError('app_id query parameter is required', 400)
-    }
-    const appId = Number(app_id)
-    if (isNaN(appId) || !Number.isInteger(appId)) {
-      throw new AppError('app_id must be an integer', 400)
-    }
+    const appId = parseId(req.query.app_id, 'app_id')
 
     const job = cancelJob(jobId, appId)
     res.status(200).json(job)

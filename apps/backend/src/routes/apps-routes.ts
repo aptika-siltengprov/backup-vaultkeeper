@@ -13,6 +13,7 @@ import {
   regenerateTriggerToken,
 } from '../services/apps-service.js'
 import { AppError } from '../utils/app-error.js'
+import { parseId } from '../utils/validation.js'
 import { wrap } from '../utils/wrap.js'
 import { appKeysRouter } from './app-keys-routes.js'
 
@@ -50,10 +51,7 @@ router.get(
 router.get(
   '/:id',
   wrap((req, res) => {
-    const id = Number(req.params.id)
-    if (isNaN(id)) {
-      throw new AppError('Invalid app ID', 400)
-    }
+    const id = parseId(req.params.id, 'app ID')
 
     const app = getAppById(id)
     if (!app) {
@@ -68,10 +66,7 @@ router.put(
   '/:id',
   uploadLogo,
   wrap((req, res) => {
-    const id = Number(req.params.id)
-    if (isNaN(id)) {
-      throw new AppError('Invalid app ID', 400)
-    }
+    const id = parseId(req.params.id, 'app ID')
 
     const { data, clearLogo } = validateAppInput(req.body as Record<string, unknown>)
     const newLogoPath = req.file ? storeLogo(req.file.filename) : clearLogo ? null : undefined
@@ -83,10 +78,7 @@ router.put(
 router.delete(
   '/:id',
   wrap((req, res) => {
-    const id = Number(req.params.id)
-    if (isNaN(id)) {
-      throw new AppError('Invalid app ID', 400)
-    }
+    const id = parseId(req.params.id, 'app ID')
 
     const existing = getAppById(id)
     if (!existing) {
@@ -101,10 +93,7 @@ router.delete(
 router.post(
   '/:id/trigger-token/regenerate',
   wrap((req, res) => {
-    const id = Number(req.params.id)
-    if (isNaN(id)) {
-      throw new AppError('Invalid app ID', 400)
-    }
+    const id = parseId(req.params.id, 'app ID')
 
     const result = regenerateTriggerToken(id)
     res.status(200).json(result)

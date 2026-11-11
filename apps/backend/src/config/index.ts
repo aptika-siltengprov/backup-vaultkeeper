@@ -11,19 +11,19 @@ if (envNodeEnv === 'test') {
   if (fs.existsSync(testEnvPath)) {
     dotenv.config({ path: testEnvPath, ...dotenvOptions })
   }
-}
-
-// Load environment files:
-// 1. Monorepo root .env (primary source of truth)
-// 2. Local app .env (if present, can override or add app-specific vars)
-const rootEnvCandidates = [
-  path.resolve(process.cwd(), '../../.env'),
-  path.resolve(process.cwd(), '../.env'),
-  path.resolve(process.cwd(), '.env'),
-]
-for (const candidate of rootEnvCandidates) {
-  if (fs.existsSync(candidate)) {
-    dotenv.config({ path: candidate, override: true, ...dotenvOptions })
+} else {
+  // Load environment files:
+  // 1. Monorepo root .env (primary source of truth)
+  // 2. Local app .env (if present, can override or add app-specific vars)
+  const rootEnvCandidates = [
+    path.resolve(process.cwd(), '../../.env'),
+    path.resolve(process.cwd(), '../.env'),
+    path.resolve(process.cwd(), '.env'),
+  ]
+  for (const candidate of rootEnvCandidates) {
+    if (fs.existsSync(candidate)) {
+      dotenv.config({ path: candidate, override: true, ...dotenvOptions })
+    }
   }
 }
 

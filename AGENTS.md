@@ -98,25 +98,34 @@ User admin CLI (backend): `pnpm --filter vaultkeeper-backend run user:create` / 
 
 ### Backend
 
-- **Two-layer**: Routes → Services. Routes handle HTTP concerns (param parsing, status codes, middleware). Services hold logic (pure fns, testable, no Express types). Routes call services directly, wrapped in `wrap()` from `utils/wrap.ts`, which forwards sync/async throws to Express via `next(error)`. No controller layer (ADR-0003).
+- **Two-layer**: Routes → Services. Routes handle HTTP concerns (param parsing, status codes, middleware). Services hold logic (pure fns, testable, no Express types). Routes call services directly. Use `wrap()` from `utils/wrap.ts` for synchronous handlers so thrown `AppError`s route to Express `next(error)` (Express 5 natively catches unhandled promise rejections in `async` handlers). No controller layer (ADR-0003).
+- **Route authorization**: Every route under `/api` must explicitly mount either `requireAuth` (operator sessions via Better Auth cookie) or `requireAppKey` (client apps via `Authorization: Bearer <key>`, setting `req.appId`). Only `/health` is public.
+- **Input validation & ID parsing**: Route bodies must be validated with `parseOrThrow(schema, req.body)` from `utils/validation.ts` (throws 400 `AppError` with field-level errors). Parse ID route params and queries using `parseId(val, label)` from `utils/validation.ts` (enforces positive integer, throws 400). Never use raw `isNaN()` checks.
+- **Database & transactions**: SQLite via `db.ts` only; don't import `better-sqlite3` elsewhere in app code. Multi-statement mutations must be wrapped in `db.transaction(() => { ... })()`. **Never pass `async` functions to `db.transaction()`** — better-sqlite3 transactions are strictly synchronous; perform network/crypto calls before or after.
+- **Soft deletion**: `apps` and `storage_targets` use soft deletion (`deleted_at TEXT`). Every query reading, selecting, or verifying existence must filter `WHERE deleted_at IS NULL`. Schema changes go in `db-init-service.ts` as idempotent migrations; never edit an existing migration step.
 - **Error handling**: Throw `AppError` from `utils/app-error.ts`. Global handler in `middlewares/error-handler.ts` catches the rest.
 - **Logging**: Shared `logger` from `utils/logger.ts`. No `console.log`. Winston: colorized in dev, JSON in prod.
-- **Env vars**: Read only in `config/index.ts` via `getEnvVar()`; add new vars there with default or required, and mirror in `apps/backend/.env.example`, `.env.test` (if tests need it), and `compose*.yaml`.
+- **Env vars**: Read only in `config/index.ts` via `getEnvVar()`; add new vars there with default or required, and mirror in `apps/backend/.env.example`, `.env.test`, and `compose*.yaml`.
 - **File extensions**: Use `.js` in import paths (`import { foo } from './bar.js'`) — NodeNext.
-- **New routes**: Service in `services/`, route in `routes/`, register router in `routes/index.ts` (mounted under `/api`). Use `wrap()` for handlers.
-- **Validation**: Zod schemas in `types/`. Backend schemas are the HTTP security boundary; frontend form schemas are separate UX validators (e.g. Storage Targets, ADR-0006). Keep both in sync when a contract changes; share only pure helpers like cron validation.
-- **Database**: SQLite via `db.ts` only; don't import `better-sqlite3` elsewhere in app code. Schema changes go in `db-init-service.ts` as idempotent migrations (check column/table exists before `ALTER`), runnable repeatedly by `make db-migrate` and at startup. Never edit an existing migration step.
-- **Auth**: Better Auth mounted at `/api/auth/ba`; `AUTH_MODE` = `password` | `full`. Public sign-up stays closed via `signup-guard` (ADR-0002). Client Apps authenticate with App Key (ADR-0004).
+- **New routes**: Service in `services/`, route in `routes/`, register router in `routes/index.ts` (mounted under `/api`).
 - **Secrets**: Trigger tokens encrypted at rest (ADR-0007); App Keys bcrypt-hashed, shown once. Storage-target secrets are masked in operator-facing responses and returned unmasked only through the credentials endpoint for an active job (ADR-0008). Never log secrets.
-- **Outbound requests**: Webhook/app URLs go through `ssrf-guard.ts`; paths for backup download/verify go through `utils/path-validator.ts`. Don't bypass either.
+- **Outbound requests**: Webhook/app URLs go through `ssrf-guard.ts`; paths for backup download/verify go through `utils/path-validator.ts` (`safeJoin`). Don't bypass either.
 - **Scheduler**: `scheduler.ts` is a separate process from `server.ts` (ADR-0011). Backup triggers (manual and scheduled) share one code path in `backup-jobs-service.ts`.
 
 ### Frontend
 
 - **Path alias**: `@/` for imports from `src/` (`import { Button } from '@/components/ui/button'`).
 - **Routing**: TanStack Router file-based under `src/routes/`. `_auth.tsx` = authenticated layout (renders `<Outlet />`), `__root.tsx` = root. Dynamic segments as `$appId.tsx`. Files/dirs prefixed `-` (`-components/`, `-index.test.tsx`) are ignored by the router: use them to colocate page-local components and tests. `routeTree.gen.ts` is generated — don't edit. Use `<Link>`, `useNavigate` from `@tanstack/react-router`.
-- **API access**: One function per file in `services/` returning a result object (`{ success: true, data } | { success: false, error, fieldErrors? }`); map API shapes to UI types in `types/`. Include timeout/abort via `AbortSignal`. Add a colocated `*.test.ts`.
-- **Forms/tables**: TanStack Form + Zod; TanStack Table for lists. Reuse `components/shared/` (e.g. `CronScheduleField`, `FieldWrapper`) and `lib/cron-validate.ts` before writing new ones.
+- **Deferred data loading**: Route `loader`s return promises (e.g. `{ appsPromise: fetchApps() }`) unwrapped in page components via `<Await promise={...} fallback={<TableSkeleton />}>`. After modal actions or mutations (create/update/delete), trigger cache re-fetch using `const router = useRouter(); router.invalidate()`. Set `staticData: { breadcrumb: 'Title' }` on route configs for `use-breadcrumbs.ts`.
+- **API services**: Located in `src/services/`. Split by intent:
+  - **Queries (GET)**: Return `Promise<T>` and throw `Error` on `!res.ok` (so Router `<Await>` and `errorComponent` catch loading/error states). Accept optional `signal?: AbortSignal`.
+  - **Mutations (POST/PUT/DELETE)**: Return discriminated union `{ success: true, data } | { success: false, error, fieldErrors? }` so modals and forms display field errors and toasts without try/catch.
+  - Include colocated `*.test.ts`. Map backend snake_case to frontend camelCase in `types/`.
+- **Forms & error binding**: TanStack Form (`useForm`) with Zod; inputs wrapped in `FieldWrapper` (`@/components/shared/field-wrapper`). Bind server errors into field error displays using `mergeErrors(field.state.meta.errors, serverFieldErrors?.[field.name])` from `@/components/shared/field-errors`.
+- **UI primitives & icons**:
+  - **Icons**: Exclusively `@remixicon/react` (`RiAddLine`, `RiDeleteBinLine`, etc.). NEVER import `lucide-react` or write inline SVGs.
+  - **Placeholders**: Use `@/components/shared/placeholder-states` (`TableSkeleton`, `EmptyState`, `ErrorState`).
+  - **Dialogs**: Use `ConfirmDialog` (`@/components/shared/confirm-dialog`) for destructive confirmations.
 - **Styling**: Tailwind utilities. Theme colors = CSS vars in `index.css` under `@theme`. Dark mode via `.dark` class on `<html>`.
 - **shadcn/ui**: In `components/ui/`. Add via `pnpm dlx shadcn@latest add <component>` (run in `apps/frontend`) or write manually (CVA + `cn`).
 - **No forwardRef**: React 19 passes `ref` as a normal prop. Plain function components.
@@ -127,7 +136,7 @@ User admin CLI (backend): `pnpm --filter vaultkeeper-backend run user:create` / 
 - Vitest in both apps; tests colocated as `*.test.ts(x)` next to the source (`src/**`).
 - `restoreMocks: true` is on in both configs. Mock modules with `vi.mock(...)` + `await import(...)` rather than require-style hacks.
 - Backend: `fileParallelism: false` (shared SQLite file `data/test.db`, `vitest.globalSetup.ts`). Use `test-utils/build-app.ts` `buildApp()` + supertest for route tests; env comes from `vitest.config.ts`/`.env.test`.
-- Frontend: Testing Library + jsdom; setup in `src/test/setup.ts`.
+- Frontend: Testing Library + jsdom; global polyfills (`PointerEvent`, `scrollIntoView`, `matchMedia`, `scrollTo`) are in `src/test/setup.ts` — do not repeat them in individual test files.
 - Bug fix or new behavior → add/adjust a test in the same change. Run `make test` plus `make typecheck` and `make lint` before committing.
 
 ### General

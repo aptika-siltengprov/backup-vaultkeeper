@@ -12,25 +12,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as usersRouteConfig } from '.'
 import { Route as authLayoutRoute, RootLayout } from '../../_auth'
 
-// Mock PointerEvent for Radix UI components in jsdom environment
-if (typeof window !== 'undefined' && !window.PointerEvent) {
-  class MockPointerEvent extends Event {
-    button: number
-    ctrlKey: boolean
-    constructor(type: string, props: Record<string, unknown> = {}) {
-      super(type, props)
-      this.button = (props.button as number) || 0
-      this.ctrlKey = (props.ctrlKey as boolean) || false
-    }
-  }
-  window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
-}
-
-// Mock scrollIntoView for Radix Select in jsdom
-if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = vi.fn()
-}
-
 const mockGetSession = vi.fn()
 
 vi.mock(
