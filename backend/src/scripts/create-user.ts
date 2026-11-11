@@ -55,4 +55,3 @@ const isMain = process.argv[1]?.replace(/\.[jt]s$/, '').endsWith('create-user')
 if (isMain) {
   void main(process.argv.slice(2))
 }
-
