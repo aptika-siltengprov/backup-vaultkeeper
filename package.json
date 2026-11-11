@@ -11,7 +11,7 @@
     "test": "make test",
     "lint": "make lint",
     "format": "make format",
-    "format:check": "make format:check"
+    "format:check": "make format-check"
   },
   "packageManager": "pnpm@12.15.0"
 }

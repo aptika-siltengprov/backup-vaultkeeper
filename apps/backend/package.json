@@ -1,7 +1,7 @@
 {
-  "name": "grill-backend",
+  "name": "vaultkeeper-backend",
   "version": "1.0.0",
-  "description": "Grill on Scaffolding - Backend API",
+  "description": "Vaultkeeper Backup Manager - Backend API",
   "type": "module",
   "scripts": {
     "dev": "nodemon --exec tsx src/server.ts",

@@ -1,6 +1,6 @@
 .PHONY: dev dev-backend dev-frontend dev-scheduler build build-backend build-frontend
 .PHONY: typecheck typecheck-backend typecheck-frontend
-.PHONY: test test-backend lint lint-backend lint-frontend lint-fix
+.PHONY: test test-backend test-frontend lint lint-backend lint-frontend lint-fix
 .PHONY: format format-check install
 .PHONY: db-migrate db-seed db-reset
 
@@ -8,66 +8,66 @@ dev:
 	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & wait)
 
 dev-backend:
-	pnpm --filter grill-backend run dev
+	pnpm --filter vaultkeeper-backend run dev
 
 dev-frontend:
-	pnpm --filter grill-frontend run dev
+	pnpm --filter vaultkeeper-frontend run dev
 
 dev-scheduler:
-	pnpm --filter grill-backend run dev:scheduler
+	pnpm --filter vaultkeeper-backend run dev:scheduler
 
 build: build-backend build-frontend
 
 build-backend:
-	pnpm --filter grill-backend run build
+	pnpm --filter vaultkeeper-backend run build
 
 build-frontend:
-	pnpm --filter grill-frontend run build
+	pnpm --filter vaultkeeper-frontend run build
 
 typecheck: typecheck-backend typecheck-frontend
 
 typecheck-backend:
-	pnpm --filter grill-backend run typecheck
+	pnpm --filter vaultkeeper-backend run typecheck
 
 typecheck-frontend:
-	pnpm --filter grill-frontend exec tsc -b --noEmit
+	pnpm --filter vaultkeeper-frontend exec tsc -b --noEmit
 
 test: test-backend test-frontend
 
 test-backend:
-	pnpm --filter grill-backend run test
+	pnpm --filter vaultkeeper-backend run test
 
 test-frontend:
-	pnpm --filter grill-frontend run test
+	pnpm --filter vaultkeeper-frontend run test
 
 lint: lint-backend lint-frontend
 
 lint-backend:
-	pnpm --filter grill-backend run lint
+	pnpm --filter vaultkeeper-backend run lint
 
 lint-frontend:
-	pnpm --filter grill-frontend run lint
+	pnpm --filter vaultkeeper-frontend run lint
 
 lint-fix:
-	pnpm --filter grill-backend run lint:fix
-	pnpm --filter grill-frontend run lint:fix
+	pnpm --filter vaultkeeper-backend run lint:fix
+	pnpm --filter vaultkeeper-frontend run lint:fix
 
 format:
-	pnpm --filter grill-backend run format
-	pnpm --filter grill-frontend run format
+	pnpm --filter vaultkeeper-backend run format
+	pnpm --filter vaultkeeper-frontend run format
 
 format-check:
-	pnpm --filter grill-backend run format:check
-	pnpm --filter grill-frontend run format:check
+	pnpm --filter vaultkeeper-backend run format:check
+	pnpm --filter vaultkeeper-frontend run format:check
 
 install:
 	pnpm install
 
 db-migrate:
-	pnpm --filter grill-backend run db:migrate
+	pnpm --filter vaultkeeper-backend run db:migrate
 
 db-seed:
-	pnpm --filter grill-backend run db:seed
+	pnpm --filter vaultkeeper-backend run db:seed
 
 db-reset:
-	pnpm --filter grill-backend run db:reset
+	pnpm --filter vaultkeeper-backend run db:reset
