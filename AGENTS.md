@@ -101,7 +101,7 @@ All common tasks are exposed via the root `Makefile`. Run from repo root.
 
 ### Issue tracker
 
-Issues and PRDs live as markdown files under `docs/.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
+Issues and specs live as markdown files under `.scratch/<feature-slug>/`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
@@ -109,4 +109,4 @@ Five canonical triage roles mapped 1:1 to their label names (needs-triage, needs
 
 ### Domain docs
 
-Single-context — one `CONTEXT.md` at root plus `docs/adr/` for architectural decisions. See `docs/agents/domain.md`.
+Single-context — one `GLOSSARY.md` at root plus `docs/adr/` for architectural decisions. See `docs/agents/domain.md`.
