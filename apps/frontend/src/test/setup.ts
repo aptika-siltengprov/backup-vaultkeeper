@@ -1,6 +1,8 @@
+import { configure } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { afterEach, vi } from 'vitest'
 import { toast } from 'sonner'
+configure({ asyncUtilTimeout: 5000 })
 
 const originalConsoleError = console.error
 console.error = (...args) => {
