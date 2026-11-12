@@ -136,7 +136,10 @@ export function NewProjectDialog({ open, onOpenChange, onCreated }: NewProjectDi
           <div className="flex items-start gap-3">
             <form.Field name="emoji">
               {(field) => (
-                <FieldWrapper label="Icon" errors={mergeErrors(field.state.meta.errors)}>
+                <FieldWrapper
+                  label="Icon"
+                  errors={mergeErrors(field.state.meta.errors, serverFieldErrors.emoji)}
+                >
                   <EmojiPicker
                     value={field.state.value}
                     onChange={(emoji) => field.handleChange(emoji)}

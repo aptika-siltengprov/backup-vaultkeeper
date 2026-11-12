@@ -131,7 +131,7 @@ function ProjectWorkspacePage() {
 
   return (
     <Await promise={projectPromise} fallback={<ProjectWorkspaceSkeleton />}>
-      {(project) => <ProjectWorkspaceContent project={project} />}
+      {(project) => <ProjectWorkspaceContent key={project.id} project={project} />}
     </Await>
   )
 }

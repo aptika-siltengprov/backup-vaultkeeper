@@ -45,22 +45,28 @@ export function EmojiPicker({
   const [open, setOpen] = React.useState(false)
   const [customInput, setCustomInput] = React.useState('')
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (disabled) return
+    setCustomInput('')
+    setOpen(nextOpen)
+  }
+
   const handleSelect = (emoji: string) => {
     onChange(emoji)
+    setCustomInput('')
     setOpen(false)
   }
 
-  const handleCustomChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value
-    setCustomInput(val)
-    const trimmed = val.trim()
-    if (trimmed) {
-      onChange(trimmed)
-    }
+  const commitCustomInput = () => {
+    const trimmed = customInput.trim()
+    if (!trimmed || !/\p{Extended_Pictographic}/u.test(trimmed)) return
+    onChange(trimmed)
+    setCustomInput('')
+    setOpen(false)
   }
 
   return (
-    <Popover open={disabled ? false : open} onOpenChange={disabled ? undefined : setOpen}>
+    <Popover open={disabled ? false : open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -90,15 +96,30 @@ export function EmojiPicker({
             </button>
           ))}
         </div>
-        <div className="space-y-1">
+        <div className="flex items-center gap-1.5">
           <Input
             type="text"
             value={customInput}
-            onChange={handleCustomChange}
+            onChange={(e) => setCustomInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                commitCustomInput()
+              }
+            }}
             placeholder="Or type/paste emoji..."
             aria-label="Custom emoji"
             maxLength={32}
           />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={commitCustomInput}
+            disabled={!customInput.trim() || !/\p{Extended_Pictographic}/u.test(customInput.trim())}
+          >
+            Apply
+          </Button>
         </div>
       </PopoverContent>
     </Popover>

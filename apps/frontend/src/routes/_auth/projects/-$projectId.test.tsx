@@ -369,4 +369,51 @@ describe('Sidebar, New Project Modal, and Project Overview Workspace', () => {
     expect(await screen.findByText('Home Page')).toBeInTheDocument()
     expect(projectsStore.some((p) => p.id === 1)).toBe(false)
   })
+  it('commits custom emoji only on Apply/Enter, ignores non-emoji text, and resets state across project navigation', async () => {
+    projectsStore[1].archivedAt = null
+    renderProjectApp('/projects/1?tab=overview')
+
+    // Start inline name edit and switch MarkdownEditor to Preview on project 1
+    fireEvent.click(await screen.findByRole('button', { name: 'Task Manager' }))
+    expect(screen.getByLabelText(/edit project name/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: /preview/i }))
+
+    // Custom emoji input should not fire PATCH on typing non-emoji text
+    const fetchSpy = vi.mocked(globalThis.fetch)
+    const patchCountBefore = fetchSpy.mock.calls.filter(
+      ([, init]) => init?.method === 'PATCH',
+    ).length
+
+    fireEvent.click(screen.getByLabelText(/edit project emoji/i))
+    const customInput = await screen.findByLabelText(/custom emoji/i)
+    fireEvent.change(customInput, { target: { value: 'abc' } })
+    fireEvent.keyDown(customInput, { key: 'Enter' })
+
+    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PATCH').length).toBe(
+      patchCountBefore,
+    )
+
+    // Typing a valid emoji does not PATCH until Apply/Enter
+    fireEvent.change(customInput, { target: { value: '🦄' } })
+    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PATCH').length).toBe(
+      patchCountBefore,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^apply$/i }))
+    await waitFor(() => {
+      expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PATCH').length).toBe(
+        patchCountBefore + 1,
+      )
+    })
+    expect(projectsStore[0].emoji).toBe('🦄')
+
+    // Navigate to project 2 via sidebar — inline name edit and Preview mode must reset
+    fireEvent.click(await screen.findByRole('link', { name: /legacy tool/i }))
+    expect(await screen.findByRole('button', { name: 'Legacy Tool' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/edit project name/i)).not.toBeInTheDocument()
+    const overviewTab = screen.getByRole('tab', { name: /overview/i })
+    fireEvent.mouseDown(overviewTab)
+    fireEvent.click(overviewTab)
+    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+  })
 })
