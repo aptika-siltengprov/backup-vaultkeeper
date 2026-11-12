@@ -30,13 +30,13 @@ export const Route = createFileRoute('/_auth/projects/$projectId')({
     const projectPromise = fetchProject(id)
     return { projectPromise }
   },
-  component: ProjectWorkspacePage,
+  component: ProjectDetailPage,
   errorComponent: () => (
     <ErrorState message="Failed to load project. Please try again." className="rounded-md pt-4" />
   ),
 })
 
-function ProjectWorkspaceSkeleton() {
+function ProjectDetailSkeleton() {
   return (
     <div className="space-y-6 pt-4">
       <div className="flex items-center gap-3">
@@ -50,7 +50,7 @@ function ProjectWorkspaceSkeleton() {
   )
 }
 
-function ProjectWorkspaceContent({ project }: { project: ProjectDetails }) {
+function ProjectDetailContent({ project }: { project: ProjectDetails }) {
   const router = useRouter()
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
@@ -126,12 +126,12 @@ function ProjectWorkspaceContent({ project }: { project: ProjectDetails }) {
   )
 }
 
-function ProjectWorkspacePage() {
+function ProjectDetailPage() {
   const { projectPromise } = Route.useLoaderData()
 
   return (
-    <Await promise={projectPromise} fallback={<ProjectWorkspaceSkeleton />}>
-      {(project) => <ProjectWorkspaceContent key={project.id} project={project} />}
+    <Await promise={projectPromise} fallback={<ProjectDetailSkeleton />}>
+      {(project) => <ProjectDetailContent key={project.id} project={project} />}
     </Await>
   )
 }

@@ -18,6 +18,6 @@ export function suggestProjectKey(name: string): string {
     .join('')
     .toUpperCase()
     .replace(/^[^A-Z]+/, '')
-  if (!alnum) return ''
+  if (alnum.length < 2) return ''
   return alnum.slice(0, 3)
 }

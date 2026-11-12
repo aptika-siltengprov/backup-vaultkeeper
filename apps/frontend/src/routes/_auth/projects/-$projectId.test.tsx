@@ -121,7 +121,7 @@ function renderProjectApp(initialRoute = '/projects/1') {
   return render(<RouterProvider router={router} />)
 }
 
-describe('Sidebar, New Project Modal, and Project Overview Workspace', () => {
+describe('Sidebar, New Project Modal, and Project Overview', () => {
   let projectsStore: ProjectDetails[]
 
   beforeEach(() => {

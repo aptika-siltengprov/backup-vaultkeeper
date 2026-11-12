@@ -27,6 +27,13 @@ const CURATED_EMOJIS = [
   '🗂️',
 ]
 
+const EMOJI_PATTERN = /\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3/u
+
+function isValidEmoji(value: string): boolean {
+  const trimmed = value.trim()
+  return Boolean(trimmed) && EMOJI_PATTERN.test(trimmed)
+}
+
 interface EmojiPickerProps {
   value: string
   onChange: (emoji: string) => void
@@ -58,9 +65,8 @@ export function EmojiPicker({
   }
 
   const commitCustomInput = () => {
-    const trimmed = customInput.trim()
-    if (!trimmed || !/\p{Extended_Pictographic}/u.test(trimmed)) return
-    onChange(trimmed)
+    if (!isValidEmoji(customInput)) return
+    onChange(customInput.trim())
     setCustomInput('')
     setOpen(false)
   }
@@ -116,7 +122,7 @@ export function EmojiPicker({
             variant="outline"
             size="sm"
             onClick={commitCustomInput}
-            disabled={!customInput.trim() || !/\p{Extended_Pictographic}/u.test(customInput.trim())}
+            disabled={!isValidEmoji(customInput)}
           >
             Apply
           </Button>
