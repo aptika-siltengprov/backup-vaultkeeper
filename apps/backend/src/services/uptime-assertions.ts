@@ -7,7 +7,7 @@ export interface AssertionContext {
 }
 
 export interface AssertionResult {
-  type: string
+  type: Assertion['type']
   target?: string
   passed: boolean
   expected?: unknown

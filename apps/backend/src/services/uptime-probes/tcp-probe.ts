@@ -1,7 +1,7 @@
 import net from 'node:net'
 import { performance } from 'node:perf_hooks'
 import { validateHostNotSSRF } from '../ssrf-guard.js'
-import type { ProbeResult, TcpProbeOptions } from './types.js'
+import { roundMs, type ProbeResult, type TcpProbeOptions } from './types.js'
 
 export async function executeTcpProbe(options: TcpProbeOptions): Promise<ProbeResult> {
   const host = options.target_host
@@ -30,8 +30,8 @@ export async function executeTcpProbe(options: TcpProbeOptions): Promise<ProbeRe
         cleanup()
         resolve({
           state: 'UP',
-          response_time_ms: Math.round(connectTime * 100) / 100,
-          tcp_time_ms: Math.round(connectTime * 100) / 100,
+          response_time_ms: roundMs(connectTime),
+          tcp_time_ms: roundMs(connectTime),
         })
       })
 
@@ -41,7 +41,7 @@ export async function executeTcpProbe(options: TcpProbeOptions): Promise<ProbeRe
         const elapsed = performance.now() - startTime
         resolve({
           state: 'DOWN',
-          response_time_ms: Math.round(elapsed * 100) / 100,
+          response_time_ms: roundMs(elapsed),
           error_message: `TCP connection timed out after ${timeoutMs}ms`,
         })
       })
@@ -51,7 +51,7 @@ export async function executeTcpProbe(options: TcpProbeOptions): Promise<ProbeRe
         const elapsed = performance.now() - startTime
         resolve({
           state: 'DOWN',
-          response_time_ms: Math.round(elapsed * 100) / 100,
+          response_time_ms: roundMs(elapsed),
           error_message: timedOut ? `TCP connection timed out after ${timeoutMs}ms` : err.message,
         })
       })
@@ -60,7 +60,7 @@ export async function executeTcpProbe(options: TcpProbeOptions): Promise<ProbeRe
     const elapsed = performance.now() - startTime
     return {
       state: 'DOWN',
-      response_time_ms: Math.round(elapsed * 100) / 100,
+      response_time_ms: roundMs(elapsed),
       error_message: err instanceof Error ? err.message : String(err),
     }
   }

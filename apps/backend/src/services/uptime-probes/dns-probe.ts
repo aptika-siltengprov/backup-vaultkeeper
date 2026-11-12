@@ -1,7 +1,7 @@
 import * as dnsPromises from 'node:dns/promises'
 import { performance } from 'node:perf_hooks'
 import { validateHostNotSSRF } from '../ssrf-guard.js'
-import type { DnsProbeOptions, ProbeResult } from './types.js'
+import { roundMs, type DnsProbeOptions, type ProbeResult } from './types.js'
 
 export async function executeDnsProbe(options: DnsProbeOptions): Promise<ProbeResult> {
   const host = options.target_host
@@ -50,7 +50,7 @@ export async function executeDnsProbe(options: DnsProbeOptions): Promise<ProbeRe
     }
 
     const duration = performance.now() - startTime
-    const dnsTimeMs = Math.round(duration * 100) / 100
+    const dnsTimeMs = roundMs(duration)
 
     if (expectedValue) {
       const match = resolvedStrings.some((val) => {
@@ -85,8 +85,8 @@ export async function executeDnsProbe(options: DnsProbeOptions): Promise<ProbeRe
     const elapsed = performance.now() - startTime
     return {
       state: 'DOWN',
-      response_time_ms: Math.round(elapsed * 100) / 100,
-      dns_time_ms: Math.round(elapsed * 100) / 100,
+      response_time_ms: roundMs(elapsed),
+      dns_time_ms: roundMs(elapsed),
       error_message: err instanceof Error ? err.message : String(err),
     }
   }

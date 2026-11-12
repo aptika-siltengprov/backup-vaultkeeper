@@ -1,7 +1,7 @@
 import tls from 'node:tls'
 import { performance } from 'node:perf_hooks'
 import { validateHostNotSSRF } from '../ssrf-guard.js'
-import type { ProbeResult, SslProbeOptions } from './types.js'
+import { roundMs, type ProbeResult, type SslProbeOptions } from './types.js'
 
 export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeResult> {
   const host = options.target_host
@@ -40,8 +40,8 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
             cleanup()
             resolve({
               state: 'DOWN',
-              response_time_ms: Math.round(tlsTime * 100) / 100,
-              tls_time_ms: Math.round(tlsTime * 100) / 100,
+              response_time_ms: roundMs(tlsTime),
+              tls_time_ms: roundMs(tlsTime),
               error_message: 'No peer SSL certificate presented by host',
             })
             return
@@ -56,8 +56,8 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
             cleanup()
             resolve({
               state: 'DOWN',
-              response_time_ms: Math.round(tlsTime * 100) / 100,
-              tls_time_ms: Math.round(tlsTime * 100) / 100,
+              response_time_ms: roundMs(tlsTime),
+              tls_time_ms: roundMs(tlsTime),
               ssl_expires_at: expiresAt,
               ssl_days_remaining: daysRemaining,
               error_message: `SSL certificate is expired (expired on ${expiresAt})`,
@@ -70,8 +70,8 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
             cleanup()
             resolve({
               state: 'DOWN',
-              response_time_ms: Math.round(tlsTime * 100) / 100,
-              tls_time_ms: Math.round(tlsTime * 100) / 100,
+              response_time_ms: roundMs(tlsTime),
+              tls_time_ms: roundMs(tlsTime),
               ssl_expires_at: expiresAt,
               ssl_days_remaining: daysRemaining,
               error_message: `SSL certificate unauthorized: ${authErr}`,
@@ -82,8 +82,8 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
           cleanup()
           resolve({
             state: 'UP',
-            response_time_ms: Math.round(tlsTime * 100) / 100,
-            tls_time_ms: Math.round(tlsTime * 100) / 100,
+            response_time_ms: roundMs(tlsTime),
+            tls_time_ms: roundMs(tlsTime),
             ssl_expires_at: expiresAt,
             ssl_days_remaining: daysRemaining,
           })
@@ -96,7 +96,7 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
         const elapsed = performance.now() - startTime
         resolve({
           state: 'DOWN',
-          response_time_ms: Math.round(elapsed * 100) / 100,
+          response_time_ms: roundMs(elapsed),
           error_message: `SSL connection timed out after ${timeoutMs}ms`,
         })
       })
@@ -106,7 +106,7 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
         const elapsed = performance.now() - startTime
         resolve({
           state: 'DOWN',
-          response_time_ms: Math.round(elapsed * 100) / 100,
+          response_time_ms: roundMs(elapsed),
           error_message: timedOut ? `SSL connection timed out after ${timeoutMs}ms` : err.message,
         })
       })
@@ -115,7 +115,7 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
     const elapsed = performance.now() - startTime
     return {
       state: 'DOWN',
-      response_time_ms: Math.round(elapsed * 100) / 100,
+      response_time_ms: roundMs(elapsed),
       error_message: err instanceof Error ? err.message : String(err),
     }
   }

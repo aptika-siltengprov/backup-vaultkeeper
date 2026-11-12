@@ -9,7 +9,7 @@ import {
 } from '../uptime-assertions.js'
 import { decrypt, isEncrypted } from '../../utils/encryption.js'
 import { config } from '../../config/index.js'
-import type { HttpProbeOptions, ProbeResult } from './types.js'
+import { roundMs, type HttpProbeOptions, type ProbeResult } from './types.js'
 
 interface AuthData {
   token?: string
@@ -17,7 +17,9 @@ interface AuthData {
   password?: string
   key?: string
   header_name?: string
+  header_value?: string
   query_param_name?: string
+  query_param_value?: string
   in?: 'header' | 'query'
 }
 
@@ -102,11 +104,11 @@ function executeSingleHttpRequest(
           statusCode: res.statusCode || 0,
           headers: res.headers,
           body: bodyData,
-          dns_time_ms: dnsEnd > dnsStart ? dnsEnd - dnsStart : undefined,
-          tcp_time_ms: tcpEnd > tcpStart ? tcpEnd - tcpStart : undefined,
-          tls_time_ms: tlsEnd > tlsStart ? tlsEnd - tlsStart : undefined,
-          ttfb_ms: Math.round(ttfb * 100) / 100,
-          response_time_ms: Math.round(totalDuration * 100) / 100,
+          dns_time_ms: dnsEnd > dnsStart ? roundMs(dnsEnd - dnsStart) : undefined,
+          tcp_time_ms: tcpEnd > tcpStart ? roundMs(tcpEnd - tcpStart) : undefined,
+          tls_time_ms: tlsEnd > tlsStart ? roundMs(tlsEnd - tlsStart) : undefined,
+          ttfb_ms: roundMs(ttfb),
+          response_time_ms: roundMs(totalDuration),
           response_size_bytes: totalBytes,
         })
       })
@@ -114,6 +116,7 @@ function executeSingleHttpRequest(
 
     req.on('socket', (socket) => {
       dnsStart = performance.now()
+      tcpStart = performance.now()
       socket.on('lookup', () => {
         dnsEnd = performance.now()
         tcpStart = performance.now()
@@ -175,23 +178,30 @@ export async function executeHttpProbe(options: HttpProbeOptions): Promise<Probe
   } else if (options.auth_type === 'basic' && authConfig?.username !== undefined) {
     const creds = `${authConfig.username}:${authConfig.password || ''}`
     headers['authorization'] = `Basic ${Buffer.from(creds).toString('base64')}`
-  } else if (options.auth_type === 'api_key' && authConfig?.key) {
-    const inQuery =
-      authConfig.in === 'query' || (!authConfig.header_name && Boolean(authConfig.query_param_name))
-    if (inQuery) {
-      const paramName = authConfig.query_param_name || 'api_key'
-      try {
-        const urlObj = new URL(currentUrl)
-        urlObj.searchParams.set(paramName, authConfig.key)
-        currentUrl = urlObj.toString()
-      } catch {
-        // Fall back to string append
-        const sep = currentUrl.includes('?') ? '&' : '?'
-        currentUrl = `${currentUrl}${sep}${encodeURIComponent(paramName)}=${encodeURIComponent(authConfig.key)}`
+  } else if (options.auth_type === 'api_key' && authConfig) {
+    const keyValue = authConfig.header_value ?? authConfig.query_param_value ?? authConfig.key ?? ''
+    if (keyValue) {
+      const inQuery =
+        authConfig.in === 'query' ||
+        Boolean(authConfig.query_param_value) ||
+        (!authConfig.header_name &&
+          !authConfig.header_value &&
+          Boolean(authConfig.query_param_name))
+      if (inQuery) {
+        const paramName = authConfig.query_param_name || 'api_key'
+        try {
+          const urlObj = new URL(currentUrl)
+          urlObj.searchParams.set(paramName, keyValue)
+          currentUrl = urlObj.toString()
+        } catch {
+          // Fall back to string append
+          const sep = currentUrl.includes('?') ? '&' : '?'
+          currentUrl = `${currentUrl}${sep}${encodeURIComponent(paramName)}=${encodeURIComponent(keyValue)}`
+        }
+      } else {
+        const headerName = (authConfig.header_name || 'X-API-Key').toLowerCase()
+        headers[headerName] = keyValue
       }
-    } else {
-      const headerName = (authConfig.header_name || 'X-API-Key').toLowerCase()
-      headers[headerName] = authConfig.key
     }
   }
 
@@ -244,7 +254,7 @@ export async function executeHttpProbe(options: HttpProbeOptions): Promise<Probe
       break
     }
 
-    const totalResponseTime = Math.round((performance.now() - overallStartTime) * 100) / 100
+    const totalResponseTime = roundMs(performance.now() - overallStartTime)
 
     // Evaluate Status Code Rule
     const statusPassed = evaluateStatusCodeRule(lastAttempt.statusCode, acceptedStatusCodes)
@@ -285,7 +295,7 @@ export async function executeHttpProbe(options: HttpProbeOptions): Promise<Probe
       error_message: errorMessage,
     }
   } catch (err) {
-    const elapsed = Math.round((performance.now() - overallStartTime) * 100) / 100
+    const elapsed = roundMs(performance.now() - overallStartTime)
     return {
       state: 'DOWN',
       status_code: lastAttempt?.statusCode,

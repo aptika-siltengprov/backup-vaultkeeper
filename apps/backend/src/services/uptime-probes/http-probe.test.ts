@@ -193,6 +193,52 @@ describe('http-probe', () => {
     expect(lastReq?.headers.authorization).toBe('Bearer decrypted-token-abc')
   })
 
+  it('injects API key in header using header_name and header_value', async () => {
+    await executeHttpProbe({
+      target_url: `${baseUrl}/target`,
+      auth_type: 'api_key',
+      auth_config: {
+        header_name: 'X-Custom-Key',
+        header_value: 'secret-key-123',
+      },
+      ssrfOptions: { enabled: false },
+    })
+
+    const lastReq = receivedRequests[receivedRequests.length - 1]
+    expect(lastReq?.headers['x-custom-key']).toBe('secret-key-123')
+  })
+
+  it('injects API key in query using query_param_name and query_param_value', async () => {
+    await executeHttpProbe({
+      target_url: `${baseUrl}/target`,
+      auth_type: 'api_key',
+      auth_config: {
+        query_param_name: 'api_token',
+        query_param_value: 'token-456',
+      },
+      ssrfOptions: { enabled: false },
+    })
+
+    const lastReq = receivedRequests[receivedRequests.length - 1]
+    expect(lastReq?.url).toContain('api_token=token-456')
+  })
+
+  it('measures tcp_time_ms accurately on IP-based target without lookup event', async () => {
+    // Wait so process performance.now() is > 300ms
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    const result = await executeHttpProbe({
+      target_url: `${baseUrl}/target`,
+      ssrfOptions: { enabled: false },
+    })
+
+    expect(result.state).toBe('UP')
+    // tcp_time_ms must be actual connect time (< 100ms), NOT the absolute timestamp (> 300ms)
+    expect(result.tcp_time_ms).toBeDefined()
+    expect(result.tcp_time_ms!).toBeLessThan(100)
+    expect(result.dns_time_ms).toBeUndefined()
+  })
+
   it('follows redirects when enabled', async () => {
     const result = await executeHttpProbe({
       target_url: `${baseUrl}/redirect-to-target`,
