@@ -515,3 +515,81 @@ export interface UpdateProjectInput {
   overviewMarkdown?: string
   archived?: boolean
 }
+
+export type TaskStatus = 'backlog' | 'todo' | 'in_progress' | 'testing' | 'done'
+export type TaskPriority = 'none' | 'low' | 'medium' | 'high'
+export type TaskType = 'feature' | 'bug' | 'chore'
+export type TaskLabelColor =
+  'gray' | 'brown' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'pink' | 'red'
+
+export interface TaskLabelSummary {
+  id: number
+  name: string
+  color: TaskLabelColor
+}
+
+export interface TaskMilestoneSummary {
+  id: number
+  name: string
+  state: 'open' | 'closed'
+  targetDate: string | null
+}
+
+export interface SubtaskCounts {
+  completed: number
+  total: number
+}
+
+export interface TaskRecord {
+  id: number
+  projectId: number
+  taskNumber: number
+  taskKey: string
+  title: string
+  descriptionMarkdown: string
+  status: TaskStatus
+  priority: TaskPriority
+  type: TaskType
+  dueDate: string | null
+  milestoneId: number | null
+  link: string
+  position: number
+  archivedAt: string | null
+  createdAt: string
+  updatedAt: string
+  labels: TaskLabelSummary[]
+  milestone: TaskMilestoneSummary | null
+  subtaskCounts: SubtaskCounts
+}
+
+export interface CreateTaskInput {
+  title: string
+  descriptionMarkdown?: string
+  status?: TaskStatus
+  priority?: TaskPriority
+  type?: TaskType
+  dueDate?: string | null
+  milestoneId?: number | null
+  labelIds?: number[]
+  link?: string
+}
+
+export interface UpdateTaskInput {
+  title?: string
+  descriptionMarkdown?: string
+  status?: TaskStatus
+  priority?: TaskPriority
+  type?: TaskType
+  dueDate?: string | null
+  milestoneId?: number | null
+  labelIds?: number[]
+  link?: string
+  archived?: boolean
+}
+
+export interface ReorderTasksInput {
+  status: TaskStatus
+  taskIds: number[]
+  sourceStatus?: TaskStatus
+  sourceTaskIds?: number[]
+}

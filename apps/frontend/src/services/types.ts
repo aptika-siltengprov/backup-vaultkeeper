@@ -89,3 +89,41 @@ export interface DeleteProjectError {
 }
 
 export type DeleteProjectResult = DeleteProjectSuccess | DeleteProjectError
+
+import type { TaskRecord } from '@/types'
+
+export interface TaskSuccess {
+  success: true
+  data: TaskRecord
+}
+
+export interface TaskError {
+  success: false
+  error: string
+  fieldErrors?: Record<string, string[]>
+}
+
+export type TaskResult = TaskSuccess | TaskError
+
+export interface ReorderTasksSuccess {
+  success: true
+}
+
+export interface ReorderTasksError {
+  success: false
+  error: string
+}
+
+export type ReorderTasksResult = ReorderTasksSuccess | ReorderTasksError
+
+export interface ArchiveDoneSuccess {
+  success: true
+  archivedCount: number
+}
+
+export interface ArchiveDoneError {
+  success: false
+  error: string
+}
+
+export type ArchiveDoneResult = ArchiveDoneSuccess | ArchiveDoneError

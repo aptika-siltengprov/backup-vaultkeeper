@@ -1,4 +1,5 @@
 import { fetchProject } from '@/services/fetch-projects'
+import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails } from '@/types'
 import {
   createMemoryHistory,
@@ -106,6 +107,7 @@ function renderProjectApp(initialRoute = '/projects/1') {
     },
     loader: async ({ params }: { params: { projectId: string } }) => ({
       projectPromise: fetchProject(Number(params.projectId)),
+      tasksPromise: fetchProjectTasks(Number(params.projectId)),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,
@@ -176,6 +178,13 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
           projectsStore.push(created)
           return new Response(JSON.stringify(created), {
             status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+
+        if (/^\/api\/projects\/\d+\/tasks$/.test(url) && method === 'GET') {
+          return new Response(JSON.stringify([]), {
+            status: 200,
             headers: { 'Content-Type': 'application/json' },
           })
         }
@@ -376,7 +385,11 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     const archiveItem = await screen.findByText(/archive project/i)
     fireEvent.click(archiveItem)
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/archived/i)
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('status').some((el) => /archived/i.test(el.textContent ?? '')),
+      ).toBe(true)
+    })
     expect(projectsStore[0].archivedAt).not.toBeNull()
 
     fireEvent.pointerDown(actionsBtn, { button: 0, ctrlKey: false })

@@ -1,17 +1,20 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ProjectBoard } from '@/routes/_auth/projects/-components/project-board'
 import { MarkdownEditor } from '@/routes/_auth/projects/-components/markdown-editor'
 import { ProjectHeader } from '@/routes/_auth/projects/-components/project-header'
 import { fetchProject } from '@/services/fetch-projects'
+import { fetchProjectTasks } from '@/services/fetch-tasks'
 import { updateProject } from '@/services/update-project'
-import type { ProjectDetails } from '@/types'
+import type { ProjectDetails, TaskRecord } from '@/types'
 import { Await, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
 const projectSearchSchema = z.object({
   tab: z.enum(['board', 'table', 'overview', 'milestones']).optional(),
+  task: z.string().optional(),
 })
 
 export const Route = createFileRoute('/_auth/projects/$projectId')({
@@ -28,7 +31,8 @@ export const Route = createFileRoute('/_auth/projects/$projectId')({
   loader: async ({ params: { projectId } }) => {
     const id = Number(projectId)
     const projectPromise = fetchProject(id)
-    return { projectPromise }
+    const tasksPromise = fetchProjectTasks(id)
+    return { projectPromise, tasksPromise }
   },
   component: ProjectDetailPage,
   errorComponent: () => (
@@ -50,7 +54,13 @@ function ProjectDetailSkeleton() {
   )
 }
 
-function ProjectDetailContent({ project }: { project: ProjectDetails }) {
+function ProjectDetailContent({
+  project,
+  tasks,
+}: {
+  project: ProjectDetails
+  tasks: TaskRecord[]
+}) {
   const router = useRouter()
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
@@ -95,9 +105,16 @@ function ProjectDetailContent({ project }: { project: ProjectDetails }) {
         </TabsList>
 
         <TabsContent value="board">
-          <div className="border bg-card p-6 text-sm text-muted-foreground">
-            Board view coming soon.
-          </div>
+          <ProjectBoard
+            projectId={project.id}
+            tasks={tasks}
+            isArchived={isArchived}
+            onSelectTask={(task) => {
+              void navigate({
+                search: (prev) => ({ ...prev, task: task.taskKey }),
+              })
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="table">
@@ -127,11 +144,16 @@ function ProjectDetailContent({ project }: { project: ProjectDetails }) {
 }
 
 function ProjectDetailPage() {
-  const { projectPromise } = Route.useLoaderData()
+  const { projectPromise, tasksPromise } = Route.useLoaderData()
 
   return (
-    <Await promise={projectPromise} fallback={<ProjectDetailSkeleton />}>
-      {(project) => <ProjectDetailContent key={project.id} project={project} />}
+    <Await
+      promise={Promise.all([projectPromise, tasksPromise])}
+      fallback={<ProjectDetailSkeleton />}
+    >
+      {([project, tasks]) => (
+        <ProjectDetailContent key={project.id} project={project} tasks={tasks} />
+      )}
     </Await>
   )
 }
