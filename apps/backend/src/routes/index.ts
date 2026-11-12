@@ -8,6 +8,7 @@ import { storageTargetsRouter } from './storage-targets-routes.js'
 import { backupJobsRouter } from './backup-jobs-routes.js'
 import { dashboardRouter } from './dashboard-routes.js'
 import { uptimeProjectsRouter } from './uptime-projects-routes.js'
+import { uptimeMonitorsRouter } from './uptime-monitors-routes.js'
 
 const router = Router()
 
@@ -20,5 +21,6 @@ router.use('/storage-targets', storageTargetsRouter)
 router.use('/backup-jobs', backupJobsRouter)
 router.use('/dashboard', dashboardRouter)
 router.use('/uptime', uptimeProjectsRouter)
+router.use('/uptime', uptimeMonitorsRouter)
 
 export { router as apiRouter }
