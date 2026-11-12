@@ -1,25 +1,21 @@
+import { TaskPriorityIndicator } from '@/components/shared/task-priority-indicator'
 import {
   formatTaskDueDate,
   isTaskOverdue,
   TASK_LABEL_COLOR_CLASSES,
-  TASK_PRIORITY_LABELS,
   TASK_STATUSES,
   TASK_TYPE_LABELS,
 } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
-import type { TaskPriority, TaskRecord, TaskStatus, TaskType } from '@/types'
+import type { TaskRecord, TaskStatus, TaskType } from '@/types'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
-  RiArrowDownLine,
-  RiArrowUpDoubleLine,
   RiBookmarkLine,
   RiBugLine,
   RiCalendarLine,
   RiCheckboxMultipleLine,
   RiDraggable,
-  RiEqualLine,
-  RiSubtractLine,
   RiToolsLine,
 } from '@remixicon/react'
 
@@ -40,52 +36,6 @@ function TaskTypeIcon({ type }: { type: TaskType }) {
       return <RiToolsLine className="size-3.5 shrink-0 text-muted-foreground" aria-label={label} />
     case 'feature':
       return <RiBookmarkLine className="size-3.5 shrink-0 text-blue-500" aria-label={label} />
-  }
-}
-
-function TaskPriorityIndicator({ priority }: { priority: TaskPriority }) {
-  const label = `Priority: ${TASK_PRIORITY_LABELS[priority]}`
-  switch (priority) {
-    case 'high':
-      return (
-        <span
-          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-red-600 dark:text-red-400"
-          aria-label={label}
-          title={label}
-        >
-          <RiArrowUpDoubleLine className="size-3.5" aria-hidden="true" />
-        </span>
-      )
-    case 'medium':
-      return (
-        <span
-          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400"
-          aria-label={label}
-          title={label}
-        >
-          <RiEqualLine className="size-3.5" aria-hidden="true" />
-        </span>
-      )
-    case 'low':
-      return (
-        <span
-          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400"
-          aria-label={label}
-          title={label}
-        >
-          <RiArrowDownLine className="size-3.5" aria-hidden="true" />
-        </span>
-      )
-    case 'none':
-      return (
-        <span
-          className="inline-flex items-center text-[11px] text-muted-foreground/60"
-          aria-label={label}
-          title={label}
-        >
-          <RiSubtractLine className="size-3.5" aria-hidden="true" />
-        </span>
-      )
   }
 }
 

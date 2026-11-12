@@ -18,6 +18,7 @@ import {
   fetchProjectMilestones,
   updateMilestone,
 } from '@/services/milestones-api'
+import { formatTaskDueDate } from '@/lib/task-constants'
 import type { MilestoneWithCounts } from '@/types'
 import {
   RiAddLine,
@@ -51,20 +52,6 @@ interface ProjectMilestonesProps {
   isArchived: boolean
 }
 
-function formatTargetDate(dateStr: string): string {
-  const [yearStr, monthStr, dayStr] = dateStr.split('-')
-  const year = Number(yearStr)
-  const month = Number(monthStr)
-  const day = Number(dayStr)
-  if (!year || !month || !day) return dateStr
-  const date = new Date(year, month - 1, day)
-  return new Intl.DateTimeFormat('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(date)
-}
-
 export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesProps) {
   const router = useRouter()
   const [milestones, setMilestones] = React.useState<MilestoneWithCounts[]>([])
@@ -89,37 +76,28 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
 
   const loadMilestones = React.useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        setLoadError(null)
-        const list = await fetchProjectMilestones(projectId, signal)
-        setMilestones(list)
-      } catch (err: unknown) {
-        if (err instanceof DOMException && err.name === 'AbortError') return
-        setLoadError(err instanceof Error ? err.message : 'Failed to load milestones')
-      } finally {
-        setLoading(false)
-      }
+    (signal?: AbortSignal) => {
+      return fetchProjectMilestones(projectId, signal)
+        .then((list) => {
+          setLoadError(null)
+          setMilestones(list)
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return
+          setLoadError(err instanceof Error ? err.message : 'Failed to load milestones')
+        })
+        .finally(() => {
+          setLoading(false)
+        })
     },
     [projectId],
   )
 
   React.useEffect(() => {
     const controller = new AbortController()
-    fetchProjectMilestones(projectId, controller.signal)
-      .then((list) => {
-        setLoadError(null)
-        setMilestones(list)
-      })
-      .catch((err: unknown) => {
-        if (err instanceof DOMException && err.name === 'AbortError') return
-        setLoadError(err instanceof Error ? err.message : 'Failed to load milestones')
-      })
-      .finally(() => {
-        setLoading(false)
-      })
+    loadMilestones(controller.signal)
     return () => controller.abort()
-  }, [projectId])
+  }, [loadMilestones])
 
   const form = useForm({
     defaultValues: {
@@ -271,7 +249,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Group tasks into releases or goals with optional target dates.
+          Group tasks into milestones or goals with optional target dates.
         </p>
         <Button size="sm" onClick={openCreateDialog} disabled={isArchived}>
           <RiAddLine className="size-4" />
@@ -280,7 +258,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
       </div>
 
       {milestones.length === 0 ? (
-        <EmptyState message="No milestones yet. Create one to track release progress across tasks." />
+        <EmptyState message="No milestones yet. Create one to track milestone progress across tasks." />
       ) : (
         <div className="divide-y rounded-md border bg-card">
           {milestones.map((milestone) => {
@@ -309,7 +287,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
                     {milestone.targetDate ? (
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <RiCalendarLine className="size-3.5" />
-                        {formatTargetDate(milestone.targetDate)}
+                        {formatTaskDueDate(milestone.targetDate, { includeYear: true })}
                       </span>
                     ) : null}
                   </div>

@@ -1,5 +1,6 @@
 import type { CreateProjectInput, Project } from '@/types'
 import type { ProjectResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 
 export async function createProject(
   input: CreateProjectInput,
@@ -32,9 +33,6 @@ export async function createProject(
       data: data as Project,
     }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

@@ -1,4 +1,5 @@
 import type { VoidResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 
 export async function deleteTask(taskId: number, signal?: AbortSignal): Promise<VoidResult> {
   try {
@@ -20,9 +21,6 @@ export async function deleteTask(taskId: number, signal?: AbortSignal): Promise<
 
     return { success: true }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

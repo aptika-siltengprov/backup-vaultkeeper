@@ -66,69 +66,7 @@ export interface TestConnectionError {
 
 export type TestConnectionResult = TestConnectionSuccess | TestConnectionError
 
-export interface ProjectSuccess {
-  success: true
-  data: Project
-}
-
-export interface ProjectError {
-  success: false
-  error: string
-  fieldErrors?: Record<string, string[]>
-}
-
-export type ProjectResult = ProjectSuccess | ProjectError
-
-export interface DeleteProjectSuccess {
-  success: true
-}
-
-export interface DeleteProjectError {
-  success: false
-  error: string
-}
-
-export type DeleteProjectResult = DeleteProjectSuccess | DeleteProjectError
-
-import type { TaskRecord } from '@/types'
-
-export interface TaskSuccess {
-  success: true
-  data: TaskRecord
-}
-
-export interface TaskError {
-  success: false
-  error: string
-  fieldErrors?: Record<string, string[]>
-}
-
-export type TaskResult = TaskSuccess | TaskError
-
-export interface ReorderTasksSuccess {
-  success: true
-}
-
-export interface ReorderTasksError {
-  success: false
-  error: string
-}
-
-export type ReorderTasksResult = ReorderTasksSuccess | ReorderTasksError
-
-export interface ArchiveDoneSuccess {
-  success: true
-  archivedCount: number
-}
-
-export interface ArchiveDoneError {
-  success: false
-  error: string
-}
-
-export type ArchiveDoneResult = ArchiveDoneSuccess | ArchiveDoneError
-
-import type { MilestoneRecord, SubtaskRecord, TaskLabelRecord } from '@/types'
+import type { MilestoneRecord, SubtaskRecord, TaskLabelRecord, TaskRecord } from '@/types'
 
 export type ActionResult<T> =
   | { success: true; data: T }
@@ -136,10 +74,17 @@ export type ActionResult<T> =
 
 export type VoidResult = { success: true } | { success: false; error: string }
 
+export type ProjectResult = ActionResult<Project>
+export type DeleteProjectResult = VoidResult
+export type TaskResult = ActionResult<TaskRecord>
+export type ReorderTasksResult = VoidResult
+
+export type ArchiveDoneResult =
+  { success: true; archivedCount: number } | { success: false; error: string }
+
 export type TaskLabelResult = ActionResult<TaskLabelRecord>
 export type MilestoneResult = ActionResult<MilestoneRecord>
 export type SubtaskResult = ActionResult<SubtaskRecord>
-
 export type UpdateMilestoneResult =
   | { success: true; data: MilestoneRecord }
   | {

@@ -1,23 +1,12 @@
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { TaskPriorityIndicator } from '@/components/shared/task-priority-indicator'
 import { Badge } from '@/components/ui/badge'
-import {
-  formatTaskDueDate,
-  TASK_LABEL_COLOR_CLASSES,
-  TASK_PRIORITY_LABELS,
-  TASK_STATUSES,
-} from '@/lib/task-constants'
+import { formatTaskDueDate, TASK_LABEL_COLOR_CLASSES, TASK_STATUSES } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
 import { fetchMyFocus } from '@/services/fetch-my-focus'
 import { updateTask } from '@/services/update-task'
-import type { MyFocusResponse, TaskPriority, TaskStatus, TaskWithProjectRecord } from '@/types'
-import {
-  RiArrowDownLine,
-  RiArrowUpDoubleLine,
-  RiCalendarLine,
-  RiEqualLine,
-  RiFocus3Line,
-  RiSubtractLine,
-} from '@remixicon/react'
+import type { MyFocusResponse, TaskStatus, TaskWithProjectRecord } from '@/types'
+import { RiCalendarLine, RiFocus3Line } from '@remixicon/react'
 import { Await, createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -34,31 +23,6 @@ export const Route = createFileRoute('/_auth/my-focus')({
     <ErrorState message="Failed to load My Focus. Please try again." className="rounded-md pt-4" />
   ),
 })
-
-const PRIORITY_INDICATOR_CONFIG: Record<
-  TaskPriority,
-  { className: string; Icon: React.ComponentType<{ className?: string }> }
-> = {
-  high: { className: 'font-medium text-red-600 dark:text-red-400', Icon: RiArrowUpDoubleLine },
-  medium: { className: 'font-medium text-amber-600 dark:text-amber-400', Icon: RiEqualLine },
-  low: { className: 'font-medium text-blue-600 dark:text-blue-400', Icon: RiArrowDownLine },
-  none: { className: 'text-muted-foreground/70', Icon: RiSubtractLine },
-}
-
-function TaskPriorityIndicator({ priority }: { priority: TaskPriority }) {
-  const label = `Priority: ${TASK_PRIORITY_LABELS[priority]}`
-  const { className, Icon } = PRIORITY_INDICATOR_CONFIG[priority]
-  return (
-    <span
-      className={cn('inline-flex items-center gap-1 text-xs', className)}
-      aria-label={label}
-      title={label}
-    >
-      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="hidden sm:inline">{TASK_PRIORITY_LABELS[priority]}</span>
-    </span>
-  )
-}
 
 function MyFocusTaskRow({
   task,
@@ -117,7 +81,7 @@ function MyFocusTaskRow({
       </div>
 
       <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
-        <TaskPriorityIndicator priority={task.priority} />
+        <TaskPriorityIndicator priority={task.priority} showLabel />
 
         {task.dueDate && (
           <span

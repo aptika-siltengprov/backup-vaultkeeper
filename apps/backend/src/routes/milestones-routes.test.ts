@@ -65,14 +65,14 @@ describe('Milestones API Endpoints', () => {
         .post(`/api/projects/${activeProjectId}/milestones`)
         .set('Cookie', sessionCookie)
         .send({
-          name: 'v1.0 Release',
+          name: 'v1.0 Milestone',
           targetDate: '2026-12-01',
         })
 
       expect(res.status).toBe(201)
       expect(res.body).toMatchObject({
         projectId: activeProjectId,
-        name: 'v1.0 Release',
+        name: 'v1.0 Milestone',
         targetDate: '2026-12-01',
         state: 'open',
       })
@@ -214,7 +214,7 @@ describe('Milestones API Endpoints', () => {
         .prepare(
           `
         INSERT INTO milestones (project_id, name, target_date, state, created_at, updated_at)
-        VALUES (?, 'Sprint 1', NULL, 'open', ?, ?)
+        VALUES (?, 'Milestone 1', NULL, 'open', ?, ?)
       `,
         )
         .run(activeProjectId, now, now)
@@ -278,7 +278,7 @@ describe('Milestones API Endpoints', () => {
         .prepare(
           `
         INSERT INTO milestones (project_id, name, target_date, state, created_at, updated_at)
-        VALUES (?, 'Closed Sprint', NULL, 'closed', ?, ?)
+        VALUES (?, 'Closed Milestone', NULL, 'closed', ?, ?)
       `,
         )
         .run(activeProjectId, now, now)

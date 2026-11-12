@@ -141,7 +141,7 @@ describe('Project Board View', () => {
         type: 'bug',
         dueDate: '2020-01-01',
         milestoneId: 10,
-        milestone: { id: 10, name: 'v1.0 Release', state: 'open', targetDate: null },
+        milestone: { id: 10, name: 'v1.0 Milestone', state: 'open', targetDate: null },
         labels: [{ id: 1, name: 'urgent', color: 'red' }],
         subtaskCounts: { completed: 2, total: 5 },
       }),
@@ -305,7 +305,7 @@ describe('Project Board View', () => {
     const overdueDate = within(inProgressCol).getByTestId('task-due-date-TM-1')
     expect(overdueDate.className).toMatch(/red|destructive/)
     // Milestone omitted on board cards
-    expect(screen.queryByText('v1.0 Release')).not.toBeInTheDocument()
+    expect(screen.queryByText('v1.0 Milestone')).not.toBeInTheDocument()
 
     // Task with 0/0 subtasks hides subtask progress
     const todoCol = screen.getByTestId('board-column-todo')

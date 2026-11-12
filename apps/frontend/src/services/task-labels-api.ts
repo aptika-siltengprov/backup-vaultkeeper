@@ -1,4 +1,5 @@
 import type { TaskLabelResult, VoidResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 import type { CreateTaskLabelInput, TaskLabelRecord, UpdateTaskLabelInput } from '@/types'
 
 export async function fetchTaskLabels(signal?: AbortSignal): Promise<TaskLabelRecord[]> {
@@ -29,10 +30,7 @@ export async function createTaskLabel(
     }
     return { success: true, data: data as TaskLabelRecord }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }
 
@@ -59,10 +57,7 @@ export async function updateTaskLabel(
     }
     return { success: true, data: data as TaskLabelRecord }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }
 
@@ -84,9 +79,6 @@ export async function deleteTaskLabel(labelId: number, signal?: AbortSignal): Pr
     }
     return { success: true }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

@@ -1,4 +1,5 @@
 import type { DeleteProjectResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 
 export async function deleteProject(
   projectId: number,
@@ -20,9 +21,6 @@ export async function deleteProject(
 
     return { success: true }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

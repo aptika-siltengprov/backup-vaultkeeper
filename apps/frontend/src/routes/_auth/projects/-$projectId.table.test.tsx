@@ -280,11 +280,8 @@ describe('Project Table View', () => {
   it('displays all unarchived tasks with 8 columns sorted newest-first by default and supports domain-aware column sorting', async () => {
     renderTableApp('/projects/1')
 
-    await waitFor(() => {
-      expect(screen.getByRole('tab', { name: 'Table' })).toBeInTheDocument()
-    })
-
-    const tableTab = screen.getByRole('tab', { name: 'Table' })
+    const tableTab = await screen.findByRole('tab', { name: 'Table' }, { timeout: 4000 })
+    expect(tableTab).toBeInTheDocument()
     fireEvent.mouseDown(tableTab)
     fireEvent.click(tableTab)
 

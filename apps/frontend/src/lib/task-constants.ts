@@ -51,7 +51,7 @@ export function isTaskOverdue(dueDate: string | null, status: TaskStatus): boole
   return dueDate < getTodayLocalDateString()
 }
 
-export function formatTaskDueDate(dueDate: string): string {
+export function formatTaskDueDate(dueDate: string, options?: { includeYear?: boolean }): string {
   const [yearStr, monthStr, dayStr] = dueDate.split('-')
   const year = Number(yearStr)
   const month = Number(monthStr)
@@ -59,6 +59,7 @@ export function formatTaskDueDate(dueDate: string): string {
   if (!year || !month || !day) return dueDate
   const date = new Date(year, month - 1, day)
   return new Intl.DateTimeFormat('en-US', {
+    ...(options?.includeYear ? { year: 'numeric' } : {}),
     month: 'short',
     day: 'numeric',
   }).format(date)

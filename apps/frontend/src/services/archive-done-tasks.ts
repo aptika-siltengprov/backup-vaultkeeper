@@ -1,4 +1,5 @@
 import type { ArchiveDoneResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 
 export async function archiveDoneTasks(
   projectId: number,
@@ -25,9 +26,6 @@ export async function archiveDoneTasks(
       archivedCount: (data as { archivedCount: number }).archivedCount,
     }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

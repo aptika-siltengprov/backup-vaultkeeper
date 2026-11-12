@@ -287,7 +287,7 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    // Navigated to new project workspace
+    // Navigated to new project page
     expect(await screen.findByText('VKT')).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'Vault Keeper Two' })).toBeInTheDocument()
   })

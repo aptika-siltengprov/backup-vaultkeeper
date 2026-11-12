@@ -1,4 +1,5 @@
 import type { SubtaskResult, VoidResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 import type { CreateSubtaskInput, SubtaskRecord, UpdateSubtaskInput } from '@/types'
 
 export async function createSubtask(
@@ -24,10 +25,7 @@ export async function createSubtask(
     }
     return { success: true, data: data as SubtaskRecord }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }
 
@@ -54,10 +52,7 @@ export async function updateSubtask(
     }
     return { success: true, data: data as SubtaskRecord }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }
 
@@ -79,9 +74,6 @@ export async function deleteSubtask(subtaskId: number, signal?: AbortSignal): Pr
     }
     return { success: true }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

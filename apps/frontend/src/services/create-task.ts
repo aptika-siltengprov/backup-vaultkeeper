@@ -1,4 +1,5 @@
 import type { TaskResult } from '@/services/types'
+import { toServiceError } from '@/services/service-error'
 import type { CreateTaskInput, TaskRecord } from '@/types'
 
 export async function createTask(
@@ -30,9 +31,6 @@ export async function createTask(
       data: data as TaskRecord,
     }
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return { success: false, error: 'Request was cancelled' }
-    }
-    return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
+    return toServiceError(err)
   }
 }

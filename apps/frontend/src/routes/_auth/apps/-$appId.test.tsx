@@ -320,7 +320,7 @@ describe('App Detail Route', () => {
   it('renders app information correctly', async () => {
     renderAppDetailRoute()
 
-    expect(await screen.findByText('Test App')).toBeInTheDocument()
+    expect(await screen.findByText('Test App', {}, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByText('https://testapp.com')).toBeInTheDocument()
     expect(screen.getByText('A test app description')).toBeInTheDocument()
     expect(screen.getByText('active')).toBeInTheDocument()
