@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/placeholder-states'
-import { fetchUptimeOverview } from '@/services/uptime-overview'
+import { fetchUptimeOverview } from '@/services/fetch-uptime-overview'
 import type { UptimeOverview, MonitorState, IncidentStatus } from '@/types/uptime'
 import {
   RiCheckLine,
@@ -153,7 +153,7 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
           <span>Queue Depth: {selfMonitoring.queueDepth}</span>
           <span>Queue Delay: {maxDelay}</span>
           <span>
-            Last Tick:{' '}
+            Last Execution:{' '}
             {selfMonitoring.lastExecutionTimestamp
               ? new Date(selfMonitoring.lastExecutionTimestamp).toLocaleTimeString()
               : 'N/A'}

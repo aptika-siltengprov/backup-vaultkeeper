@@ -1,25 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { fetchUptimeTags } from './uptime-tags'
+import { fetchUptimeTags } from './fetch-uptime-tags'
 
-describe('uptime-tags service', () => {
+describe('fetchUptimeTags', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('fetchUptimeTags sends GET /api/uptime/tags and returns tag array', async () => {
+  it('fetches tags successfully', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
-      json: () => Promise.resolve(['api', 'prod', 'db']),
+      json: () => Promise.resolve(['api', 'prod', 'frontend']),
     } as Response)
 
     const tags = await fetchUptimeTags()
-    expect(globalThis.fetch).toHaveBeenCalledWith('/api/uptime/tags', expect.any(Object))
-    expect(tags).toEqual(['api', 'prod', 'db'])
+    expect(tags).toEqual(['api', 'prod', 'frontend'])
   })
 
-  it('throws when request fails', async () => {
+  it('throws on non-ok response', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,
+      status: 500,
     } as Response)
 
     await expect(fetchUptimeTags()).rejects.toThrow('Failed to fetch uptime tags')

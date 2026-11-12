@@ -298,7 +298,7 @@ describe('Uptime Overview Route', () => {
     expect(screen.getByText(/Worker:/)).toBeInTheDocument()
     expect(screen.getByText(/Queue Depth: 0/)).toBeInTheDocument()
     expect(screen.getByText(/Queue Delay: 0s/)).toBeInTheDocument()
-    expect(screen.getByText(/Last Tick:/)).toBeInTheDocument()
+    expect(screen.getByText(/Last Execution:/)).toBeInTheDocument()
   })
 
   it('renders project health summary cards', async () => {
