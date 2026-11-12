@@ -227,6 +227,39 @@ describe('Uptime Projects & Services API Endpoints', () => {
       expect(res.status).toBe(404)
     })
 
+    it('gets a single service by ID with GET /api/uptime/services/:serviceId', async () => {
+      const createProj = await request(app)
+        .post('/api/uptime/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Inspect Project', slug: 'inspect-project' })
+
+      const projectId = createProj.body.id
+
+      const createSvc = await request(app)
+        .post(`/api/uptime/projects/${projectId}/services`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Inspect Svc', description: 'Inspected' })
+
+      const serviceId = createSvc.body.id
+
+      const getRes = await request(app)
+        .get(`/api/uptime/services/${serviceId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(getRes.status).toBe(200)
+      expect(getRes.body.id).toBe(serviceId)
+      expect(getRes.body.project_id).toBe(projectId)
+      expect(getRes.body.name).toBe('Inspect Svc')
+      expect(getRes.body.description).toBe('Inspected')
+      expect(getRes.body.health_state).toBe('UNKNOWN')
+    })
+
+    it('returns 404 when getting non-existent service', async () => {
+      const res = await request(app).get('/api/uptime/services/999999').set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(404)
+    })
+
     it('updates a service with PUT /api/uptime/services/:serviceId', async () => {
       const createProj = await request(app)
         .post('/api/uptime/projects')

@@ -38,30 +38,28 @@ export function computeAggregateHealth(states: MonitorState[]): MonitorState {
   return worst
 }
 
-export function computeServiceHealth(serviceId: number): MonitorState {
+export function computeHealthForEntity(
+  column: 'service_id' | 'project_id',
+  id: number,
+): MonitorState {
   const rows = db
     .prepare(
       `
       SELECT state FROM uptime_monitors
-      WHERE service_id = ? AND critical = 1 AND state != 'PAUSED'
+      WHERE ${column} = ? AND critical = 1 AND state != 'PAUSED'
     `,
     )
-    .all(serviceId) as Array<{ state: MonitorState }>
+    .all(id) as Array<{ state: MonitorState }>
 
   return computeAggregateHealth(rows.map((r) => r.state))
 }
 
-export function computeProjectHealth(projectId: number): MonitorState {
-  const rows = db
-    .prepare(
-      `
-      SELECT state FROM uptime_monitors
-      WHERE project_id = ? AND critical = 1 AND state != 'PAUSED'
-    `,
-    )
-    .all(projectId) as Array<{ state: MonitorState }>
+export function computeServiceHealth(serviceId: number): MonitorState {
+  return computeHealthForEntity('service_id', serviceId)
+}
 
-  return computeAggregateHealth(rows.map((r) => r.state))
+export function computeProjectHealth(projectId: number): MonitorState {
+  return computeHealthForEntity('project_id', projectId)
 }
 
 // -----------------------------------------------------------------------------

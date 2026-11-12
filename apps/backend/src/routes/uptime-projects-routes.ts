@@ -15,6 +15,7 @@ import {
   updateProject,
   deleteProject,
   createService,
+  getServiceById,
   updateService,
   deleteService,
 } from '../services/uptime-projects-service.js'
@@ -78,6 +79,15 @@ uptimeProjectsRouter.post(
     const input = parseOrThrow(createServiceSchema, req.body)
     const service = createService(projectId, input)
     res.status(201).json(service)
+  }),
+)
+
+uptimeProjectsRouter.get(
+  '/services/:serviceId',
+  wrap((req, res) => {
+    const serviceId = parseId(req.params.serviceId, 'Service ID')
+    const service = getServiceById(serviceId)
+    res.json(service)
   }),
 )
 
