@@ -308,6 +308,197 @@ export function initDatabase(): void {
       ON backup_file_verifications(backup_job_id, verified_at DESC);
     `)
 
+    // ==========================================
+    // Uptime Monitoring Schema
+    // ==========================================
+    logger.info('Initializing Uptime Monitoring SQLite schema...')
+
+    // Organization: Projects & Services
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_projects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL UNIQUE,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `)
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES uptime_projects(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Monitors
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_monitors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL,
+        service_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('http', 'tcp', 'dns', 'ssl')),
+        state TEXT NOT NULL DEFAULT 'UNKNOWN' CHECK(state IN ('UP', 'DEGRADED', 'DOWN', 'UNKNOWN', 'PAUSED')),
+        critical INTEGER NOT NULL DEFAULT 1,
+        environment TEXT,
+        interval_seconds INTEGER NOT NULL DEFAULT 60,
+        timeout_ms INTEGER NOT NULL DEFAULT 10000,
+        retry_attempts INTEGER NOT NULL DEFAULT 1,
+        retry_interval_ms INTEGER NOT NULL DEFAULT 5000,
+        failure_threshold INTEGER NOT NULL DEFAULT 2,
+        degraded_threshold_ms INTEGER,
+        incident_on_degraded INTEGER NOT NULL DEFAULT 0,
+        target_url TEXT,
+        target_host TEXT,
+        target_port INTEGER,
+        http_method TEXT DEFAULT 'GET',
+        http_headers_json TEXT,
+        http_body TEXT,
+        http_body_type TEXT DEFAULT 'none' CHECK(http_body_type IN ('none', 'json', 'raw')),
+        http_accepted_status_codes TEXT DEFAULT '200-299',
+        http_follow_redirects INTEGER NOT NULL DEFAULT 1,
+        http_max_redirects INTEGER NOT NULL DEFAULT 10,
+        http_verify_tls INTEGER NOT NULL DEFAULT 1,
+        auth_type TEXT DEFAULT 'none' CHECK(auth_type IN ('none', 'bearer', 'api_key', 'basic')),
+        auth_config_encrypted TEXT,
+        assertions_json TEXT,
+        dns_record_type TEXT DEFAULT 'A',
+        dns_expected_value TEXT,
+        ssl_warn_days INTEGER DEFAULT 14,
+        consecutive_failures INTEGER NOT NULL DEFAULT 0,
+        last_checked_at TEXT,
+        last_response_time_ms REAL,
+        ssl_expires_at TEXT,
+        ssl_days_remaining INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES uptime_projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (service_id) REFERENCES uptime_services(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Tags & Monitor-Tags
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_tags (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE
+      );
+    `)
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_monitor_tags (
+        monitor_id INTEGER NOT NULL,
+        tag_id INTEGER NOT NULL,
+        PRIMARY KEY (monitor_id, tag_id),
+        FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE,
+        FOREIGN KEY (tag_id) REFERENCES uptime_tags(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Durable Check Queue
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_check_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        monitor_id INTEGER NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'running')),
+        scheduled_at TEXT NOT NULL,
+        leased_until TEXT,
+        worker_id TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Raw Execution Results (retained 14 days)
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_check_results (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        monitor_id INTEGER NOT NULL,
+        state TEXT NOT NULL CHECK(state IN ('UP', 'DEGRADED', 'DOWN')),
+        status_code INTEGER,
+        response_time_ms REAL,
+        dns_time_ms REAL,
+        tcp_time_ms REAL,
+        tls_time_ms REAL,
+        ttfb_ms REAL,
+        response_size_bytes INTEGER,
+        assertions_result_json TEXT,
+        error_message TEXT,
+        checked_at TEXT NOT NULL,
+        FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE
+      );
+    `)
+
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_uptime_results_monitor_checked
+      ON uptime_check_results(monitor_id, checked_at DESC);
+    `)
+
+    // Hourly Rollups (retained 1 year)
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_hourly_metrics (
+        monitor_id INTEGER NOT NULL,
+        hour_bucket TEXT NOT NULL,
+        total_checks INTEGER NOT NULL,
+        up_checks INTEGER NOT NULL,
+        degraded_checks INTEGER NOT NULL,
+        down_checks INTEGER NOT NULL,
+        uptime_pct REAL NOT NULL,
+        min_response_ms REAL,
+        max_response_ms REAL,
+        avg_response_ms REAL,
+        p95_response_ms REAL,
+        PRIMARY KEY (monitor_id, hour_bucket),
+        FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Incidents & Timeline
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        monitor_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'down' CHECK(severity IN ('down', 'degraded')),
+        status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'resolved')),
+        source TEXT NOT NULL DEFAULT 'auto' CHECK(source IN ('auto', 'manual')),
+        started_at TEXT NOT NULL,
+        resolved_at TEXT,
+        duration_seconds INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE
+      );
+    `)
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_incident_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        incident_id INTEGER NOT NULL,
+        event_type TEXT NOT NULL CHECK(event_type IN ('detected', 'opened', 'note', 'recovered', 'resolved')),
+        message TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (incident_id) REFERENCES uptime_incidents(id) ON DELETE CASCADE
+      );
+    `)
+
+    // Self-Monitoring Heartbeats
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS uptime_system_heartbeats (
+        component TEXT PRIMARY KEY CHECK(component IN ('scheduler', 'worker')),
+        last_heartbeat_at TEXT NOT NULL,
+        last_execution_at TEXT,
+        metadata_json TEXT
+      );
+    `)
+
     logger.info('SQLite database schema initialized successfully')
     migrateStorageSecrets()
   } catch (error) {
