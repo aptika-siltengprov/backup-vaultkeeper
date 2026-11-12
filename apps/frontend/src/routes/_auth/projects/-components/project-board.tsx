@@ -78,6 +78,12 @@ function applyPositions(
   })
 }
 
+function getInsertIndex(col: TaskRecord[], overItem: TaskRecord | undefined): number {
+  if (!overItem) return col.length
+  const idx = col.findIndex((t) => t.id === overItem.id)
+  return idx >= 0 ? idx : col.length
+}
+
 function ColumnQuickAdd({
   projectId,
   status,
@@ -228,6 +234,13 @@ export function ProjectBoard({
       }
     })
   }
+
+  const rollbackOptimistic = (version: number, error: string) => {
+    if (optimisticVersionRef.current === version) {
+      setOptimisticTasks(null)
+    }
+    toast.error(error)
+  }
   const displayedTasks = optimisticTasks ?? tasks
 
   const sensors = useSensors(
@@ -267,8 +280,7 @@ export function ProjectBoard({
 
     const result = await updateTask(task.id, { status: nextStatus })
     if (!result.success) {
-      if (optimisticVersionRef.current === version) setOptimisticTasks(null)
-      toast.error(result.error)
+      rollbackOptimistic(version, result.error)
       return
     }
     invalidateIfCurrent(version)
@@ -298,8 +310,7 @@ export function ProjectBoard({
     const sourceCol = getSortedColumn(current, activeItem.status, activeId)
     const targetCol = getSortedColumn(current, targetStatus, activeId)
 
-    const overIndex = overItem ? targetCol.findIndex((t) => t.id === overItem.id) : targetCol.length
-    const insertAt = overIndex >= 0 ? overIndex : targetCol.length
+    const insertAt = getInsertIndex(targetCol, overItem)
     targetCol.splice(insertAt, 0, { ...activeItem, status: targetStatus })
 
     const updatedPositions = new Map<number, { status: TaskStatus; position: number }>()
@@ -347,10 +358,7 @@ export function ProjectBoard({
       }
     } else {
       const targetCol = getSortedColumn(current, targetStatus, activeId)
-      const overIndex = overItem
-        ? targetCol.findIndex((t) => t.id === overItem.id)
-        : targetCol.length
-      const insertAt = overIndex >= 0 ? overIndex : targetCol.length
+      const insertAt = getInsertIndex(targetCol, overItem)
       reorderedTargetIds = targetCol.map((t) => t.id)
       reorderedTargetIds.splice(insertAt, 0, activeId)
     }
@@ -379,8 +387,7 @@ export function ProjectBoard({
     })
 
     if (!result.success) {
-      if (optimisticVersionRef.current === version) setOptimisticTasks(null)
-      toast.error(result.error)
+      rollbackOptimistic(version, result.error)
       return
     }
 
@@ -393,8 +400,7 @@ export function ProjectBoard({
 
     const result = await archiveDoneTasks(projectId)
     if (!result.success) {
-      if (optimisticVersionRef.current === version) setOptimisticTasks(null)
-      toast.error(result.error)
+      rollbackOptimistic(version, result.error)
       return
     }
 
