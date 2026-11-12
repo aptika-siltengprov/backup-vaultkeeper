@@ -18,6 +18,7 @@ import {
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
+  type Over,
 } from '@dnd-kit/core'
 import {
   arrayMove,
@@ -42,10 +43,39 @@ function getColumnId(status: TaskStatus): string {
   return `column-${status}`
 }
 
-function parseColumnStatus(id: string | number): TaskStatus | null {
-  if (typeof id !== 'string' || !id.startsWith('column-')) return null
-  const status = id.slice('column-'.length) as TaskStatus
-  return TASK_STATUSES.some((s) => s.value === status) ? status : null
+function resolveOverTarget(
+  over: Over,
+  current: TaskRecord[],
+): { targetStatus: TaskStatus; overItem?: TaskRecord } | null {
+  const data = over.data.current as { type?: string; status?: TaskStatus } | undefined
+  if (data?.type === 'column' && data.status) {
+    return { targetStatus: data.status }
+  }
+  const overItem = current.find((t) => t.id === Number(over.id))
+  if (overItem) {
+    return { targetStatus: overItem.status, overItem }
+  }
+  return null
+}
+
+function getSortedColumn(
+  tasks: TaskRecord[],
+  status: TaskStatus,
+  excludeId?: number,
+): TaskRecord[] {
+  return tasks
+    .filter((t) => t.status === status && t.id !== excludeId)
+    .sort((a, b) => a.position - b.position)
+}
+
+function applyPositions(
+  tasks: TaskRecord[],
+  positionMap: Map<number, { status: TaskStatus; position: number }>,
+): TaskRecord[] {
+  return tasks.map((t) => {
+    const next = positionMap.get(t.id)
+    return next ? { ...t, status: next.status, position: next.position } : t
+  })
 }
 
 function ColumnQuickAdd({
@@ -183,7 +213,21 @@ export function ProjectBoard({
   const [optimisticTasks, setOptimisticTasks] = useState<TaskRecord[] | null>(null)
   const [activeTaskId, setActiveTaskId] = useState<number | null>(null)
   const dragOriginStatusRef = useRef<TaskStatus | null>(null)
+  const optimisticVersionRef = useRef(0)
 
+  const commitOptimistic = (next: TaskRecord[] | ((prev: TaskRecord[] | null) => TaskRecord[])) => {
+    optimisticVersionRef.current += 1
+    setOptimisticTasks(next)
+    return optimisticVersionRef.current
+  }
+
+  const invalidateIfCurrent = (version: number) => {
+    void router.invalidate().then(() => {
+      if (optimisticVersionRef.current === version) {
+        setOptimisticTasks(null)
+      }
+    })
+  }
   const displayedTasks = optimisticTasks ?? tasks
 
   const sensors = useSensors(
@@ -207,8 +251,8 @@ export function ProjectBoard({
     activeTaskId !== null ? (displayedTasks.find((t) => t.id === activeTaskId) ?? null) : null
 
   const handleTaskCreated = (created: TaskRecord) => {
-    setOptimisticTasks((prev) => [...(prev ?? tasks), created])
-    void router.invalidate().then(() => setOptimisticTasks(null))
+    const version = commitOptimistic((prev) => [...(prev ?? tasks), created])
+    invalidateIfCurrent(version)
   }
 
   const handleStatusChange = async (task: TaskRecord, nextStatus: TaskStatus) => {
@@ -217,17 +261,17 @@ export function ProjectBoard({
     const targetCol = current.filter((t) => t.status === nextStatus)
     const nextPos = targetCol.length > 0 ? Math.max(...targetCol.map((t) => t.position)) + 1 : 0
 
-    setOptimisticTasks(
+    const version = commitOptimistic(
       current.map((t) => (t.id === task.id ? { ...t, status: nextStatus, position: nextPos } : t)),
     )
 
     const result = await updateTask(task.id, { status: nextStatus })
     if (!result.success) {
-      setOptimisticTasks(null)
+      if (optimisticVersionRef.current === version) setOptimisticTasks(null)
       toast.error(result.error)
       return
     }
-    void router.invalidate().then(() => setOptimisticTasks(null))
+    invalidateIfCurrent(version)
   }
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -242,31 +286,21 @@ export function ProjectBoard({
     if (!over) return
 
     const activeId = Number(active.id)
-    const overId = over.id
 
     const current = optimisticTasks ?? tasks
     const activeItem = current.find((t) => t.id === activeId)
     if (!activeItem) return
 
-    const overColumnStatus = parseColumnStatus(overId)
-    const overItem =
-      overColumnStatus === null ? current.find((t) => t.id === Number(overId)) : undefined
+    const resolved = resolveOverTarget(over, current)
+    if (!resolved || activeItem.status === resolved.targetStatus) return
+    const { targetStatus, overItem } = resolved
 
-    const targetStatus = overColumnStatus ?? overItem?.status
-    if (!targetStatus || activeItem.status === targetStatus) return
-
-    const sourceCol = current
-      .filter((t) => t.status === activeItem.status && t.id !== activeId)
-      .sort((a, b) => a.position - b.position)
-
-    const targetCol = current
-      .filter((t) => t.status === targetStatus && t.id !== activeId)
-      .sort((a, b) => a.position - b.position)
+    const sourceCol = getSortedColumn(current, activeItem.status, activeId)
+    const targetCol = getSortedColumn(current, targetStatus, activeId)
 
     const overIndex = overItem ? targetCol.findIndex((t) => t.id === overItem.id) : targetCol.length
     const insertAt = overIndex >= 0 ? overIndex : targetCol.length
-    const movedItem: TaskRecord = { ...activeItem, status: targetStatus }
-    targetCol.splice(insertAt, 0, movedItem)
+    targetCol.splice(insertAt, 0, { ...activeItem, status: targetStatus })
 
     const updatedPositions = new Map<number, { status: TaskStatus; position: number }>()
     sourceCol.forEach((t, idx) => updatedPositions.set(t.id, { status: t.status, position: idx }))
@@ -274,12 +308,7 @@ export function ProjectBoard({
       updatedPositions.set(t.id, { status: targetStatus, position: idx }),
     )
 
-    setOptimisticTasks(
-      current.map((t) => {
-        const next = updatedPositions.get(t.id)
-        return next ? { ...t, status: next.status, position: next.position } : t
-      }),
-    )
+    commitOptimistic(applyPositions(current, updatedPositions))
   }
 
   const handleDragEnd = async (event: DragEndEvent) => {
@@ -301,30 +330,34 @@ export function ProjectBoard({
       return
     }
 
-    const overColumnStatus = parseColumnStatus(over.id)
-    const overItem =
-      overColumnStatus === null ? current.find((t) => t.id === Number(over.id)) : undefined
-    const targetStatus = overColumnStatus ?? overItem?.status ?? activeItem.status
+    const resolved = resolveOverTarget(over, current)
+    const targetStatus = resolved?.targetStatus ?? activeItem.status
+    const overItem = resolved?.overItem
 
-    const targetCol = current
-      .filter((t) => t.status === targetStatus)
-      .sort((a, b) => a.position - b.position)
-
-    let reorderedTargetIds = targetCol.map((t) => t.id)
-    if (activeItem.status === targetStatus && overItem && activeItem.id !== overItem.id) {
-      const oldIndex = reorderedTargetIds.indexOf(activeItem.id)
-      const newIndex = reorderedTargetIds.indexOf(overItem.id)
-      if (oldIndex !== -1 && newIndex !== -1) {
-        reorderedTargetIds = arrayMove(reorderedTargetIds, oldIndex, newIndex)
+    let reorderedTargetIds: number[]
+    if (activeItem.status === targetStatus) {
+      const targetCol = getSortedColumn(current, targetStatus)
+      reorderedTargetIds = targetCol.map((t) => t.id)
+      if (overItem && activeItem.id !== overItem.id) {
+        const oldIndex = reorderedTargetIds.indexOf(activeItem.id)
+        const newIndex = reorderedTargetIds.indexOf(overItem.id)
+        if (oldIndex !== -1 && newIndex !== -1) {
+          reorderedTargetIds = arrayMove(reorderedTargetIds, oldIndex, newIndex)
+        }
       }
+    } else {
+      const targetCol = getSortedColumn(current, targetStatus, activeId)
+      const overIndex = overItem
+        ? targetCol.findIndex((t) => t.id === overItem.id)
+        : targetCol.length
+      const insertAt = overIndex >= 0 ? overIndex : targetCol.length
+      reorderedTargetIds = targetCol.map((t) => t.id)
+      reorderedTargetIds.splice(insertAt, 0, activeId)
     }
 
     const sourceIds =
       originStatus !== targetStatus
-        ? current
-            .filter((t) => t.status === originStatus)
-            .sort((a, b) => a.position - b.position)
-            .map((t) => t.id)
+        ? getSortedColumn(current, originStatus, activeId).map((t) => t.id)
         : undefined
 
     const positionMap = new Map<number, { status: TaskStatus; position: number }>()
@@ -335,12 +368,7 @@ export function ProjectBoard({
       sourceIds.forEach((id, idx) => positionMap.set(id, { status: originStatus, position: idx }))
     }
 
-    setOptimisticTasks(
-      current.map((t) => {
-        const next = positionMap.get(t.id)
-        return next ? { ...t, status: next.status, position: next.position } : t
-      }),
-    )
+    const version = commitOptimistic(applyPositions(current, positionMap))
 
     const result = await reorderTasks(projectId, {
       status: targetStatus,
@@ -351,21 +379,21 @@ export function ProjectBoard({
     })
 
     if (!result.success) {
-      setOptimisticTasks(null)
+      if (optimisticVersionRef.current === version) setOptimisticTasks(null)
       toast.error(result.error)
       return
     }
 
-    void router.invalidate().then(() => setOptimisticTasks(null))
+    invalidateIfCurrent(version)
   }
 
   const handleArchiveDone = async () => {
     const current = optimisticTasks ?? tasks
-    setOptimisticTasks(current.filter((t) => t.status !== 'done'))
+    const version = commitOptimistic(current.filter((t) => t.status !== 'done'))
 
     const result = await archiveDoneTasks(projectId)
     if (!result.success) {
-      setOptimisticTasks(null)
+      if (optimisticVersionRef.current === version) setOptimisticTasks(null)
       toast.error(result.error)
       return
     }
@@ -373,7 +401,7 @@ export function ProjectBoard({
     toast.success(
       `Archived ${result.archivedCount} done ${result.archivedCount === 1 ? 'task' : 'tasks'}`,
     )
-    void router.invalidate().then(() => setOptimisticTasks(null))
+    invalidateIfCurrent(version)
   }
 
   return (

@@ -14,7 +14,6 @@ import { z } from 'zod'
 
 const projectSearchSchema = z.object({
   tab: z.enum(['board', 'table', 'overview', 'milestones']).optional(),
-  task: z.string().optional(),
 })
 
 export const Route = createFileRoute('/_auth/projects/$projectId')({
@@ -105,16 +104,7 @@ function ProjectDetailContent({
         </TabsList>
 
         <TabsContent value="board">
-          <ProjectBoard
-            projectId={project.id}
-            tasks={tasks}
-            isArchived={isArchived}
-            onSelectTask={(task) => {
-              void navigate({
-                search: (prev) => ({ ...prev, task: task.taskKey }),
-              })
-            }}
-          />
+          <ProjectBoard projectId={project.id} tasks={tasks} isArchived={isArchived} />
         </TabsContent>
 
         <TabsContent value="table">
