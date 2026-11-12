@@ -157,13 +157,20 @@ export function updateMilestone(milestoneId: number, input: UpdateMilestoneInput
 }
 
 export function deleteMilestone(milestoneId: number): void {
-  const current = db.prepare('SELECT id FROM milestones WHERE id = ?').get(milestoneId)
+  const current = db
+    .prepare('SELECT id, project_id FROM milestones WHERE id = ?')
+    .get(milestoneId) as { id: number; project_id: number } | undefined
   if (!current) {
     throw new AppError('Milestone not found', 404)
   }
 
-  db.transaction(() => {
-    // Foreign key constraint has ON DELETE SET NULL on tasks.milestone_id
-    db.prepare('DELETE FROM milestones WHERE id = ?').run(milestoneId)
-  })()
+  const project = db
+    .prepare('SELECT archived_at FROM projects WHERE id = ?')
+    .get(current.project_id) as { archived_at: string | null } | undefined
+  if (project?.archived_at !== null) {
+    throw new AppError('Cannot modify milestone in an archived project', 400)
+  }
+
+  // Foreign key constraint has ON DELETE SET NULL on tasks.milestone_id
+  db.prepare('DELETE FROM milestones WHERE id = ?').run(milestoneId)
 }

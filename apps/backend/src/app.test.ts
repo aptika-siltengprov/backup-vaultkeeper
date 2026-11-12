@@ -27,4 +27,12 @@ describe('Express app', () => {
       expect(res.body).toHaveProperty('status', 'error')
     })
   })
+
+  describe('request body limits', () => {
+    it('accepts JSON payload up to 256kb without 413 error', async () => {
+      const largeText = 'a'.repeat(150 * 1024)
+      const res = await request(app).post('/api/health').send({ data: largeText })
+      expect(res.status).not.toBe(413)
+    })
+  })
 })

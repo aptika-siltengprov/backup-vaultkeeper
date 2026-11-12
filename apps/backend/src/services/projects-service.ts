@@ -128,7 +128,5 @@ export function deleteProject(projectId: number): void {
     throw new AppError('Project not found', 404)
   }
 
-  db.transaction(() => {
-    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
-  })()
+  db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
 }

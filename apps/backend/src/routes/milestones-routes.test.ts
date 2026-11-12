@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
-import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
-import { createUser } from '../services/auth-service.js'
+import {
+  setupAuthenticatedTaskApp,
+  clearTaskManagerTables,
+} from '../test-utils/task-manager-helpers.js'
 
 describe('Milestones API Endpoints', () => {
   let app: Express
@@ -12,30 +14,11 @@ describe('Milestones API Endpoints', () => {
   let archivedProjectId: number
 
   beforeAll(async () => {
-    app = await buildApp('full')
-
-    const testEmail = `test-milestones-${Date.now()}@mail.local`
-    await createUser({
-      email: testEmail,
-      password: 'password123',
-      name: 'Milestone Operator',
-    })
-
-    const signInRes = await request(app)
-      .post('/api/auth/ba/sign-in/email')
-      .send({ email: testEmail, password: 'password123' })
-
-    const cookies = signInRes.headers['set-cookie']
-    sessionCookie = Array.isArray(cookies) ? cookies.join('; ') : cookies
+    ;({ app, sessionCookie } = await setupAuthenticatedTaskApp('milestones'))
   })
 
   beforeEach(() => {
-    db.prepare('DELETE FROM subtasks').run()
-    db.prepare('DELETE FROM task_label_assignments').run()
-    db.prepare('DELETE FROM tasks').run()
-    db.prepare('DELETE FROM milestones').run()
-    db.prepare('DELETE FROM projects').run()
-
+    clearTaskManagerTables()
     const now = new Date().toISOString()
     const p1 = db
       .prepare(
@@ -349,6 +332,28 @@ describe('Milestones API Endpoints', () => {
       }
       expect(taskRow).toBeDefined()
       expect(taskRow.milestone_id).toBeNull()
+    })
+
+    it('rejects milestone deletion when parent project is archived with 400', async () => {
+      const now = new Date().toISOString()
+      const m = db
+        .prepare(
+          `
+        INSERT INTO milestones (project_id, name, target_date, state, created_at, updated_at)
+        VALUES (?, 'Archived Project Milestone', NULL, 'open', ?, ?)
+      `,
+        )
+        .run(archivedProjectId, now, now)
+      const milestoneId = Number(m.lastInsertRowid)
+
+      const delRes = await request(app)
+        .delete(`/api/milestones/${milestoneId}`)
+        .set('Cookie', sessionCookie)
+
+      expect(delRes.status).toBe(400)
+
+      const mCheck = db.prepare('SELECT id FROM milestones WHERE id = ?').get(milestoneId)
+      expect(mCheck).toBeDefined()
     })
   })
 })

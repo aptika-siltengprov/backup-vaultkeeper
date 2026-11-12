@@ -1,38 +1,22 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import request from 'supertest'
-import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
 import type { Express } from 'express'
-import { createUser } from '../services/auth-service.js'
+import {
+  setupAuthenticatedTaskApp,
+  clearTaskManagerTables,
+} from '../test-utils/task-manager-helpers.js'
 
 describe('Projects API Endpoints', () => {
   let app: Express
   let sessionCookie: string
 
   beforeAll(async () => {
-    app = await buildApp('full')
-
-    const testEmail = `test-projects-${Date.now()}@mail.local`
-    await createUser({
-      email: testEmail,
-      password: 'password123',
-      name: 'Project Operator',
-    })
-
-    const signInRes = await request(app)
-      .post('/api/auth/ba/sign-in/email')
-      .send({ email: testEmail, password: 'password123' })
-
-    const cookies = signInRes.headers['set-cookie']
-    sessionCookie = Array.isArray(cookies) ? cookies.join('; ') : cookies
+    ;({ app, sessionCookie } = await setupAuthenticatedTaskApp('projects'))
   })
 
   beforeEach(() => {
-    db.prepare('DELETE FROM subtasks').run()
-    db.prepare('DELETE FROM task_label_assignments').run()
-    db.prepare('DELETE FROM tasks').run()
-    db.prepare('DELETE FROM milestones').run()
-    db.prepare('DELETE FROM projects').run()
+    clearTaskManagerTables()
   })
 
   describe('Auth Guard', () => {

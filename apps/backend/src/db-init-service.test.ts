@@ -1,9 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import request from 'supertest'
-import { db } from '../db.js'
-import { app } from '../app.js'
+import { db } from './db.js'
 
-describe('Task & Project Manager Schema & App Config', () => {
+describe('Task & Project Manager DB Schema', () => {
   it('creates task & project manager tables with foreign keys and unique constraints', () => {
     const tables = db
       .prepare(
@@ -18,13 +16,5 @@ describe('Task & Project Manager Schema & App Config', () => {
     expect(tableNames).toContain('tasks')
     expect(tableNames).toContain('task_label_assignments')
     expect(tableNames).toContain('subtasks')
-  })
-
-  it('accepts json payload up to 256kb without 413 error', async () => {
-    // 150kb string in payload
-    const largeText = 'a'.repeat(150 * 1024)
-    const res = await request(app).post('/api/health').send({ data: largeText })
-
-    expect(res.status).not.toBe(413)
   })
 })
