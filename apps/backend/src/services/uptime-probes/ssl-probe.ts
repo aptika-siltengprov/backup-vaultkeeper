@@ -30,6 +30,7 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
           port,
           servername: host,
           timeout: timeoutMs,
+          rejectUnauthorized: false, // Ensure handshake completes so certificate chain can be inspected
         },
         () => {
           const tlsTime = performance.now() - startTime
@@ -42,18 +43,6 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
               response_time_ms: Math.round(tlsTime * 100) / 100,
               tls_time_ms: Math.round(tlsTime * 100) / 100,
               error_message: 'No peer SSL certificate presented by host',
-            })
-            return
-          }
-
-          if (socket?.authorized === false) {
-            const authErr = socket.authorizationError || 'SSL certificate verification failed'
-            cleanup()
-            resolve({
-              state: 'DOWN',
-              response_time_ms: Math.round(tlsTime * 100) / 100,
-              tls_time_ms: Math.round(tlsTime * 100) / 100,
-              error_message: `SSL certificate unauthorized: ${authErr}`,
             })
             return
           }
@@ -72,6 +61,20 @@ export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeRe
               ssl_expires_at: expiresAt,
               ssl_days_remaining: daysRemaining,
               error_message: `SSL certificate is expired (expired on ${expiresAt})`,
+            })
+            return
+          }
+
+          if (socket?.authorized === false) {
+            const authErr = socket.authorizationError || 'SSL certificate verification failed'
+            cleanup()
+            resolve({
+              state: 'DOWN',
+              response_time_ms: Math.round(tlsTime * 100) / 100,
+              tls_time_ms: Math.round(tlsTime * 100) / 100,
+              ssl_expires_at: expiresAt,
+              ssl_days_remaining: daysRemaining,
+              error_message: `SSL certificate unauthorized: ${authErr}`,
             })
             return
           }

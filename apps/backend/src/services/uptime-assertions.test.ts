@@ -94,7 +94,7 @@ describe('uptime-assertions', () => {
       expect(results[3]?.passed).toBe(false)
     })
 
-    it('evaluates regex assertions', () => {
+    it('evaluates regex assertions safely with bounded execution', () => {
       const assertions: Assertion[] = [
         { type: 'regex', value: '"version":\\s*"\\d+\\.\\d+\\.\\d+"' },
         { type: 'regex', value: '^error' },
@@ -103,6 +103,17 @@ describe('uptime-assertions', () => {
 
       expect(results[0]?.passed).toBe(true)
       expect(results[1]?.passed).toBe(false)
+
+      // Test large body bounded execution
+      const largeBody = 'a'.repeat(1024 * 1024) + 'END_MARKER'
+      const largeContext: AssertionContext = {
+        statusCode: 200,
+        headers: {},
+        body: largeBody,
+      }
+      const largeResult = evaluateAssertions([{ type: 'regex', value: 'END_MARKER' }], largeContext)
+      // Because END_MARKER is beyond 512KB bound, it safely fails without hanging
+      expect(largeResult[0]?.passed).toBe(false)
     })
 
     it('evaluates header assertions case-insensitively', () => {

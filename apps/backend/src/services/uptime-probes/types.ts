@@ -68,3 +68,7 @@ export interface CheckCycleOptions {
   retry_attempts?: number
   retry_interval_ms?: number
 }
+
+export function roundMs(ms: number): number {
+  return Math.round(ms * 100) / 100
+}

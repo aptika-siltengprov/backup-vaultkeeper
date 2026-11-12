@@ -62,6 +62,20 @@ describe('dns-probe', () => {
     expect(result.error_message).toContain('expected value')
   })
 
+  it('rejects partial substring IP matches for A records (e.g. 11.2.3.45 should not match 1.2.3.4)', async () => {
+    mockResolve4.mockResolvedValue(['11.2.3.45', '21.2.3.4'])
+
+    const result = await executeDnsProbe({
+      target_host: 'example.com',
+      dns_record_type: 'A',
+      dns_expected_value: '1.2.3.4',
+      ssrfOptions: { enabled: false },
+    })
+
+    expect(result.state).toBe('DOWN')
+    expect(result.error_message).toContain('expected value')
+  })
+
   it('resolves MX and TXT records', async () => {
     mockResolveMx.mockResolvedValue([{ exchange: 'mail.example.com', priority: 10 }])
     mockResolveTxt.mockResolvedValue([['v=spf1 include:_spf.google.com ~all']])
@@ -93,11 +107,11 @@ describe('dns-probe', () => {
     const aaaaResult = await executeDnsProbe({
       target_host: 'example.com',
       dns_record_type: 'AAAA',
-      dns_expected_value: '2606:2800',
+      dns_expected_value: '2606:2800:220:1:248:1893:25c8:1946',
       ssrfOptions: { enabled: false },
     })
     expect(aaaaResult.state).toBe('UP')
-    expect(aaaaResult.resolved_values?.[0]).toContain('2606:2800')
+    expect(aaaaResult.resolved_values?.[0]).toBe('2606:2800:220:1:248:1893:25c8:1946')
 
     const cnameResult = await executeDnsProbe({
       target_host: 'cdn.example.com',

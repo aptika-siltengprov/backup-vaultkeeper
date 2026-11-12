@@ -136,4 +136,81 @@ describe('uptime-probes / executeCheckCycle & executeProbe', () => {
     expect(result.state).toBe('DOWN')
     expect(result.error_message).toBe('Host unreachable')
   })
+
+  it('defaults to 1 retry attempt when retry_attempts is omitted', async () => {
+    const spy = vi.spyOn(httpProbeModule, 'executeHttpProbe').mockResolvedValue({
+      state: 'DOWN',
+      response_time_ms: 100,
+      error_message: 'Service down',
+    })
+
+    const result = await executeCheckCycle({
+      type: 'http',
+      target_url: 'https://example.com',
+      retry_interval_ms: 10,
+    })
+
+    expect(spy).toHaveBeenCalledTimes(2) // 1 initial + 1 default retry
+    expect(result.state).toBe('DOWN')
+  })
+
+  it('correctly maps and executes a MonitorRecord object without casts', async () => {
+    const spy = vi.spyOn(httpProbeModule, 'executeHttpProbe').mockResolvedValue({
+      state: 'UP',
+      response_time_ms: 50,
+      status_code: 200,
+    })
+
+    const mockRecord = {
+      id: 1,
+      project_id: 1,
+      service_id: 1,
+      name: 'Test Monitor',
+      type: 'http' as const,
+      state: 'UNKNOWN' as const,
+      critical: true,
+      environment: null,
+      interval_seconds: 60,
+      timeout_ms: 10000,
+      retry_attempts: 1,
+      retry_interval_ms: 5000,
+      failure_threshold: 2,
+      degraded_threshold_ms: null,
+      incident_on_degraded: false,
+      target_url: 'https://api.example.com/health',
+      target_host: null,
+      target_port: null,
+      http_method: 'GET',
+      http_headers: null,
+      http_body: null,
+      http_body_type: 'none' as const,
+      http_accepted_status_codes: '200-299',
+      http_follow_redirects: true,
+      http_max_redirects: 10,
+      http_verify_tls: true,
+      auth_type: 'none' as const,
+      auth_config: null,
+      assertions: [],
+      dns_record_type: null,
+      dns_expected_value: null,
+      ssl_warn_days: null,
+      consecutive_failures: 0,
+      last_checked_at: null,
+      last_response_time_ms: null,
+      ssl_expires_at: null,
+      ssl_days_remaining: null,
+      tags: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+
+    const result = await executeCheckCycle(mockRecord)
+    expect(spy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target_url: 'https://api.example.com/health',
+        type: 'http',
+      }),
+    )
+    expect(result.state).toBe('UP')
+  })
 })

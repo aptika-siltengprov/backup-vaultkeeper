@@ -53,9 +53,17 @@ export async function executeDnsProbe(options: DnsProbeOptions): Promise<ProbeRe
     const dnsTimeMs = Math.round(duration * 100) / 100
 
     if (expectedValue) {
-      const match = resolvedStrings.some(
-        (val) => val === expectedValue || val.includes(expectedValue),
-      )
+      const match = resolvedStrings.some((val) => {
+        if (
+          recordType === 'A' ||
+          recordType === 'AAAA' ||
+          recordType === 'CNAME' ||
+          recordType === 'NS'
+        ) {
+          return val.toLowerCase() === expectedValue.toLowerCase()
+        }
+        return val === expectedValue || val.includes(expectedValue)
+      })
       if (!match) {
         return {
           state: 'DOWN',

@@ -137,7 +137,12 @@ export function evaluateAssertions(
         let errorMessage: string | undefined
         try {
           const reg = new RegExp(assertion.value)
-          passed = reg.test(context.body)
+          // Bound regex execution to max 512KB of response body to avoid catastrophic backtracking / ReDoS
+          const maxBodyBytes = 512 * 1024
+          const targetBody =
+            context.body.length > maxBodyBytes ? context.body.slice(0, maxBodyBytes) : context.body
+
+          passed = reg.test(targetBody)
           if (!passed) {
             errorMessage = `Response body does not match regex pattern /${assertion.value}/`
           }
