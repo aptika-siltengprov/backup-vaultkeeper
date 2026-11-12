@@ -75,6 +75,7 @@ export function maskAuthConfig(authType: string, authConfig: AuthConfig | null):
     if (masked.token) masked.token = SECRET_MASK
   } else if (authType === 'api_key') {
     if (masked.header_value) masked.header_value = SECRET_MASK
+    if (masked.query_param_value) masked.query_param_value = SECRET_MASK
   } else if (authType === 'basic') {
     if (masked.password) masked.password = SECRET_MASK
   }
@@ -103,23 +104,29 @@ export function mergeAuthConfig(
   existingConfig: AuthConfig | null,
   newConfig: AuthConfig | null | undefined,
   authType: string,
+  existingAuthType?: string | null,
 ): AuthConfig | null {
   if (authType === 'none') return null
-  if (!newConfig) return existingConfig || null
+  // When switching authType, discard previous credentials to prevent leaks
+  const baseConfig = existingAuthType && existingAuthType !== authType ? null : existingConfig
+  if (!newConfig) return baseConfig || null
 
-  const merged: AuthConfig = { ...(existingConfig || {}), ...newConfig }
+  const merged: AuthConfig = { ...(baseConfig || {}), ...newConfig }
 
   if (authType === 'bearer') {
     if (isMaskedPlaceholder(newConfig.token) || !newConfig.token) {
-      merged.token = existingConfig?.token
+      merged.token = baseConfig?.token
     }
   } else if (authType === 'api_key') {
     if (isMaskedPlaceholder(newConfig.header_value) || !newConfig.header_value) {
-      merged.header_value = existingConfig?.header_value
+      merged.header_value = baseConfig?.header_value
+    }
+    if (isMaskedPlaceholder(newConfig.query_param_value) || !newConfig.query_param_value) {
+      merged.query_param_value = baseConfig?.query_param_value
     }
   } else if (authType === 'basic') {
     if (isMaskedPlaceholder(newConfig.password) || !newConfig.password) {
-      merged.password = existingConfig?.password
+      merged.password = baseConfig?.password
     }
   }
   return merged
@@ -260,70 +267,79 @@ export function createMonitor(input: CreateMonitorInput): MonitorRecord {
   const assertionsJson =
     input.assertions && input.assertions.length > 0 ? JSON.stringify(input.assertions) : null
 
-  const result = db
-    .prepare(
-      `INSERT INTO uptime_monitors (
-        project_id, service_id, name, type, state, critical, environment,
-        interval_seconds, timeout_ms, retry_attempts, retry_interval_ms,
-        failure_threshold, degraded_threshold_ms, incident_on_degraded,
-        target_url, target_host, target_port, http_method, http_headers_json,
-        http_body, http_body_type, http_accepted_status_codes,
-        http_follow_redirects, http_max_redirects, http_verify_tls,
-        auth_type, auth_config_encrypted, assertions_json,
-        dns_record_type, dns_expected_value, ssl_warn_days,
-        created_at, updated_at
-      ) VALUES (
-        ?, ?, ?, ?, 'UNKNOWN', ?, ?,
-        ?, ?, ?, ?,
-        ?, ?, ?,
-        ?, ?, ?, ?, ?,
-        ?, ?, ?,
-        ?, ?, ?,
-        ?, ?, ?,
-        ?, ?, ?,
-        ?, ?
-      ) RETURNING id`,
-    )
-    .get(
-      projectId,
-      serviceId,
-      input.name,
-      input.type,
-      input.critical !== false ? 1 : 0,
-      input.environment || null,
-      input.interval_seconds ?? 60,
-      input.timeout_ms ?? 10000,
-      input.retry_attempts ?? 1,
-      input.retry_interval_ms ?? 5000,
-      input.failure_threshold ?? 2,
-      input.degraded_threshold_ms || null,
-      input.incident_on_degraded ? 1 : 0,
-      input.target_url || null,
-      input.target_host || null,
-      input.target_port || null,
-      input.http_method || 'GET',
-      headersJson,
-      input.http_body || null,
-      input.http_body_type || 'none',
-      input.http_accepted_status_codes || '200-299',
-      input.http_follow_redirects !== false ? 1 : 0,
-      input.http_max_redirects ?? 10,
-      input.http_verify_tls !== false ? 1 : 0,
-      input.auth_type || 'none',
-      authEncrypted,
-      assertionsJson,
-      input.dns_record_type || 'A',
-      input.dns_expected_value || null,
-      input.ssl_warn_days ?? 14,
-      now,
-      now,
-    ) as { id: number }
+  const targetPort =
+    input.type === 'ssl' && (input.target_port === undefined || input.target_port === null)
+      ? 443
+      : input.target_port || null
 
-  if (input.tags && input.tags.length > 0) {
-    syncMonitorTags(result.id, input.tags)
-  }
+  const createTx = db.transaction(() => {
+    const result = db
+      .prepare(
+        `INSERT INTO uptime_monitors (
+          project_id, service_id, name, type, state, critical, environment,
+          interval_seconds, timeout_ms, retry_attempts, retry_interval_ms,
+          failure_threshold, degraded_threshold_ms, incident_on_degraded,
+          target_url, target_host, target_port, http_method, http_headers_json,
+          http_body, http_body_type, http_accepted_status_codes,
+          http_follow_redirects, http_max_redirects, http_verify_tls,
+          auth_type, auth_config_encrypted, assertions_json,
+          dns_record_type, dns_expected_value, ssl_warn_days,
+          created_at, updated_at
+        ) VALUES (
+          ?, ?, ?, ?, 'UNKNOWN', ?, ?,
+          ?, ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?, ?,
+          ?, ?
+        ) RETURNING id`,
+      )
+      .get(
+        projectId,
+        serviceId,
+        input.name,
+        input.type,
+        input.critical !== false ? 1 : 0,
+        input.environment || null,
+        input.interval_seconds ?? 60,
+        input.timeout_ms ?? 10000,
+        input.retry_attempts ?? 1,
+        input.retry_interval_ms ?? 5000,
+        input.failure_threshold ?? 2,
+        input.degraded_threshold_ms || null,
+        input.incident_on_degraded ? 1 : 0,
+        input.target_url || null,
+        input.target_host || null,
+        targetPort,
+        input.http_method || 'GET',
+        headersJson,
+        input.http_body || null,
+        input.http_body_type || 'none',
+        input.http_accepted_status_codes || '200-299',
+        input.http_follow_redirects !== false ? 1 : 0,
+        input.http_max_redirects ?? 10,
+        input.http_verify_tls !== false ? 1 : 0,
+        input.auth_type || 'none',
+        authEncrypted,
+        assertionsJson,
+        input.dns_record_type || 'A',
+        input.dns_expected_value || null,
+        input.ssl_warn_days ?? 14,
+        now,
+        now,
+      ) as { id: number }
 
-  return getMonitorById(result.id)
+    if (input.tags && input.tags.length > 0) {
+      syncMonitorTags(result.id, input.tags)
+    }
+    return result.id
+  })
+
+  const newId = createTx()
+  return getMonitorById(newId)
 }
 
 export function getMonitorById(id: number): MonitorRecord {
@@ -418,7 +434,7 @@ export function updateMonitor(id: number, input: UpdateMonitorInput): MonitorRec
     if (!project) throw new AppError('Project not found', 404)
   }
 
-  if (targetServiceId !== current.service_id) {
+  if (targetServiceId !== current.service_id || targetProjectId !== current.project_id) {
     const service = db
       .prepare('SELECT id, project_id FROM uptime_services WHERE id = ?')
       .get(targetServiceId) as { id: number; project_id: number } | undefined
@@ -556,18 +572,26 @@ export function updateMonitor(id: number, input: UpdateMonitorInput): MonitorRec
     }
   } else if (input.auth_config !== undefined || input.auth_type !== undefined) {
     const existingDecrypted = decryptAuthConfig(current.auth_config_encrypted)
-    const merged = mergeAuthConfig(existingDecrypted, input.auth_config, effectiveAuthType)
+    const merged = mergeAuthConfig(
+      existingDecrypted,
+      input.auth_config,
+      effectiveAuthType,
+      current.auth_type,
+    )
     setClauses.push('auth_config_encrypted = ?')
     values.push(encryptAuthConfig(effectiveAuthType, merged))
   }
 
-  values.push(id)
-  db.prepare(`UPDATE uptime_monitors SET ${setClauses.join(', ')} WHERE id = ?`).run(...values)
+  const updateTx = db.transaction(() => {
+    values.push(id)
+    db.prepare(`UPDATE uptime_monitors SET ${setClauses.join(', ')} WHERE id = ?`).run(...values)
 
-  if (input.tags !== undefined) {
-    syncMonitorTags(id, input.tags)
-  }
+    if (input.tags !== undefined) {
+      syncMonitorTags(id, input.tags)
+    }
+  })
 
+  updateTx()
   return getMonitorById(id)
 }
 

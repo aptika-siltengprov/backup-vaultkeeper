@@ -594,5 +594,127 @@ describe('Uptime Monitors API Endpoints', () => {
       const decrypted = JSON.parse(decrypt(row.auth_config_encrypted, config.betterAuthSecret))
       expect(decrypted.token).toBe('rotated-new-token')
     })
+
+    it('rejects invalid query IDs on list monitors with 400 via parseId', async () => {
+      const resProj = await request(app)
+        .get('/api/uptime/monitors?projectId=invalid')
+        .set('Cookie', sessionCookie)
+      expect(resProj.status).toBe(400)
+
+      const resSvc = await request(app)
+        .get('/api/uptime/monitors?serviceId=invalid')
+        .set('Cookie', sessionCookie)
+      expect(resSvc.status).toBe(400)
+    })
+
+    it('defaults target_port to 443 when omitted for ssl monitor', async () => {
+      const res = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'SSL Default Port Check',
+          type: 'ssl',
+          target_host: 'example.com',
+        })
+      expect(res.status).toBe(201)
+      expect(res.body.target_port).toBe(443)
+    })
+
+    it('supports and masks query parameter API keys in auth_config', async () => {
+      const res = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'Query API Key Mon',
+          type: 'http',
+          target_url: 'https://api.example.com',
+          auth_type: 'api_key',
+          auth_config: {
+            query_param_name: 'key',
+            query_param_value: 'super-secret-key-query',
+          },
+        })
+      expect(res.status).toBe(201)
+      expect(res.body.auth_config.query_param_name).toBe('key')
+      expect(res.body.auth_config.query_param_value).toBe('••••••••')
+    })
+
+    it('rejects unrequested SOA DNS record type', async () => {
+      const res = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'DNS SOA Check',
+          type: 'dns',
+          target_host: 'example.com',
+          dns_record_type: 'SOA',
+        })
+      expect(res.status).toBe(400)
+    })
+
+    it('does not leak old plaintext credentials when changing auth_type on update', async () => {
+      const createRes = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'Auth Switch Leak Test',
+          type: 'http',
+          target_url: 'https://test.com',
+          auth_type: 'bearer',
+          auth_config: { token: 'sensitive-bearer-secret' },
+        })
+      expect(createRes.status).toBe(201)
+
+      const updateRes = await request(app)
+        .put(`/api/uptime/monitors/${createRes.body.id}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          auth_type: 'basic',
+          auth_config: { username: 'admin', password: 'new-password' },
+        })
+      expect(updateRes.status).toBe(200)
+      expect(updateRes.body.auth_type).toBe('basic')
+      expect(updateRes.body.auth_config.password).toBe('••••••••')
+      expect(updateRes.body.auth_config.token).toBeUndefined()
+    })
+
+    it('rejects update with mismatched projectId and existing serviceId', async () => {
+      const createRes = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'Hierarchy Check Mon',
+          type: 'http',
+          target_url: 'https://test.com',
+        })
+      expect(createRes.status).toBe(201)
+
+      const otherProj = db
+        .prepare(
+          'INSERT INTO uptime_projects (name, slug, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
+        )
+        .get('Project 2', 'proj-2', new Date().toISOString(), new Date().toISOString()) as {
+        id: number
+      }
+
+      // Updating projectId only while serviceId belongs to testProjectId
+      const updateRes = await request(app)
+        .put(`/api/uptime/monitors/${createRes.body.id}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: otherProj.id,
+        })
+      expect(updateRes.status).toBe(400)
+    })
   })
 })

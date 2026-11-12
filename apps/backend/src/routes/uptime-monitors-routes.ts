@@ -42,8 +42,8 @@ uptimeMonitorsRouter.get(
     const monitors = listMonitors({
       search: typeof search === 'string' ? search : undefined,
       state: typeof state === 'string' ? state : undefined,
-      projectId: typeof projectId === 'string' ? parseInt(projectId, 10) : undefined,
-      serviceId: typeof serviceId === 'string' ? parseInt(serviceId, 10) : undefined,
+      projectId: typeof projectId === 'string' ? parseId(projectId, 'Project ID') : undefined,
+      serviceId: typeof serviceId === 'string' ? parseId(serviceId, 'Service ID') : undefined,
       environment: typeof environment === 'string' ? environment : undefined,
       tag: typeof tag === 'string' ? tag : undefined,
       type: typeof type === 'string' ? type : undefined,

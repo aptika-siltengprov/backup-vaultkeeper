@@ -112,7 +112,7 @@ export type HttpBodyType = z.infer<typeof HttpBodyType>
 export const AuthType = z.enum(['none', 'bearer', 'api_key', 'basic'])
 export type AuthType = z.infer<typeof AuthType>
 
-export const DnsRecordType = z.enum(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS', 'SOA'])
+export const DnsRecordType = z.enum(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'])
 export type DnsRecordType = z.infer<typeof DnsRecordType>
 
 // Assertion Schemas
