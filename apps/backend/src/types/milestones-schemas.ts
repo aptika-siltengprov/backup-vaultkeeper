@@ -1,22 +1,10 @@
 import { z } from 'zod'
-
-const dateRegex = /^\d{4}-\d{2}-\d{2}$/
-
-function isValidCalendarDate(val: string): boolean {
-  if (!dateRegex.test(val)) return false
-  const [year, month, day] = val.split('-').map(Number)
-  const parsed = new Date(Date.UTC(year, month - 1, day))
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  )
-}
+import { calendarDateRegex, isValidCalendarDate } from '../utils/validation.js'
 
 const targetDateSchema = z
   .string()
   .trim()
-  .regex(dateRegex, 'Target date must be in YYYY-MM-DD format')
+  .regex(calendarDateRegex, 'Target date must be in YYYY-MM-DD format')
   .refine(isValidCalendarDate, 'Target date must be a valid calendar date')
   .nullable()
   .optional()

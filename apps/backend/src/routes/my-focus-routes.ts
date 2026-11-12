@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requireAuth } from '../services/auth-service.js'
 import { AppError } from '../utils/app-error.js'
-import { isValidCalendarDate } from '../types/tasks-schemas.js'
+import { isValidCalendarDate } from '../utils/validation.js'
 import { getMyFocus } from '../services/my-focus-service.js'
 import { wrap } from '../utils/wrap.js'
 

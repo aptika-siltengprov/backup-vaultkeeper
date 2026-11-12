@@ -1,4 +1,4 @@
-import { fetchProject } from '@/services/fetch-projects'
+import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type {
   MilestoneWithCounts,
@@ -770,5 +770,15 @@ describe('Task Detail Side Panel & Full Page', () => {
 
     expect(await screen.findByText(/404|not found/i)).toBeInTheDocument()
     expect(screen.queryByText('Design detail panel')).not.toBeInTheDocument()
+  })
+
+  it('rejects side panel task when $projectId does not match task.projectId', async () => {
+    renderTaskDetailApp('/projects/999?task=TM-1')
+
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      await within(dialog).findByText(/Task not found in this project \(404\)/),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByText('Design detail panel')).not.toBeInTheDocument()
   })
 })

@@ -8,11 +8,20 @@ import * as React from 'react'
 import { TaskDetailView } from './task-detail-view'
 
 interface TaskDetailSheetProps {
+  projectId: string
   taskKey: string | undefined
   onClose: () => void
+  onTaskUpdated?: (task: TaskDetailRecord) => void
+  onTaskDeleted?: (taskKey: string) => void
 }
 
-export function TaskDetailSheet({ taskKey, onClose }: TaskDetailSheetProps) {
+export function TaskDetailSheet({
+  projectId,
+  taskKey,
+  onClose,
+  onTaskUpdated,
+  onTaskDeleted,
+}: TaskDetailSheetProps) {
   const router = useRouter()
   const [task, setTask] = React.useState<TaskDetailRecord | null>(null)
   const [prevTaskKey, setPrevTaskKey] = React.useState(taskKey)
@@ -26,13 +35,15 @@ export function TaskDetailSheet({ taskKey, onClose }: TaskDetailSheetProps) {
     setLoading(Boolean(taskKey))
   }
 
-  const reloadTask = React.useCallback(async (key: string) => {
+  const reloadTask = React.useCallback(async (key: string): Promise<TaskDetailRecord | null> => {
     try {
       const data = await fetchTask(key)
       setTask(data)
       setError(null)
+      return data
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load task')
+      return null
     } finally {
       setLoading(false)
     }
@@ -57,13 +68,22 @@ export function TaskDetailSheet({ taskKey, onClose }: TaskDetailSheetProps) {
 
   const handleTaskUpdated = async () => {
     if (taskKey) {
-      await reloadTask(taskKey)
+      const updated = await reloadTask(taskKey)
+      if (updated && onTaskUpdated) {
+        onTaskUpdated(updated)
+        return
+      }
     }
     await router.invalidate()
   }
 
   const handleTaskDeleted = async () => {
+    const deletedKey = taskKey
     onClose()
+    if (deletedKey && onTaskDeleted) {
+      onTaskDeleted(deletedKey)
+      return
+    }
     await router.invalidate()
   }
 
@@ -83,6 +103,8 @@ export function TaskDetailSheet({ taskKey, onClose }: TaskDetailSheetProps) {
           </div>
         ) : error ? (
           <ErrorState message={error} className="pt-4" />
+        ) : task && String(task.projectId) !== projectId ? (
+          <ErrorState message="Task not found in this project (404)." className="pt-4" />
         ) : task ? (
           <TaskDetailView
             task={task}

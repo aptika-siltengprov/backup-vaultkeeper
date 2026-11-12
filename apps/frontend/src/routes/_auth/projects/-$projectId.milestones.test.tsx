@@ -1,11 +1,9 @@
-import { fetchProject } from '@/services/fetch-projects'
+import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
-import {
-  createMilestone,
-  deleteMilestone,
-  fetchProjectMilestones,
-  updateMilestone,
-} from '@/services/milestones-api'
+import { createMilestone } from '@/services/create-milestone'
+import { deleteMilestone } from '@/services/delete-milestone'
+import { fetchProjectMilestones } from '@/services/fetch-project-milestones'
+import { updateMilestone } from '@/services/update-milestone'
 import type { MilestoneWithCounts, ProjectDetails } from '@/types'
 import {
   createMemoryHistory,
@@ -40,14 +38,13 @@ vi.mock(
     }) as unknown as Partial<typeof import('@/lib/auth-client')>,
 )
 
-vi.mock('@/services/fetch-projects', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/fetch-projects')>()
-  return {
-    ...actual,
-    fetchProjects: vi.fn().mockResolvedValue([]),
-    fetchProject: vi.fn(),
-  }
-})
+vi.mock('@/services/fetch-project', () => ({
+  fetchProject: vi.fn(),
+}))
+
+vi.mock('@/services/fetch-projects', () => ({
+  fetchProjects: vi.fn().mockResolvedValue([]),
+}))
 
 vi.mock('@/services/fetch-tasks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/fetch-tasks')>()
@@ -57,16 +54,21 @@ vi.mock('@/services/fetch-tasks', async (importOriginal) => {
   }
 })
 
-vi.mock('@/services/milestones-api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/milestones-api')>()
-  return {
-    ...actual,
-    fetchProjectMilestones: vi.fn(),
-    createMilestone: vi.fn(),
-    updateMilestone: vi.fn(),
-    deleteMilestone: vi.fn(),
-  }
-})
+vi.mock('@/services/fetch-project-milestones', () => ({
+  fetchProjectMilestones: vi.fn(),
+}))
+
+vi.mock('@/services/create-milestone', () => ({
+  createMilestone: vi.fn(),
+}))
+
+vi.mock('@/services/update-milestone', () => ({
+  updateMilestone: vi.fn(),
+}))
+
+vi.mock('@/services/delete-milestone', () => ({
+  deleteMilestone: vi.fn(),
+}))
 
 const activeProject: ProjectDetails = {
   id: 1,
@@ -123,6 +125,7 @@ function renderProjectMilestones(initialRoute = '/projects/1?tab=milestones') {
     loader: async ({ params }: { params: { projectId: string } }) => ({
       projectPromise: fetchProject(Number(params.projectId)),
       tasksPromise: fetchProjectTasks(Number(params.projectId)),
+      milestonesPromise: fetchProjectMilestones(Number(params.projectId)),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,

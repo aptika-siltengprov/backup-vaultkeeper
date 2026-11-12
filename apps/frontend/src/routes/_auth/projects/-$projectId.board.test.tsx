@@ -1,4 +1,4 @@
-import { fetchProject } from '@/services/fetch-projects'
+import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails, TaskRecord } from '@/types'
 import {
@@ -435,10 +435,21 @@ describe('Project Board View', () => {
     })
   })
 
-  it('allows changing task status from card status control', async () => {
+  it('allows changing task status from card status control without redundant GETs or loading blink', async () => {
     renderBoardApp('/projects/1')
 
     const todoCol = await screen.findByTestId('board-column-todo')
+    const fetchMock = vi.mocked(fetch)
+    fetchMock.mockClear()
+
+    let sawBoardUnmount = false
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="board-column-todo"]') === null) {
+        sawBoardUnmount = true
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+
     const statusSelect = within(todoCol).getByLabelText('Change status for TM-2')
     fireEvent.change(statusSelect, { target: { value: 'testing' } })
 
@@ -446,6 +457,13 @@ describe('Project Board View', () => {
       const testingCol = screen.getByTestId('board-column-testing')
       expect(within(testingCol).getByTestId('task-card-TM-2')).toBeInTheDocument()
     })
+    observer.disconnect()
+
+    const getCalls = fetchMock.mock.calls
+      .filter(([, init]) => (init?.method ?? 'GET') === 'GET')
+      .map(([u]) => u)
+    expect(sawBoardUnmount).toBe(false)
+    expect(getCalls).toEqual([])
   })
 
   it('archives all Done tasks via Archive all Done button and hides button when Done is empty', async () => {

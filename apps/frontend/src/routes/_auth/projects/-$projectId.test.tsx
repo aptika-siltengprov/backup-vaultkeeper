@@ -1,4 +1,4 @@
-import { fetchProject } from '@/services/fetch-projects'
+import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails } from '@/types'
 import {

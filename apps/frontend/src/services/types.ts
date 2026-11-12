@@ -1,4 +1,12 @@
-import type { App, Project, StorageTarget } from '@/types'
+import type {
+  App,
+  MilestoneRecord,
+  Project,
+  StorageTarget,
+  SubtaskRecord,
+  TaskLabelRecord,
+  TaskRecord,
+} from '@/types'
 
 export const STORAGE_TARGET_KEY_MAP: Record<string, string> = {
   local_path: 'localPath',
@@ -65,8 +73,6 @@ export interface TestConnectionError {
 }
 
 export type TestConnectionResult = TestConnectionSuccess | TestConnectionError
-
-import type { MilestoneRecord, SubtaskRecord, TaskLabelRecord, TaskRecord } from '@/types'
 
 export type ActionResult<T> =
   | { success: true; data: T }

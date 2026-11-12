@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_TYPE_LABELS } from '@/lib/task-constants'
-import { createMilestone, fetchProjectMilestones } from '@/services/milestones-api'
+import { createMilestone } from '@/services/create-milestone'
+import { fetchProjectMilestones } from '@/services/fetch-project-milestones'
 import { updateTask } from '@/services/update-task'
 import type {
   MilestoneWithCounts,

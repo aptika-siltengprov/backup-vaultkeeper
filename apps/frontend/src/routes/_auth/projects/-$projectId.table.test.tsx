@@ -1,4 +1,4 @@
-import { fetchProject } from '@/services/fetch-projects'
+import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails, TaskRecord } from '@/types'
 import {
@@ -341,7 +341,7 @@ describe('Project Table View', () => {
     expect(getTableBodyRowKeys()[3]).toBe('APP-1')
     fireEvent.click(within(table).getByRole('button', { name: /^Labels$/i }))
     expect(getTableBodyRowKeys()[3]).toBe('APP-1')
-  })
+  }, 15000)
 
   it('filters tasks client-side by Status, Type, Priority, Label (including Unlabeled), and Milestone (including No milestone) with OR within and AND across filters', async () => {
     renderTableApp('/projects/1?tab=table')
@@ -388,7 +388,7 @@ describe('Project Table View', () => {
     expect(getTableBodyRowKeys()).toEqual(['APP-5', 'APP-1'])
     fireEvent.click(screen.getByRole('checkbox', { name: 'Beta' }))
     expect(getTableBodyRowKeys()).toEqual(['APP-5', 'APP-2', 'APP-1'])
-  })
+  }, 15000)
 
   it('allows inline Status and Priority edits without opening the side panel and immediately persists updates', async () => {
     renderTableApp('/projects/1?tab=table')

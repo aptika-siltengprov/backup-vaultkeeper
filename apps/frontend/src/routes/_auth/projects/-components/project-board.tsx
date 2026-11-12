@@ -37,6 +37,7 @@ interface ProjectBoardProps {
   tasks: TaskRecord[]
   isArchived?: boolean
   onSelectTask?: (task: TaskRecord) => void
+  onTasksChange?: (tasks: TaskRecord[]) => void
 }
 
 function getColumnId(status: TaskStatus): string {
@@ -214,6 +215,7 @@ export function ProjectBoard({
   tasks,
   isArchived = false,
   onSelectTask,
+  onTasksChange,
 }: ProjectBoardProps) {
   const router = useRouter()
   const [optimisticTasks, setOptimisticTasks] = useState<TaskRecord[] | null>(null)
@@ -227,7 +229,14 @@ export function ProjectBoard({
     return optimisticVersionRef.current
   }
 
-  const invalidateIfCurrent = (version: number) => {
+  const commitOrInvalidate = (version: number, nextTasks: TaskRecord[]) => {
+    if (onTasksChange) {
+      if (optimisticVersionRef.current === version) {
+        onTasksChange(nextTasks)
+        setOptimisticTasks(null)
+      }
+      return
+    }
     void router.invalidate().then(() => {
       if (optimisticVersionRef.current === version) {
         setOptimisticTasks(null)
@@ -264,8 +273,9 @@ export function ProjectBoard({
     activeTaskId !== null ? (displayedTasks.find((t) => t.id === activeTaskId) ?? null) : null
 
   const handleTaskCreated = (created: TaskRecord) => {
-    const version = commitOptimistic((prev) => [...(prev ?? tasks), created])
-    invalidateIfCurrent(version)
+    const nextTasks = [...(optimisticTasks ?? tasks), created]
+    const version = commitOptimistic(nextTasks)
+    commitOrInvalidate(version, nextTasks)
   }
 
   const handleStatusChange = async (task: TaskRecord, nextStatus: TaskStatus) => {
@@ -274,16 +284,18 @@ export function ProjectBoard({
     const targetCol = current.filter((t) => t.status === nextStatus)
     const nextPos = targetCol.length > 0 ? Math.max(...targetCol.map((t) => t.position)) + 1 : 0
 
-    const version = commitOptimistic(
-      current.map((t) => (t.id === task.id ? { ...t, status: nextStatus, position: nextPos } : t)),
+    const optimisticNext = current.map((t) =>
+      t.id === task.id ? { ...t, status: nextStatus, position: nextPos } : t,
     )
+    const version = commitOptimistic(optimisticNext)
 
     const result = await updateTask(task.id, { status: nextStatus })
     if (!result.success) {
       rollbackOptimistic(version, result.error)
       return
     }
-    invalidateIfCurrent(version)
+    const committed = current.map((t) => (t.id === task.id ? result.data : t))
+    commitOrInvalidate(version, committed)
   }
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -376,7 +388,8 @@ export function ProjectBoard({
       sourceIds.forEach((id, idx) => positionMap.set(id, { status: originStatus, position: idx }))
     }
 
-    const version = commitOptimistic(applyPositions(current, positionMap))
+    const nextTasks = applyPositions(current, positionMap)
+    const version = commitOptimistic(nextTasks)
 
     const result = await reorderTasks(projectId, {
       status: targetStatus,
@@ -391,12 +404,13 @@ export function ProjectBoard({
       return
     }
 
-    invalidateIfCurrent(version)
+    commitOrInvalidate(version, nextTasks)
   }
 
   const handleArchiveDone = async () => {
     const current = optimisticTasks ?? tasks
-    const version = commitOptimistic(current.filter((t) => t.status !== 'done'))
+    const nextTasks = current.filter((t) => t.status !== 'done')
+    const version = commitOptimistic(nextTasks)
 
     const result = await archiveDoneTasks(projectId)
     if (!result.success) {
@@ -407,7 +421,7 @@ export function ProjectBoard({
     toast.success(
       `Archived ${result.archivedCount} done ${result.archivedCount === 1 ? 'task' : 'tasks'}`,
     )
-    invalidateIfCurrent(version)
+    commitOrInvalidate(version, nextTasks)
   }
 
   return (

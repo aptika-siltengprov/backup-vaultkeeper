@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
-import { parseOrThrow, parseId } from './validation.js'
+import { parseOrThrow, parseId, isValidCalendarDate } from './validation.js'
 import { AppError } from './app-error.js'
 
 describe('validation utils', () => {
@@ -49,6 +49,23 @@ describe('validation utils', () => {
       expect(() => parseId(-5, 'app ID')).toThrowError('app ID must be a positive integer')
       expect(() => parseId(0, 'app ID')).toThrowError('app ID must be a positive integer')
       expect(() => parseId({}, 'app ID')).toThrowError('app ID must be a positive integer')
+    })
+  })
+
+  describe('isValidCalendarDate', () => {
+    it('returns true for valid calendar dates', () => {
+      expect(isValidCalendarDate('2026-02-28')).toBe(true)
+      expect(isValidCalendarDate('2024-02-29')).toBe(true) // leap year
+      expect(isValidCalendarDate('2026-12-31')).toBe(true)
+    })
+
+    it('returns false for invalid calendar dates or bad format', () => {
+      expect(isValidCalendarDate('2026-02-29')).toBe(false) // non-leap year
+      expect(isValidCalendarDate('2026-04-31')).toBe(false) // April has 30 days
+      expect(isValidCalendarDate('2026-13-01')).toBe(false)
+      expect(isValidCalendarDate('not-a-date')).toBe(false)
+      expect(isValidCalendarDate('2026/01/01')).toBe(false)
+      expect(isValidCalendarDate('')).toBe(false)
     })
   })
 })

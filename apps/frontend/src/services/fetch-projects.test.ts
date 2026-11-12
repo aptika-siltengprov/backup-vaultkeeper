@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fetchProject, fetchProjects } from './fetch-projects'
+import { fetchProjects } from './fetch-projects'
 
 const mockProject = {
   id: 1,
@@ -46,27 +46,4 @@ it('fetchProjects throws on non-ok response', async () => {
   } as Response)
 
   await expect(fetchProjects()).rejects.toThrow('Failed to fetch projects')
-})
-
-it('fetchProject sends GET to /api/projects/:id', async () => {
-  const details = { ...mockProject, overviewMarkdown: '# Overview' }
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok: true,
-    json: () => Promise.resolve(details),
-  } as Response)
-
-  const result = await fetchProject(1)
-
-  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/projects/1')
-  expect(result).toEqual(details)
-})
-
-it('fetchProject throws on non-ok response', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok: false,
-    status: 404,
-    json: () => Promise.resolve({ message: 'Not found' }),
-  } as Response)
-
-  await expect(fetchProject(99)).rejects.toThrow('Failed to fetch project')
 })

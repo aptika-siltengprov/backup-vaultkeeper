@@ -7,10 +7,11 @@ import { MarkdownEditor } from '@/routes/_auth/projects/-components/markdown-edi
 import { ProjectHeader } from '@/routes/_auth/projects/-components/project-header'
 import { TaskDetailSheet } from '@/routes/_auth/projects/-components/task-detail-sheet'
 import { ProjectMilestones } from '@/routes/_auth/projects/-components/project-milestones'
-import { fetchProject } from '@/services/fetch-projects'
+import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
+import { fetchProjectMilestones } from '@/services/fetch-project-milestones'
 import { updateProject } from '@/services/update-project'
-import type { ProjectDetails, TaskRecord } from '@/types'
+import type { MilestoneWithCounts, ProjectDetails, TaskRecord } from '@/types'
 import { Await, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -36,7 +37,8 @@ export const Route = createFileRoute('/_auth/projects/$projectId')({
     const id = Number(projectId)
     const projectPromise = fetchProject(id)
     const tasksPromise = fetchProjectTasks(id)
-    return { projectPromise, tasksPromise }
+    const milestonesPromise = fetchProjectMilestones(id)
+    return { projectPromise, tasksPromise, milestonesPromise }
   },
   component: ProjectDetailPage,
   errorComponent: () => (
@@ -61,16 +63,19 @@ function ProjectDetailSkeleton() {
 function ProjectDetailContent({
   project,
   tasks,
+  milestonesPromise,
+  onTasksChange,
 }: {
   project: ProjectDetails
   tasks: TaskRecord[]
+  milestonesPromise?: Promise<MilestoneWithCounts[]>
+  onTasksChange: (next: TaskRecord[]) => void
 }) {
   const router = useRouter()
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
   const activeTab = search.tab ?? 'board'
   const isArchived = project.archivedAt !== null
-
   const handleTabChange = (nextTab: string) => {
     if (
       nextTab === 'board' ||
@@ -104,7 +109,7 @@ function ProjectDetailContent({
   }
 
   return (
-    <div className="space-y-6 py-4">
+    <div className="min-w-0 space-y-6 py-4">
       <ProjectHeader project={project} />
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
@@ -121,6 +126,7 @@ function ProjectDetailContent({
             tasks={tasks}
             isArchived={isArchived}
             onSelectTask={handleSelectTask}
+            onTasksChange={onTasksChange}
           />
         </TabsContent>
 
@@ -139,7 +145,11 @@ function ProjectDetailContent({
         </TabsContent>
 
         <TabsContent value="milestones">
-          <ProjectMilestones projectId={project.id} isArchived={isArchived} />
+          <ProjectMilestones
+            projectId={project.id}
+            isArchived={isArchived}
+            milestonesPromise={milestonesPromise}
+          />
         </TabsContent>
       </Tabs>
     </div>
@@ -147,13 +157,22 @@ function ProjectDetailContent({
 }
 
 function ProjectDetailPage() {
-  const { projectPromise, tasksPromise } = Route.useLoaderData()
+  const { projectPromise, tasksPromise, milestonesPromise } = Route.useLoaderData()
   const combinedPromise = React.useMemo(
     () => Promise.all([projectPromise, tasksPromise]),
     [projectPromise, tasksPromise],
   )
+  const { projectId } = Route.useParams()
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
+  const [localTasks, setLocalTasks] = React.useState<{
+    source: TaskRecord[]
+    items: TaskRecord[]
+  } | null>(null)
+  const latestTasksRef = React.useRef<{
+    source: TaskRecord[]
+    current: TaskRecord[]
+  } | null>(null)
 
   const handleCloseTask = () => {
     void navigate({
@@ -165,12 +184,46 @@ function ProjectDetailPage() {
   return (
     <>
       <Await promise={combinedPromise} fallback={<ProjectDetailSkeleton />}>
-        {([project, tasks]) => (
-          <ProjectDetailContent key={project.id} project={project} tasks={tasks} />
-        )}
+        {([project, loaderTasks]) => {
+          const currentTasks =
+            localTasks && localTasks.source === loaderTasks ? localTasks.items : loaderTasks
+          latestTasksRef.current = { source: loaderTasks, current: currentTasks }
+          return (
+            <ProjectDetailContent
+              key={project.id}
+              project={project}
+              tasks={currentTasks}
+              milestonesPromise={milestonesPromise}
+              onTasksChange={(next) => {
+                setLocalTasks({ source: loaderTasks, items: next })
+              }}
+            />
+          )
+        }}
       </Await>
 
-      <TaskDetailSheet taskKey={search.task} onClose={handleCloseTask} />
+      <TaskDetailSheet
+        projectId={projectId}
+        taskKey={search.task}
+        onClose={handleCloseTask}
+        onTaskUpdated={(updated) => {
+          const latest = latestTasksRef.current
+          if (!latest) return
+          const exists = latest.current.some((t) => t.id === updated.id)
+          const next = exists
+            ? latest.current.map((t) => (t.id === updated.id ? updated : t))
+            : [...latest.current, updated]
+          setLocalTasks({ source: latest.source, items: next })
+        }}
+        onTaskDeleted={(deletedKey) => {
+          const latest = latestTasksRef.current
+          if (!latest) return
+          setLocalTasks({
+            source: latest.source,
+            items: latest.current.filter((t) => t.taskKey !== deletedKey),
+          })
+        }}
+      />
     </>
   )
 }

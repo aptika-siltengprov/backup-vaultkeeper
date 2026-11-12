@@ -1,5 +1,5 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,12 +12,10 @@ import {
 import { mergeErrors } from '@/components/shared/field-errors'
 import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { Input } from '@/components/ui/input'
-import {
-  createMilestone,
-  deleteMilestone,
-  fetchProjectMilestones,
-  updateMilestone,
-} from '@/services/milestones-api'
+import { createMilestone } from '@/services/create-milestone'
+import { deleteMilestone } from '@/services/delete-milestone'
+import { fetchProjectMilestones } from '@/services/fetch-project-milestones'
+import { updateMilestone } from '@/services/update-milestone'
 import { formatTaskDueDate } from '@/lib/task-constants'
 import type { MilestoneWithCounts } from '@/types'
 import {
@@ -29,7 +27,7 @@ import {
   RiRestartLine,
 } from '@remixicon/react'
 import { useForm } from '@tanstack/react-form'
-import { useRouter } from '@tanstack/react-router'
+import { Await, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -50,13 +48,31 @@ const milestoneFormSchema = z.object({
 interface ProjectMilestonesProps {
   projectId: number
   isArchived: boolean
+  milestonesPromise?: Promise<MilestoneWithCounts[]>
 }
 
-export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesProps) {
+export function ProjectMilestones({
+  projectId,
+  isArchived,
+  milestonesPromise,
+}: ProjectMilestonesProps) {
   const router = useRouter()
-  const [milestones, setMilestones] = React.useState<MilestoneWithCounts[]>([])
-  const [loading, setLoading] = React.useState(true)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [localPromise, setLocalPromise] = React.useState<Promise<MilestoneWithCounts[]> | null>(
+    null,
+  )
+  const fallbackPromise = React.useMemo(
+    () => (milestonesPromise ? undefined : fetchProjectMilestones(projectId)),
+    [milestonesPromise, projectId],
+  )
+  const activePromise: Promise<MilestoneWithCounts[]> =
+    milestonesPromise ?? localPromise ?? fallbackPromise ?? fetchProjectMilestones(projectId)
+
+  const invalidateMilestones = React.useCallback(async () => {
+    if (!milestonesPromise) {
+      setLocalPromise(fetchProjectMilestones(projectId))
+    }
+    await router.invalidate()
+  }, [milestonesPromise, projectId, router])
 
   const [formOpen, setFormOpen] = React.useState(false)
   const [editingMilestone, setEditingMilestone] = React.useState<MilestoneWithCounts | null>(null)
@@ -74,30 +90,6 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
   const [deleteTarget, setDeleteTarget] = React.useState<MilestoneWithCounts | null>(null)
   const [deleting, setDeleting] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
-
-  const loadMilestones = React.useCallback(
-    (signal?: AbortSignal) => {
-      return fetchProjectMilestones(projectId, signal)
-        .then((list) => {
-          setLoadError(null)
-          setMilestones(list)
-        })
-        .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === 'AbortError') return
-          setLoadError(err instanceof Error ? err.message : 'Failed to load milestones')
-        })
-        .finally(() => {
-          setLoading(false)
-        })
-    },
-    [projectId],
-  )
-
-  React.useEffect(() => {
-    const controller = new AbortController()
-    loadMilestones(controller.signal)
-    return () => controller.abort()
-  }, [loadMilestones])
 
   const form = useForm({
     defaultValues: {
@@ -128,8 +120,9 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
         }
         toast.success('Milestone updated')
         setFormOpen(false)
-        await loadMilestones()
-        await router.invalidate()
+        setEditingMilestone(null)
+        form.reset()
+        await invalidateMilestones()
         return
       }
 
@@ -144,9 +137,11 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
         }
         return
       }
-      toast.success('Milestone created')
+      toast.success(editingMilestone ? 'Milestone updated' : 'Milestone created')
       setFormOpen(false)
-      await loadMilestones()
+      setEditingMilestone(null)
+      form.reset()
+      await invalidateMilestones()
     },
   })
 
@@ -185,8 +180,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
     }
 
     toast.success('Milestone closed')
-    await loadMilestones()
-    await router.invalidate()
+    await invalidateMilestones()
   }
 
   const handleForceCloseConfirm = async () => {
@@ -204,8 +198,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
     }
     toast.success('Milestone closed')
     setCloseConfirmTarget(null)
-    await loadMilestones()
-    await router.invalidate()
+    await invalidateMilestones()
   }
 
   const handleReopenMilestone = async (milestone: MilestoneWithCounts) => {
@@ -217,8 +210,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
       return
     }
     toast.success('Milestone reopened')
-    await loadMilestones()
-    await router.invalidate()
+    await invalidateMilestones()
   }
 
   const handleDeleteConfirm = async () => {
@@ -233,16 +225,7 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
     }
     toast.success('Milestone deleted')
     setDeleteTarget(null)
-    await loadMilestones()
-    await router.invalidate()
-  }
-
-  if (loading) {
-    return <TableSkeleton />
-  }
-
-  if (loadError) {
-    return <ErrorState message={loadError} />
+    await invalidateMilestones()
   }
 
   return (
@@ -257,106 +240,113 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
         </Button>
       </div>
 
-      {milestones.length === 0 ? (
-        <EmptyState message="No milestones yet. Create one to track milestone progress across tasks." />
-      ) : (
-        <div className="divide-y rounded-md border bg-card">
-          {milestones.map((milestone) => {
-            const doneCount = Math.max(0, milestone.totalTaskCount - milestone.unfinishedTaskCount)
-            const progressPercent =
-              milestone.totalTaskCount > 0
-                ? Math.round((doneCount / milestone.totalTaskCount) * 100)
-                : 0
-            const isBusy = busyId === milestone.id
+      <Await promise={activePromise} fallback={<TableSkeleton />}>
+        {(milestones) =>
+          milestones.length === 0 ? (
+            <EmptyState message="No milestones yet. Create one to track milestone progress across tasks." />
+          ) : (
+            <div className="divide-y rounded-md border bg-card">
+              {milestones.map((milestone) => {
+                const doneCount = Math.max(
+                  0,
+                  milestone.totalTaskCount - milestone.unfinishedTaskCount,
+                )
+                const progressPercent =
+                  milestone.totalTaskCount > 0
+                    ? Math.round((doneCount / milestone.totalTaskCount) * 100)
+                    : 0
+                const isBusy = busyId === milestone.id
 
-            return (
-              <div
-                key={milestone.id}
-                data-testid={`milestone-row-${milestone.id}`}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-foreground">{milestone.name}</span>
-                    <Badge
-                      variant={milestone.state === 'open' ? 'secondary' : 'outline'}
-                      className="text-xs capitalize"
-                    >
-                      {milestone.state}
-                    </Badge>
-                    {milestone.targetDate ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <RiCalendarLine className="size-3.5" />
-                        {formatTaskDueDate(milestone.targetDate, { includeYear: true })}
-                      </span>
-                    ) : null}
-                  </div>
+                return (
+                  <div
+                    key={milestone.id}
+                    data-testid={`milestone-row-${milestone.id}`}
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground">{milestone.name}</span>
+                        <Badge
+                          variant={milestone.state === 'open' ? 'secondary' : 'outline'}
+                          className="text-xs capitalize"
+                        >
+                          {milestone.state}
+                        </Badge>
+                        {milestone.targetDate ? (
+                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <RiCalendarLine className="size-3.5" />
+                            {formatTaskDueDate(milestone.targetDate, { includeYear: true })}
+                          </span>
+                        ) : null}
+                      </div>
 
-                  <div className="flex items-center gap-3">
-                    <div className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full bg-primary transition-all"
-                        style={{ width: `${progressPercent}%` }}
-                      />
+                      <div className="flex items-center gap-3">
+                        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full bg-primary transition-all"
+                            style={{ width: `${progressPercent}%` }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {doneCount} / {milestone.totalTaskCount} done
+                        </span>
+                      </div>
                     </div>
-                    <span className="text-xs text-muted-foreground">
-                      {doneCount} / {milestone.totalTaskCount} done
-                    </span>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditDialog(milestone)}
+                        disabled={isArchived || isBusy}
+                      >
+                        <RiEditLine className="size-4" />
+                        Edit
+                      </Button>
+
+                      {milestone.state === 'open' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleCloseMilestone(milestone)}
+                          disabled={isArchived || isBusy}
+                        >
+                          <RiCheckLine className="size-4" />
+                          Close
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleReopenMilestone(milestone)}
+                          disabled={isArchived || isBusy}
+                        >
+                          <RiRestartLine className="size-4" />
+                          Reopen
+                        </Button>
+                      )}
+
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => {
+                          setDeleteError(null)
+                          setDeleteTarget(milestone)
+                        }}
+                        disabled={isArchived || isBusy}
+                      >
+                        <RiDeleteBinLine className="size-4" />
+                        Delete
+                      </Button>
+                    </div>
                   </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openEditDialog(milestone)}
-                    disabled={isArchived || isBusy}
-                  >
-                    <RiEditLine className="size-4" />
-                    Edit
-                  </Button>
-
-                  {milestone.state === 'open' ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleCloseMilestone(milestone)}
-                      disabled={isArchived || isBusy}
-                    >
-                      <RiCheckLine className="size-4" />
-                      Close
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleReopenMilestone(milestone)}
-                      disabled={isArchived || isBusy}
-                    >
-                      <RiRestartLine className="size-4" />
-                      Reopen
-                    </Button>
-                  )}
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => {
-                      setDeleteError(null)
-                      setDeleteTarget(milestone)
-                    }}
-                    disabled={isArchived || isBusy}
-                  >
-                    <RiDeleteBinLine className="size-4" />
-                    Delete
-                  </Button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+                )
+              })}
+            </div>
+          )
+        }
+      </Await>
 
       <Dialog
         open={formOpen}

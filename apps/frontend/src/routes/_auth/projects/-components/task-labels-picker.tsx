@@ -3,12 +3,10 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TASK_LABEL_COLOR_CLASSES } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
-import {
-  createTaskLabel,
-  deleteTaskLabel,
-  fetchTaskLabels,
-  updateTaskLabel,
-} from '@/services/task-labels-api'
+import { createTaskLabel } from '@/services/create-task-label'
+import { deleteTaskLabel } from '@/services/delete-task-label'
+import { fetchTaskLabels } from '@/services/fetch-task-labels'
+import { updateTaskLabel } from '@/services/update-task-label'
 import type { TaskLabelColor, TaskLabelRecord, TaskLabelSummary } from '@/types'
 import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiMoreFill } from '@remixicon/react'
 import * as React from 'react'

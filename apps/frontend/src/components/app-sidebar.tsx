@@ -82,7 +82,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const controller = new AbortController()
     loadProjects(controller.signal)
 
+    let lastPathname = router.state.location.pathname
     const unsubscribe = router.subscribe('onResolved', () => {
+      const nextPathname = router.state.location.pathname
+      if (nextPathname === lastPathname) return
+      lastPathname = nextPathname
       loadProjects()
     })
 
