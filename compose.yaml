@@ -80,6 +80,32 @@ services:
         max-size: '10m'
         max-file: '3'
 
+  # ── Worker (uptime monitoring probes) ──────────────────────
+  worker:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ['node', 'dist/uptime-worker.js']
+    environment:
+      NODE_ENV: production
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
+      AUTH_MODE: ${AUTH_MODE:-password}
+      DATABASE_PATH: /app/data/auth.db
+      SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
+    volumes:
+      - meebackup-db:/app/data
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
   # ── Gateway (Nginx Router & Frontend Server) ───────────────
   gateway:
     build:

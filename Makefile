@@ -1,11 +1,11 @@
-.PHONY: dev dev-backend dev-frontend dev-scheduler build build-backend build-frontend
+.PHONY: dev dev-backend dev-frontend dev-scheduler dev-worker build build-backend build-frontend
 .PHONY: typecheck typecheck-backend typecheck-frontend
 .PHONY: test test-backend test-frontend lint lint-backend lint-frontend lint-fix
 .PHONY: format format-check install
 .PHONY: db-migrate db-seed db-reset
 
 dev:
-	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & wait)
+	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & make dev-worker & wait)
 
 dev-backend:
 	pnpm --filter vaultkeeper-backend run dev
@@ -15,6 +15,9 @@ dev-frontend:
 
 dev-scheduler:
 	pnpm --filter vaultkeeper-backend run dev:scheduler
+
+dev-worker:
+	pnpm --filter vaultkeeper-backend run dev:worker
 
 build: build-backend build-frontend
 

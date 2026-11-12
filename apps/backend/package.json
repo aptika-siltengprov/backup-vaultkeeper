@@ -15,6 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:scheduler": "tsx src/scheduler.ts",
+    "dev:worker": "tsx src/uptime-worker.ts",
+    "start:worker": "node dist/uptime-worker.js",
     "db:migrate": "tsx src/scripts/db-migrate.ts",
     "db:seed": "tsx src/scripts/db-seed.ts",
     "db:reset": "tsx src/scripts/db-reset.ts",
