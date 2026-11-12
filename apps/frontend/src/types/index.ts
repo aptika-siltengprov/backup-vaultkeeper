@@ -593,3 +593,69 @@ export interface ReorderTasksInput {
   sourceStatus?: TaskStatus
   sourceTaskIds?: number[]
 }
+
+export interface SubtaskRecord {
+  id: number
+  taskId: number
+  title: string
+  isDone: boolean
+  position: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TaskProjectSummary {
+  id: number
+  name: string
+  key: string
+  emoji: string
+  archivedAt: string | null
+}
+
+export interface TaskDetailRecord extends TaskRecord {
+  subtasks: SubtaskRecord[]
+  project: TaskProjectSummary
+}
+
+export interface TaskLabelRecord extends TaskLabelSummary {
+  createdAt: string
+}
+
+export interface MilestoneRecord {
+  id: number
+  projectId: number
+  name: string
+  targetDate: string | null
+  state: 'open' | 'closed'
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MilestoneWithCounts extends MilestoneRecord {
+  totalTaskCount: number
+  unfinishedTaskCount: number
+}
+
+export interface CreateTaskLabelInput {
+  name: string
+  color?: TaskLabelColor
+}
+
+export interface UpdateTaskLabelInput {
+  name?: string
+  color?: TaskLabelColor
+}
+
+export interface CreateMilestoneInput {
+  name: string
+  targetDate?: string | null
+}
+
+export interface CreateSubtaskInput {
+  title: string
+}
+
+export interface UpdateSubtaskInput {
+  title?: string
+  isDone?: boolean
+}

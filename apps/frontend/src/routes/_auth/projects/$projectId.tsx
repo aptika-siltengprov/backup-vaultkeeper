@@ -4,6 +4,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProjectBoard } from '@/routes/_auth/projects/-components/project-board'
 import { MarkdownEditor } from '@/routes/_auth/projects/-components/markdown-editor'
 import { ProjectHeader } from '@/routes/_auth/projects/-components/project-header'
+import { TaskDetailSheet } from '@/routes/_auth/projects/-components/task-detail-sheet'
 import { fetchProject } from '@/services/fetch-projects'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import { updateProject } from '@/services/update-project'
@@ -14,6 +15,7 @@ import { z } from 'zod'
 
 const projectSearchSchema = z.object({
   tab: z.enum(['board', 'table', 'overview', 'milestones']).optional(),
+  task: z.string().optional(),
 })
 
 export const Route = createFileRoute('/_auth/projects/$projectId')({
@@ -74,10 +76,17 @@ function ProjectDetailContent({
       nextTab === 'milestones'
     ) {
       void navigate({
-        search: { tab: nextTab },
+        search: (prev) => ({ ...prev, tab: nextTab }),
         replace: true,
       })
     }
+  }
+
+  const handleSelectTask = (task: TaskRecord) => {
+    void navigate({
+      search: (prev) => ({ ...prev, task: task.taskKey }),
+      replace: true,
+    })
   }
 
   const handleSaveOverview = async (overviewMarkdown: string) => {
@@ -104,7 +113,12 @@ function ProjectDetailContent({
         </TabsList>
 
         <TabsContent value="board">
-          <ProjectBoard projectId={project.id} tasks={tasks} isArchived={isArchived} />
+          <ProjectBoard
+            projectId={project.id}
+            tasks={tasks}
+            isArchived={isArchived}
+            onSelectTask={handleSelectTask}
+          />
         </TabsContent>
 
         <TabsContent value="table">
@@ -135,15 +149,28 @@ function ProjectDetailContent({
 
 function ProjectDetailPage() {
   const { projectPromise, tasksPromise } = Route.useLoaderData()
+  const navigate = useNavigate({ from: Route.fullPath })
+  const search = Route.useSearch()
+
+  const handleCloseTask = () => {
+    void navigate({
+      search: (prev) => ({ ...prev, task: undefined }),
+      replace: true,
+    })
+  }
 
   return (
-    <Await
-      promise={Promise.all([projectPromise, tasksPromise])}
-      fallback={<ProjectDetailSkeleton />}
-    >
-      {([project, tasks]) => (
-        <ProjectDetailContent key={project.id} project={project} tasks={tasks} />
-      )}
-    </Await>
+    <>
+      <Await
+        promise={Promise.all([projectPromise, tasksPromise])}
+        fallback={<ProjectDetailSkeleton />}
+      >
+        {([project, tasks]) => (
+          <ProjectDetailContent key={project.id} project={project} tasks={tasks} />
+        )}
+      </Await>
+
+      <TaskDetailSheet taskKey={search.task} onClose={handleCloseTask} />
+    </>
   )
 }

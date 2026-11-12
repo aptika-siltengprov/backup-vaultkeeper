@@ -127,3 +127,15 @@ export interface ArchiveDoneError {
 }
 
 export type ArchiveDoneResult = ArchiveDoneSuccess | ArchiveDoneError
+
+import type { MilestoneRecord, SubtaskRecord, TaskLabelRecord } from '@/types'
+
+export type ActionResult<T> =
+  | { success: true; data: T }
+  | { success: false; error: string; fieldErrors?: Record<string, string[]> }
+
+export type VoidResult = { success: true } | { success: false; error: string }
+
+export type TaskLabelResult = ActionResult<TaskLabelRecord>
+export type MilestoneResult = ActionResult<MilestoneRecord>
+export type SubtaskResult = ActionResult<SubtaskRecord>

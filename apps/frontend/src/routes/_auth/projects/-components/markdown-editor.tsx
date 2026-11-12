@@ -13,6 +13,7 @@ interface MarkdownEditorProps {
   placeholder?: string
   emptyPreviewText?: string
   minRows?: number
+  ariaLabel?: string
 }
 
 export function MarkdownEditor({
@@ -22,6 +23,7 @@ export function MarkdownEditor({
   placeholder = 'Write Markdown...',
   emptyPreviewText = 'Nothing to preview yet.',
   minRows = 12,
+  ariaLabel = 'Overview markdown',
 }: MarkdownEditorProps) {
   const [mode, setMode] = React.useState<'write' | 'preview'>(readOnly ? 'preview' : 'write')
   const [draft, setDraft] = React.useState(value)
@@ -101,7 +103,7 @@ export function MarkdownEditor({
           placeholder={placeholder}
           rows={minRows}
           disabled={readOnly}
-          aria-label="Overview markdown"
+          aria-label={ariaLabel}
           className="min-h-64 font-mono text-xs/relaxed"
         />
       </TabsContent>

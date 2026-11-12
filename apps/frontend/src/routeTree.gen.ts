@@ -22,6 +22,7 @@ import { Route as AuthAppsAppIdRouteImport } from './routes/_auth/apps/$appId'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
 import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
+import { Route as AuthProjectsProjectIdTasksTaskKeyRouteImport } from './routes/_auth/projects/$projectId_.tasks.$taskKey'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
@@ -87,6 +88,12 @@ const AuthUsersIndexRoute = AuthUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthProjectsProjectIdTasksTaskKeyRoute =
+  AuthProjectsProjectIdTasksTaskKeyRouteImport.update({
+    id: '/projects/$projectId_/tasks/$taskKey',
+    path: '/projects/$projectId/tasks/$taskKey',
+    getParentRoute: () => AuthRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthIndexRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/apps/': typeof AuthAppsIndexRoute
   '/storage-targets/': typeof AuthStorageTargetsIndexRoute
   '/users/': typeof AuthUsersIndexRoute
+  '/projects/$projectId/tasks/$taskKey': typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -114,6 +122,7 @@ export interface FileRoutesByTo {
   '/apps': typeof AuthAppsIndexRoute
   '/storage-targets': typeof AuthStorageTargetsIndexRoute
   '/users': typeof AuthUsersIndexRoute
+  '/projects/$projectId/tasks/$taskKey': typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -130,6 +139,7 @@ export interface FileRoutesById {
   '/_auth/apps/': typeof AuthAppsIndexRoute
   '/_auth/storage-targets/': typeof AuthStorageTargetsIndexRoute
   '/_auth/users/': typeof AuthUsersIndexRoute
+  '/_auth/projects/$projectId_/tasks/$taskKey': typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/apps/'
     | '/storage-targets/'
     | '/users/'
+    | '/projects/$projectId/tasks/$taskKey'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '/apps'
     | '/storage-targets'
     | '/users'
+    | '/projects/$projectId/tasks/$taskKey'
   id:
     | '__root__'
     | '/_auth'
@@ -174,6 +186,7 @@ export interface FileRouteTypes {
     | '/_auth/apps/'
     | '/_auth/storage-targets/'
     | '/_auth/users/'
+    | '/_auth/projects/$projectId_/tasks/$taskKey'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -274,6 +287,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthUsersIndexRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/projects/$projectId_/tasks/$taskKey': {
+      id: '/_auth/projects/$projectId_/tasks/$taskKey'
+      path: '/projects/$projectId/tasks/$taskKey'
+      fullPath: '/projects/$projectId/tasks/$taskKey'
+      preLoaderRoute: typeof AuthProjectsProjectIdTasksTaskKeyRouteImport
+      parentRoute: typeof AuthRoute
+    }
   }
 }
 
@@ -301,6 +321,7 @@ interface AuthRouteChildren {
   AuthAppKeysIndexRoute: typeof AuthAppKeysIndexRoute
   AuthStorageTargetsIndexRoute: typeof AuthStorageTargetsIndexRoute
   AuthUsersIndexRoute: typeof AuthUsersIndexRoute
+  AuthProjectsProjectIdTasksTaskKeyRoute: typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
@@ -313,6 +334,8 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthAppKeysIndexRoute: AuthAppKeysIndexRoute,
   AuthStorageTargetsIndexRoute: AuthStorageTargetsIndexRoute,
   AuthUsersIndexRoute: AuthUsersIndexRoute,
+  AuthProjectsProjectIdTasksTaskKeyRoute:
+    AuthProjectsProjectIdTasksTaskKeyRoute,
 }
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
