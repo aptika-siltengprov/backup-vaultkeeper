@@ -31,6 +31,8 @@ export interface ListIncidentsFilter {
   status?: string
   monitorId?: number
   projectId?: number
+  orderBy?: 'created_at' | 'resolved_at'
+  limit?: number
 }
 
 function getIncidentEvents(incidentId: number): IncidentEventRecord[] {
@@ -92,6 +94,8 @@ export function listIncidents(filter: ListIncidentsFilter = {}): IncidentRecord[
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+  const orderCol = filter.orderBy === 'resolved_at' ? 'i.resolved_at' : 'i.created_at'
+  const limitClause = filter.limit && filter.limit > 0 ? `LIMIT ${Number(filter.limit)}` : ''
 
   const rows = db
     .prepare(
@@ -102,7 +106,8 @@ export function listIncidents(filter: ListIncidentsFilter = {}): IncidentRecord[
       JOIN uptime_projects p ON m.project_id = p.id
       JOIN uptime_services s ON m.service_id = s.id
       ${whereClause}
-      ORDER BY i.created_at DESC
+      ORDER BY ${orderCol} DESC
+      ${limitClause}
     `,
     )
     .all(...params) as RawIncidentRow[]

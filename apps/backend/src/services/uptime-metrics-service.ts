@@ -54,20 +54,50 @@ export interface MonitorMetricsResponse {
   hourly_rollups: HourlyRollupRecord[]
 }
 
-function calculateAvailabilityForWindow(monitorId: number, sinceIso: string): number | null {
+export function computeP95(latencies: number[]): number | null {
+  if (latencies.length === 0) return null
+  const sorted = [...latencies].sort((a, b) => a - b)
+  const rank = Math.ceil(0.95 * sorted.length) - 1
+  return sorted[Math.max(0, rank)] ?? null
+}
+
+export function floorToHourIso(isoString: string): string {
+  const d = new Date(isoString)
+  d.setUTCMinutes(0, 0, 0)
+  return d.toISOString()
+}
+
+export interface CalculateAvailabilityOptions {
+  monitorId?: number
+  sinceIso: string
+}
+
+export function calculateAvailability(options: CalculateAvailabilityOptions): number | null {
+  const flooredHourIso = floorToHourIso(options.sinceIso)
+
   // First query hourly metrics
-  const hourlySum = db
-    .prepare(
-      `
+  let hourlyQuery = `
+    SELECT
+      SUM(total_checks) AS total,
+      SUM(up_checks) AS up,
+      SUM(degraded_checks) AS degraded
+    FROM uptime_hourly_metrics
+    WHERE hour_bucket >= ?
+  `
+  const hourlyParams: unknown[] = [flooredHourIso]
+  if (options.monitorId !== undefined) {
+    hourlyQuery = `
       SELECT
         SUM(total_checks) AS total,
         SUM(up_checks) AS up,
         SUM(degraded_checks) AS degraded
       FROM uptime_hourly_metrics
       WHERE monitor_id = ? AND hour_bucket >= ?
-    `,
-    )
-    .get(monitorId, sinceIso) as {
+    `
+    hourlyParams.unshift(options.monitorId)
+  }
+
+  const hourlySum = db.prepare(hourlyQuery).get(...hourlyParams) as {
     total: number | null
     up: number | null
     degraded: number | null
@@ -80,17 +110,26 @@ function calculateAvailabilityForWindow(monitorId: number, sinceIso: string): nu
   }
 
   // Fallback to raw checks if hourly metrics not aggregated yet
-  const rawSum = db
-    .prepare(
-      `
+  let rawQuery = `
+    SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN state IN ('UP', 'DEGRADED') THEN 1 ELSE 0 END) AS up
+    FROM uptime_check_results
+    WHERE checked_at >= ?
+  `
+  const rawParams: unknown[] = [options.sinceIso]
+  if (options.monitorId !== undefined) {
+    rawQuery = `
       SELECT
         COUNT(*) AS total,
         SUM(CASE WHEN state IN ('UP', 'DEGRADED') THEN 1 ELSE 0 END) AS up
       FROM uptime_check_results
       WHERE monitor_id = ? AND checked_at >= ?
-    `,
-    )
-    .get(monitorId, sinceIso) as { total: number; up: number | null }
+    `
+    rawParams.unshift(options.monitorId)
+  }
+
+  const rawSum = db.prepare(rawQuery).get(...rawParams) as { total: number; up: number | null }
 
   if (rawSum && rawSum.total > 0) {
     const up = rawSum.up ?? 0
@@ -120,10 +159,10 @@ export function getMonitorMetrics(
 
   // Availability statistics
   const availability: AvailabilityStats = {
-    uptime_24h: calculateAvailabilityForWindow(monitorId, iso24h),
-    uptime_7d: calculateAvailabilityForWindow(monitorId, iso7d),
-    uptime_30d: calculateAvailabilityForWindow(monitorId, iso30d),
-    uptime_1y: calculateAvailabilityForWindow(monitorId, iso1y),
+    uptime_24h: calculateAvailability({ monitorId, sinceIso: iso24h }),
+    uptime_7d: calculateAvailability({ monitorId, sinceIso: iso7d }),
+    uptime_30d: calculateAvailability({ monitorId, sinceIso: iso30d }),
+    uptime_1y: calculateAvailability({ monitorId, sinceIso: iso1y }),
   }
 
   // Raw checks (recent 100)
@@ -196,8 +235,19 @@ export function getMonitorMetrics(
     )
     .all(monitorId) as HourlyRollupRecord[]
 
-  // Latency statistics
-  const latencies = rawRows
+  // Latency statistics over 24-hour window
+  const latencies24h = (
+    db
+      .prepare(
+        `
+        SELECT response_time_ms
+        FROM uptime_check_results
+        WHERE monitor_id = ? AND checked_at >= ?
+        ORDER BY checked_at DESC
+      `,
+      )
+      .all(monitorId, iso24h) as Array<{ response_time_ms: number }>
+  )
     .map((r) => r.response_time_ms)
     .filter((v) => typeof v === 'number' && !isNaN(v))
 
@@ -206,13 +256,11 @@ export function getMonitorMetrics(
   let avg: number | null = null
   let p95: number | null = null
 
-  if (latencies.length > 0) {
-    min = Math.min(...latencies)
-    max = Math.max(...latencies)
-    avg = Math.round((latencies.reduce((a, b) => a + b, 0) / latencies.length) * 100) / 100
-    const sorted = [...latencies].sort((a, b) => a - b)
-    const rank = Math.ceil(0.95 * sorted.length) - 1
-    p95 = sorted[Math.max(0, rank)]
+  if (latencies24h.length > 0) {
+    min = Math.min(...latencies24h)
+    max = Math.max(...latencies24h)
+    avg = Math.round((latencies24h.reduce((a, b) => a + b, 0) / latencies24h.length) * 100) / 100
+    p95 = computeP95(latencies24h)
   }
 
   const current =

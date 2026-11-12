@@ -96,6 +96,13 @@ describe('uptime-incidents-service', () => {
 
     const byProject = listIncidents({ projectId })
     expect(byProject).toHaveLength(2)
+
+    const limited = listIncidents({ limit: 1 })
+    expect(limited).toHaveLength(1)
+
+    const orderedResolved = listIncidents({ status: 'resolved', orderBy: 'resolved_at' })
+    expect(orderedResolved).toHaveLength(1)
+    expect(orderedResolved[0].id).toBe(inc2.id)
   })
 
   it('appends notes to an incident timeline', () => {

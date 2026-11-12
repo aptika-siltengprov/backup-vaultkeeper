@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '../db.js'
-import { getMonitorMetrics } from './uptime-metrics-service.js'
+import {
+  getMonitorMetrics,
+  computeP95,
+  calculateAvailability,
+  floorToHourIso,
+} from './uptime-metrics-service.js'
 
 describe('uptime-metrics-service', () => {
   let projectId: number
@@ -106,5 +111,59 @@ describe('uptime-metrics-service', () => {
     expect(metrics.raw_checks).toHaveLength(10)
     expect(metrics.raw_checks[0].assertions_result).toBeDefined()
     expect(metrics.hourly_rollups).toHaveLength(1)
+  })
+
+  it('computeP95 calculates 95th percentile correctly', () => {
+    expect(computeP95([])).toBeNull()
+    expect(computeP95([100])).toBe(100)
+    // 20 items: 1..20. rank = ceil(0.95 * 20) - 1 = 19 - 1 = 18 => 19
+    const items = Array.from({ length: 20 }, (_, i) => (i + 1) * 10)
+    expect(computeP95(items)).toBe(190)
+  })
+
+  it('floorToHourIso floors arbitrary timestamp to :00:00.000Z', () => {
+    expect(floorToHourIso('2026-11-12T14:35:42.123Z')).toBe('2026-11-12T14:00:00.000Z')
+  })
+
+  it('includes boundary hour in availability calculation when queried at non-zero minutes', () => {
+    // Add hourly metric for 11:00 bucket
+    db.prepare(
+      `
+      INSERT INTO uptime_hourly_metrics (
+        monitor_id, hour_bucket, total_checks, up_checks, degraded_checks, down_checks,
+        uptime_pct, min_response_ms, max_response_ms, avg_response_ms, p95_response_ms
+      ) VALUES (?, '2026-11-12T11:00:00.000Z', 10, 10, 0, 0, 100.0, 10, 20, 15, 20)
+    `,
+    ).run(monitorId)
+
+    // sinceIso is 11:35 (after 11:00). Flooring ensures 11:00 bucket is included.
+    const avail = calculateAvailability({
+      monitorId,
+      sinceIso: '2026-11-12T11:35:00.000Z',
+    })
+    expect(avail).toBe(100)
+  })
+
+  it('calculates latency statistics over full 24h window (exceeding 100 checks)', () => {
+    const now = new Date('2026-11-12T12:00:00.000Z')
+
+    // Insert 120 checks in 24h: 119 checks with latency 50ms, 1 older check with latency 500ms
+    for (let i = 0; i < 120; i++) {
+      const checkedAt = new Date(now.getTime() - (i + 1) * 60 * 1000).toISOString()
+      const lat = i === 119 ? 500 : 50
+      db.prepare(
+        `
+        INSERT INTO uptime_check_results (
+          monitor_id, state, response_time_ms, checked_at
+        ) VALUES (?, 'UP', ?, ?)
+      `,
+      ).run(monitorId, lat, checkedAt)
+    }
+
+    const metrics = getMonitorMetrics(monitorId, now)
+    // Raw checks are capped at 100
+    expect(metrics.raw_checks).toHaveLength(100)
+    // But latency max must see the 120th check (500ms) within 24h
+    expect(metrics.latency.max).toBe(500)
   })
 })

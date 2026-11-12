@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { db } from '../db.js'
-import { executeUptimeSchedulerTick } from './uptime-scheduler-service.js'
+import {
+  executeUptimeSchedulerTick,
+  resetLastRetentionRunForTest,
+} from './uptime-scheduler-service.js'
 
 describe('uptime-scheduler-service: executeUptimeSchedulerTick', () => {
   let projectId: number
@@ -199,5 +202,40 @@ describe('uptime-scheduler-service: executeUptimeSchedulerTick', () => {
     expect(hb).toBeDefined()
     expect(hb.last_heartbeat_at).toBe(now.toISOString())
     expect(hb.last_execution_at).toBe(now.toISOString())
+  })
+
+  it('throttles retention pruning to at most once per 24 hours', () => {
+    resetLastRetentionRunForTest()
+    const t1 = new Date('2026-11-12T12:00:00.000Z')
+    executeUptimeSchedulerTick(t1)
+
+    // Insert an old check result that should only be pruned when retention runs
+    const monId = createMonitor({ name: 'Retention Test Mon' })
+    const oldCheckedAt = new Date('2026-10-01T00:00:00.000Z').toISOString()
+    db.prepare(
+      `
+      INSERT INTO uptime_check_results (
+        monitor_id, state, response_time_ms, checked_at
+      ) VALUES (?, 'UP', 50, ?)
+    `,
+    ).run(monId, oldCheckedAt)
+
+    // Tick 2: 10 seconds later (within 24h) -> retention should be skipped
+    const t2 = new Date('2026-11-12T12:00:10.000Z')
+    executeUptimeSchedulerTick(t2)
+
+    const countAfter10s = db
+      .prepare('SELECT COUNT(*) as count FROM uptime_check_results WHERE monitor_id = ?')
+      .get(monId) as { count: number }
+    expect(countAfter10s.count).toBe(1)
+
+    // Tick 3: 24h + 1s later -> retention should execute and prune
+    const t3 = new Date('2026-11-13T12:00:01.000Z')
+    executeUptimeSchedulerTick(t3)
+
+    const countAfter24h = db
+      .prepare('SELECT COUNT(*) as count FROM uptime_check_results WHERE monitor_id = ?')
+      .get(monId) as { count: number }
+    expect(countAfter24h.count).toBe(0)
   })
 })

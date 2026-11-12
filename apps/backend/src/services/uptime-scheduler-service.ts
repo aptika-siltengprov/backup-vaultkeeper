@@ -9,6 +9,13 @@ export interface UptimeSchedulerTickSummary {
   timestamp: string
 }
 
+const RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1000
+let lastRetentionRunMs = 0
+
+export function resetLastRetentionRunForTest(): void {
+  lastRetentionRunMs = 0
+}
+
 /**
  * Runs a single 10-second tick for the uptime scheduler:
  * 1. Reclaims expired 'running' leases back to 'pending'.
@@ -71,10 +78,7 @@ export function executeUptimeSchedulerTick(now: Date = new Date()): UptimeSchedu
       }
     }
 
-    // 4. Prune retained raw results (>14d) and hourly metrics (>365d)
-    pruneUptimeRetention(now)
-
-    // 5. Update system heartbeat for scheduler
+    // 4. Update system heartbeat for scheduler
     const metadata = JSON.stringify({
       last_tick_summary: {
         enqueued,
@@ -94,6 +98,13 @@ export function executeUptimeSchedulerTick(now: Date = new Date()): UptimeSchedu
     `,
     ).run(nowIso, nowIso, metadata)
   })()
+
+  // 5. Daily maintenance: Prune retained raw results (>14d) and hourly metrics (>365d)
+  // Runs outside the tick transaction and throttled to once per 24 hours.
+  if (now.getTime() - lastRetentionRunMs >= RETENTION_INTERVAL_MS) {
+    lastRetentionRunMs = now.getTime()
+    pruneUptimeRetention(now)
+  }
 
   logger.debug(
     'Uptime scheduler tick: enqueued=%d, reclaimed=%d, staleToUnknown=%d',

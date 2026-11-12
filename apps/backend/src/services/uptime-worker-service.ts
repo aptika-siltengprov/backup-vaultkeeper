@@ -1,5 +1,6 @@
 import { db } from '../db.js'
 import { logger } from '../utils/logger.js'
+import { computeP95 } from './uptime-metrics-service.js'
 import { executeCheckCycle, type ProbeTarget, type ProbeResult } from './uptime-probes/index.js'
 import type {
   MonitorState,
@@ -389,9 +390,7 @@ export async function processQueueItem(
       avgResponse =
         Math.round((latencies.reduce((sum, val) => sum + val, 0) / latencies.length) * 100) / 100
 
-      const sorted = [...latencies].sort((a, b) => a - b)
-      const rank = Math.ceil(0.95 * sorted.length) - 1
-      p95Response = sorted[Math.max(0, rank)]
+      p95Response = computeP95(latencies)
     }
 
     db.prepare(

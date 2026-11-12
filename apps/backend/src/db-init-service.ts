@@ -439,6 +439,9 @@ export function initDatabase(): void {
     db.exec(`
       CREATE INDEX IF NOT EXISTS idx_uptime_results_monitor_checked
       ON uptime_check_results(monitor_id, checked_at DESC);
+
+      CREATE INDEX IF NOT EXISTS idx_uptime_results_checked_at
+      ON uptime_check_results(checked_at);
     `)
 
     // Hourly Rollups (retained 1 year)
@@ -458,6 +461,9 @@ export function initDatabase(): void {
         PRIMARY KEY (monitor_id, hour_bucket),
         FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE
       );
+
+      CREATE INDEX IF NOT EXISTS idx_uptime_hourly_hour_bucket
+      ON uptime_hourly_metrics(hour_bucket);
     `)
 
     // Incidents & Timeline

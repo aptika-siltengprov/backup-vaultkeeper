@@ -1,6 +1,7 @@
 import { db } from '../db.js'
 import { computeProjectHealth } from './uptime-projects-service.js'
 import { listIncidents } from './uptime-incidents-service.js'
+import { calculateAvailability, floorToHourIso } from './uptime-metrics-service.js'
 import type { MonitorState, IncidentRecord } from '../types/uptime-schemas.js'
 
 export interface FleetStateCounts {
@@ -101,47 +102,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
   }
 
   // 2. Fleet 24h Uptime Percentage
-  let fleet_uptime_pct: number | null = null
-  const hourlySum = db
-    .prepare(
-      `
-      SELECT
-        SUM(total_checks) AS total,
-        SUM(up_checks) AS up,
-        SUM(degraded_checks) AS degraded
-      FROM uptime_hourly_metrics
-      WHERE hour_bucket >= ?
-    `,
-    )
-    .get(iso24h) as {
-    total: number | null
-    up: number | null
-    degraded: number | null
-  }
-
-  if (hourlySum && hourlySum.total && hourlySum.total > 0) {
-    const total = hourlySum.total
-    const up = (hourlySum.up ?? 0) + (hourlySum.degraded ?? 0)
-    fleet_uptime_pct = Math.round((up / total) * 10000) / 100
-  } else {
-    // Fallback to raw checks in last 24h
-    const rawSum = db
-      .prepare(
-        `
-        SELECT
-          COUNT(*) AS total,
-          SUM(CASE WHEN state IN ('UP', 'DEGRADED') THEN 1 ELSE 0 END) AS up
-        FROM uptime_check_results
-        WHERE checked_at >= ?
-      `,
-      )
-      .get(iso24h) as { total: number; up: number | null }
-
-    if (rawSum && rawSum.total > 0) {
-      const up = rawSum.up ?? 0
-      fleet_uptime_pct = Math.round((up / rawSum.total) * 10000) / 100
-    }
-  }
+  const fleet_uptime_pct = calculateAvailability({ sinceIso: iso24h })
 
   // 3. Project health summaries
   const projectRows = db
@@ -172,22 +133,11 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
   // 4. Incidents
   const active_incidents = listIncidents({ status: 'open' })
 
-  const recoveryRows = db
-    .prepare(
-      `
-      SELECT i.*, m.name AS monitor_name, m.project_id, p.name AS project_name, m.service_id, s.name AS service_name
-      FROM uptime_incidents i
-      JOIN uptime_monitors m ON i.monitor_id = m.id
-      JOIN uptime_projects p ON m.project_id = p.id
-      JOIN uptime_services s ON m.service_id = s.id
-      WHERE i.status = 'resolved'
-      ORDER BY i.resolved_at DESC
-      LIMIT 10
-    `,
-    )
-    .all() as IncidentRecord[]
-
-  const recent_recoveries = recoveryRows
+  const recent_recoveries = listIncidents({
+    status: 'resolved',
+    orderBy: 'resolved_at',
+    limit: 10,
+  })
 
   // 5. SSL Warnings
   const sslWarningRows = db
@@ -211,6 +161,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
   const ssl_warnings = sslWarningRows
 
   // 6. Response Time Trends (fleet hourly averages over 24h)
+  const floored24h = floorToHourIso(iso24h)
   const trendRows = db
     .prepare(
       `
@@ -221,7 +172,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
       ORDER BY hour_bucket ASC
     `,
     )
-    .all(iso24h) as ResponseTimeTrendPoint[]
+    .all(floored24h) as ResponseTimeTrendPoint[]
 
   const response_time_trends = trendRows
 
