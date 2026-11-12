@@ -1,14 +1,6 @@
 import { db } from '../db.js'
-import { hydrateTaskRecord, type TaskRow } from './tasks-service.js'
+import { hydrateTaskWithProjectRecord, type TaskWithProjectRow } from './tasks-service.js'
 import type { TaskWithProjectRecord } from '../types/tasks-schemas.js'
-
-interface MyFocusJoinRow extends TaskRow {
-  p_id: number
-  p_name: string
-  p_key: string
-  p_emoji: string
-  p_archived_at: string | null
-}
 
 export interface MyFocusResponse {
   today: string
@@ -53,23 +45,14 @@ export function getMyFocus(today: string): MyFocusResponse {
         t.task_number DESC
     `,
     )
-    .all() as MyFocusJoinRow[]
+    .all() as TaskWithProjectRow[]
 
   const overdue: TaskWithProjectRecord[] = []
   const inProgress: TaskWithProjectRecord[] = []
   const dueNext7Days: TaskWithProjectRecord[] = []
 
   for (const row of rows) {
-    const hydrated: TaskWithProjectRecord = {
-      ...hydrateTaskRecord(row, row.p_key),
-      project: {
-        id: row.p_id,
-        name: row.p_name,
-        key: row.p_key,
-        emoji: row.p_emoji,
-        archivedAt: row.p_archived_at,
-      },
-    }
+    const hydrated = hydrateTaskWithProjectRecord(row)
 
     if (row.due_date !== null && row.due_date < today) {
       overdue.push(hydrated)

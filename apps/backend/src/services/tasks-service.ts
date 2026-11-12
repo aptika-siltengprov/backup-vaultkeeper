@@ -602,12 +602,25 @@ export function archiveDoneTasks(projectId: number): { archivedCount: number } {
   return { archivedCount: result.changes }
 }
 
-interface ArchivedTaskJoinRow extends TaskRow {
+export interface TaskWithProjectRow extends TaskRow {
   p_id: number
   p_name: string
   p_key: string
   p_emoji: string
   p_archived_at: string | null
+}
+
+export function hydrateTaskWithProjectRecord(row: TaskWithProjectRow): TaskWithProjectRecord {
+  return {
+    ...hydrateTaskRecord(row, row.p_key),
+    project: {
+      id: row.p_id,
+      name: row.p_name,
+      key: row.p_key,
+      emoji: row.p_emoji,
+      archivedAt: row.p_archived_at,
+    },
+  }
 }
 
 export function listArchivedTasks(projectId?: number): TaskWithProjectRecord[] {
@@ -633,16 +646,7 @@ export function listArchivedTasks(projectId?: number): TaskWithProjectRecord[] {
       ORDER BY t.archived_at DESC, t.id DESC
     `,
     )
-    .all(...params) as ArchivedTaskJoinRow[]
+    .all(...params) as TaskWithProjectRow[]
 
-  return rows.map((row) => ({
-    ...hydrateTaskRecord(row, row.p_key),
-    project: {
-      id: row.p_id,
-      name: row.p_name,
-      key: row.p_key,
-      emoji: row.p_emoji,
-      archivedAt: row.p_archived_at,
-    },
-  }))
+  return rows.map(hydrateTaskWithProjectRecord)
 }
