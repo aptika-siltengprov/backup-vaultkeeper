@@ -139,3 +139,12 @@ export type VoidResult = { success: true } | { success: false; error: string }
 export type TaskLabelResult = ActionResult<TaskLabelRecord>
 export type MilestoneResult = ActionResult<MilestoneRecord>
 export type SubtaskResult = ActionResult<SubtaskRecord>
+
+export type UpdateMilestoneResult =
+  | { success: true; data: MilestoneRecord }
+  | {
+      success: false
+      error: string
+      fieldErrors?: Record<string, string[]>
+      unfinishedTaskCount?: number
+    }

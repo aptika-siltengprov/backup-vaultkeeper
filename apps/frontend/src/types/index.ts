@@ -617,6 +617,10 @@ export interface TaskDetailRecord extends TaskRecord {
   project: TaskProjectSummary
 }
 
+export interface TaskWithProjectRecord extends TaskRecord {
+  project: TaskProjectSummary
+}
+
 export interface TaskLabelRecord extends TaskLabelSummary {
   createdAt: string
 }
@@ -649,6 +653,13 @@ export interface UpdateTaskLabelInput {
 export interface CreateMilestoneInput {
   name: string
   targetDate?: string | null
+}
+
+export interface UpdateMilestoneInput {
+  name?: string
+  targetDate?: string | null
+  state?: 'open' | 'closed'
+  force?: boolean
 }
 
 export interface CreateSubtaskInput {

@@ -6,6 +6,7 @@ import { ProjectTable } from '@/routes/_auth/projects/-components/project-table'
 import { MarkdownEditor } from '@/routes/_auth/projects/-components/markdown-editor'
 import { ProjectHeader } from '@/routes/_auth/projects/-components/project-header'
 import { TaskDetailSheet } from '@/routes/_auth/projects/-components/task-detail-sheet'
+import { ProjectMilestones } from '@/routes/_auth/projects/-components/project-milestones'
 import { fetchProject } from '@/services/fetch-projects'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import { updateProject } from '@/services/update-project'
@@ -138,9 +139,7 @@ function ProjectDetailContent({
         </TabsContent>
 
         <TabsContent value="milestones">
-          <div className="border bg-card p-6 text-sm text-muted-foreground">
-            Milestones view coming soon.
-          </div>
+          <ProjectMilestones projectId={project.id} isArchived={isArchived} />
         </TabsContent>
       </Tabs>
     </div>

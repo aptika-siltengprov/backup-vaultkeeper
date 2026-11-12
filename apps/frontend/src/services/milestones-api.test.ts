@@ -1,5 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { createMilestone, fetchProjectMilestones } from './milestones-api'
+import {
+  createMilestone,
+  deleteMilestone,
+  fetchProjectMilestones,
+  updateMilestone,
+} from './milestones-api'
 
 beforeEach(() => {
   vi.restoreAllMocks()
@@ -53,5 +58,53 @@ it('createMilestone posts payload and handles validation/abort errors', async ()
   expect(await createMilestone(5, { name: 'v2.0' })).toEqual({
     success: false,
     error: 'Request was cancelled',
+  })
+})
+
+it('updateMilestone patches milestone and surfaces 409 unfinishedTaskCount', async () => {
+  const updated = { id: 2, projectId: 5, name: 'v2.1', state: 'closed', targetDate: '2026-12-01' }
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: true,
+    json: () => Promise.resolve(updated),
+  } as Response)
+
+  expect(await updateMilestone(2, { name: 'v2.1', targetDate: '2026-12-01' })).toEqual({
+    success: true,
+    data: updated,
+  })
+  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/milestones/2')
+  expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe('PATCH')
+
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: false,
+    status: 409,
+    json: () =>
+      Promise.resolve({ message: 'Milestone has unfinished tasks', unfinishedTaskCount: 3 }),
+  } as Response)
+  expect(await updateMilestone(2, { state: 'closed' })).toEqual({
+    success: false,
+    error: 'Milestone has unfinished tasks',
+    unfinishedTaskCount: 3,
+  })
+})
+
+it('deleteMilestone deletes milestone and handles errors', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: true,
+    status: 204,
+  } as Response)
+
+  expect(await deleteMilestone(2)).toEqual({ success: true })
+  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/milestones/2')
+  expect(vi.mocked(fetch).mock.calls[0][1]?.method).toBe('DELETE')
+
+  vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    ok: false,
+    status: 400,
+    json: () => Promise.resolve({ message: 'Cannot modify milestone in an archived project' }),
+  } as Response)
+  expect(await deleteMilestone(2)).toEqual({
+    success: false,
+    error: 'Cannot modify milestone in an archived project',
   })
 })
