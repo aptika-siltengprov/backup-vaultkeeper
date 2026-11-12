@@ -1,9 +1,12 @@
 # mee-at-work-backup
 
-A self-hosted web application with Better Auth-based authentication
+A self-hosted web application for backup orchestration and personal
+project and task management, with Better Auth-based authentication
 supporting two operational modes.
 
 ## Language
+
+### Backup Monitoring
 
 **Auth Mode**:
 The application's authentication configuration: `password` (single-owner,
@@ -206,6 +209,60 @@ A check that validates the actual existence and size/integrity of a specific suc
 _Avoid_: Backup health check, file check, connection test
 
 
+### Task & Project Management
 
+**Project**:
+A personal workspace representing an app or initiative being built, with a name, emoji icon, immutable Project Key, markdown overview page, and Project State. Independent of a monitored backup App.
+_Avoid_: Workspace, board, repo, app
 
+**Project Key**:
+A short, immutable uppercase identifier (e.g. `APP`) assigned to a Project at creation and used as the prefix for all Task IDs in that Project. Unique across all existing Projects.
+_Avoid_: Slug, project code, prefix, short ID
 
+**Project State**:
+The lifecycle visibility of a Project: `active` or `archived`. Archived Projects are hidden from active navigation and My Focus until restored.
+_Avoid_: Project status, enabled flag
+
+**Task**:
+A unit of development work within a Project, identified by a permanent monotonic `KEY-number` ID (e.g. `APP-12`) that is never reused after deletion.
+_Avoid_: Issue, ticket, card, story, todo
+
+**Task Status**:
+A Task's position in the fixed five-stage workflow shared across all Projects: `Backlog`, `To do`, `In progress`, `Testing`, or `Done`. Preserved even when a Task is archived.
+_Avoid_: Task state, stage, column, phase
+
+**Task Priority**:
+The urgency level of a Task: `None`, `Low`, `Medium`, or `High` (default `None`). Used to order Tasks on the My Focus page and in Table sorting.
+_Avoid_: Severity, importance, weight
+
+**Task Type**:
+The classification of a Task's work: `Feature`, `Bug`, or `Chore` (default `Feature`).
+_Avoid_: Issue type, kind, category
+
+**Subtask**:
+A lightweight checklist item inside a Task consisting of a title and completion state. Displayed in the Task detail view and summarized as a completion ratio on the parent Task, never as a standalone card on the Board.
+_Avoid_: Child task, sub-issue, checklist item
+
+**Task Label**:
+A global, color-coded descriptor created inline and attachable to Tasks across any Project. Distinct from an App Key Label and an App Tag.
+_Avoid_: Task tag, category, badge
+
+**Milestone**:
+A Project-scoped release or target grouping with a name, optional target date, and Milestone State. A Task belongs to at most one Milestone.
+_Avoid_: Sprint, version, epic, release
+
+**Milestone State**:
+Whether a Milestone is `open` (selectable when assigning Tasks) or `closed` (hidden from selection pickers while remaining visible on Tasks already assigned to it).
+_Avoid_: Milestone status, active/inactive
+
+**Archive**:
+A reversible visibility state for a Project or Task that hides it from active views without altering its underlying Task Status or child records. Distinct from Backup Monitoring's irreversible Soft-delete.
+_Avoid_: Soft-delete, deactivate, close, hide
+
+**Permanent Delete**:
+The irreversible removal of a Project or Task and its dependent records after explicit confirmation.
+_Avoid_: Hard-delete, purge, archive
+
+**My Focus**:
+A cross-project home view surfacing non-Done, unarchived Tasks from active Projects across three mutually exclusive sections: `Overdue`, `In progress` (which includes `Testing`), and `Due in the next 7 days`.
+_Avoid_: Dashboard, inbox, today view, my tasks
