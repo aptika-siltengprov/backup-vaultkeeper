@@ -540,7 +540,7 @@ export function createSubtask(taskId: number, input: CreateSubtaskInput): Subtas
   return mapSubtaskRow(created)
 }
 
-export function updateSubtask(subtaskId: number, input: UpdateSubtaskInput): SubtaskRecord {
+function getMutableSubtask(subtaskId: number, archivedMessage: string): SubtaskRow {
   const existing = db.prepare('SELECT * FROM subtasks WHERE id = ?').get(subtaskId) as
     SubtaskRow | undefined
   if (!existing) {
@@ -554,7 +554,13 @@ export function updateSubtask(subtaskId: number, input: UpdateSubtaskInput): Sub
   }
 
   const project = getProjectMeta(task.project_id)
-  assertProjectNotArchived(project, 'Cannot update subtask in an archived project')
+  assertProjectNotArchived(project, archivedMessage)
+
+  return existing
+}
+
+export function updateSubtask(subtaskId: number, input: UpdateSubtaskInput): SubtaskRecord {
+  const existing = getMutableSubtask(subtaskId, 'Cannot update subtask in an archived project')
 
   const nextTitle = input.title ?? existing.title
   const nextIsDone = input.isDone !== undefined ? (input.isDone ? 1 : 0) : existing.is_done
@@ -572,20 +578,7 @@ export function updateSubtask(subtaskId: number, input: UpdateSubtaskInput): Sub
 }
 
 export function deleteSubtask(subtaskId: number): void {
-  const existing = db.prepare('SELECT id, task_id FROM subtasks WHERE id = ?').get(subtaskId) as
-    { id: number; task_id: number } | undefined
-  if (!existing) {
-    throw new AppError('Subtask not found', 404)
-  }
-
-  const task = db.prepare('SELECT id, project_id FROM tasks WHERE id = ?').get(existing.task_id) as
-    { id: number; project_id: number } | undefined
-  if (!task) {
-    throw new AppError('Task not found', 404)
-  }
-
-  const project = getProjectMeta(task.project_id)
-  assertProjectNotArchived(project, 'Cannot delete subtask in an archived project')
+  getMutableSubtask(subtaskId, 'Cannot delete subtask in an archived project')
 
   db.prepare('DELETE FROM subtasks WHERE id = ?').run(subtaskId)
 }
