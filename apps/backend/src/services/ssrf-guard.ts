@@ -57,22 +57,26 @@ const BLOCKED_RANGES: BlockedRange[] = [
   { type: 'cidr4', cidr: '169.254.0.0/16', name: 'link-local' },
 ]
 
-export async function validateUrlNotSSRF(url: string, options?: SSRFGuardOptions): Promise<void> {
+const BLOCKED_HOSTNAMES = new Set(['metadata.google.internal', 'metadata.goog'])
+
+export async function validateHostNotSSRF(host: string, options?: SSRFGuardOptions): Promise<void> {
   const enabled = options?.enabled ?? config.ssrfGuardEnabled
   if (!enabled) return
 
-  const parsed = new URL(url)
-  let hostname = parsed.hostname
-
+  let hostname = host.trim().toLowerCase()
   hostname = hostname.replace(/^\[|\]$/g, '')
   hostname = stripIPv4Mapped(hostname)
+
+  if (BLOCKED_HOSTNAMES.has(hostname)) {
+    throw new Error('Target resolves to a blocked network range (cloud metadata)')
+  }
 
   const ipType = isIP(hostname)
 
   if (ipType === 4) {
     for (const range of BLOCKED_RANGES) {
       if (range.type === 'cidr4' && range.cidr && cidrContains4(range.cidr, hostname)) {
-        throw new Error(`App URL resolves to a blocked network range (${range.name})`)
+        throw new Error(`Target resolves to a blocked network range (${range.name})`)
       }
     }
     return
@@ -80,7 +84,7 @@ export async function validateUrlNotSSRF(url: string, options?: SSRFGuardOptions
 
   if (ipType === 6) {
     if (isIPv6Blocked(hostname)) {
-      throw new Error('App URL resolves to a blocked network range')
+      throw new Error('Target resolves to a blocked network range (IPv6 private/loopback)')
     }
     return
   }
@@ -93,13 +97,21 @@ export async function validateUrlNotSSRF(url: string, options?: SSRFGuardOptions
     if (isIP(resolved) === 4) {
       for (const range of BLOCKED_RANGES) {
         if (range.type === 'cidr4' && range.cidr && cidrContains4(range.cidr, resolved)) {
-          throw new Error(`App URL resolves to a blocked network range (${range.name})`)
+          throw new Error(`Target resolves to a blocked network range (${range.name})`)
         }
       }
     } else if (isIP(resolved) === 6) {
       if (isIPv6Blocked(resolved)) {
-        throw new Error('App URL resolves to a blocked network range')
+        throw new Error('Target resolves to a blocked network range (IPv6 private/loopback)')
       }
     }
   }
+}
+
+export async function validateUrlNotSSRF(url: string, options?: SSRFGuardOptions): Promise<void> {
+  const enabled = options?.enabled ?? config.ssrfGuardEnabled
+  if (!enabled) return
+
+  const parsed = new URL(url)
+  await validateHostNotSSRF(parsed.hostname, options)
 }

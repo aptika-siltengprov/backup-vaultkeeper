@@ -6,9 +6,62 @@ vi.mock(import('node:dns/promises'), () => ({
   lookup: vi.fn(),
 }))
 
-import { validateUrlNotSSRF } from './ssrf-guard.js'
+import { validateUrlNotSSRF, validateHostNotSSRF } from './ssrf-guard.js'
 
 type DnsLookupAll = (hostname: string, options: { all: true }) => Promise<LookupAddress[]>
+
+describe('validateHostNotSSRF', () => {
+  const mockLookup = vi.mocked(lookup as unknown as DnsLookupAll)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('rejects raw IP 127.0.0.1', async () => {
+    await expect(validateHostNotSSRF('127.0.0.1', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('rejects raw IPv6 ::1', async () => {
+    await expect(validateHostNotSSRF('::1', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('rejects bracketed IPv6 [::1]', async () => {
+    await expect(validateHostNotSSRF('[::1]', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+
+  it('rejects cloud metadata hostname metadata.google.internal', async () => {
+    await expect(
+      validateHostNotSSRF('metadata.google.internal', { enabled: true }),
+    ).rejects.toThrow('blocked network range')
+  })
+
+  it('rejects hostname resolving to RFC1918 private IP', async () => {
+    mockLookup.mockResolvedValue([{ address: '10.0.1.5', family: 4 }])
+    await expect(validateHostNotSSRF('internal.corp', { enabled: true })).rejects.toThrow(
+      'blocked network range',
+    )
+    expect(mockLookup).toHaveBeenCalledWith('internal.corp', { all: true })
+  })
+
+  it('allows public hostname', async () => {
+    mockLookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }])
+    await expect(validateHostNotSSRF('example.com', { enabled: true })).resolves.toBeUndefined()
+  })
+
+  it('allows public IP', async () => {
+    await expect(validateHostNotSSRF('93.184.216.34', { enabled: true })).resolves.toBeUndefined()
+    expect(mockLookup).not.toHaveBeenCalled()
+  })
+})
 
 describe('validateUrlNotSSRF', () => {
   const mockLookup = vi.mocked(lookup as unknown as DnsLookupAll)
