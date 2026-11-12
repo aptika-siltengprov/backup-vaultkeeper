@@ -60,8 +60,8 @@ app.all('/api/auth/ba/*splat', (req, res) => {
 })
 
 // 6. Middlewares that apply to all other routes
-app.use(express.json({ limit: '10kb' }))
-app.use(express.urlencoded({ extended: true, limit: '10kb' }))
+app.use(express.json({ limit: '256kb' }))
+app.use(express.urlencoded({ extended: true, limit: '256kb' }))
 
 app.use(requestLogger)
 

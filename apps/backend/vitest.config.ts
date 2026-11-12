@@ -14,7 +14,7 @@ export default defineConfig({
       BETTER_AUTH_URL: 'http://localhost:3000/api/auth/ba',
       AUTH_MODE: 'password',
       AUTH_OWNER_PASSWORD: 'test-owner-password',
-      DATABASE_PATH: 'data/test.db',
+      DATABASE_PATH: 'data/test-task-manager.db',
     },
   },
 })

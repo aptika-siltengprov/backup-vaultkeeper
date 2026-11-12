@@ -9,6 +9,7 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
       status: 'error',
       message: err.message,
       ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}),
+      ...(err.details ? err.details : {}),
     })
     return
   }
