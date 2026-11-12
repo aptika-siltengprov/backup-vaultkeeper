@@ -99,10 +99,13 @@ export interface UptimeProject {
   updatedAt: string
   healthState?: MonitorState
   services: UptimeService[]
+  servicesCount?: number
+  monitorsCount?: number
 }
 
 export interface UptimeMonitor {
   id: number
+  projectId?: number
   serviceId: number
   name: string
   type: MonitorType
@@ -126,6 +129,7 @@ export interface UptimeMonitor {
   sslExpiresAt: string | null
   lastCheckAt: string | null
   nextCheckAt: string | null
+  responseTimeMs?: number | null
   createdAt: string
   updatedAt: string
   tags: string[]
@@ -215,10 +219,13 @@ export interface RawUptimeProjectResponse {
   updated_at: string
   health_state?: MonitorState
   services?: RawUptimeServiceResponse[]
+  services_count?: number
+  monitors_count?: number
 }
 
 export interface RawUptimeMonitorResponse {
   id: number
+  project_id?: number
   service_id: number
   name: string
   type: MonitorType
@@ -227,7 +234,8 @@ export interface RawUptimeMonitorResponse {
   timeout_seconds: number
   consecutive_failures: number
   is_paused: number | boolean
-  is_critical: number | boolean
+  is_critical?: number | boolean
+  critical?: number | boolean
   target_host: string
   target_port: number | null
   http_method: string | null
@@ -242,6 +250,9 @@ export interface RawUptimeMonitorResponse {
   ssl_expires_at: string | null
   last_check_at: string | null
   next_check_at: string | null
+  last_checked_at?: string | null
+  last_response_time_ms?: number | null
+  response_time_ms?: number | null
   created_at: string
   updated_at: string
   tags?: string[]
@@ -278,6 +289,7 @@ export function mapUptimeServiceResponse(raw: RawUptimeServiceResponse): UptimeS
 }
 
 export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeProject {
+  const services = (raw.services || []).map(mapUptimeServiceResponse)
   return {
     id: raw.id,
     name: raw.name,
@@ -286,13 +298,17 @@ export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeP
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     healthState: raw.health_state,
-    services: (raw.services || []).map(mapUptimeServiceResponse),
+    services,
+    servicesCount: raw.services_count ?? services.length,
+    monitorsCount:
+      raw.monitors_count ?? services.reduce((acc, s) => acc + (s.monitorsCount ?? 0), 0),
   }
 }
 
 export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeMonitor {
   return {
     id: raw.id,
+    projectId: raw.project_id,
     serviceId: raw.service_id,
     name: raw.name,
     type: raw.type,
@@ -300,8 +316,8 @@ export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeM
     intervalSeconds: raw.interval_seconds,
     timeoutSeconds: raw.timeout_seconds,
     consecutiveFailures: raw.consecutive_failures,
-    isPaused: Boolean(raw.is_paused),
-    isCritical: Boolean(raw.is_critical),
+    isPaused: Boolean(raw.is_paused ?? raw.state === 'PAUSED'),
+    isCritical: Boolean(raw.is_critical ?? raw.critical),
     targetHost: raw.target_host,
     targetPort: raw.target_port,
     httpMethod: raw.http_method,
@@ -314,8 +330,9 @@ export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeM
     assertions: raw.assertions || [],
     sslDaysRemaining: raw.ssl_days_remaining,
     sslExpiresAt: raw.ssl_expires_at,
-    lastCheckAt: raw.last_check_at,
+    lastCheckAt: raw.last_check_at ?? raw.last_checked_at ?? null,
     nextCheckAt: raw.next_check_at,
+    responseTimeMs: raw.last_response_time_ms ?? raw.response_time_ms ?? null,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     tags: raw.tags || [],

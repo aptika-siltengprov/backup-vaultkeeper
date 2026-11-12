@@ -4,6 +4,7 @@ import {
   mapUptimeProjectResponse,
   mapUptimeMonitorResponse,
   mapUptimeIncidentResponse,
+  type RawUptimeMonitorResponse,
 } from './uptime'
 
 describe('uptime mappers', () => {
@@ -202,6 +203,24 @@ describe('uptime mappers', () => {
     expect(mapped.services[0].monitorsCount).toBe(2)
   })
 
+  it('maps project with services_count and monitors_count', () => {
+    const rawProject = {
+      id: 2,
+      name: 'Backend',
+      slug: 'backend',
+      description: null,
+      created_at: '2026-11-12T00:00:00.000Z',
+      updated_at: '2026-11-12T00:00:00.000Z',
+      health_state: 'DOWN' as const,
+      services_count: 3,
+      monitors_count: 8,
+    }
+    const mapped = mapUptimeProjectResponse(rawProject)
+    expect(mapped.servicesCount).toBe(3)
+    expect(mapped.monitorsCount).toBe(8)
+    expect(mapped.healthState).toBe('DOWN')
+  })
+
   it('maps monitor response', () => {
     const rawMonitor = {
       id: 5,
@@ -240,6 +259,34 @@ describe('uptime mappers', () => {
     expect(mapped.isCritical).toBe(true)
     expect(mapped.targetHost).toBe('api.example.com')
     expect(mapped.tags).toEqual(['prod', 'api'])
+  })
+
+  it('maps monitor with projectId, last_checked_at and last_response_time_ms', () => {
+    const raw = {
+      id: 6,
+      project_id: 2,
+      service_id: 10,
+      name: 'TCP Check',
+      type: 'tcp' as const,
+      state: 'DEGRADED' as const,
+      interval_seconds: 30,
+      timeout_seconds: 5,
+      consecutive_failures: 1,
+      state_changed_at: '2026-11-12T12:00:00.000Z',
+      critical: 1,
+      target_host: 'db.example.com',
+      target_port: 5432,
+      assertions: [],
+      last_checked_at: '2026-11-12T12:05:00.000Z',
+      last_response_time_ms: 250,
+      created_at: '2026-11-12T00:00:00.000Z',
+      updated_at: '2026-11-12T12:05:00.000Z',
+    }
+    const mapped = mapUptimeMonitorResponse(raw as unknown as RawUptimeMonitorResponse)
+    expect(mapped.projectId).toBe(2)
+    expect(mapped.isCritical).toBe(true)
+    expect(mapped.lastCheckAt).toBe('2026-11-12T12:05:00.000Z')
+    expect(mapped.responseTimeMs).toBe(250)
   })
 
   it('maps incident record', () => {

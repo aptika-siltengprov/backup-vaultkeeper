@@ -4,7 +4,7 @@ import type { MutationResult } from '@/services/types'
 
 export async function createUptimeService(
   projectId: number,
-  input: { name: string; slug: string; description?: string | null },
+  input: { name: string; slug?: string; description?: string | null },
 ): Promise<MutationResult<UptimeService>> {
   try {
     const res = await fetch(`/api/uptime/projects/${projectId}/services`, {
