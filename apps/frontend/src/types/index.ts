@@ -670,3 +670,10 @@ export interface UpdateSubtaskInput {
   title?: string
   isDone?: boolean
 }
+
+export interface MyFocusResponse {
+  today: string
+  overdue: TaskWithProjectRecord[]
+  inProgress: TaskWithProjectRecord[]
+  dueNext7Days: TaskWithProjectRecord[]
+}
