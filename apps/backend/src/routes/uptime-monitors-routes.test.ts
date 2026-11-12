@@ -716,5 +716,30 @@ describe('Uptime Monitors API Endpoints', () => {
         })
       expect(updateRes.status).toBe(400)
     })
+
+    it('returns metrics and rollups for monitor', async () => {
+      const createRes = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'Metrics Test Mon',
+          type: 'http',
+          target_url: 'https://test.com',
+        })
+      const monId = createRes.body.id
+
+      const res = await request(app)
+        .get(`/api/uptime/monitors/${monId}/metrics`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      expect(res.body.monitor_id).toBe(monId)
+      expect(res.body.availability).toBeDefined()
+      expect(res.body.latency).toBeDefined()
+      expect(Array.isArray(res.body.raw_checks)).toBe(true)
+      expect(Array.isArray(res.body.hourly_rollups)).toBe(true)
+    })
   })
 })

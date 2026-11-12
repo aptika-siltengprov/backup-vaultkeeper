@@ -1,5 +1,6 @@
 import { db } from '../db.js'
 import { logger } from '../utils/logger.js'
+import { pruneUptimeRetention } from './uptime-retention-service.js'
 
 export interface UptimeSchedulerTickSummary {
   enqueued: number
@@ -70,7 +71,10 @@ export function executeUptimeSchedulerTick(now: Date = new Date()): UptimeSchedu
       }
     }
 
-    // 4. Update system heartbeat for scheduler
+    // 4. Prune retained raw results (>14d) and hourly metrics (>365d)
+    pruneUptimeRetention(now)
+
+    // 5. Update system heartbeat for scheduler
     const metadata = JSON.stringify({
       last_tick_summary: {
         enqueued,

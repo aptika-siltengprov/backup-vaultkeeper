@@ -18,6 +18,7 @@ import {
   bulkMonitors,
   listUptimeTags,
 } from '../services/uptime-monitors-service.js'
+import { getMonitorMetrics } from '../services/uptime-metrics-service.js'
 
 export const uptimeMonitorsRouter = Router()
 
@@ -70,6 +71,16 @@ uptimeMonitorsRouter.post(
     const input = parseOrThrow(createMonitorSchema, req.body)
     const monitor = createMonitor(input)
     res.status(201).json(monitor)
+  }),
+)
+
+// Get monitor metrics
+uptimeMonitorsRouter.get(
+  '/monitors/:monitorId/metrics',
+  wrap((req, res) => {
+    const monitorId = parseId(req.params.monitorId, 'Monitor ID')
+    const metrics = getMonitorMetrics(monitorId)
+    res.json(metrics)
   }),
 )
 
