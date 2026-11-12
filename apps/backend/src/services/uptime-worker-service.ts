@@ -185,17 +185,9 @@ function parseAssertions(jsonStr: string | null): Assertion[] {
   }
 }
 
-/**
- * Executes a single claimed check cycle and commits results + state machine updates.
- */
-export async function processQueueItem(
-  item: ClaimedQueueItem,
-  workerId: string,
-  now: Date = new Date(),
-): Promise<ProbeResult> {
-  let probeTarget: ProbeTarget
+export function buildProbeTarget(item: ClaimedQueueItem): ProbeTarget {
   if (item.type === 'http') {
-    probeTarget = {
+    return {
       type: 'http',
       target_url: item.target_url ?? '',
       http_method: item.http_method as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'HEAD' | 'DELETE',
@@ -213,8 +205,10 @@ export async function processQueueItem(
       retry_attempts: item.retry_attempts,
       retry_interval_ms: item.retry_interval_ms,
     }
-  } else if (item.type === 'tcp') {
-    probeTarget = {
+  }
+
+  if (item.type === 'tcp') {
+    return {
       type: 'tcp',
       target_host: item.target_host ?? '',
       target_port: item.target_port ?? 0,
@@ -222,8 +216,10 @@ export async function processQueueItem(
       retry_attempts: item.retry_attempts,
       retry_interval_ms: item.retry_interval_ms,
     }
-  } else if (item.type === 'dns') {
-    probeTarget = {
+  }
+
+  if (item.type === 'dns') {
+    return {
       type: 'dns',
       target_host: item.target_host ?? '',
       dns_record_type: (item.dns_record_type as DnsRecordType | null) ?? 'A',
@@ -232,16 +228,79 @@ export async function processQueueItem(
       retry_attempts: item.retry_attempts,
       retry_interval_ms: item.retry_interval_ms,
     }
-  } else {
-    probeTarget = {
-      type: 'ssl',
-      target_host: item.target_host ?? '',
-      target_port: item.target_port ?? undefined,
-      timeout_ms: item.timeout_ms,
-      retry_attempts: item.retry_attempts,
-      retry_interval_ms: item.retry_interval_ms,
-    }
   }
+
+  return {
+    type: 'ssl',
+    target_host: item.target_host ?? '',
+    target_port: item.target_port ?? undefined,
+    timeout_ms: item.timeout_ms,
+    retry_attempts: item.retry_attempts,
+    retry_interval_ms: item.retry_interval_ms,
+  }
+}
+
+function openAutoIncident(
+  monitorId: number,
+  title: string,
+  severity: 'down' | 'degraded',
+  detectedMessage: string,
+  openedMessage: string,
+  nowIso: string,
+): number {
+  const insertInc = db.prepare(`
+    INSERT INTO uptime_incidents (
+      monitor_id, title, severity, status, source, started_at, created_at, updated_at
+    ) VALUES (?, ?, ?, 'open', 'auto', ?, ?, ?) RETURNING id
+  `)
+  const incRow = insertInc.get(monitorId, title, severity, nowIso, nowIso, nowIso) as { id: number }
+
+  db.prepare(
+    `
+    INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
+    VALUES (?, 'detected', ?, ?), (?, 'opened', ?, ?)
+  `,
+  ).run(incRow.id, detectedMessage, nowIso, incRow.id, openedMessage, nowIso)
+
+  return incRow.id
+}
+
+function resolveAutoIncident(
+  incidentId: number,
+  startedAt: string,
+  recoveredMessage: string,
+  now: Date,
+  nowIso: string,
+): void {
+  const durationSeconds = Math.max(
+    0,
+    Math.floor((now.getTime() - new Date(startedAt).getTime()) / 1000),
+  )
+  db.prepare(
+    `
+    UPDATE uptime_incidents
+    SET status = 'resolved', resolved_at = ?, duration_seconds = ?, updated_at = ?
+    WHERE id = ?
+  `,
+  ).run(nowIso, durationSeconds, nowIso, incidentId)
+
+  db.prepare(
+    `
+    INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
+    VALUES (?, 'recovered', ?, ?), (?, 'resolved', ?, ?)
+  `,
+  ).run(incidentId, recoveredMessage, nowIso, incidentId, 'Incident automatically resolved', nowIso)
+}
+
+/**
+ * Executes a single claimed check cycle and commits results + state machine updates.
+ */
+export async function processQueueItem(
+  item: ClaimedQueueItem,
+  workerId: string,
+  now: Date = new Date(),
+): Promise<ProbeResult> {
+  const probeTarget = buildProbeTarget(item)
 
   // Execute probe asynchronously outside of any database transaction
   const probeResult = await executeCheckCycle(probeTarget)
@@ -379,37 +438,41 @@ export async function processQueueItem(
         const openIncident = db
           .prepare(
             `
-            SELECT id FROM uptime_incidents
+            SELECT id, severity FROM uptime_incidents
             WHERE monitor_id = ? AND status = 'open'
           `,
           )
-          .get(item.monitor_id) as { id: number } | undefined
+          .get(item.monitor_id) as { id: number; severity: string } | undefined
+
+        const failureReason = probeResult.error_message || 'Check cycle failed'
 
         if (!openIncident) {
-          const insertInc = db.prepare(`
-            INSERT INTO uptime_incidents (
-              monitor_id, title, severity, status, source, started_at, created_at, updated_at
-            ) VALUES (?, ?, 'down', 'open', 'auto', ?, ?, ?) RETURNING id
-          `)
-          const incRow = insertInc.get(
+          openAutoIncident(
             item.monitor_id,
             `${item.name} is down`,
+            'down',
+            `Failure detected: ${failureReason}`,
+            `Incident automatically opened: monitor reached ${newConsecutiveFailures} consecutive failure(s)`,
             nowIso,
-            nowIso,
-            nowIso,
-          ) as { id: number }
+          )
+        } else if (openIncident.severity === 'degraded') {
+          // Escalate open degraded incident to down
+          db.prepare(
+            `
+            UPDATE uptime_incidents
+            SET severity = 'down', title = ?, updated_at = ?
+            WHERE id = ?
+          `,
+          ).run(`${item.name} is down`, nowIso, openIncident.id)
 
           db.prepare(
             `
             INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-            VALUES (?, 'detected', ?, ?), (?, 'opened', ?, ?)
+            VALUES (?, 'detected', ?, ?)
           `,
           ).run(
-            incRow.id,
-            `Failure detected: ${probeResult.error_message || 'Health check probe failed'}`,
-            nowIso,
-            incRow.id,
-            `Incident automatically opened: monitor reached ${newConsecutiveFailures} consecutive failure(s)`,
+            openIncident.id,
+            `Failure detected: ${failureReason}. Escalated from degraded to down`,
             nowIso,
           )
         }
@@ -429,29 +492,11 @@ export async function processQueueItem(
         .get(item.monitor_id) as { id: number; started_at: string } | undefined
 
       if (openDownIncident) {
-        const durationSeconds = Math.max(
-          0,
-          Math.floor((now.getTime() - new Date(openDownIncident.started_at).getTime()) / 1000),
-        )
-        db.prepare(
-          `
-          UPDATE uptime_incidents
-          SET status = 'resolved', resolved_at = ?, duration_seconds = ?, updated_at = ?
-          WHERE id = ?
-        `,
-        ).run(nowIso, durationSeconds, nowIso, openDownIncident.id)
-
-        db.prepare(
-          `
-          INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-          VALUES (?, 'recovered', ?, ?), (?, 'resolved', ?, ?)
-        `,
-        ).run(
+        resolveAutoIncident(
           openDownIncident.id,
+          openDownIncident.started_at,
           `Service recovered: check passed (${probeResult.response_time_ms}ms)`,
-          nowIso,
-          openDownIncident.id,
-          'Incident automatically resolved',
+          now,
           nowIso,
         )
       }
@@ -470,29 +515,21 @@ export async function processQueueItem(
             .get(item.monitor_id) as { id: number } | undefined
 
           if (!openDegradedIncident) {
-            const insertInc = db.prepare(`
-              INSERT INTO uptime_incidents (
-                monitor_id, title, severity, status, source, started_at, created_at, updated_at
-              ) VALUES (?, ?, 'degraded', 'open', 'auto', ?, ?, ?) RETURNING id
-            `)
-            const incRow = insertInc.get(
+            const isSslCertWarning =
+              item.type === 'ssl' &&
+              probeResult.ssl_days_remaining !== undefined &&
+              item.ssl_warn_days !== null &&
+              probeResult.ssl_days_remaining <= item.ssl_warn_days
+
+            const detectedMessage = isSslCertWarning
+              ? `Degraded state detected: SSL certificate expires in ${probeResult.ssl_days_remaining} day(s)`
+              : `Degraded performance detected: response time ${probeResult.response_time_ms}ms`
+
+            openAutoIncident(
               item.monitor_id,
               `${item.name} is degraded`,
-              nowIso,
-              nowIso,
-              nowIso,
-            ) as { id: number }
-
-            db.prepare(
-              `
-              INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-              VALUES (?, 'detected', ?, ?), (?, 'opened', ?, ?)
-            `,
-            ).run(
-              incRow.id,
-              `Degraded performance detected: response time ${probeResult.response_time_ms}ms`,
-              nowIso,
-              incRow.id,
+              'degraded',
+              detectedMessage,
               'Incident automatically opened: monitor entered DEGRADED state',
               nowIso,
             )
@@ -512,29 +549,11 @@ export async function processQueueItem(
           .get(item.monitor_id) as { id: number; started_at: string } | undefined
 
         if (openAutoIncident) {
-          const durationSeconds = Math.max(
-            0,
-            Math.floor((now.getTime() - new Date(openAutoIncident.started_at).getTime()) / 1000),
-          )
-          db.prepare(
-            `
-            UPDATE uptime_incidents
-            SET status = 'resolved', resolved_at = ?, duration_seconds = ?, updated_at = ?
-            WHERE id = ?
-          `,
-          ).run(nowIso, durationSeconds, nowIso, openAutoIncident.id)
-
-          db.prepare(
-            `
-            INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-            VALUES (?, 'recovered', ?, ?), (?, 'resolved', ?, ?)
-          `,
-          ).run(
+          resolveAutoIncident(
             openAutoIncident.id,
+            openAutoIncident.started_at,
             'Service check passed',
-            nowIso,
-            openAutoIncident.id,
-            'Incident automatically resolved',
+            now,
             nowIso,
           )
         }
@@ -569,7 +588,14 @@ export async function processQueueItem(
     db.prepare('DELETE FROM uptime_check_queue WHERE monitor_id = ?').run(item.monitor_id)
 
     // 6. Update worker heartbeat
-    const metadata = JSON.stringify({ worker_id: workerId })
+    recordWorkerHeartbeat(workerId, nowIso, item.monitor_id)
+  })()
+
+  return probeResult
+}
+
+export function recordWorkerHeartbeat(workerId: string, nowIso: string, monitorId?: number): void {
+  if (monitorId !== undefined) {
     db.prepare(
       `
       INSERT INTO uptime_system_heartbeats (component, last_heartbeat_at, last_execution_at, metadata_json)
@@ -579,18 +605,31 @@ export async function processQueueItem(
         last_execution_at = excluded.last_execution_at,
         metadata_json = excluded.metadata_json
     `,
-    ).run(nowIso, nowIso, metadata)
-  })()
-
-  return probeResult
+    ).run(nowIso, nowIso, JSON.stringify({ worker_id: workerId, monitor_id: monitorId }))
+  } else {
+    db.prepare(
+      `
+      INSERT INTO uptime_system_heartbeats (component, last_heartbeat_at, metadata_json)
+      VALUES ('worker', ?, ?)
+      ON CONFLICT(component) DO UPDATE SET
+        last_heartbeat_at = excluded.last_heartbeat_at,
+        metadata_json = excluded.metadata_json
+    `,
+    ).run(nowIso, JSON.stringify({ worker_id: workerId, idle: true }))
+  }
 }
 
 /**
  * Runs one worker execution cycle: claims pending batch and processes each.
  */
-export async function executeWorkerCycle(workerId: string, limit = 10): Promise<number> {
-  const items = claimQueueBatch(workerId, limit)
+export async function executeWorkerCycle(
+  workerId: string,
+  limit = 10,
+  now = new Date(),
+): Promise<number> {
+  const items = claimQueueBatch(workerId, limit, now)
   if (items.length === 0) {
+    recordWorkerHeartbeat(workerId, now.toISOString())
     return 0
   }
 

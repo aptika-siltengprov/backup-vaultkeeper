@@ -188,6 +188,85 @@ describe('uptime-worker-service', () => {
       expect(events[1].event_type).toBe('opened')
     })
 
+    it('uses "Check cycle failed" fallback without forbidden terms when error_message is missing', async () => {
+      const monId = createMonitor({
+        name: 'Failure Fallback Msg',
+        state: 'UP',
+        failure_threshold: 1,
+        consecutive_failures: 0,
+      })
+      enqueueMonitor(monId)
+      const [item] = claimQueueBatch('worker-1', 1)
+
+      vi.spyOn(probesModule, 'executeCheckCycle').mockResolvedValueOnce({
+        state: 'DOWN',
+        response_time_ms: 120,
+      })
+
+      const now = new Date('2026-11-12T12:00:00.000Z')
+      await processQueueItem(item, 'worker-1', now)
+
+      const inc = db
+        .prepare('SELECT * FROM uptime_incidents WHERE monitor_id = ?')
+        .get(monId) as any
+      expect(inc).toBeDefined()
+
+      const events = db
+        .prepare('SELECT * FROM uptime_incident_events WHERE incident_id = ? ORDER BY id ASC')
+        .all(inc.id) as any[]
+      expect(events[0].message).toBe('Failure detected: Check cycle failed')
+    })
+
+    it('escalates existing open degraded incident to down when transitioning to DOWN', async () => {
+      const monId = createMonitor({
+        name: 'Escalate Degraded to Down',
+        state: 'DEGRADED',
+        failure_threshold: 1,
+        consecutive_failures: 0,
+      })
+
+      // Pre-create an open degraded incident
+      const now = new Date('2026-11-12T12:00:00.000Z')
+      const incRes = db
+        .prepare(
+          `
+          INSERT INTO uptime_incidents (
+            monitor_id, title, severity, status, source, started_at, created_at, updated_at
+          ) VALUES (?, ?, 'degraded', 'open', 'auto', ?, ?, ?) RETURNING id
+        `,
+        )
+        .get(
+          monId,
+          'Escalate Degraded to Down is degraded',
+          now.toISOString(),
+          now.toISOString(),
+          now.toISOString(),
+        ) as { id: number }
+
+      enqueueMonitor(monId)
+      const [item] = claimQueueBatch('worker-1', 1)
+
+      vi.spyOn(probesModule, 'executeCheckCycle').mockResolvedValueOnce({
+        state: 'DOWN',
+        response_time_ms: 50,
+        error_message: 'Connection timed out',
+      })
+
+      await processQueueItem(item, 'worker-1', now)
+
+      const inc = db.prepare('SELECT * FROM uptime_incidents WHERE id = ?').get(incRes.id) as any
+      expect(inc.severity).toBe('down')
+      expect(inc.title).toBe('Escalate Degraded to Down is down')
+
+      const events = db
+        .prepare('SELECT * FROM uptime_incident_events WHERE incident_id = ? ORDER BY id ASC')
+        .all(incRes.id) as any[]
+      expect(events.length).toBeGreaterThan(0)
+      const lastEvent = events[events.length - 1]
+      expect(lastEvent.event_type).toBe('detected')
+      expect(lastEvent.message).toContain('Escalated from degraded to down')
+    })
+
     it('transitions to DEGRADED and opens incident when latency exceeds degraded_threshold_ms and incident_on_degraded is true', async () => {
       const monId = createMonitor({
         name: 'Degraded Monitor',
@@ -265,6 +344,40 @@ describe('uptime-worker-service', () => {
       const mon = db.prepare('SELECT * FROM uptime_monitors WHERE id = ?').get(monId) as any
       expect(mon.state).toBe('DEGRADED')
       expect(mon.ssl_days_remaining).toBe(10)
+    })
+
+    it('transitions SSL monitor to DEGRADED and creates event with SSL expiration message', async () => {
+      const monId = createMonitor({
+        name: 'SSL Expiring Incident',
+        type: 'ssl',
+        state: 'UP',
+        target_host: 'example.com',
+        ssl_warn_days: 14,
+        incident_on_degraded: 1,
+      })
+      enqueueMonitor(monId)
+      const [item] = claimQueueBatch('worker-1', 1)
+
+      vi.spyOn(probesModule, 'executeCheckCycle').mockResolvedValueOnce({
+        state: 'UP',
+        response_time_ms: 100,
+        ssl_days_remaining: 10,
+        ssl_expires_at: '2026-11-22T12:00:00.000Z',
+      })
+
+      const now = new Date('2026-11-12T12:00:00.000Z')
+      await processQueueItem(item, 'worker-1', now)
+
+      const inc = db
+        .prepare('SELECT * FROM uptime_incidents WHERE monitor_id = ?')
+        .get(monId) as any
+      expect(inc).toBeDefined()
+      expect(inc.severity).toBe('degraded')
+
+      const events = db
+        .prepare('SELECT * FROM uptime_incident_events WHERE incident_id = ? ORDER BY id ASC')
+        .all(inc.id) as any[]
+      expect(events[0].message).toContain('SSL certificate expires in 10 day(s)')
     })
 
     it('recovers to UP and automatically resolves open automatic incident on normal pass', async () => {
@@ -376,6 +489,17 @@ describe('uptime-worker-service', () => {
         count: number
       }
       expect(remaining.count).toBe(0)
+    })
+
+    it('records heartbeat even when queue is idle', async () => {
+      const count = await executeWorkerCycle('worker-idle-test', 5)
+      expect(count).toBe(0)
+
+      const hb = db
+        .prepare('SELECT * FROM uptime_system_heartbeats WHERE component = ?')
+        .get('worker') as { component: string; last_heartbeat_at: string } | undefined
+      expect(hb).toBeDefined()
+      expect(hb?.last_heartbeat_at).toBeDefined()
     })
   })
 })
