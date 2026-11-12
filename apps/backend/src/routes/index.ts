@@ -9,6 +9,8 @@ import { backupJobsRouter } from './backup-jobs-routes.js'
 import { dashboardRouter } from './dashboard-routes.js'
 import { projectsRouter } from './projects-routes.js'
 import { milestonesRouter } from './milestones-routes.js'
+import { tasksRouter } from './tasks-routes.js'
+import { subtasksRouter } from './subtasks-routes.js'
 
 const router = Router()
 
@@ -22,5 +24,7 @@ router.use('/backup-jobs', backupJobsRouter)
 router.use('/dashboard', dashboardRouter)
 router.use('/projects', projectsRouter)
 router.use('/milestones', milestonesRouter)
+router.use('/tasks', tasksRouter)
+router.use('/subtasks', subtasksRouter)
 
 export { router as apiRouter }

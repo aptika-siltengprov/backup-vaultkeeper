@@ -4,6 +4,8 @@ import { parseOrThrow, parseId } from '../utils/validation.js'
 import { requireAuth } from '../services/auth-service.js'
 import { createProjectSchema, updateProjectSchema } from '../types/projects-schemas.js'
 import { createMilestoneSchema } from '../types/milestones-schemas.js'
+import { createTaskSchema, reorderTasksSchema } from '../types/tasks-schemas.js'
+import { createTask, listTasksForProject, reorderTasks } from '../services/tasks-service.js'
 import { listMilestonesForProject, createMilestone } from '../services/milestones-service.js'
 import {
   listProjects,
@@ -79,6 +81,36 @@ router.post(
     const input = parseOrThrow(createMilestoneSchema, req.body)
     const milestone = createMilestone(projectId, input)
     res.status(201).json(milestone)
+  }),
+)
+
+router.get(
+  '/:projectId/tasks',
+  wrap((req, res) => {
+    const projectId = parseId(req.params.projectId, 'Project ID')
+    const archived = req.query.archived === 'true'
+    const tasks = listTasksForProject(projectId, archived)
+    res.json(tasks)
+  }),
+)
+
+router.post(
+  '/:projectId/tasks',
+  wrap((req, res) => {
+    const projectId = parseId(req.params.projectId, 'Project ID')
+    const input = parseOrThrow(createTaskSchema, req.body)
+    const task = createTask(projectId, input)
+    res.status(201).json(task)
+  }),
+)
+
+router.post(
+  '/:projectId/tasks/reorder',
+  wrap((req, res) => {
+    const projectId = parseId(req.params.projectId, 'Project ID')
+    const input = parseOrThrow(reorderTasksSchema, req.body)
+    const result = reorderTasks(projectId, input)
+    res.json(result)
   }),
 )
 
