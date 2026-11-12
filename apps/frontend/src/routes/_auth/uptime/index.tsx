@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { fetchUptimeOverview } from '@/services/fetch-uptime-overview'
 import type { UptimeOverview, MonitorState, IncidentStatus } from '@/types/uptime'
+import { formatRelativeTime } from '@/lib/date'
 import {
   RiCheckLine,
   RiShieldCheckLine,
@@ -155,7 +156,7 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
           <span>
             Last Execution:{' '}
             {selfMonitoring.lastExecutionTimestamp
-              ? new Date(selfMonitoring.lastExecutionTimestamp).toLocaleTimeString()
+              ? formatRelativeTime(selfMonitoring.lastExecutionTimestamp) || 'just now'
               : 'N/A'}
           </span>
         </div>

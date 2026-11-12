@@ -291,14 +291,23 @@ describe('Uptime Overview Route', () => {
   })
 
   it('renders Self-Monitoring status strip with scheduler, worker, queue depth, queue delay, and execution age', async () => {
-    renderUptimeOverviewRoute()
+    const thirtySecsAgo = new Date(Date.now() - 30_000).toISOString()
+    renderUptimeOverviewRoute({
+      overviewData: {
+        ...mockOverview,
+        selfMonitoring: {
+          ...mockOverview.selfMonitoring,
+          lastExecutionTimestamp: thirtySecsAgo,
+        },
+      },
+    })
 
     expect(await screen.findByTestId('self-monitoring-strip')).toBeInTheDocument()
     expect(screen.getByText(/Scheduler:/)).toBeInTheDocument()
     expect(screen.getByText(/Worker:/)).toBeInTheDocument()
     expect(screen.getByText(/Queue Depth: 0/)).toBeInTheDocument()
     expect(screen.getByText(/Queue Delay: 0s/)).toBeInTheDocument()
-    expect(screen.getByText(/Last Execution:/)).toBeInTheDocument()
+    expect(screen.getByText(/Last Execution: 30s ago/)).toBeInTheDocument()
   })
 
   it('renders project health summary cards', async () => {
