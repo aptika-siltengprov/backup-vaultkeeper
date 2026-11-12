@@ -2,6 +2,7 @@ import { ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProjectBoard } from '@/routes/_auth/projects/-components/project-board'
+import { ProjectTable } from '@/routes/_auth/projects/-components/project-table'
 import { MarkdownEditor } from '@/routes/_auth/projects/-components/markdown-editor'
 import { ProjectHeader } from '@/routes/_auth/projects/-components/project-header'
 import { TaskDetailSheet } from '@/routes/_auth/projects/-components/task-detail-sheet'
@@ -10,6 +11,7 @@ import { fetchProjectTasks } from '@/services/fetch-tasks'
 import { updateProject } from '@/services/update-project'
 import type { ProjectDetails, TaskRecord } from '@/types'
 import { Await, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import * as React from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
@@ -122,9 +124,7 @@ function ProjectDetailContent({
         </TabsContent>
 
         <TabsContent value="table">
-          <div className="border bg-card p-6 text-sm text-muted-foreground">
-            Table view coming soon.
-          </div>
+          <ProjectTable tasks={tasks} isArchived={isArchived} onSelectTask={handleSelectTask} />
         </TabsContent>
 
         <TabsContent value="overview">
@@ -149,6 +149,10 @@ function ProjectDetailContent({
 
 function ProjectDetailPage() {
   const { projectPromise, tasksPromise } = Route.useLoaderData()
+  const combinedPromise = React.useMemo(
+    () => Promise.all([projectPromise, tasksPromise]),
+    [projectPromise, tasksPromise],
+  )
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
 
@@ -161,10 +165,7 @@ function ProjectDetailPage() {
 
   return (
     <>
-      <Await
-        promise={Promise.all([projectPromise, tasksPromise])}
-        fallback={<ProjectDetailSkeleton />}
-      >
+      <Await promise={combinedPromise} fallback={<ProjectDetailSkeleton />}>
         {([project, tasks]) => (
           <ProjectDetailContent key={project.id} project={project} tasks={tasks} />
         )}
