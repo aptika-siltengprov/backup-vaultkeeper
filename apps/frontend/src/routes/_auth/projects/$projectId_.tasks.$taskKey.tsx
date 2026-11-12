@@ -3,22 +3,23 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TaskDetailView } from '@/routes/_auth/projects/-components/task-detail-view'
 import { fetchTask } from '@/services/fetch-task'
 import type { TaskDetailRecord } from '@/types'
-import { Await, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, notFound, useNavigate, useRouter } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_auth/projects/$projectId_/tasks/$taskKey')({
   staticData: {
     breadcrumb: (data: unknown) => {
-      const loaderData = data as { taskPromise?: Promise<TaskDetailRecord> } | undefined
-      if (loaderData?.taskPromise) {
-        return loaderData.taskPromise.then((t) => t.taskKey ?? 'Task')
-      }
-      return 'Task'
+      const loaderData = data as { task?: TaskDetailRecord } | undefined
+      return loaderData?.task?.taskKey ?? 'Task'
     },
   },
-  loader: async ({ params: { taskKey } }) => {
-    const taskPromise = fetchTask(taskKey)
-    return { taskPromise }
+  loader: async ({ params: { projectId, taskKey } }) => {
+    const task = await fetchTask(taskKey)
+    if (String(task.projectId) !== projectId) {
+      throw notFound()
+    }
+    return { task }
   },
+  pendingComponent: TaskFullPageSkeleton,
   component: TaskFullPage,
   errorComponent: () => (
     <ErrorState message="Failed to load task. Please try again." className="rounded-md pt-4" />
@@ -36,31 +37,27 @@ function TaskFullPageSkeleton() {
 }
 
 function TaskFullPage() {
-  const { taskPromise } = Route.useLoaderData()
+  const { task } = Route.useLoaderData()
   const router = useRouter()
   const navigate = useNavigate()
 
   return (
-    <Await promise={taskPromise} fallback={<TaskFullPageSkeleton />}>
-      {(task) => (
-        <div className="mx-auto max-w-3xl py-6">
-          <TaskDetailView
-            task={task}
-            mode="page"
-            isProjectArchived={task.project.archivedAt !== null}
-            onTaskUpdated={async () => {
-              await router.invalidate()
-            }}
-            onTaskDeleted={async () => {
-              await router.invalidate()
-              await navigate({
-                to: '/projects/$projectId',
-                params: { projectId: String(task.projectId) },
-              })
-            }}
-          />
-        </div>
-      )}
-    </Await>
+    <div className="mx-auto max-w-3xl py-6">
+      <TaskDetailView
+        task={task}
+        mode="page"
+        isProjectArchived={task.project.archivedAt !== null}
+        onTaskUpdated={async () => {
+          await router.invalidate()
+        }}
+        onTaskDeleted={async () => {
+          await router.invalidate()
+          await navigate({
+            to: '/projects/$projectId',
+            params: { projectId: String(task.projectId) },
+          })
+        }}
+      />
+    </div>
   )
 }

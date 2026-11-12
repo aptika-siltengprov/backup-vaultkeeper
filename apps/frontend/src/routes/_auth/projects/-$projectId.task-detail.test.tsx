@@ -1,5 +1,4 @@
 import { fetchProject } from '@/services/fetch-projects'
-import { fetchTask } from '@/services/fetch-task'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type {
   MilestoneWithCounts,
@@ -122,9 +121,13 @@ function renderTaskDetailApp(initialRoute = '/projects/1') {
     getParentRoute: () => authRoute,
     path: '/projects/$projectId/tasks/$taskKey',
     staticData: taskFullPageRouteConfig.options.staticData,
-    loader: async ({ params }: { params: { projectId: string; taskKey: string } }) => ({
-      taskPromise: fetchTask(params.taskKey),
-    }),
+    loader: (ctx: { params: { projectId: string; taskKey: string } }) =>
+      (
+        taskFullPageRouteConfig.options.loader as (arg: {
+          params: { projectId: string; taskKey: string }
+        }) => unknown
+      )(ctx),
+    pendingComponent: taskFullPageRouteConfig.options.pendingComponent,
     component: taskFullPageRouteConfig.options.component,
     errorComponent: taskFullPageRouteConfig.options.errorComponent,
   })
@@ -711,5 +714,61 @@ describe('Task Detail Side Panel & Full Page', () => {
     )
     expect(await within(dialog).findByText('0/1')).toBeInTheDocument()
     expect(within(dialog).queryByText('Add property rows')).not.toBeInTheDocument()
+  })
+
+  it('clears stale task immediately when switching ?task= key directly', async () => {
+    const { router } = renderTaskDetailApp('/projects/1?task=TM-1')
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Design detail panel')).toBeInTheDocument()
+
+    let resolveSecondFetch!: (res: Response) => void
+    const pendingFetch = new Promise<Response>((resolve) => {
+      resolveSecondFetch = resolve
+    })
+    const fetchSpy = vi.mocked(globalThis.fetch)
+    const previousImpl = fetchSpy.getMockImplementation()
+    fetchSpy.mockImplementation((input, init) => {
+      if (String(input) === '/api/tasks/TM-2' && (!init?.method || init.method === 'GET')) {
+        return pendingFetch
+      }
+      if (previousImpl) {
+        return previousImpl(input, init)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${String(input)}`))
+    })
+
+    await router.navigate({
+      to: '/projects/$projectId',
+      params: { projectId: '1' },
+      search: { task: 'TM-2' },
+    })
+
+    await waitFor(() => {
+      expect(within(dialog).queryByText('Design detail panel')).not.toBeInTheDocument()
+    })
+
+    resolveSecondFetch(
+      new Response(
+        JSON.stringify({
+          ...tasksStore[0],
+          id: 2,
+          taskNumber: 2,
+          taskKey: 'TM-2',
+          title: 'Second task',
+          project: { id: 1, name: 'Task Manager', keyPrefix: 'TM', archivedAt: null },
+          subtasks: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    expect(await within(dialog).findByText('Second task')).toBeInTheDocument()
+  })
+
+  it('rejects full-page task route when $projectId does not match task.projectId', async () => {
+    renderTaskDetailApp('/projects/999/tasks/TM-1')
+
+    expect(await screen.findByText(/404|not found/i)).toBeInTheDocument()
+    expect(screen.queryByText('Design detail panel')).not.toBeInTheDocument()
   })
 })

@@ -21,14 +21,9 @@ export function TaskDetailSheet({ taskKey, onClose }: TaskDetailSheetProps) {
 
   if (taskKey !== prevTaskKey) {
     setPrevTaskKey(taskKey)
-    if (!taskKey) {
-      setTask(null)
-      setError(null)
-      setLoading(false)
-    } else {
-      setLoading(true)
-      setError(null)
-    }
+    setTask(null)
+    setError(null)
+    setLoading(Boolean(taskKey))
   }
 
   const reloadTask = React.useCallback(async (key: string) => {
