@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import { AppError } from '../utils/app-error.js'
 import { requireAuth } from '../services/auth-service.js'
 import { parseId, parseOrThrow } from '../utils/validation.js'
 import { createSubtaskSchema, updateTaskSchema } from '../types/tasks-schemas.js'
@@ -22,9 +21,6 @@ router.get(
     const rawProjectId = req.query.projectId
     let projectId: number | undefined
     if (rawProjectId !== undefined && rawProjectId !== '') {
-      if (typeof rawProjectId !== 'string') {
-        throw new AppError('Invalid Project ID', 400)
-      }
       projectId = parseId(rawProjectId, 'Project ID')
     }
     const tasks = listArchivedTasks(projectId)
