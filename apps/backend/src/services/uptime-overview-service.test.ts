@@ -90,7 +90,7 @@ describe('uptime-overview-service', () => {
         uptime_pct, min_response_ms, max_response_ms, avg_response_ms, p95_response_ms
       ) VALUES
         (?, ?, 10, 10, 0, 0, 100.0, 20, 50, 35.0, 50),
-        (?, ?, 10, 0, 0, 10, 0.0, 100, 200, 150.0, 200)
+        (?, ?, 30, 0, 0, 30, 0.0, 100, 200, 150.0, 200)
     `,
     ).run(monUp.id, hourBucket, monDown.id, hourBucket)
 
@@ -140,8 +140,8 @@ describe('uptime-overview-service', () => {
     expect(overview.fleet_counts.down).toBe(1)
     expect(overview.fleet_counts.degraded).toBe(1)
 
-    // 10 up checks out of 20 total checks = 50%
-    expect(overview.fleet_uptime_pct).toBe(50)
+    // 10 up checks out of 40 total checks = 25%
+    expect(overview.fleet_uptime_pct).toBe(25)
 
     // Project summary
     expect(overview.project_summaries).toHaveLength(1)
@@ -162,9 +162,9 @@ describe('uptime-overview-service', () => {
     expect(overview.ssl_warnings[0].monitor_name).toBe('SSL Mon')
     expect(overview.ssl_warnings[0].ssl_days_remaining).toBe(5)
 
-    // Response time trends
+    // Response time trends: weighted by total checks (35*10 + 150*30) / 40 = 121.25
     expect(overview.response_time_trends).toHaveLength(1)
-    expect(overview.response_time_trends[0].avg_response_ms).toBe(92.5) // (35 + 150) / 2
+    expect(overview.response_time_trends[0].avg_response_ms).toBe(121.25)
 
     // Self-monitoring
     expect(overview.self_monitoring.scheduler.healthy).toBe(true)

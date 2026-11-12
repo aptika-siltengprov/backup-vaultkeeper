@@ -6,6 +6,7 @@ import type {
   ResolveIncidentInput,
   IncidentRecord,
   IncidentEventRecord,
+  IncidentStatus,
 } from '../types/uptime-schemas.js'
 
 interface RawIncidentRow {
@@ -28,12 +29,20 @@ interface RawIncidentRow {
 }
 
 export interface ListIncidentsFilter {
-  status?: string
+  status?: IncidentStatus
   monitorId?: number
   projectId?: number
   orderBy?: 'created_at' | 'resolved_at'
   limit?: number
 }
+
+const BASE_INCIDENT_SELECT = `
+  SELECT i.*, m.name AS monitor_name, m.project_id, p.name AS project_name, m.service_id, s.name AS service_name
+  FROM uptime_incidents i
+  JOIN uptime_monitors m ON i.monitor_id = m.id
+  JOIN uptime_projects p ON m.project_id = p.id
+  JOIN uptime_services s ON m.service_id = s.id
+`
 
 function getIncidentEvents(incidentId: number): IncidentEventRecord[] {
   return db
@@ -52,11 +61,7 @@ export function getIncidentById(incidentId: number): IncidentRecord {
   const row = db
     .prepare(
       `
-      SELECT i.*, m.name AS monitor_name, m.project_id, p.name AS project_name, m.service_id, s.name AS service_name
-      FROM uptime_incidents i
-      JOIN uptime_monitors m ON i.monitor_id = m.id
-      JOIN uptime_projects p ON m.project_id = p.id
-      JOIN uptime_services s ON m.service_id = s.id
+      ${BASE_INCIDENT_SELECT}
       WHERE i.id = ?
     `,
     )
@@ -100,11 +105,7 @@ export function listIncidents(filter: ListIncidentsFilter = {}): IncidentRecord[
   const rows = db
     .prepare(
       `
-      SELECT i.*, m.name AS monitor_name, m.project_id, p.name AS project_name, m.service_id, s.name AS service_name
-      FROM uptime_incidents i
-      JOIN uptime_monitors m ON i.monitor_id = m.id
-      JOIN uptime_projects p ON m.project_id = p.id
-      JOIN uptime_services s ON m.service_id = s.id
+      ${BASE_INCIDENT_SELECT}
       ${whereClause}
       ORDER BY ${orderCol} DESC
       ${limitClause}

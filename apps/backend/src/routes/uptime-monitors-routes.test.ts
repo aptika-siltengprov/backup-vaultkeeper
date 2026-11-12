@@ -740,6 +740,12 @@ describe('Uptime Monitors API Endpoints', () => {
       expect(res.body.latency).toBeDefined()
       expect(Array.isArray(res.body.raw_checks)).toBe(true)
       expect(Array.isArray(res.body.hourly_rollups)).toBe(true)
+
+      // Accepts window query params
+      const windowRes = await request(app)
+        .get(`/api/uptime/monitors/${monId}/metrics?rawWindow=7d&hourlyWindow=90d`)
+        .set('Cookie', sessionCookie)
+      expect(windowRes.status).toBe(200)
     })
   })
 })

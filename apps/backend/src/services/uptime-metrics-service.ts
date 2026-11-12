@@ -54,6 +54,16 @@ export interface MonitorMetricsResponse {
   hourly_rollups: HourlyRollupRecord[]
 }
 
+export type RawChecksWindow = '24h' | '7d' | '14d'
+export type HourlyRollupsWindow = '30d' | '90d' | '1y'
+
+export interface MonitorMetricsOptions {
+  now?: Date
+  rawWindow?: RawChecksWindow
+  hourlyWindow?: HourlyRollupsWindow
+  rawLimit?: number
+}
+
 export function computeP95(latencies: number[]): number | null {
   if (latencies.length === 0) return null
   const sorted = [...latencies].sort((a, b) => a - b)
@@ -141,8 +151,15 @@ export function calculateAvailability(options: CalculateAvailabilityOptions): nu
 
 export function getMonitorMetrics(
   monitorId: number,
-  now: Date = new Date(),
+  optionsOrNow: MonitorMetricsOptions | Date = new Date(),
 ): MonitorMetricsResponse {
+  const options: MonitorMetricsOptions =
+    optionsOrNow instanceof Date ? { now: optionsOrNow } : optionsOrNow
+  const now = options.now ?? new Date()
+  const rawWindow = options.rawWindow ?? '24h'
+  const hourlyWindow = options.hourlyWindow ?? '30d'
+  const rawLimit = options.rawLimit ?? 100
+
   const monitor = db
     .prepare('SELECT id, last_response_time_ms FROM uptime_monitors WHERE id = ?')
     .get(monitorId) as { id: number; last_response_time_ms: number | null } | undefined
@@ -157,6 +174,18 @@ export function getMonitorMetrics(
   const iso30d = new Date(nowMs - 30 * 24 * 60 * 60 * 1000).toISOString()
   const iso1y = new Date(nowMs - 365 * 24 * 60 * 60 * 1000).toISOString()
 
+  // Determine window start for raw checks (24h, 7d, 14d)
+  let rawWindowMs = 24 * 60 * 60 * 1000
+  if (rawWindow === '7d') rawWindowMs = 7 * 24 * 60 * 60 * 1000
+  else if (rawWindow === '14d') rawWindowMs = 14 * 24 * 60 * 60 * 1000
+  const rawSinceIso = new Date(nowMs - rawWindowMs).toISOString()
+
+  // Determine window start for hourly rollups (30d, 90d, 1y)
+  let hourlyWindowMs = 30 * 24 * 60 * 60 * 1000
+  if (hourlyWindow === '90d') hourlyWindowMs = 90 * 24 * 60 * 60 * 1000
+  else if (hourlyWindow === '1y') hourlyWindowMs = 365 * 24 * 60 * 60 * 1000
+  const hourlySinceIso = floorToHourIso(new Date(nowMs - hourlyWindowMs).toISOString())
+
   // Availability statistics
   const availability: AvailabilityStats = {
     uptime_24h: calculateAvailability({ monitorId, sinceIso: iso24h }),
@@ -165,7 +194,7 @@ export function getMonitorMetrics(
     uptime_1y: calculateAvailability({ monitorId, sinceIso: iso1y }),
   }
 
-  // Raw checks (recent 100)
+  // Raw checks (filtered by rawWindow)
   interface DbCheckRow {
     id: number
     monitor_id: number
@@ -189,12 +218,12 @@ export function getMonitorMetrics(
              tcp_time_ms, tls_time_ms, ttfb_ms, response_size_bytes,
              assertions_result_json, error_message, checked_at
       FROM uptime_check_results
-      WHERE monitor_id = ?
+      WHERE monitor_id = ? AND checked_at >= ?
       ORDER BY checked_at DESC
-      LIMIT 100
+      LIMIT ?
     `,
     )
-    .all(monitorId) as DbCheckRow[]
+    .all(monitorId, rawSinceIso, rawLimit) as DbCheckRow[]
 
   const raw_checks: RawCheckResultRecord[] = rawRows.map((r) => {
     let assertions_result: unknown[] | null = null
@@ -222,18 +251,18 @@ export function getMonitorMetrics(
     }
   })
 
-  // Hourly rollups
+  // Hourly rollups (filtered by hourlyWindow)
   const hourly_rollups = db
     .prepare(
       `
       SELECT monitor_id, hour_bucket, total_checks, up_checks, degraded_checks, down_checks,
              uptime_pct, min_response_ms, max_response_ms, avg_response_ms, p95_response_ms
       FROM uptime_hourly_metrics
-      WHERE monitor_id = ?
+      WHERE monitor_id = ? AND hour_bucket >= ?
       ORDER BY hour_bucket ASC
     `,
     )
-    .all(monitorId) as HourlyRollupRecord[]
+    .all(monitorId, hourlySinceIso) as HourlyRollupRecord[]
 
   // Latency statistics over 24-hour window
   const latencies24h = (
@@ -249,7 +278,7 @@ export function getMonitorMetrics(
       .all(monitorId, iso24h) as Array<{ response_time_ms: number }>
   )
     .map((r) => r.response_time_ms)
-    .filter((v) => typeof v === 'number' && !isNaN(v))
+    .filter((v) => typeof v === 'number' && Number.isFinite(v))
 
   let min: number | null = null
   let max: number | null = null

@@ -164,4 +164,33 @@ describe('Uptime Incidents API Endpoints', () => {
     expect(resolveRes.body.status).toBe('resolved')
     expect(resolveRes.body.resolved_at).not.toBeNull()
   })
+
+  it('validates status query filter and rejects invalid status with 400', async () => {
+    const res = await request(app)
+      .get('/api/uptime/incidents?status=invalid_status')
+      .set('Cookie', sessionCookie)
+
+    expect(res.status).toBe(400)
+  })
+
+  it('filters incidents by valid status open or resolved', async () => {
+    // Create open incident
+    await request(app).post('/api/uptime/incidents').set('Cookie', sessionCookie).send({
+      monitorId: testMonitorId,
+      title: 'Open Incident',
+    })
+
+    const openRes = await request(app)
+      .get('/api/uptime/incidents?status=open')
+      .set('Cookie', sessionCookie)
+    expect(openRes.status).toBe(200)
+    expect(openRes.body).toHaveLength(1)
+    expect(openRes.body[0].title).toBe('Open Incident')
+
+    const resolvedRes = await request(app)
+      .get('/api/uptime/incidents?status=resolved')
+      .set('Cookie', sessionCookie)
+    expect(resolvedRes.status).toBe(200)
+    expect(resolvedRes.body).toHaveLength(0)
+  })
 })

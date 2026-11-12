@@ -2,10 +2,12 @@ import { Router } from 'express'
 import { wrap } from '../utils/wrap.js'
 import { requireAuth } from '../services/auth-service.js'
 import { parseOrThrow, parseId } from '../utils/validation.js'
+import { AppError } from '../utils/app-error.js'
 import {
   createIncidentSchema,
   addIncidentNoteSchema,
   resolveIncidentSchema,
+  IncidentStatus,
 } from '../types/uptime-schemas.js'
 import {
   createManualIncident,
@@ -25,8 +27,17 @@ uptimeIncidentsRouter.get(
   wrap((req, res) => {
     const { status, monitorId, projectId } = req.query
 
+    let validStatus: IncidentStatus | undefined
+    if (typeof status === 'string') {
+      const parsed = IncidentStatus.safeParse(status)
+      if (!parsed.success) {
+        throw new AppError(`Invalid status '${status}'. Must be 'open' or 'resolved'`, 400)
+      }
+      validStatus = parsed.data
+    }
+
     const incidents = listIncidents({
-      status: typeof status === 'string' ? status : undefined,
+      status: validStatus,
       monitorId: typeof monitorId === 'string' ? parseId(monitorId, 'Monitor ID') : undefined,
       projectId: typeof projectId === 'string' ? parseId(projectId, 'Project ID') : undefined,
     })

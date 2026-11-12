@@ -166,4 +166,57 @@ describe('uptime-metrics-service', () => {
     // But latency max must see the 120th check (500ms) within 24h
     expect(metrics.latency.max).toBe(500)
   })
+
+  it('filters raw checks and hourly rollups by requested window', () => {
+    const now = new Date('2026-11-12T12:00:00.000Z')
+    const nowMs = now.getTime()
+
+    // Insert raw checks: 2h ago (in 24h), 3d ago (in 7d), 10d ago (in 14d), 20d ago (> 14d)
+    const t2h = new Date(nowMs - 2 * 3600 * 1000).toISOString()
+    const t3d = new Date(nowMs - 3 * 86400 * 1000).toISOString()
+    const t10d = new Date(nowMs - 10 * 86400 * 1000).toISOString()
+    const t20d = new Date(nowMs - 20 * 86400 * 1000).toISOString()
+
+    for (const [t, lat] of [
+      [t2h, 20],
+      [t3d, 30],
+      [t10d, 40],
+      [t20d, 50],
+    ] as const) {
+      db.prepare(
+        'INSERT INTO uptime_check_results (monitor_id, state, response_time_ms, checked_at) VALUES (?, ?, ?, ?)',
+      ).run(monitorId, 'UP', lat, t)
+    }
+
+    // Insert hourly rollups: 15d ago (in 30d), 60d ago (in 90d), 180d ago (in 1y), 400d ago (> 1y)
+    const b15d = new Date(nowMs - 15 * 86400 * 1000).toISOString()
+    const b60d = new Date(nowMs - 60 * 86400 * 1000).toISOString()
+    const b180d = new Date(nowMs - 180 * 86400 * 1000).toISOString()
+    const b400d = new Date(nowMs - 400 * 86400 * 1000).toISOString()
+
+    for (const b of [b15d, b60d, b180d, b400d]) {
+      db.prepare(
+        `INSERT INTO uptime_hourly_metrics (
+          monitor_id, hour_bucket, total_checks, up_checks, degraded_checks, down_checks, uptime_pct
+        ) VALUES (?, ?, 10, 10, 0, 0, 100.0)`,
+      ).run(monitorId, b)
+    }
+
+    // Default: rawWindow = 24h, hourlyWindow = 30d
+    const mDefault = getMonitorMetrics(monitorId, { now })
+    expect(mDefault.raw_checks).toHaveLength(1)
+    expect(mDefault.raw_checks[0].checked_at).toBe(t2h)
+    expect(mDefault.hourly_rollups).toHaveLength(1)
+    expect(mDefault.hourly_rollups[0].hour_bucket).toBe(b15d)
+
+    // Window 7d raw, 90d hourly
+    const m7d90d = getMonitorMetrics(monitorId, { now, rawWindow: '7d', hourlyWindow: '90d' })
+    expect(m7d90d.raw_checks).toHaveLength(2)
+    expect(m7d90d.hourly_rollups).toHaveLength(2)
+
+    // Window 14d raw, 1y hourly
+    const m14d1y = getMonitorMetrics(monitorId, { now, rawWindow: '14d', hourlyWindow: '1y' })
+    expect(m14d1y.raw_checks).toHaveLength(3)
+    expect(m14d1y.hourly_rollups).toHaveLength(3)
+  })
 })

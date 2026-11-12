@@ -460,7 +460,7 @@ export const createIncidentSchema = z
       .trim()
       .min(1, 'Title is required')
       .max(200, 'Title must be at most 200 characters'),
-    severity: z.enum(['down', 'degraded']).default('down'),
+    severity: IncidentSeverity.default('down'),
     message: z.string().trim().min(1).max(2000).optional(),
   })
   .refine((data) => data.monitor_id !== undefined || data.monitorId !== undefined, {
@@ -473,12 +473,7 @@ export const createIncidentSchema = z
     severity: data.severity,
     ...(data.message !== undefined ? { message: data.message } : {}),
   }))
-export type CreateIncidentInput = {
-  monitor_id: number
-  title: string
-  severity: 'down' | 'degraded'
-  message?: string
-}
+export type CreateIncidentInput = z.output<typeof createIncidentSchema>
 
 export const addIncidentNoteSchema = z.object({
   message: z

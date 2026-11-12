@@ -1,5 +1,5 @@
 import { db } from '../db.js'
-import { computeProjectHealth } from './uptime-projects-service.js'
+import { computeAggregateHealth } from './uptime-projects-service.js'
 import { listIncidents } from './uptime-incidents-service.js'
 import { calculateAvailability, floorToHourIso } from './uptime-metrics-service.js'
 import type { MonitorState, IncidentRecord } from '../types/uptime-schemas.js'
@@ -104,7 +104,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
   // 2. Fleet 24h Uptime Percentage
   const fleet_uptime_pct = calculateAvailability({ sinceIso: iso24h })
 
-  // 3. Project health summaries
+  // 3. Project health summaries (batch query for critical monitor states to avoid N+1)
   const projectRows = db
     .prepare(
       `
@@ -122,11 +122,31 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
     total_monitors: number
   }>
 
+  const criticalStateRows = db
+    .prepare(
+      `
+      SELECT project_id, state
+      FROM uptime_monitors
+      WHERE critical = 1 AND state != 'PAUSED' AND project_id IS NOT NULL
+    `,
+    )
+    .all() as Array<{ project_id: number; state: MonitorState }>
+
+  const statesByProject = new Map<number, MonitorState[]>()
+  for (const row of criticalStateRows) {
+    let list = statesByProject.get(row.project_id)
+    if (!list) {
+      list = []
+      statesByProject.set(row.project_id, list)
+    }
+    list.push(row.state)
+  }
+
   const project_summaries: ProjectHealthSummary[] = projectRows.map((p) => ({
     id: p.id,
     name: p.name,
     slug: p.slug,
-    health_state: computeProjectHealth(p.id),
+    health_state: computeAggregateHealth(statesByProject.get(p.id) ?? []),
     total_monitors: p.total_monitors,
   }))
 
@@ -160,12 +180,14 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
 
   const ssl_warnings = sslWarningRows
 
-  // 6. Response Time Trends (fleet hourly averages over 24h)
+  // 6. Response Time Trends (fleet hourly averages weighted by check volume over 24h)
   const floored24h = floorToHourIso(iso24h)
   const trendRows = db
     .prepare(
       `
-      SELECT hour_bucket, ROUND(AVG(avg_response_ms), 2) AS avg_response_ms
+      SELECT
+        hour_bucket,
+        ROUND(SUM(avg_response_ms * total_checks) / NULLIF(SUM(total_checks), 0), 2) AS avg_response_ms
       FROM uptime_hourly_metrics
       WHERE hour_bucket >= ? AND avg_response_ms IS NOT NULL
       GROUP BY hour_bucket

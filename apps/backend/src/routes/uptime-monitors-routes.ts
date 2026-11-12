@@ -79,7 +79,23 @@ uptimeMonitorsRouter.get(
   '/monitors/:monitorId/metrics',
   wrap((req, res) => {
     const monitorId = parseId(req.params.monitorId, 'Monitor ID')
-    const metrics = getMonitorMetrics(monitorId)
+    const rawWindow = (req.query.rawWindow ?? req.query.raw_window) as string | undefined
+    const hourlyWindow = (req.query.hourlyWindow ?? req.query.hourly_window) as string | undefined
+
+    const validRawWindows = ['24h', '7d', '14d'] as const
+    const validHourlyWindows = ['30d', '90d', '1y'] as const
+
+    const metrics = getMonitorMetrics(monitorId, {
+      rawWindow:
+        rawWindow && validRawWindows.includes(rawWindow as (typeof validRawWindows)[number])
+          ? (rawWindow as (typeof validRawWindows)[number])
+          : undefined,
+      hourlyWindow:
+        hourlyWindow &&
+        validHourlyWindows.includes(hourlyWindow as (typeof validHourlyWindows)[number])
+          ? (hourlyWindow as (typeof validHourlyWindows)[number])
+          : undefined,
+    })
     res.json(metrics)
   }),
 )
