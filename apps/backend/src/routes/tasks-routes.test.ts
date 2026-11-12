@@ -65,6 +65,10 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       )
       expect((await request(app).patch('/api/subtasks/1').send({ isDone: true })).status).toBe(401)
       expect((await request(app).delete('/api/subtasks/1')).status).toBe(401)
+      expect(
+        (await request(app).post(`/api/projects/${activeProjectId}/tasks/archive-done`)).status,
+      ).toBe(401)
+      expect((await request(app).get('/api/tasks/archived')).status).toBe(401)
     })
   })
 
@@ -571,6 +575,156 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       expect(
         (await request(app).delete(`/api/subtasks/${sub.id}`).set('Cookie', sessionCookie)).status,
       ).toBe(400)
+    })
+  })
+
+  describe('POST /api/projects/:projectId/tasks/archive-done', () => {
+    it('archives only unarchived done tasks in the active project and returns count', async () => {
+      const done1 = (
+        await request(app)
+          .post(`/api/projects/${activeProjectId}/tasks`)
+          .set('Cookie', sessionCookie)
+          .send({ title: 'Done 1', status: 'done' })
+      ).body
+      const done2 = (
+        await request(app)
+          .post(`/api/projects/${activeProjectId}/tasks`)
+          .set('Cookie', sessionCookie)
+          .send({ title: 'Done 2', status: 'done' })
+      ).body
+      const todo = (
+        await request(app)
+          .post(`/api/projects/${activeProjectId}/tasks`)
+          .set('Cookie', sessionCookie)
+          .send({ title: 'Still todo', status: 'todo' })
+      ).body
+
+      // Already archived done task should not be counted again
+      const preArchivedDone = (
+        await request(app)
+          .post(`/api/projects/${activeProjectId}/tasks`)
+          .set('Cookie', sessionCookie)
+          .send({ title: 'Old done', status: 'done' })
+      ).body
+      await request(app)
+        .patch(`/api/tasks/${preArchivedDone.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ archived: true })
+
+      const res = await request(app)
+        .post(`/api/projects/${activeProjectId}/tasks/archive-done`)
+        .set('Cookie', sessionCookie)
+
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ archivedCount: 2 })
+
+      const activeRes = await request(app)
+        .get(`/api/projects/${activeProjectId}/tasks`)
+        .set('Cookie', sessionCookie)
+      const activeTasks: Array<{ id: number }> = activeRes.body
+      expect(activeTasks.map((t) => t.id)).toEqual([todo.id])
+
+      const archivedRes = await request(app)
+        .get(`/api/projects/${activeProjectId}/tasks?archived=true`)
+        .set('Cookie', sessionCookie)
+      const archivedTasks: Array<{ id: number }> = archivedRes.body
+      expect(archivedTasks.map((t) => t.id)).toEqual(
+        expect.arrayContaining([done1.id, done2.id, preArchivedDone.id]),
+      )
+    })
+
+    it('rejects archived project with 400 and unknown project with 404', async () => {
+      const archivedRes = await request(app)
+        .post(`/api/projects/${archivedProjectId}/tasks/archive-done`)
+        .set('Cookie', sessionCookie)
+      expect(archivedRes.status).toBe(400)
+
+      const missingRes = await request(app)
+        .post('/api/projects/9999/tasks/archive-done')
+        .set('Cookie', sessionCookie)
+      expect(missingRes.status).toBe(404)
+    })
+  })
+
+  describe('GET /api/tasks/archived', () => {
+    it('lists individually archived tasks across projects ordered by archived_at DESC with project metadata and optional projectId filter', async () => {
+      const p2Res = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Second App', key: 'SEC', emoji: '🚀' })
+      const secondProjectId = p2Res.body.id
+
+      const t1 = (
+        await request(app)
+          .post(`/api/projects/${activeProjectId}/tasks`)
+          .set('Cookie', sessionCookie)
+          .send({ title: 'First archived' })
+      ).body
+      const t2 = (
+        await request(app)
+          .post(`/api/projects/${secondProjectId}/tasks`)
+          .set('Cookie', sessionCookie)
+          .send({ title: 'Second archived' })
+      ).body
+      await request(app)
+        .post(`/api/projects/${activeProjectId}/tasks`)
+        .set('Cookie', sessionCookie)
+        .send({ title: 'Not archived' })
+
+      await request(app)
+        .patch(`/api/tasks/${t1.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ archived: true })
+      await request(app)
+        .patch(`/api/tasks/${t2.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ archived: true })
+
+      // Deterministic ordering by archived_at DESC
+      db.prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run(
+        '2026-11-01T10:00:00.000Z',
+        t1.id,
+      )
+      db.prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run(
+        '2026-11-02T10:00:00.000Z',
+        t2.id,
+      )
+
+      const allRes = await request(app).get('/api/tasks/archived').set('Cookie', sessionCookie)
+      expect(allRes.status).toBe(200)
+      expect(allRes.body).toHaveLength(2)
+      expect(allRes.body[0]).toMatchObject({
+        id: t2.id,
+        taskKey: 'SEC-1',
+        project: {
+          id: secondProjectId,
+          name: 'Second App',
+          key: 'SEC',
+          emoji: '🚀',
+        },
+      })
+      expect(allRes.body[1]).toMatchObject({
+        id: t1.id,
+        taskKey: 'APP-1',
+        project: {
+          id: activeProjectId,
+          name: 'Active App',
+          key: 'APP',
+          emoji: '📦',
+        },
+      })
+
+      const filteredRes = await request(app)
+        .get(`/api/tasks/archived?projectId=${activeProjectId}`)
+        .set('Cookie', sessionCookie)
+      expect(filteredRes.status).toBe(200)
+      expect(filteredRes.body).toHaveLength(1)
+      expect(filteredRes.body[0].id).toBe(t1.id)
+
+      const badFilterRes = await request(app)
+        .get('/api/tasks/archived?projectId=abc')
+        .set('Cookie', sessionCookie)
+      expect(badFilterRes.status).toBe(400)
     })
   })
 })

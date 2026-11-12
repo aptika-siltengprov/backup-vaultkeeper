@@ -11,6 +11,8 @@ import { projectsRouter } from './projects-routes.js'
 import { milestonesRouter } from './milestones-routes.js'
 import { tasksRouter } from './tasks-routes.js'
 import { subtasksRouter } from './subtasks-routes.js'
+import { taskLabelsRouter } from './task-labels-routes.js'
+import { myFocusRouter } from './my-focus-routes.js'
 
 const router = Router()
 
@@ -26,5 +28,7 @@ router.use('/projects', projectsRouter)
 router.use('/milestones', milestonesRouter)
 router.use('/tasks', tasksRouter)
 router.use('/subtasks', subtasksRouter)
+router.use('/task-labels', taskLabelsRouter)
+router.use('/my-focus', myFocusRouter)
 
 export { router as apiRouter }

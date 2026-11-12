@@ -5,7 +5,12 @@ import { requireAuth } from '../services/auth-service.js'
 import { createProjectSchema, updateProjectSchema } from '../types/projects-schemas.js'
 import { createMilestoneSchema } from '../types/milestones-schemas.js'
 import { createTaskSchema, reorderTasksSchema } from '../types/tasks-schemas.js'
-import { createTask, listTasksForProject, reorderTasks } from '../services/tasks-service.js'
+import {
+  archiveDoneTasks,
+  createTask,
+  listTasksForProject,
+  reorderTasks,
+} from '../services/tasks-service.js'
 import { listMilestonesForProject, createMilestone } from '../services/milestones-service.js'
 import {
   listProjects,
@@ -110,6 +115,15 @@ router.post(
     const projectId = parseId(req.params.projectId, 'Project ID')
     const input = parseOrThrow(reorderTasksSchema, req.body)
     const result = reorderTasks(projectId, input)
+    res.json(result)
+  }),
+)
+
+router.post(
+  '/:projectId/tasks/archive-done',
+  wrap((req, res) => {
+    const projectId = parseId(req.params.projectId, 'Project ID')
+    const result = archiveDoneTasks(projectId)
     res.json(result)
   }),
 )

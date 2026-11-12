@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/
 
-function isValidCalendarDate(val: string): boolean {
+export function isValidCalendarDate(val: string): boolean {
   if (!dateRegex.test(val)) return false
   const [year, month, day] = val.split('-').map(Number)
   const parsed = new Date(Date.UTC(year, month - 1, day))
@@ -135,5 +135,9 @@ export interface TaskRecord {
 
 export interface TaskDetailRecord extends TaskRecord {
   subtasks: SubtaskRecord[]
+  project: TaskProjectSummary
+}
+
+export interface TaskWithProjectRecord extends TaskRecord {
   project: TaskProjectSummary
 }

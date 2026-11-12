@@ -10,12 +10,13 @@ import type {
   TaskMilestoneSummary,
   TaskPriority,
   TaskRecord,
+  TaskWithProjectRecord,
   TaskStatus,
   TaskType,
   UpdateTaskInput,
   UpdateSubtaskInput,
 } from '../types/tasks-schemas.js'
-interface TaskRow {
+export interface TaskRow {
   id: number
   project_id: number
   task_number: number
@@ -99,7 +100,7 @@ function validateLabels(labelIds: number[]): TaskLabelSummary[] {
   return rows
 }
 
-function hydrateTaskRecord(row: TaskRow, projectKey: string): TaskRecord {
+export function hydrateTaskRecord(row: TaskRow, projectKey: string): TaskRecord {
   const labels = db
     .prepare(
       `
@@ -581,4 +582,67 @@ export function deleteSubtask(subtaskId: number): void {
   getMutableSubtask(subtaskId, 'Cannot delete subtask in an archived project')
 
   db.prepare('DELETE FROM subtasks WHERE id = ?').run(subtaskId)
+}
+
+export function archiveDoneTasks(projectId: number): { archivedCount: number } {
+  const project = getProjectMeta(projectId)
+  assertProjectNotArchived(project, 'Cannot archive tasks in an archived project')
+
+  const now = new Date().toISOString()
+  const result = db
+    .prepare(
+      `
+      UPDATE tasks
+      SET archived_at = ?, updated_at = ?
+      WHERE project_id = ? AND status = 'done' AND archived_at IS NULL
+    `,
+    )
+    .run(now, now, projectId)
+
+  return { archivedCount: result.changes }
+}
+
+interface ArchivedTaskJoinRow extends TaskRow {
+  p_id: number
+  p_name: string
+  p_key: string
+  p_emoji: string
+  p_archived_at: string | null
+}
+
+export function listArchivedTasks(projectId?: number): TaskWithProjectRecord[] {
+  const whereClause =
+    projectId !== undefined
+      ? 'WHERE t.archived_at IS NOT NULL AND t.project_id = ?'
+      : 'WHERE t.archived_at IS NOT NULL'
+  const params = projectId !== undefined ? [projectId] : []
+
+  const rows = db
+    .prepare(
+      `
+      SELECT
+        t.*,
+        p.id AS p_id,
+        p.name AS p_name,
+        p.key AS p_key,
+        p.emoji AS p_emoji,
+        p.archived_at AS p_archived_at
+      FROM tasks t
+      INNER JOIN projects p ON p.id = t.project_id
+      ${whereClause}
+      ORDER BY t.archived_at DESC, t.id DESC
+    `,
+    )
+    .all(...params) as ArchivedTaskJoinRow[]
+
+  return rows.map((row) => ({
+    ...hydrateTaskRecord(row, row.p_key),
+    project: {
+      id: row.p_id,
+      name: row.p_name,
+      key: row.p_key,
+      emoji: row.p_emoji,
+      archivedAt: row.p_archived_at,
+    },
+  }))
 }

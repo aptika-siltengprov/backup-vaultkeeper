@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { AppError } from '../utils/app-error.js'
 import { requireAuth } from '../services/auth-service.js'
 import { parseId, parseOrThrow } from '../utils/validation.js'
 import { createSubtaskSchema, updateTaskSchema } from '../types/tasks-schemas.js'
@@ -6,6 +7,7 @@ import {
   createSubtask,
   deleteTask,
   getTaskByIdOrKey,
+  listArchivedTasks,
   updateTask,
 } from '../services/tasks-service.js'
 import { wrap } from '../utils/wrap.js'
@@ -13,6 +15,22 @@ import { wrap } from '../utils/wrap.js'
 const router = Router()
 
 router.use(requireAuth)
+
+router.get(
+  '/archived',
+  wrap((req, res) => {
+    const rawProjectId = req.query.projectId
+    let projectId: number | undefined
+    if (rawProjectId !== undefined && rawProjectId !== '') {
+      if (typeof rawProjectId !== 'string') {
+        throw new AppError('Invalid Project ID', 400)
+      }
+      projectId = parseId(rawProjectId, 'Project ID')
+    }
+    const tasks = listArchivedTasks(projectId)
+    res.json(tasks)
+  }),
+)
 
 router.get(
   '/:taskIdOrKey',
