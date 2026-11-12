@@ -1,25 +1,33 @@
 import { AppLogo } from '@/components/app-logo'
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'
+import { NewProjectDialog } from '@/components/new-project-dialog'
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import type { SidebarNavItem } from '@/types'
+import { useSession } from '@/lib/auth-client'
+import { fetchProjects } from '@/services/fetch-projects'
+import type { Project, SidebarNavItem } from '@/types'
 import {
+  RiAddLine,
   RiApps2AddLine,
+  RiArchiveLine,
   RiDashboard2Line,
+  RiFocus3Line,
   RiKey2Line,
   RiServerLine,
   RiUserLine,
 } from '@remixicon/react'
-import type { ComponentProps } from 'react'
-import { useSession } from '@/lib/auth-client'
+import { Link, useRouter } from '@tanstack/react-router'
+import * as React from 'react'
 
 const data: {
   navMain: SidebarNavItem[]
@@ -53,8 +61,36 @@ const data: {
   ],
 }
 
-export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
+export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session } = useSession()
+  const router = useRouter()
+  const [projects, setProjects] = React.useState<Project[]>([])
+  const [newProjectOpen, setNewProjectOpen] = React.useState(false)
+
+  const loadProjects = React.useCallback((signal?: AbortSignal) => {
+    if (typeof fetch !== 'function') return
+    fetchProjects(false, signal)
+      .then((list) => {
+        setProjects(list)
+      })
+      .catch(() => {
+        // Ignore abort / unauthenticated errors in isolated layout tests
+      })
+  }, [])
+
+  React.useEffect(() => {
+    const controller = new AbortController()
+    loadProjects(controller.signal)
+
+    const unsubscribe = router.subscribe('onResolved', () => {
+      loadProjects()
+    })
+
+    return () => {
+      controller.abort()
+      unsubscribe()
+    }
+  }, [loadProjects, router])
 
   const user = {
     name: session?.user?.name || 'Loading...',
@@ -65,22 +101,70 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   }
 
   return (
-    <Sidebar variant="inset" {...props}>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <AppLogo />
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-      <SidebarContent>
-        <NavMain items={data.navMain} />
-      </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={user} />
-      </SidebarFooter>
-    </Sidebar>
+    <>
+      <Sidebar variant="inset" {...props}>
+        <SidebarHeader>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" asChild>
+                <AppLogo />
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarHeader>
+        <SidebarContent>
+          <NavMain items={data.navMain} />
+          <SidebarGroup>
+            <SidebarGroupLabel>Tasks &amp; Projects</SidebarGroupLabel>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="My Focus">
+                  <Link to="/my-focus">
+                    <RiFocus3Line />
+                    <span>My Focus</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {projects.map((project) => (
+                <SidebarMenuItem key={project.id}>
+                  <SidebarMenuButton asChild tooltip={project.name}>
+                    <Link to="/projects/$projectId" params={{ projectId: String(project.id) }}>
+                      <span aria-hidden="true">{project.emoji}</span>
+                      <span className="truncate">{project.name}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  onClick={() => setNewProjectOpen(true)}
+                  tooltip="New project"
+                >
+                  <RiAddLine />
+                  <span>+ New project</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Archived">
+                  <Link to="/archived">
+                    <RiArchiveLine />
+                    <span>Archived</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+        <SidebarFooter>
+          <NavUser user={user} />
+        </SidebarFooter>
+      </Sidebar>
+      <NewProjectDialog
+        open={newProjectOpen}
+        onOpenChange={setNewProjectOpen}
+        onCreated={() => loadProjects()}
+      />
+    </>
   )
 }

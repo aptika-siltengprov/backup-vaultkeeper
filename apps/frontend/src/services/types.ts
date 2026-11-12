@@ -1,4 +1,4 @@
-import type { App, StorageTarget } from '@/types'
+import type { App, Project, StorageTarget } from '@/types'
 
 export const STORAGE_TARGET_KEY_MAP: Record<string, string> = {
   local_path: 'localPath',
@@ -65,3 +65,27 @@ export interface TestConnectionError {
 }
 
 export type TestConnectionResult = TestConnectionSuccess | TestConnectionError
+
+export interface ProjectSuccess {
+  success: true
+  data: Project
+}
+
+export interface ProjectError {
+  success: false
+  error: string
+  fieldErrors?: Record<string, string[]>
+}
+
+export type ProjectResult = ProjectSuccess | ProjectError
+
+export interface DeleteProjectSuccess {
+  success: true
+}
+
+export interface DeleteProjectError {
+  success: false
+  error: string
+}
+
+export type DeleteProjectResult = DeleteProjectSuccess | DeleteProjectError

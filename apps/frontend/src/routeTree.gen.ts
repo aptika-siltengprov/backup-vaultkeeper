@@ -14,9 +14,12 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthIndexRouteImport } from './routes/_auth/index'
 import { Route as AuthAboutRouteImport } from './routes/_auth/about'
 import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
+import { Route as AuthArchivedRouteImport } from './routes/_auth/archived'
+import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
 import { Route as AuthAppKeysIndexRouteImport } from './routes/_auth/app-keys/index'
 import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
 import { Route as AuthAppsAppIdRouteImport } from './routes/_auth/apps/$appId'
+import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
 import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
 
@@ -44,6 +47,16 @@ const AuthAppsRoute = AuthAppsRouteImport.update({
   path: '/apps',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthArchivedRoute = AuthArchivedRouteImport.update({
+  id: '/archived',
+  path: '/archived',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthMyFocusRoute = AuthMyFocusRouteImport.update({
+  id: '/my-focus',
+  path: '/my-focus',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthAppKeysIndexRoute = AuthAppKeysIndexRouteImport.update({
   id: '/app-keys/',
   path: '/app-keys/',
@@ -58,6 +71,11 @@ const AuthAppsAppIdRoute = AuthAppsAppIdRouteImport.update({
   id: '/$appId',
   path: '/$appId',
   getParentRoute: () => AuthAppsRoute,
+} as any)
+const AuthProjectsProjectIdRoute = AuthProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => AuthRoute,
 } as any)
 const AuthStorageTargetsIndexRoute = AuthStorageTargetsIndexRouteImport.update({
   id: '/storage-targets/',
@@ -75,7 +93,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
   '/apps': typeof AuthAppsRouteWithChildren
+  '/archived': typeof AuthArchivedRoute
+  '/my-focus': typeof AuthMyFocusRoute
   '/apps/$appId': typeof AuthAppsAppIdRoute
+  '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/app-keys/': typeof AuthAppKeysIndexRoute
   '/apps/': typeof AuthAppsIndexRoute
   '/storage-targets/': typeof AuthStorageTargetsIndexRoute
@@ -84,8 +105,11 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
+  '/archived': typeof AuthArchivedRoute
+  '/my-focus': typeof AuthMyFocusRoute
   '/': typeof AuthIndexRoute
   '/apps/$appId': typeof AuthAppsAppIdRoute
+  '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/app-keys': typeof AuthAppKeysIndexRoute
   '/apps': typeof AuthAppsIndexRoute
   '/storage-targets': typeof AuthStorageTargetsIndexRoute
@@ -97,8 +121,11 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_auth/about': typeof AuthAboutRoute
   '/_auth/apps': typeof AuthAppsRouteWithChildren
+  '/_auth/archived': typeof AuthArchivedRoute
+  '/_auth/my-focus': typeof AuthMyFocusRoute
   '/_auth/': typeof AuthIndexRoute
   '/_auth/apps/$appId': typeof AuthAppsAppIdRoute
+  '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/_auth/app-keys/': typeof AuthAppKeysIndexRoute
   '/_auth/apps/': typeof AuthAppsIndexRoute
   '/_auth/storage-targets/': typeof AuthStorageTargetsIndexRoute
@@ -111,7 +138,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/about'
     | '/apps'
+    | '/archived'
+    | '/my-focus'
     | '/apps/$appId'
+    | '/projects/$projectId'
     | '/app-keys/'
     | '/apps/'
     | '/storage-targets/'
@@ -120,8 +150,11 @@ export interface FileRouteTypes {
   to:
     | '/login'
     | '/about'
+    | '/archived'
+    | '/my-focus'
     | '/'
     | '/apps/$appId'
+    | '/projects/$projectId'
     | '/app-keys'
     | '/apps'
     | '/storage-targets'
@@ -132,8 +165,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/_auth/about'
     | '/_auth/apps'
+    | '/_auth/archived'
+    | '/_auth/my-focus'
     | '/_auth/'
     | '/_auth/apps/$appId'
+    | '/_auth/projects/$projectId'
     | '/_auth/app-keys/'
     | '/_auth/apps/'
     | '/_auth/storage-targets/'
@@ -182,6 +218,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAppsRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/archived': {
+      id: '/_auth/archived'
+      path: '/archived'
+      fullPath: '/archived'
+      preLoaderRoute: typeof AuthArchivedRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/my-focus': {
+      id: '/_auth/my-focus'
+      path: '/my-focus'
+      fullPath: '/my-focus'
+      preLoaderRoute: typeof AuthMyFocusRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/_auth/app-keys/': {
       id: '/_auth/app-keys/'
       path: '/app-keys'
@@ -202,6 +252,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/apps/$appId'
       preLoaderRoute: typeof AuthAppsAppIdRouteImport
       parentRoute: typeof AuthAppsRoute
+    }
+    '/_auth/projects/$projectId': {
+      id: '/_auth/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof AuthProjectsProjectIdRouteImport
+      parentRoute: typeof AuthRoute
     }
     '/_auth/storage-targets/': {
       id: '/_auth/storage-targets/'
@@ -237,7 +294,10 @@ const AuthAppsRouteWithChildren = AuthAppsRoute._addFileChildren(
 interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute
   AuthAppsRoute: typeof AuthAppsRouteWithChildren
+  AuthArchivedRoute: typeof AuthArchivedRoute
+  AuthMyFocusRoute: typeof AuthMyFocusRoute
   AuthIndexRoute: typeof AuthIndexRoute
+  AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthAppKeysIndexRoute: typeof AuthAppKeysIndexRoute
   AuthStorageTargetsIndexRoute: typeof AuthStorageTargetsIndexRoute
   AuthUsersIndexRoute: typeof AuthUsersIndexRoute
@@ -246,7 +306,10 @@ interface AuthRouteChildren {
 const AuthRouteChildren: AuthRouteChildren = {
   AuthAboutRoute: AuthAboutRoute,
   AuthAppsRoute: AuthAppsRouteWithChildren,
+  AuthArchivedRoute: AuthArchivedRoute,
+  AuthMyFocusRoute: AuthMyFocusRoute,
   AuthIndexRoute: AuthIndexRoute,
+  AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthAppKeysIndexRoute: AuthAppKeysIndexRoute,
   AuthStorageTargetsIndexRoute: AuthStorageTargetsIndexRoute,
   AuthUsersIndexRoute: AuthUsersIndexRoute,
