@@ -324,6 +324,19 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
       expect(projectsStore[0].overviewMarkdown).toContain('# Updated Spec')
     })
 
+    // Save on blur
+    fireEvent.change(textarea, {
+      target: {
+        value:
+          '# Updated Spec\n\nBlurred save\n\n| Col A | Col B |\n| --- | --- |\n| 1 | 2 |\n\n[Docs](https://example.com)',
+      },
+    })
+    fireEvent.blur(textarea)
+
+    await waitFor(() => {
+      expect(projectsStore[0].overviewMarkdown).toContain('Blurred save')
+    })
+
     // Toggle to Preview
     const previewTab = screen.getByRole('tab', { name: /preview/i })
     fireEvent.mouseDown(previewTab)
@@ -360,9 +373,17 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     fireEvent.pointerDown(actionsBtn, { button: 0, ctrlKey: false })
     fireEvent.click(actionsBtn)
 
+    const archiveItem = await screen.findByText(/archive project/i)
+    fireEvent.click(archiveItem)
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/archived/i)
+    expect(projectsStore[0].archivedAt).not.toBeNull()
+
+    fireEvent.pointerDown(actionsBtn, { button: 0, ctrlKey: false })
+    fireEvent.click(actionsBtn)
+
     const deleteItem = await screen.findByText(/delete project/i)
     fireEvent.click(deleteItem)
-
     const confirmDialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(confirmDialog).getByRole('button', { name: /delete project/i }))
 
