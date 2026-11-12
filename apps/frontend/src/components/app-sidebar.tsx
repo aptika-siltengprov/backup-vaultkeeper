@@ -12,9 +12,13 @@ import {
 } from '@/components/ui/sidebar'
 import type { SidebarNavItem } from '@/types'
 import {
+  RiAlarmWarningLine,
   RiApps2AddLine,
+  RiBroadcastLine,
   RiDashboard2Line,
+  RiFolderLine,
   RiKey2Line,
+  RiPulseLine,
   RiServerLine,
   RiUserLine,
 } from '@remixicon/react'
@@ -23,6 +27,7 @@ import { useSession } from '@/lib/auth-client'
 
 const data: {
   navMain: SidebarNavItem[]
+  navUptime: SidebarNavItem[]
 } = {
   navMain: [
     {
@@ -51,6 +56,28 @@ const data: {
       icon: <RiUserLine />,
     },
   ],
+  navUptime: [
+    {
+      title: 'Overview',
+      url: '/uptime',
+      icon: <RiPulseLine />,
+    },
+    {
+      title: 'Projects',
+      url: '/uptime/projects',
+      icon: <RiFolderLine />,
+    },
+    {
+      title: 'Monitors',
+      url: '/uptime/monitors',
+      icon: <RiBroadcastLine />,
+    },
+    {
+      title: 'Incidents',
+      url: '/uptime/incidents',
+      icon: <RiAlarmWarningLine />,
+    },
+  ],
 }
 
 export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
@@ -76,7 +103,8 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain items={data.navMain} label="Backups" />
+        <NavMain items={data.navUptime} label="Uptime" />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={user} />

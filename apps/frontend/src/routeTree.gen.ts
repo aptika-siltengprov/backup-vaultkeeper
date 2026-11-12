@@ -14,10 +14,12 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthIndexRouteImport } from './routes/_auth/index'
 import { Route as AuthAboutRouteImport } from './routes/_auth/about'
 import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
+import { Route as AuthUptimeRouteImport } from './routes/_auth/uptime'
 import { Route as AuthAppKeysIndexRouteImport } from './routes/_auth/app-keys/index'
 import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
 import { Route as AuthAppsAppIdRouteImport } from './routes/_auth/apps/$appId'
 import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
+import { Route as AuthUptimeIndexRouteImport } from './routes/_auth/uptime/index'
 import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
 
 const AuthRoute = AuthRouteImport.update({
@@ -44,6 +46,11 @@ const AuthAppsRoute = AuthAppsRouteImport.update({
   path: '/apps',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthUptimeRoute = AuthUptimeRouteImport.update({
+  id: '/uptime',
+  path: '/uptime',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthAppKeysIndexRoute = AuthAppKeysIndexRouteImport.update({
   id: '/app-keys/',
   path: '/app-keys/',
@@ -64,6 +71,11 @@ const AuthStorageTargetsIndexRoute = AuthStorageTargetsIndexRouteImport.update({
   path: '/storage-targets/',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthUptimeIndexRoute = AuthUptimeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthUptimeRoute,
+} as any)
 const AuthUsersIndexRoute = AuthUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
@@ -75,10 +87,12 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
   '/apps': typeof AuthAppsRouteWithChildren
+  '/uptime': typeof AuthUptimeRouteWithChildren
   '/apps/$appId': typeof AuthAppsAppIdRoute
   '/app-keys/': typeof AuthAppKeysIndexRoute
   '/apps/': typeof AuthAppsIndexRoute
   '/storage-targets/': typeof AuthStorageTargetsIndexRoute
+  '/uptime/': typeof AuthUptimeIndexRoute
   '/users/': typeof AuthUsersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -89,6 +103,7 @@ export interface FileRoutesByTo {
   '/app-keys': typeof AuthAppKeysIndexRoute
   '/apps': typeof AuthAppsIndexRoute
   '/storage-targets': typeof AuthStorageTargetsIndexRoute
+  '/uptime': typeof AuthUptimeIndexRoute
   '/users': typeof AuthUsersIndexRoute
 }
 export interface FileRoutesById {
@@ -97,11 +112,13 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_auth/about': typeof AuthAboutRoute
   '/_auth/apps': typeof AuthAppsRouteWithChildren
+  '/_auth/uptime': typeof AuthUptimeRouteWithChildren
   '/_auth/': typeof AuthIndexRoute
   '/_auth/apps/$appId': typeof AuthAppsAppIdRoute
   '/_auth/app-keys/': typeof AuthAppKeysIndexRoute
   '/_auth/apps/': typeof AuthAppsIndexRoute
   '/_auth/storage-targets/': typeof AuthStorageTargetsIndexRoute
+  '/_auth/uptime/': typeof AuthUptimeIndexRoute
   '/_auth/users/': typeof AuthUsersIndexRoute
 }
 export interface FileRouteTypes {
@@ -111,10 +128,12 @@ export interface FileRouteTypes {
     | '/login'
     | '/about'
     | '/apps'
+    | '/uptime'
     | '/apps/$appId'
     | '/app-keys/'
     | '/apps/'
     | '/storage-targets/'
+    | '/uptime/'
     | '/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -125,6 +144,7 @@ export interface FileRouteTypes {
     | '/app-keys'
     | '/apps'
     | '/storage-targets'
+    | '/uptime'
     | '/users'
   id:
     | '__root__'
@@ -132,11 +152,13 @@ export interface FileRouteTypes {
     | '/login'
     | '/_auth/about'
     | '/_auth/apps'
+    | '/_auth/uptime'
     | '/_auth/'
     | '/_auth/apps/$appId'
     | '/_auth/app-keys/'
     | '/_auth/apps/'
     | '/_auth/storage-targets/'
+    | '/_auth/uptime/'
     | '/_auth/users/'
   fileRoutesById: FileRoutesById
 }
@@ -182,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthAppsRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/uptime': {
+      id: '/_auth/uptime'
+      path: '/uptime'
+      fullPath: '/uptime'
+      preLoaderRoute: typeof AuthUptimeRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/_auth/app-keys/': {
       id: '/_auth/app-keys/'
       path: '/app-keys'
@@ -210,6 +239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthStorageTargetsIndexRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/uptime/': {
+      id: '/_auth/uptime/'
+      path: '/'
+      fullPath: '/uptime/'
+      preLoaderRoute: typeof AuthUptimeIndexRouteImport
+      parentRoute: typeof AuthUptimeRoute
+    }
     '/_auth/users/': {
       id: '/_auth/users/'
       path: '/users'
@@ -234,9 +270,22 @@ const AuthAppsRouteWithChildren = AuthAppsRoute._addFileChildren(
   AuthAppsRouteChildren,
 )
 
+interface AuthUptimeRouteChildren {
+  AuthUptimeIndexRoute: typeof AuthUptimeIndexRoute
+}
+
+const AuthUptimeRouteChildren: AuthUptimeRouteChildren = {
+  AuthUptimeIndexRoute: AuthUptimeIndexRoute,
+}
+
+const AuthUptimeRouteWithChildren = AuthUptimeRoute._addFileChildren(
+  AuthUptimeRouteChildren,
+)
+
 interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute
   AuthAppsRoute: typeof AuthAppsRouteWithChildren
+  AuthUptimeRoute: typeof AuthUptimeRouteWithChildren
   AuthIndexRoute: typeof AuthIndexRoute
   AuthAppKeysIndexRoute: typeof AuthAppKeysIndexRoute
   AuthStorageTargetsIndexRoute: typeof AuthStorageTargetsIndexRoute
@@ -246,6 +295,7 @@ interface AuthRouteChildren {
 const AuthRouteChildren: AuthRouteChildren = {
   AuthAboutRoute: AuthAboutRoute,
   AuthAppsRoute: AuthAppsRouteWithChildren,
+  AuthUptimeRoute: AuthUptimeRouteWithChildren,
   AuthIndexRoute: AuthIndexRoute,
   AuthAppKeysIndexRoute: AuthAppKeysIndexRoute,
   AuthStorageTargetsIndexRoute: AuthStorageTargetsIndexRoute,
