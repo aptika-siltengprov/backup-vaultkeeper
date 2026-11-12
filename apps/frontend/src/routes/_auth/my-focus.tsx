@@ -1,4 +1,4 @@
-import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import {
   formatTaskDueDate,
@@ -35,54 +35,29 @@ export const Route = createFileRoute('/_auth/my-focus')({
   ),
 })
 
+const PRIORITY_INDICATOR_CONFIG: Record<
+  TaskPriority,
+  { className: string; Icon: React.ComponentType<{ className?: string }> }
+> = {
+  high: { className: 'font-medium text-red-600 dark:text-red-400', Icon: RiArrowUpDoubleLine },
+  medium: { className: 'font-medium text-amber-600 dark:text-amber-400', Icon: RiEqualLine },
+  low: { className: 'font-medium text-blue-600 dark:text-blue-400', Icon: RiArrowDownLine },
+  none: { className: 'text-muted-foreground/70', Icon: RiSubtractLine },
+}
+
 function TaskPriorityIndicator({ priority }: { priority: TaskPriority }) {
   const label = `Priority: ${TASK_PRIORITY_LABELS[priority]}`
-  switch (priority) {
-    case 'high':
-      return (
-        <span
-          className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400"
-          aria-label={label}
-          title={label}
-        >
-          <RiArrowUpDoubleLine className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">{TASK_PRIORITY_LABELS[priority]}</span>
-        </span>
-      )
-    case 'medium':
-      return (
-        <span
-          className="inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400"
-          aria-label={label}
-          title={label}
-        >
-          <RiEqualLine className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">{TASK_PRIORITY_LABELS[priority]}</span>
-        </span>
-      )
-    case 'low':
-      return (
-        <span
-          className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400"
-          aria-label={label}
-          title={label}
-        >
-          <RiArrowDownLine className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">{TASK_PRIORITY_LABELS[priority]}</span>
-        </span>
-      )
-    case 'none':
-      return (
-        <span
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground/70"
-          aria-label={label}
-          title={label}
-        >
-          <RiSubtractLine className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="hidden sm:inline">{TASK_PRIORITY_LABELS[priority]}</span>
-        </span>
-      )
-  }
+  const { className, Icon } = PRIORITY_INDICATOR_CONFIG[priority]
+  return (
+    <span
+      className={cn('inline-flex items-center gap-1 text-xs', className)}
+      aria-label={label}
+      title={label}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="hidden sm:inline">{TASK_PRIORITY_LABELS[priority]}</span>
+    </span>
+  )
 }
 
 function MyFocusTaskRow({
@@ -212,9 +187,7 @@ function MyFocusSection({
       </div>
 
       {tasks.length === 0 ? (
-        <div className="border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-          {emptyMessage}
-        </div>
+        <EmptyState message={emptyMessage} className="border py-6" />
       ) : (
         <div className="border bg-card">
           {tasks.map((task) => (
