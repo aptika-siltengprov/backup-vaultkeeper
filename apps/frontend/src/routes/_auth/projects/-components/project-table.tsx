@@ -75,21 +75,21 @@ interface ProjectTableProps {
   onSelectTask: (task: TaskRecord) => void
 }
 
-interface FilterOption {
-  value: string
+interface FilterOption<T extends string = string> {
+  value: T
   label: string
 }
 
-function FilterMultiSelect({
+function FilterMultiSelect<T extends string>({
   label,
   options,
   selected,
   onToggle,
 }: {
   label: string
-  options: FilterOption[]
-  selected: Set<string>
-  onToggle: (value: string) => void
+  options: FilterOption<T>[]
+  selected: Set<T>
+  onToggle: (value: T) => void
 }) {
   return (
     <Popover>
@@ -139,47 +139,88 @@ function toggleSetValue<T extends string>(prev: Set<T>, value: T): Set<T> {
   }
   return next
 }
+
+function buildEntityFilterOptions(
+  tasks: TaskRecord[],
+  getEntities: (task: TaskRecord) => Array<{ id: number; name: string }>,
+  emptyOption: FilterOption,
+): FilterOption[] {
+  const seen = new Map<number, string>()
+  for (const task of tasks) {
+    for (const entity of getEntities(task)) {
+      if (!seen.has(entity.id)) seen.set(entity.id, entity.name)
+    }
+  }
+  const sorted = Array.from(seen.entries())
+    .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
+    .map(([id, name]) => ({ value: String(id), label: name }))
+  return [emptyOption, ...sorted]
+}
+
+function InlineSelectCell<T extends string>({
+  ariaLabel,
+  value,
+  disabled,
+  options,
+  onChange,
+}: {
+  ariaLabel: string
+  value: T
+  disabled: boolean
+  options: FilterOption<T>[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      disabled={disabled}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => onChange(e.target.value as T)}
+      className="h-7 rounded-none border border-transparent bg-transparent px-1.5 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+    >
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTableProps) {
   const router = useRouter()
   const [sorting, setSorting] = React.useState<SortingState>([{ id: 'taskNumber', desc: true }])
-  const [statusFilter, setStatusFilter] = React.useState<Set<string>>(() => new Set())
-  const [typeFilter, setTypeFilter] = React.useState<Set<string>>(() => new Set())
-  const [priorityFilter, setPriorityFilter] = React.useState<Set<string>>(() => new Set())
+  const [statusFilter, setStatusFilter] = React.useState<Set<TaskStatus>>(() => new Set())
+  const [typeFilter, setTypeFilter] = React.useState<Set<TaskType>>(() => new Set())
+  const [priorityFilter, setPriorityFilter] = React.useState<Set<TaskPriority>>(() => new Set())
   const [labelFilter, setLabelFilter] = React.useState<Set<string>>(() => new Set())
   const [milestoneFilter, setMilestoneFilter] = React.useState<Set<string>>(() => new Set())
 
-  const labelOptions = React.useMemo<FilterOption[]>(() => {
-    const seen = new Map<number, string>()
-    for (const task of tasks) {
-      for (const l of task.labels) {
-        if (!seen.has(l.id)) seen.set(l.id, l.name)
-      }
-    }
-    const sorted = Array.from(seen.entries())
-      .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
-      .map(([id, name]) => ({ value: String(id), label: name }))
-    return [{ value: 'unlabeled', label: 'Unlabeled' }, ...sorted]
-  }, [tasks])
+  const labelOptions = React.useMemo<FilterOption[]>(
+    () =>
+      buildEntityFilterOptions(tasks, (task) => task.labels, {
+        value: 'unlabeled',
+        label: 'Unlabeled',
+      }),
+    [tasks],
+  )
 
-  const milestoneOptions = React.useMemo<FilterOption[]>(() => {
-    const seen = new Map<number, string>()
-    for (const task of tasks) {
-      if (task.milestone && !seen.has(task.milestone.id)) {
-        seen.set(task.milestone.id, task.milestone.name)
-      }
-    }
-    const sorted = Array.from(seen.entries())
-      .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: 'base' }))
-      .map(([id, name]) => ({ value: String(id), label: name }))
-    return [{ value: 'none', label: 'No milestone' }, ...sorted]
-  }, [tasks])
+  const milestoneOptions = React.useMemo<FilterOption[]>(
+    () =>
+      buildEntityFilterOptions(tasks, (task) => (task.milestone ? [task.milestone] : []), {
+        value: 'none',
+        label: 'No milestone',
+      }),
+    [tasks],
+  )
 
-  const statusOptions = React.useMemo<FilterOption[]>(
+  const statusOptions = React.useMemo<FilterOption<TaskStatus>[]>(
     () => TASK_STATUSES.map((s) => ({ value: s.value, label: s.label })),
     [],
   )
 
-  const typeOptions = React.useMemo<FilterOption[]>(
+  const typeOptions = React.useMemo<FilterOption<TaskType>[]>(
     () =>
       (['feature', 'bug', 'chore'] as TaskType[]).map((t) => ({
         value: t,
@@ -188,7 +229,7 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
     [],
   )
 
-  const priorityOptions = React.useMemo<FilterOption[]>(
+  const priorityOptions = React.useMemo<FilterOption<TaskPriority>[]>(
     () =>
       (['none', 'low', 'medium', 'high'] as TaskPriority[]).map((p) => ({
         value: p,
@@ -196,7 +237,6 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
       })),
     [],
   )
-
   const hasActiveFilters =
     statusFilter.size > 0 ||
     typeFilter.size > 0 ||
@@ -284,24 +324,13 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
         sortingFn: (rowA, rowB) =>
           STATUS_ORDER[rowA.original.status] - STATUS_ORDER[rowB.original.status],
         cell: ({ row }) => (
-          <select
-            aria-label={`Status for ${row.original.taskKey}`}
+          <InlineSelectCell
+            ariaLabel={`Status for ${row.original.taskKey}`}
             value={row.original.status}
             disabled={isArchived}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) =>
-              void handleInlineUpdate(row.original.id, {
-                status: e.target.value as TaskStatus,
-              })
-            }
-            className="h-7 rounded-none border border-transparent bg-transparent px-1.5 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-          >
-            {TASK_STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            options={statusOptions}
+            onChange={(status) => void handleInlineUpdate(row.original.id, { status })}
+          />
         ),
       },
       {
@@ -311,24 +340,13 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
         sortingFn: (rowA, rowB) =>
           PRIORITY_ORDER[rowA.original.priority] - PRIORITY_ORDER[rowB.original.priority],
         cell: ({ row }) => (
-          <select
-            aria-label={`Priority for ${row.original.taskKey}`}
+          <InlineSelectCell
+            ariaLabel={`Priority for ${row.original.taskKey}`}
             value={row.original.priority}
             disabled={isArchived}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) =>
-              void handleInlineUpdate(row.original.id, {
-                priority: e.target.value as TaskPriority,
-              })
-            }
-            className="h-7 rounded-none border border-transparent bg-transparent px-1.5 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-          >
-            {(['none', 'low', 'medium', 'high'] as TaskPriority[]).map((p) => (
-              <option key={p} value={p}>
-                {TASK_PRIORITY_LABELS[p]}
-              </option>
-            ))}
-          </select>
+            options={priorityOptions}
+            onChange={(priority) => void handleInlineUpdate(row.original.id, { priority })}
+          />
         ),
       },
       {
@@ -422,7 +440,7 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
         },
       },
     ],
-    [handleInlineUpdate, isArchived],
+    [handleInlineUpdate, isArchived, priorityOptions, statusOptions],
   )
 
   // eslint-disable-next-line react-hooks/incompatible-library
