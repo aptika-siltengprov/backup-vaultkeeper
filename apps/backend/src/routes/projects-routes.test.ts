@@ -83,6 +83,17 @@ describe('Projects API Endpoints', () => {
 
       expect(res.status).toBe(409)
     })
+
+    it('accepts multi-codepoint ZWJ emojis', async () => {
+      const res = await request(app).post('/api/projects').set('Cookie', sessionCookie).send({
+        name: 'Family Project',
+        key: 'FAM',
+        emoji: '👨‍👩‍👧‍👦',
+      })
+
+      expect(res.status).toBe(201)
+      expect(res.body.emoji).toBe('👨‍👩‍👧‍👦')
+    })
   })
 
   describe('GET /api/projects', () => {
@@ -204,6 +215,32 @@ describe('Projects API Endpoints', () => {
         .send({ key: 'NEW' })
 
       expect(patchRes.status).toBe(400)
+    })
+
+    it('rejects field mutations on an archived project with 400 until restored', async () => {
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Archive Guard', key: 'ARG' })
+      const projectId = createRes.body.id
+
+      await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ archived: true })
+
+      const mutateRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Mutated While Archived' })
+      expect(mutateRes.status).toBe(400)
+
+      const restoreRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ archived: false })
+      expect(restoreRes.status).toBe(200)
+      expect(restoreRes.body.archivedAt).toBeNull()
     })
   })
 

@@ -10,14 +10,14 @@ export const projectKeySchema = z
 export const createProjectSchema = z.object({
   name: z.string().trim().min(1, 'Project name is required').max(100),
   key: projectKeySchema,
-  emoji: z.string().trim().min(1).max(10).optional(),
+  emoji: z.string().trim().min(1).max(32).optional(),
   overviewMarkdown: z.string().optional(),
 })
 
 export const updateProjectSchema = z
   .object({
     name: z.string().trim().min(1).max(100).optional(),
-    emoji: z.string().trim().min(1).max(10).optional(),
+    emoji: z.string().trim().min(1).max(32).optional(),
     overviewMarkdown: z.string().optional(),
     archived: z.boolean().optional(),
     key: z.unknown().optional(),

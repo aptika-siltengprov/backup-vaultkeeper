@@ -99,6 +99,16 @@ export function updateProject(projectId: number, input: UpdateProjectInput): Pro
     throw new AppError('Project not found', 404)
   }
 
+  if (
+    current.archived_at !== null &&
+    (input.archived !== false ||
+      input.name !== undefined ||
+      input.emoji !== undefined ||
+      input.overviewMarkdown !== undefined)
+  ) {
+    throw new AppError('Cannot modify an archived project until it is restored', 400)
+  }
+
   const now = new Date().toISOString()
   const name = input.name !== undefined ? input.name : current.name
   const emoji = input.emoji !== undefined ? input.emoji : current.emoji

@@ -69,7 +69,7 @@ export function listMilestonesForProject(projectId: number): MilestoneWithCounts
   }))
 }
 
-export function createMilestone(projectId: number, input: CreateMilestoneInput): MilestoneRecord {
+function assertProjectNotArchived(projectId: number, errorMessage: string): void {
   const project = db.prepare('SELECT id, archived_at FROM projects WHERE id = ?').get(projectId) as
     { id: number; archived_at: string | null } | undefined
 
@@ -78,9 +78,12 @@ export function createMilestone(projectId: number, input: CreateMilestoneInput):
   }
 
   if (project.archived_at !== null) {
-    throw new AppError('Cannot create milestone in an archived project', 400)
+    throw new AppError(errorMessage, 400)
   }
+}
 
+export function createMilestone(projectId: number, input: CreateMilestoneInput): MilestoneRecord {
+  assertProjectNotArchived(projectId, 'Cannot create milestone in an archived project')
   const now = new Date().toISOString()
   const targetDate = input.targetDate ?? null
 
@@ -106,14 +109,7 @@ export function updateMilestone(milestoneId: number, input: UpdateMilestoneInput
     throw new AppError('Milestone not found', 404)
   }
 
-  // Check parent project archived state
-  const project = db
-    .prepare('SELECT archived_at FROM projects WHERE id = ?')
-    .get(current.project_id) as { archived_at: string | null } | undefined
-
-  if (project?.archived_at !== null) {
-    throw new AppError('Cannot modify milestone in an archived project', 400)
-  }
+  assertProjectNotArchived(current.project_id, 'Cannot modify milestone in an archived project')
 
   const now = new Date().toISOString()
   const name = input.name !== undefined ? input.name : current.name
@@ -164,12 +160,7 @@ export function deleteMilestone(milestoneId: number): void {
     throw new AppError('Milestone not found', 404)
   }
 
-  const project = db
-    .prepare('SELECT archived_at FROM projects WHERE id = ?')
-    .get(current.project_id) as { archived_at: string | null } | undefined
-  if (project?.archived_at !== null) {
-    throw new AppError('Cannot modify milestone in an archived project', 400)
-  }
+  assertProjectNotArchived(current.project_id, 'Cannot modify milestone in an archived project')
 
   // Foreign key constraint has ON DELETE SET NULL on tasks.milestone_id
   db.prepare('DELETE FROM milestones WHERE id = ?').run(milestoneId)

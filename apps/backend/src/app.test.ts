@@ -30,8 +30,14 @@ describe('Express app', () => {
 
   describe('request body limits', () => {
     it('accepts JSON payload up to 256kb without 413 error', async () => {
-      const largeText = 'a'.repeat(150 * 1024)
+      const largeText = 'a'.repeat(250 * 1024)
       const res = await request(app).post('/api/health').send({ data: largeText })
+      expect(res.status).not.toBe(413)
+    })
+
+    it('accepts URL-encoded payload up to 256kb without 413 error', async () => {
+      const largeText = 'a'.repeat(250 * 1024)
+      const res = await request(app).post('/api/health').type('form').send({ data: largeText })
       expect(res.status).not.toBe(413)
     })
   })

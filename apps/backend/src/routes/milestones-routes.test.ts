@@ -90,16 +90,18 @@ describe('Milestones API Endpoints', () => {
       expect(res.status).toBe(400)
     })
 
-    it('rejects invalid targetDate format with 400', async () => {
-      const res = await request(app)
-        .post(`/api/projects/${activeProjectId}/milestones`)
-        .set('Cookie', sessionCookie)
-        .send({
-          name: 'Bad Date',
-          targetDate: 'invalid-date',
-        })
+    it('rejects invalid targetDate format or non-existent calendar date with 400', async () => {
+      for (const badDate of ['invalid-date', '2026-02-31', '2026-13-01']) {
+        const res = await request(app)
+          .post(`/api/projects/${activeProjectId}/milestones`)
+          .set('Cookie', sessionCookie)
+          .send({
+            name: 'Bad Date',
+            targetDate: badDate,
+          })
 
-      expect(res.status).toBe(400)
+        expect(res.status).toBe(400)
+      }
     })
   })
 
