@@ -9,8 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { mergeErrors } from '@/components/shared/field-errors'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   createMilestone,
   deleteMilestone,
@@ -26,10 +27,25 @@ import {
   RiEditLine,
   RiRestartLine,
 } from '@remixicon/react'
+import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 
+const milestoneFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Milestone name is required')
+    .max(100, 'Milestone name must not exceed 100 characters'),
+  targetDate: z
+    .string()
+    .refine(
+      (val) => val.trim() === '' || /^\d{4}-\d{2}-\d{2}$/.test(val.trim()),
+      'Target date must be a valid YYYY-MM-DD date',
+    ),
+})
 interface ProjectMilestonesProps {
   projectId: number
   isArchived: boolean
@@ -57,11 +73,8 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
 
   const [formOpen, setFormOpen] = React.useState(false)
   const [editingMilestone, setEditingMilestone] = React.useState<MilestoneWithCounts | null>(null)
-  const [nameDraft, setNameDraft] = React.useState('')
-  const [targetDateDraft, setTargetDateDraft] = React.useState('')
-  const [formError, setFormError] = React.useState<string | null>(null)
-  const [submittingForm, setSubmittingForm] = React.useState(false)
-
+  const [serverError, setServerError] = React.useState<string | null>(null)
+  const [serverFieldErrors, setServerFieldErrors] = React.useState<Record<string, string[]>>({})
   const [busyId, setBusyId] = React.useState<number | null>(null)
 
   const [closeConfirmTarget, setCloseConfirmTarget] = React.useState<{
@@ -108,63 +121,71 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
     return () => controller.abort()
   }, [projectId])
 
+  const form = useForm({
+    defaultValues: {
+      name: '',
+      targetDate: '',
+    },
+    validators: {
+      onSubmit: milestoneFormSchema,
+    },
+    onSubmit: async ({ value }) => {
+      setServerError(null)
+      setServerFieldErrors({})
+
+      const trimmedName = value.name.trim()
+      const targetDate = value.targetDate.trim() ? value.targetDate.trim() : null
+
+      if (editingMilestone) {
+        const result = await updateMilestone(editingMilestone.id, {
+          name: trimmedName,
+          targetDate,
+        })
+        if (!result.success) {
+          setServerError(result.error)
+          if (result.fieldErrors) {
+            setServerFieldErrors(result.fieldErrors)
+          }
+          return
+        }
+        toast.success('Milestone updated')
+        setFormOpen(false)
+        await loadMilestones()
+        await router.invalidate()
+        return
+      }
+
+      const result = await createMilestone(projectId, {
+        name: trimmedName,
+        targetDate,
+      })
+      if (!result.success) {
+        setServerError(result.error)
+        if (result.fieldErrors) {
+          setServerFieldErrors(result.fieldErrors)
+        }
+        return
+      }
+      toast.success('Milestone created')
+      setFormOpen(false)
+      await loadMilestones()
+    },
+  })
+
   const openCreateDialog = () => {
     setEditingMilestone(null)
-    setNameDraft('')
-    setTargetDateDraft('')
-    setFormError(null)
+    form.reset({ name: '', targetDate: '' })
+    setServerError(null)
+    setServerFieldErrors({})
     setFormOpen(true)
   }
 
   const openEditDialog = (milestone: MilestoneWithCounts) => {
     setEditingMilestone(milestone)
-    setNameDraft(milestone.name)
-    setTargetDateDraft(milestone.targetDate ?? '')
-    setFormError(null)
+    form.reset({ name: milestone.name, targetDate: milestone.targetDate ?? '' })
+    setServerError(null)
+    setServerFieldErrors({})
     setFormOpen(true)
-  }
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmedName = nameDraft.trim()
-    if (!trimmedName) {
-      setFormError('Milestone name is required')
-      return
-    }
-
-    const targetDate = targetDateDraft.trim() ? targetDateDraft.trim() : null
-    setSubmittingForm(true)
-    setFormError(null)
-
-    if (editingMilestone) {
-      const result = await updateMilestone(editingMilestone.id, {
-        name: trimmedName,
-        targetDate,
-      })
-      setSubmittingForm(false)
-      if (!result.success) {
-        setFormError(result.error)
-        return
-      }
-      toast.success('Milestone updated')
-      setFormOpen(false)
-      await loadMilestones()
-      await router.invalidate()
-      return
-    }
-
-    const result = await createMilestone(projectId, {
-      name: trimmedName,
-      targetDate,
-    })
-    setSubmittingForm(false)
-    if (!result.success) {
-      setFormError(result.error)
-      return
-    }
-    toast.success('Milestone created')
-    setFormOpen(false)
-    await loadMilestones()
   }
 
   const handleCloseMilestone = async (milestone: MilestoneWithCounts) => {
@@ -359,53 +380,95 @@ export function ProjectMilestones({ projectId, isArchived }: ProjectMilestonesPr
         </div>
       )}
 
-      <Dialog open={formOpen} onOpenChange={submittingForm ? undefined : setFormOpen}>
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          if (!form.state.isSubmitting) setFormOpen(open)
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingMilestone ? 'Edit milestone' : 'New milestone'}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={(e) => void handleFormSubmit(e)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="milestone-name">Name</Label>
-              <Input
-                id="milestone-name"
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                placeholder="e.g. v1.0 Launch"
-                maxLength={100}
-                autoFocus
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="milestone-target-date">Target date (optional)</Label>
-              <Input
-                id="milestone-target-date"
-                type="date"
-                value={targetDateDraft}
-                onChange={(e) => setTargetDateDraft(e.target.value)}
-              />
-            </div>
-
-            {formError ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              void form.handleSubmit()
+            }}
+            className="space-y-4"
+          >
+            {serverError && Object.keys(serverFieldErrors).length === 0 ? (
               <p role="alert" className="text-xs text-destructive">
-                {formError}
+                {serverError}
               </p>
             ) : null}
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFormOpen(false)}
-                disabled={submittingForm}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submittingForm}>
-                {editingMilestone ? 'Save' : 'Create milestone'}
-              </Button>
-            </DialogFooter>
+            <form.Field name="name">
+              {(field) => {
+                const errors = mergeErrors(field.state.meta.errors, serverFieldErrors.name)
+                return (
+                  <FieldWrapper
+                    label="Name"
+                    htmlFor="milestone-name"
+                    errors={errors}
+                    invalid={errors.length > 0}
+                  >
+                    <Input
+                      id="milestone-name"
+                      name={field.name}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      placeholder="e.g. v1.0 Launch"
+                      maxLength={100}
+                      autoFocus
+                    />
+                  </FieldWrapper>
+                )
+              }}
+            </form.Field>
+
+            <form.Field name="targetDate">
+              {(field) => {
+                const errors = mergeErrors(field.state.meta.errors, serverFieldErrors.targetDate)
+                return (
+                  <FieldWrapper
+                    label="Target date (optional)"
+                    htmlFor="milestone-target-date"
+                    errors={errors}
+                    invalid={errors.length > 0}
+                  >
+                    <Input
+                      id="milestone-target-date"
+                      name={field.name}
+                      type="date"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                    />
+                  </FieldWrapper>
+                )
+              }}
+            </form.Field>
+
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setFormOpen(false)}
+                    disabled={isSubmitting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {editingMilestone ? 'Save' : 'Create milestone'}
+                  </Button>
+                </DialogFooter>
+              )}
+            </form.Subscribe>
           </form>
         </DialogContent>
       </Dialog>
