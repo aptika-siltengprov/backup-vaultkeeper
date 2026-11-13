@@ -30,7 +30,6 @@ export interface HttpProbeOptions {
   http_verify_tls?: boolean
   auth_type?: 'none' | 'bearer' | 'api_key' | 'basic'
   auth_config?: Record<string, unknown> | null
-  auth_config_encrypted?: string | null
   assertions?: Assertion[]
   timeout_ms?: number
   ssrfOptions?: SSRFGuardOptions

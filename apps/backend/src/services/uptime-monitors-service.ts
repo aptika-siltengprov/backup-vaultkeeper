@@ -1,8 +1,9 @@
 import { db } from '../db.js'
 import { AppError } from '../utils/app-error.js'
-import { encrypt, decrypt } from '../utils/encryption.js'
+import { encrypt, decrypt, isEncrypted } from '../utils/encryption.js'
+import { logger } from '../utils/logger.js'
 import { config } from '../config/index.js'
-import { calculateAvailability, floorToHourIso } from './uptime-metrics-service.js'
+import { calculateAvailability, calculateBatchAvailability } from './uptime-metrics-service.js'
 import type {
   CreateMonitorInput,
   UpdateMonitorInput,
@@ -97,9 +98,10 @@ export function encryptAuthConfig(
 export function decryptAuthConfig(encrypted: string | null | undefined): AuthConfig | null {
   if (!encrypted) return null
   try {
-    const json = decrypt(encrypted, config.betterAuthSecret)
+    const json = isEncrypted(encrypted) ? decrypt(encrypted, config.betterAuthSecret) : encrypted
     return JSON.parse(json) as AuthConfig
-  } catch {
+  } catch (err) {
+    logger.warn('Failed to decrypt or parse auth_config', { error: (err as Error).message })
     return null
   }
 }
@@ -465,59 +467,8 @@ export function listMonitors(filters: ListMonitorsFilter = {}): MonitorRecord[] 
   }
 
   // Batch compute 24h uptime availability
-  const uptimeByMonitorId = new Map<number, number>()
   const twentyFourHoursAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-  const flooredHourIso = floorToHourIso(twentyFourHoursAgoIso)
-
-  // 1. From hourly metrics
-  const hourlyRows = db
-    .prepare(
-      `SELECT
-         monitor_id,
-         SUM(total_checks) AS total,
-         SUM(up_checks + degraded_checks) AS up
-       FROM uptime_hourly_metrics
-       WHERE monitor_id IN (${placeholders}) AND hour_bucket >= ?
-       GROUP BY monitor_id`,
-    )
-    .all(...monitorIds, flooredHourIso) as Array<{
-    monitor_id: number
-    total: number | null
-    up: number | null
-  }>
-
-  for (const h of hourlyRows) {
-    if (h.total && h.total > 0) {
-      uptimeByMonitorId.set(h.monitor_id, Math.round(((h.up ?? 0) / h.total) * 10000) / 100)
-    }
-  }
-
-  // 2. Fallback to raw checks for monitors without hourly metrics in window
-  const missingHourlyIds = monitorIds.filter((id) => !uptimeByMonitorId.has(id))
-  if (missingHourlyIds.length > 0) {
-    const rawPlaceholders = missingHourlyIds.map(() => '?').join(', ')
-    const rawRows = db
-      .prepare(
-        `SELECT
-           monitor_id,
-           COUNT(*) AS total,
-           SUM(CASE WHEN state IN ('UP', 'DEGRADED') THEN 1 ELSE 0 END) AS up
-         FROM uptime_check_results
-         WHERE monitor_id IN (${rawPlaceholders}) AND checked_at >= ?
-         GROUP BY monitor_id`,
-      )
-      .all(...missingHourlyIds, twentyFourHoursAgoIso) as Array<{
-      monitor_id: number
-      total: number
-      up: number | null
-    }>
-
-    for (const rw of rawRows) {
-      if (rw.total > 0) {
-        uptimeByMonitorId.set(rw.monitor_id, Math.round(((rw.up ?? 0) / rw.total) * 10000) / 100)
-      }
-    }
-  }
+  const uptimeByMonitorId = calculateBatchAvailability(monitorIds, twentyFourHoursAgoIso)
 
   return rows.map((row) =>
     formatMonitorRow(row, tagsByMonitorId.get(row.id) || [], uptimeByMonitorId.get(row.id) ?? null),

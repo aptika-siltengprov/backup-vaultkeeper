@@ -2,8 +2,6 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { executeHttpProbe } from './http-probe.js'
-import { encrypt } from '../../utils/encryption.js'
-import { config } from '../../config/index.js'
 
 describe('http-probe', () => {
   let server: http.Server
@@ -174,23 +172,6 @@ describe('http-probe', () => {
     })
     lastReq = receivedRequests[receivedRequests.length - 1]
     expect(lastReq?.url).toContain('token_param=secretkey')
-  })
-
-  it('decrypts encrypted auth_config_encrypted', async () => {
-    receivedRequests.length = 0
-
-    const rawConfig = { token: 'decrypted-token-abc' }
-    const encryptedConfig = encrypt(JSON.stringify(rawConfig), config.betterAuthSecret)
-
-    await executeHttpProbe({
-      target_url: `${baseUrl}/target`,
-      auth_type: 'bearer',
-      auth_config_encrypted: encryptedConfig,
-      ssrfOptions: { enabled: false },
-    })
-
-    const lastReq = receivedRequests[receivedRequests.length - 1]
-    expect(lastReq?.headers.authorization).toBe('Bearer decrypted-token-abc')
   })
 
   it('injects API key in header using header_name and header_value', async () => {

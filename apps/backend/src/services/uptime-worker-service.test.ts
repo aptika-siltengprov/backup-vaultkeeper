@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { db } from '../db.js'
-import { claimQueueBatch, processQueueItem, executeWorkerCycle } from './uptime-worker-service.js'
+import { encrypt } from '../utils/encryption.js'
+import { config } from '../config/index.js'
+import {
+  claimQueueBatch,
+  processQueueItem,
+  executeWorkerCycle,
+  buildProbeTarget,
+  type ClaimedQueueItem,
+} from './uptime-worker-service.js'
 import * as probesModule from './uptime-probes/index.js'
 
 describe('uptime-worker-service', () => {
@@ -534,6 +542,103 @@ describe('uptime-worker-service', () => {
         .get('worker') as { component: string; last_heartbeat_at: string } | undefined
       expect(hb).toBeDefined()
       expect(hb?.last_heartbeat_at).toBeDefined()
+    })
+  })
+
+  describe('buildProbeTarget', () => {
+    it('decrypts encrypted auth_config_encrypted into auth_config for HTTP monitors', () => {
+      const rawConfig = { token: 'secret-bearer-token' }
+      const encrypted = encrypt(JSON.stringify(rawConfig), config.betterAuthSecret)
+
+      const item: ClaimedQueueItem = {
+        id: 1,
+        monitor_id: 10,
+        status: 'running',
+        scheduled_at: '2026-11-12T12:00:00.000Z',
+        leased_until: '2026-11-12T12:05:00.000Z',
+        worker_id: 'test-worker',
+        created_at: '2026-11-12T12:00:00.000Z',
+        name: 'HTTP Auth Monitor',
+        type: 'http',
+        state: 'UNKNOWN',
+        interval_seconds: 60,
+        timeout_ms: 5000,
+        retry_attempts: 1,
+        retry_interval_ms: 1000,
+        failure_threshold: 2,
+        degraded_threshold_ms: null,
+        incident_on_degraded: false,
+        target_url: 'https://example.com/api',
+        target_host: null,
+        target_port: null,
+        http_method: 'GET',
+        http_headers_json: null,
+        http_body: null,
+        http_body_type: 'none',
+        http_accepted_status_codes: '200',
+        http_follow_redirects: false,
+        http_max_redirects: 3,
+        http_verify_tls: true,
+        auth_type: 'bearer',
+        auth_config_encrypted: encrypted,
+        assertions_json: null,
+        dns_record_type: null,
+        dns_expected_value: null,
+        ssl_warn_days: null,
+        consecutive_failures: 0,
+      }
+
+      const target = buildProbeTarget(item)
+      expect(target.type).toBe('http')
+      if (target.type === 'http') {
+        expect(target.auth_config).toEqual({ token: 'secret-bearer-token' })
+      }
+    })
+
+    it('falls back to plaintext auth_config_encrypted if not encrypted', () => {
+      const item: ClaimedQueueItem = {
+        id: 2,
+        monitor_id: 11,
+        status: 'running',
+        scheduled_at: '2026-11-12T12:00:00.000Z',
+        leased_until: '2026-11-12T12:05:00.000Z',
+        worker_id: 'test-worker',
+        created_at: '2026-11-12T12:00:00.000Z',
+        name: 'HTTP Plaintext Auth Monitor',
+        type: 'http',
+        state: 'UNKNOWN',
+        interval_seconds: 60,
+        timeout_ms: 5000,
+        retry_attempts: 1,
+        retry_interval_ms: 1000,
+        failure_threshold: 2,
+        degraded_threshold_ms: null,
+        incident_on_degraded: false,
+        target_url: 'https://example.com/api',
+        target_host: null,
+        target_port: null,
+        http_method: 'GET',
+        http_headers_json: null,
+        http_body: null,
+        http_body_type: 'none',
+        http_accepted_status_codes: '200',
+        http_follow_redirects: false,
+        http_max_redirects: 3,
+        http_verify_tls: true,
+        auth_type: 'bearer',
+        auth_config_encrypted: JSON.stringify({ token: 'plain-token' }),
+        assertions_json: null,
+        dns_record_type: null,
+        dns_expected_value: null,
+        ssl_warn_days: null,
+        consecutive_failures: 0,
+      }
+
+      const target = buildProbeTarget(item)
+      expect(target.type).toBe('http')
+      if (target.type === 'http') {
+        expect(target.auth_config).toEqual({ token: 'plain-token' })
+      }
     })
   })
 })

@@ -2,6 +2,7 @@ import { db } from '../db.js'
 import { logger } from '../utils/logger.js'
 import { recordHourlyRollup } from './uptime-metrics-service.js'
 import { syncMonitorIncidentLifecycle } from './uptime-incidents-service.js'
+import { decryptAuthConfig } from './uptime-monitors-service.js'
 import { executeCheckCycle, type ProbeTarget, type ProbeResult } from './uptime-probes/index.js'
 import type {
   MonitorState,
@@ -188,7 +189,7 @@ export function buildProbeTarget(item: ClaimedQueueItem): ProbeTarget {
       http_max_redirects: item.http_max_redirects,
       http_verify_tls: item.http_verify_tls,
       auth_type: item.auth_type,
-      auth_config_encrypted: item.auth_config_encrypted,
+      auth_config: decryptAuthConfig(item.auth_config_encrypted),
       assertions: parseAssertions(item.assertions_json),
       timeout_ms: item.timeout_ms,
       retry_attempts: item.retry_attempts,

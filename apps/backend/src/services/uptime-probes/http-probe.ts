@@ -7,8 +7,6 @@ import {
   evaluateStatusCodeRule,
   type AssertionResult,
 } from '../uptime-assertions.js'
-import { decrypt, isEncrypted } from '../../utils/encryption.js'
-import { config } from '../../config/index.js'
 import { roundMs, type HttpProbeOptions, type ProbeResult } from './types.js'
 
 interface AuthData {
@@ -27,18 +25,6 @@ function resolveAuthConfig(options: HttpProbeOptions): AuthData | null {
   if (options.auth_config) {
     return options.auth_config
   }
-
-  if (options.auth_config_encrypted) {
-    try {
-      const raw = isEncrypted(options.auth_config_encrypted)
-        ? decrypt(options.auth_config_encrypted, config.betterAuthSecret)
-        : options.auth_config_encrypted
-      return JSON.parse(raw) as AuthData
-    } catch {
-      return null
-    }
-  }
-
   return null
 }
 

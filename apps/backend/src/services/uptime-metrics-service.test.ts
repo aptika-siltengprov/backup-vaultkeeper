@@ -4,6 +4,7 @@ import {
   getMonitorMetrics,
   computeP95,
   calculateAvailability,
+  calculateBatchAvailability,
   floorToHourIso,
   recordHourlyRollup,
 } from './uptime-metrics-service.js'
@@ -263,5 +264,59 @@ describe('uptime-metrics-service', () => {
     expect(row.max_response_ms).toBe(200)
     expect(row.avg_response_ms).toBe(83.33)
     expect(row.p95_response_ms).toBe(200)
+  })
+
+  describe('calculateBatchAvailability', () => {
+    it('returns empty map for empty monitor list', () => {
+      const result = calculateBatchAvailability([], '2026-11-12T12:00:00.000Z')
+      expect(result.size).toBe(0)
+    })
+
+    it('calculates availability from hourly rollups and falls back to raw checks per monitor', () => {
+      // Create a second monitor
+      const nowIso = new Date('2026-11-12T12:00:00.000Z').toISOString()
+      const mon2 = db
+        .prepare(
+          `INSERT INTO uptime_monitors (
+            project_id, service_id, name, type, state, critical, target_url, last_response_time_ms, created_at, updated_at
+          ) VALUES (?, ?, ?, 'http', 'UP', 1, 'https://example.com/2', 30.0, ?, ?) RETURNING id`,
+        )
+        .get(projectId, serviceId, 'Monitor 2', nowIso, nowIso) as { id: number }
+      const monitorId2 = mon2.id
+
+      // Monitor 1 has hourly metrics: 10 total, 9 up, 1 down => 90%
+      db.prepare(
+        `INSERT INTO uptime_hourly_metrics (
+          monitor_id, hour_bucket, total_checks, up_checks, degraded_checks, down_checks,
+          uptime_pct, min_response_ms, max_response_ms, avg_response_ms, p95_response_ms
+        ) VALUES (?, '2026-11-12T11:00:00.000Z', 10, 8, 1, 1, 90.0, 10, 100, 50, 100)`,
+      ).run(monitorId)
+
+      // Monitor 2 has NO hourly metrics, only raw checks: 4 checks (2 UP, 1 DEGRADED, 1 DOWN) => 75%
+      const checkTimes = [
+        '2026-11-12T11:10:00.000Z',
+        '2026-11-12T11:20:00.000Z',
+        '2026-11-12T11:30:00.000Z',
+        '2026-11-12T11:40:00.000Z',
+      ]
+      const states = ['UP', 'DEGRADED', 'UP', 'DOWN']
+      for (let i = 0; i < 4; i++) {
+        db.prepare(
+          `INSERT INTO uptime_check_results (
+            monitor_id, state, response_time_ms, checked_at
+          ) VALUES (?, ?, 50, ?)`,
+        ).run(monitorId2, states[i], checkTimes[i])
+      }
+
+      const sinceIso = '2026-11-12T10:00:00.000Z'
+      const batchResult = calculateBatchAvailability([monitorId, monitorId2], sinceIso)
+
+      expect(batchResult.get(monitorId)).toBe(90)
+      expect(batchResult.get(monitorId2)).toBe(75)
+
+      // Test single-monitor calculateAvailability delegation
+      expect(calculateAvailability({ monitorId, sinceIso })).toBe(90)
+      expect(calculateAvailability({ monitorId: monitorId2, sinceIso })).toBe(75)
+    })
   })
 })
