@@ -1,5 +1,6 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { TaskDetailView } from '@/routes/_auth/projects/-components/task-detail-view'
 import { fetchTask } from '@/services/fetch-task'
 import type { TaskDetailRecord } from '@/types'
@@ -14,6 +15,8 @@ export const Route = createFileRoute('/_auth/projects/$projectId_/tasks/$taskKey
       }
       return 'Task'
     },
+    title: 'Task',
+    description: 'Task details and subtasks',
   },
   loader: async ({ params: { taskKey } }) => ({
     taskPromise: fetchTask(taskKey),
@@ -32,6 +35,14 @@ function TaskFullPageSkeleton() {
       <Skeleton className="h-48 w-full rounded-none" />
     </div>
   )
+}
+
+function TaskPageHeaderSync({ taskKey, title }: { taskKey: string; title: string }) {
+  usePageHeader({
+    title: taskKey,
+    description: title,
+  })
+  return null
 }
 
 function TaskFullPage() {
@@ -54,21 +65,24 @@ function TaskFullPage() {
           }
 
           return (
-            <TaskDetailView
-              task={task}
-              mode="page"
-              isProjectArchived={task.project.archivedAt !== null}
-              onTaskUpdated={async () => {
-                await router.invalidate()
-              }}
-              onTaskDeleted={async () => {
-                await router.invalidate()
-                await navigate({
-                  to: '/projects/$projectId',
-                  params: { projectId: String(task.projectId) },
-                })
-              }}
-            />
+            <>
+              <TaskPageHeaderSync taskKey={task.taskKey} title={task.title} />
+              <TaskDetailView
+                task={task}
+                mode="page"
+                isProjectArchived={task.project.archivedAt !== null}
+                onTaskUpdated={async () => {
+                  await router.invalidate()
+                }}
+                onTaskDeleted={async () => {
+                  await router.invalidate()
+                  await navigate({
+                    to: '/projects/$projectId',
+                    params: { projectId: String(task.projectId) },
+                  })
+                }}
+              />
+            </>
           )
         }}
       </Await>

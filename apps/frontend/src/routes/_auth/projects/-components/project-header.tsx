@@ -151,7 +151,7 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
                 maxLength={100}
               />
             ) : isArchived ? (
-              <h1 className="truncate text-xl font-bold tracking-tight">{project.name}</h1>
+              <span className="truncate text-xl font-bold tracking-tight">{project.name}</span>
             ) : (
               <button
                 type="button"

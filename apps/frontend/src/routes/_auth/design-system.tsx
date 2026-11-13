@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useTheme } from '@/components/theme-provider'
+import { usePageHeader } from '@/hooks/use-page-header'
 import {
   RiCommandLine,
   RiCompass3Line,
@@ -28,6 +29,8 @@ import { TypographySection } from './-design-system/typography-section'
 export const Route = createFileRoute('/_auth/design-system')({
   staticData: {
     breadcrumb: 'Design System',
+    title: 'Design System',
+    description: 'Centralized visual catalog of UI components, design tokens, and styles',
   },
   component: DesignSystemPage,
 })
@@ -62,6 +65,11 @@ export function DesignSystemPage() {
     )
   }, [searchQuery])
 
+  usePageHeader({
+    title: 'Design System',
+    description: 'Centralized visual catalog of UI components, design tokens, and styles',
+  })
+
   const scrollTo = (id: string) => {
     setActiveSection(id)
     const el = document.getElementById(id)
@@ -78,7 +86,7 @@ export function DesignSystemPage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <RiPaletteLine className="size-6 text-primary" />
-              <h1 className="font-heading text-xl font-bold tracking-tight">Design System</h1>
+              <h2 className="font-heading text-xl font-bold tracking-tight">Design System</h2>
               <Badge variant="outline" className="font-mono text-[10px]">
                 v1.0 &bull; MeeAtWork
               </Badge>

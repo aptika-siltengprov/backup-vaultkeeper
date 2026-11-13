@@ -3,6 +3,7 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/place
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { formatRelativeTime } from '@/lib/date'
 import { TASK_STATUSES } from '@/lib/task-constants'
 import { deleteProject } from '@/services/delete-project'
@@ -12,7 +13,7 @@ import { fetchProjects } from '@/services/fetch-projects'
 import { updateProject } from '@/services/update-project'
 import { updateTask } from '@/services/update-task'
 import type { Project, TaskWithProjectRecord } from '@/types'
-import { RiArchiveLine, RiDeleteBinLine, RiRestartLine } from '@remixicon/react'
+import { RiDeleteBinLine, RiRestartLine } from '@remixicon/react'
 import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -20,6 +21,8 @@ import { toast } from 'sonner'
 export const Route = createFileRoute('/_auth/archived')({
   staticData: {
     breadcrumb: 'Archived',
+    title: 'Archived',
+    description: 'Restore archived projects and tasks or permanently delete them',
   },
   loader: async () => ({
     projectsPromise: fetchProjects(true),
@@ -144,16 +147,6 @@ function ArchivedContent({
 
   return (
     <div className="space-y-6 py-4">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <RiArchiveLine className="size-5 text-muted-foreground" />
-          <h1 className="text-xl font-semibold tracking-tight">Archived</h1>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Restore archived projects and tasks or permanently delete them.
-        </p>
-      </div>
-
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
@@ -360,6 +353,11 @@ function ArchivedPage() {
     () => Promise.all([projectsPromise, archivedTasksPromise]),
     [projectsPromise, archivedTasksPromise],
   )
+
+  usePageHeader({
+    title: 'Archived',
+    description: 'Restore archived projects and tasks or permanently delete them',
+  })
 
   return (
     <Await promise={combinedPromise} fallback={<TableSkeleton />}>

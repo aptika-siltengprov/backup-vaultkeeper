@@ -1,7 +1,7 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
-import { Button } from '@/components/ui/button'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { list, remove, testConnection } from '@/services/storage-targets-api'
 import type { StorageTarget } from '@/types'
 import { RiAddLine } from '@remixicon/react'
@@ -14,6 +14,8 @@ import { StorageTargetModal } from './-components/storage-target-modal'
 export const Route = createFileRoute('/_auth/storage-targets/')({
   staticData: {
     breadcrumb: 'Storage Targets',
+    title: 'Storage Targets',
+    description: 'Configure S3, SFTP, and local backup destinations',
   },
   loader: async () => {
     const targetsPromise = list()
@@ -87,16 +89,18 @@ function StorageTargetsPage() {
     }
   }
 
+  usePageHeader({
+    title: 'Storage Targets',
+    description: 'Configure S3, SFTP, and local backup destinations',
+    action: {
+      label: 'Add Target',
+      icon: <RiAddLine />,
+      onClick: handleCreate,
+    },
+  })
+
   return (
     <div className="space-y-6 pt-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold tracking-tight">Storage Targets</h1>
-        <Button onClick={handleCreate}>
-          <RiAddLine />
-          Add Target
-        </Button>
-      </div>
-
       <Await
         promise={targetsPromise}
         fallback={

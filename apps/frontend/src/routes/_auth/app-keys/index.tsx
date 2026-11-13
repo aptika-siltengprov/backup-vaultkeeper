@@ -1,6 +1,7 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { fetchGlobalKeys } from '@/services/fetch-app-keys'
 import type { GlobalAppKey } from '@/types'
@@ -10,6 +11,8 @@ import { getColumns } from './-components/columns'
 export const Route = createFileRoute('/_auth/app-keys/')({
   staticData: {
     breadcrumb: 'App Keys',
+    title: 'App Keys',
+    description: 'Review and revoke authentication keys across all apps',
   },
   loader: async () => {
     const keysPromise = fetchGlobalKeys()
@@ -38,9 +41,13 @@ function AppKeysPage() {
     getAppId: (key) => key.appId,
   })
 
+  usePageHeader({
+    title: 'App Keys',
+    description: 'Review and revoke authentication keys across all apps',
+  })
+
   return (
     <div className="space-y-6 pt-4">
-      <h1 className="text-xl font-bold tracking-tight">App Keys</h1>
       <Await
         promise={keysPromise}
         fallback={<TableSkeleton columnWidths={['w-24', 'w-32', 'w-20']} className="pt-4" />}

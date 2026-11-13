@@ -7,10 +7,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
+import { usePageHeaderValue } from '@/hooks/use-page-header'
 import { authClient } from '@/lib/auth-client'
 import { RiAlertFill, RiFireLine, RiNotification3Fill } from '@remixicon/react'
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
@@ -48,7 +52,7 @@ function LayoutBreadcrumbs() {
 
   return (
     <Breadcrumb>
-      <BreadcrumbList>
+      <BreadcrumbList className="text-xs">
         {breadcrumbs.map((crumb, index) => {
           const isLast = index === breadcrumbs.length - 1
           return (
@@ -79,23 +83,79 @@ function LayoutBreadcrumbs() {
   )
 }
 
+function NavbarPageInfo() {
+  const header = usePageHeaderValue()
+  if (!header) return null
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <h1 className="truncate text-sm font-semibold tracking-tight">{header.title}</h1>
+      {header.description && (
+        <>
+          <Separator orientation="vertical" className="hidden h-3.5 self-center sm:block" />
+          <p className="hidden truncate text-xs text-muted-foreground sm:block">
+            {header.description}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function NavbarPageAction() {
+  const header = usePageHeaderValue()
+  const action = header?.action
+  if (!action) return null
+
+  if (action.to) {
+    return (
+      <Button asChild size="sm" variant={action.variant ?? 'default'} className="shrink-0">
+        <Link to={action.to}>
+          {action.icon}
+          {action.label}
+        </Link>
+      </Button>
+    )
+  }
+
+  return (
+    <Button
+      size="sm"
+      variant={action.variant ?? 'default'}
+      onClick={action.onClick}
+      disabled={action.disabled}
+      className="shrink-0"
+    >
+      {action.icon}
+      {action.label}
+    </Button>
+  )
+}
+
 export function RootLayout({ children }: { children?: React.ReactNode } = {}) {
   return (
     <TooltipProvider>
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-            <div className="flex items-center gap-2">
-              <SidebarTrigger className="-ml-1" />
-              <LayoutBreadcrumbs />
+      <PageHeaderProvider>
+        <SidebarProvider>
+          <AppSidebar />
+          <SidebarInset>
+            <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-4 py-2.5 backdrop-blur supports-backdrop-filter:bg-background/60">
+              <div className="flex min-w-0 items-center gap-3">
+                <SidebarTrigger className="-ml-1 shrink-0" />
+                <Separator orientation="vertical" className="h-6 self-center" />
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <LayoutBreadcrumbs />
+                  <NavbarPageInfo />
+                </div>
+              </div>
+              <NavbarPageAction />
+            </header>
+            <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pt-0">
+              {children || <Outlet />}
             </div>
-          </header>
-          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pt-0">
-            {children || <Outlet />}
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
+          </SidebarInset>
+        </SidebarProvider>
+      </PageHeaderProvider>
       <Toaster
         icons={{
           error: <RiAlertFill className="size-4.5" />,

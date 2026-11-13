@@ -5,6 +5,7 @@ import { EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { useRevokeKey } from '@/hooks/use-revoke-key'
 import { getBackupColumns } from '@/routes/_auth/apps/-components/backup-columns'
 import { CreateKeyDialog } from '@/routes/_auth/apps/-components/create-key-dialog'
@@ -28,6 +29,8 @@ export const Route = createFileRoute('/_auth/apps/$appId')({
       }
       return 'App Detail'
     },
+    title: 'App Detail',
+    description: 'Application configuration, keys, and backup jobs',
   },
   loader: async ({ params: { appId } }) => {
     const id = Number(appId)
@@ -73,6 +76,11 @@ function AppDetailLoadingState() {
 }
 
 function AppInfoSection({ app }: { app: App }) {
+  usePageHeader({
+    title: app.name,
+    description: app.description || app.url,
+  })
+
   const logoUrl = app.logoPath
     ? app.logoPath.startsWith('http')
       ? app.logoPath
@@ -87,7 +95,7 @@ function AppInfoSection({ app }: { app: App }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-bold tracking-tight truncate">{app.name}</h1>
+            <h2 className="text-xl font-bold tracking-tight truncate">{app.name}</h2>
             <Badge variant={app.status === 'active' ? 'success' : 'muted'}>{app.status}</Badge>
           </div>
           <a

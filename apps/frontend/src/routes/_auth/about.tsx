@@ -1,18 +1,26 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { usePageHeader } from '@/hooks/use-page-header'
 
 export const Route = createFileRoute('/_auth/about')({
   staticData: {
     breadcrumb: 'About',
+    title: 'About MeeAtWork',
+    description: 'Personal multitool and unified workspace',
   },
   component: AboutPage,
 })
 
 export function AboutPage() {
+  usePageHeader({
+    title: 'About MeeAtWork',
+    description: 'Personal multitool and unified workspace',
+  })
+
   return (
     <div className="flex flex-col items-center gap-8 py-12">
       <section className="max-w-3xl text-center">
-        <h1 className="text-4xl font-bold tracking-tight mb-4">About MeeAtWork</h1>
+        <h2 className="text-4xl font-bold tracking-tight mb-4">About MeeAtWork</h2>
         <p className="text-lg text-muted-foreground">
           MeeAtWork is a personal multitool and unified workspace designed to support your everyday
           jobs, tasks, project tracking, developer workflows, and backup orchestration. It pairs a

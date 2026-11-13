@@ -1,12 +1,13 @@
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { TaskPriorityIndicator } from '@/components/shared/task-priority-indicator'
 import { Badge } from '@/components/ui/badge'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { formatTaskDueDate, TASK_LABEL_COLOR_CLASSES, TASK_STATUSES } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
 import { fetchMyFocus } from '@/services/fetch-my-focus'
 import { updateTask } from '@/services/update-task'
 import type { MyFocusResponse, TaskStatus, TaskWithProjectRecord } from '@/types'
-import { RiCalendarLine, RiFocus3Line } from '@remixicon/react'
+import { RiCalendarLine } from '@remixicon/react'
 import { Await, createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -14,6 +15,8 @@ import { toast } from 'sonner'
 export const Route = createFileRoute('/_auth/my-focus')({
   staticData: {
     breadcrumb: 'My Focus',
+    title: 'My Focus',
+    description: 'Tasks overdue, in progress, and due in the next 7 days across active projects',
   },
   loader: async () => ({
     myFocusPromise: fetchMyFocus(),
@@ -186,20 +189,13 @@ function MyFocusContent({ data }: { data: MyFocusResponse }) {
     }
   }
 
+  usePageHeader({
+    title: 'My Focus',
+    description: `Actionable tasks across active projects for ${data.today}`,
+  })
+
   return (
     <div className="space-y-6 py-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <RiFocus3Line className="size-5 text-muted-foreground" aria-hidden="true" />
-            <h1 className="text-xl font-semibold tracking-tight">My Focus</h1>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Actionable tasks across active projects for {data.today}.
-          </p>
-        </div>
-      </div>
-
       <div className="space-y-6">
         <MyFocusSection
           title="Overdue"

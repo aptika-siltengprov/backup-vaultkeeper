@@ -141,7 +141,7 @@ export function TaskDetailView({
               className="h-9 text-lg font-semibold tracking-tight"
             />
           ) : isReadOnly ? (
-            <h1 className="text-lg font-semibold tracking-tight">{task.title}</h1>
+            <h2 className="text-lg font-semibold tracking-tight">{task.title}</h2>
           ) : (
             <button
               type="button"

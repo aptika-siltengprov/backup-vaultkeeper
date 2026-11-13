@@ -21,6 +21,7 @@ import {
   EmptyContent,
 } from '@/components/ui/empty'
 import { TriggerBackupDialog } from '@/routes/_auth/apps/-components/trigger-backup-dialog'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { fetchDashboardStats } from '@/services/fetch-dashboard-stats'
 import { fetchApps } from '@/services/fetch-apps'
 import { list as listStorageTargets } from '@/services/storage-targets-api'
@@ -40,6 +41,8 @@ import { cn } from '@/lib/utils'
 export const Route = createFileRoute('/_auth/')({
   staticData: {
     breadcrumb: 'Dashboard',
+    title: 'Dashboard',
+    description: 'Overview of your apps, storage targets, and recent backup jobs',
   },
   loader: async () => {
     const statsPromise = fetchDashboardStats()
@@ -92,12 +95,13 @@ export function DashboardPage() {
     return Promise.all([statsPromise, appsPromise, storageTargetsPromise])
   }, [statsPromise, appsPromise, storageTargetsPromise])
 
+  usePageHeader({
+    title: 'Dashboard',
+    description: 'Overview of your apps, storage targets, and recent backup jobs',
+  })
+
   return (
     <div className="space-y-6 pt-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold tracking-tight">Dashboard</h1>
-      </div>
-
       <Await
         promise={combinedPromise}
         fallback={

@@ -1,7 +1,7 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
-import { Button } from '@/components/ui/button'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { getColumns } from '@/routes/_auth/apps/-components/columns'
 import { deleteApp } from '@/services/delete-app'
 import { fetchApps } from '@/services/fetch-apps'
@@ -64,15 +64,18 @@ function AppsPage() {
     setAppToDelete(undefined)
   }
 
+  usePageHeader({
+    title: 'Apps',
+    description: 'Manage client applications and backup schedules',
+    action: {
+      label: 'New App',
+      icon: <RiAddLine />,
+      onClick: handleCreate,
+    },
+  })
+
   return (
     <div className="space-y-6 pt-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold tracking-tight">Apps</h1>
-        <Button onClick={handleCreate}>
-          <RiAddLine />
-          New App
-        </Button>
-      </div>
       <Await promise={appsPromise} fallback={<TableSkeleton columnWidths={['w-24', 'w-32']} />}>
         {(apps) =>
           apps.length === 0 ? (

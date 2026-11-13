@@ -1,6 +1,7 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { ProjectBoard } from '@/routes/_auth/projects/-components/project-board'
 import { ProjectTable } from '@/routes/_auth/projects/-components/project-table'
 import { MarkdownEditor } from '@/routes/_auth/projects/-components/markdown-editor'
@@ -32,6 +33,8 @@ export const Route = createFileRoute('/_auth/projects/$projectId')({
       }
       return 'Project'
     },
+    title: 'Project',
+    description: 'Project board, tasks, overview, and milestones',
   },
   loader: async ({ params: { projectId } }) => {
     const id = Number(projectId)
@@ -73,6 +76,11 @@ function ProjectDetailContent({
 }) {
   const router = useRouter()
   const navigate = useNavigate({ from: Route.fullPath })
+
+  usePageHeader({
+    title: project.name,
+    description: `${project.activeTaskCount} active tasks`,
+  })
   const search = Route.useSearch()
   const activeTab = search.tab ?? 'board'
   const isArchived = project.archivedAt !== null

@@ -8,7 +8,7 @@ export interface Crumb {
 export function useBreadcrumbs(): Crumb[] {
   const matches = useMatches()
 
-  return matches
+  const routeCrumbs = matches
     .filter((match) => match.staticData?.breadcrumb !== undefined)
     .map((match) => {
       const breadcrumb = match.staticData.breadcrumb
@@ -28,4 +28,6 @@ export function useBreadcrumbs(): Crumb[] {
       if (typeof label === 'string') return label.length > 0
       return true // keep promise-based crumbs
     })
+
+  return [{ label: 'At Work', to: '/' }, ...routeCrumbs]
 }
