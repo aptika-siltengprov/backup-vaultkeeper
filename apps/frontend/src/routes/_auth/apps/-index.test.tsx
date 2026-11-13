@@ -258,6 +258,17 @@ describe('Apps Route', () => {
     expect(logo1.src).toContain('seed=App%20One')
   })
 
+  it('renders TableActions in normal mode by default', async () => {
+    renderAppsRoute({ apps: mockAppsRaw })
+
+    expect(await screen.findByText('App One')).toBeInTheDocument()
+
+    const normalActions = document.querySelectorAll(
+      '[data-slot="table-actions"][data-mode="normal"]',
+    )
+    expect(normalActions.length).toBeGreaterThan(0)
+  })
+
   it('renders empty state when no apps exist', async () => {
     renderAppsRoute({ apps: [] })
 
@@ -450,11 +461,8 @@ describe('Apps Route', () => {
     expect(await screen.findByText('App One')).toBeInTheDocument()
 
     // Click row actions button
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    // Click Edit item
-    const editBtn = await screen.findByText('Edit')
+    // Click Edit button directly from TableActions
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     // Verify modal is open in edit mode with pre-filled details
@@ -550,11 +558,8 @@ describe('Apps Route', () => {
       expect(await screen.findByText('App One')).toBeInTheDocument()
 
       // Click row actions button
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-      // Click Delete item
-      const menuDeleteBtn = await screen.findByText('Delete')
+      // Click Delete action directly from TableActions
+      const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
       fireEvent.click(menuDeleteBtn)
 
       // Verify dialog is open with correct content
@@ -570,10 +575,8 @@ describe('Apps Route', () => {
       expect(await screen.findByText('App One')).toBeInTheDocument()
 
       // Open dropdown and click Delete
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-      const menuDeleteBtn = await screen.findByText('Delete')
+      // Click Delete action directly from TableActions
+      const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
       fireEvent.click(menuDeleteBtn)
 
       // Verify dialog opened
@@ -618,10 +621,8 @@ describe('Apps Route', () => {
       expect(await screen.findByText('App One')).toBeInTheDocument()
 
       // Open dropdown and click Delete
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-      const menuDeleteBtn = await screen.findByText('Delete')
+      // Click Delete action directly from TableActions
+      const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
       fireEvent.click(menuDeleteBtn)
 
       // Verify dialog opened
@@ -639,17 +640,14 @@ describe('Apps Route', () => {
   })
 
   describe('Manage Keys row action', () => {
-    it('dropdown contains Manage Keys alongside Edit and Delete', async () => {
+    it('row actions contain Manage Keys alongside Edit and Delete', async () => {
       renderAppsRoute({ apps: mockAppsRaw })
 
       expect(await screen.findByText('App One')).toBeInTheDocument()
 
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-      expect(await screen.findByText('Manage Keys')).toBeInTheDocument()
-      expect(screen.getByText('Edit')).toBeInTheDocument()
-      expect(screen.getByText('Delete')).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Manage Keys' })[0]).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Edit' })[0]).toBeInTheDocument()
+      expect(screen.getAllByRole('button', { name: 'Delete' })[0]).toBeInTheDocument()
     })
 
     it('clicking Manage Keys navigates to the app detail page', async () => {
@@ -692,10 +690,7 @@ describe('Apps Route', () => {
         return Promise.reject(new Error(`Unexpected fetch: ${url}`))
       })
 
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-      const manageKeysBtn = await screen.findByText('Manage Keys')
+      const manageKeysBtn = screen.getAllByRole('button', { name: 'Manage Keys' })[0]
       fireEvent.click(manageKeysBtn)
 
       expect(await screen.findByText('Create Key')).toBeInTheDocument()
@@ -706,14 +701,9 @@ describe('Apps Route', () => {
 
       expect(await screen.findByText('App One')).toBeInTheDocument()
 
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-
-      fireEvent.pointerDown(actionButtons[0], { button: 0 })
-      expect(await screen.findByText('Manage Keys')).toBeInTheDocument()
-      fireEvent.click(document.body)
-
-      fireEvent.pointerDown(actionButtons[1], { button: 0 })
-      expect(await screen.findByText('Manage Keys')).toBeInTheDocument()
+      const manageKeysBtns = screen.getAllByRole('button', { name: 'Manage Keys' })
+      expect(manageKeysBtns[0]).toBeInTheDocument()
+      expect(manageKeysBtns[1]).toBeInTheDocument()
     })
   })
 
@@ -879,10 +869,7 @@ describe('Apps Route', () => {
 
       expect(await screen.findByText('App One')).toBeInTheDocument()
 
-      const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionButtons[1], { button: 0 })
-
-      const editBtn = await screen.findByText('Edit')
+      const editBtn = screen.getAllByRole('button', { name: 'Edit' })[1]
       fireEvent.click(editBtn)
 
       expect(screen.getByText('Edit App')).toBeInTheDocument()

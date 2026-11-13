@@ -151,11 +151,8 @@ describe('Monitor Table Columns (Seam 3)', () => {
     expect(screen.getByText('dns')).toBeInTheDocument()
     expect(screen.queryByText(/^Critical$/i)).not.toBeInTheDocument()
 
-    const trigger = screen.getByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(trigger)
-
-    const resumeItem = await screen.findByRole('menuitem', { name: /resume/i })
-    fireEvent.click(resumeItem)
+    const resumeBtn = screen.getByRole('button', { name: /resume/i })
+    fireEvent.click(resumeBtn)
     expect(onTogglePause).toHaveBeenCalledWith(mockPausedMonitor)
   })
 
@@ -164,16 +161,12 @@ describe('Monitor Table Columns (Seam 3)', () => {
     const onDelete = vi.fn()
     render(<TableTestWrapper data={[mockMonitor]} onEdit={onEdit} onDelete={onDelete} />)
 
-    const trigger = screen.getByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(trigger)
-
-    const editItem = await screen.findByRole('menuitem', { name: /edit/i })
-    fireEvent.click(editItem)
+    const editBtn = screen.getByRole('button', { name: /edit/i })
+    fireEvent.click(editBtn)
     expect(onEdit).toHaveBeenCalledWith(mockMonitor)
 
-    fireEvent.pointerDown(trigger)
-    const deleteItem = await screen.findByRole('menuitem', { name: /delete/i })
-    fireEvent.click(deleteItem)
+    const deleteBtn = screen.getByRole('button', { name: /delete/i })
+    fireEvent.click(deleteBtn)
     expect(onDelete).toHaveBeenCalledWith(mockMonitor)
   })
 })

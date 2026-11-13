@@ -3,12 +3,18 @@ import type { ColumnDef } from '@tanstack/react-table'
 import type { UptimeMonitor } from '@/types/uptime'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
-import { ActionMenu } from '@/components/shared/action-menu'
+import { TableActions, type TableAction } from '@/components/shared/table-actions'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { HealthBadge } from '@/components/shared/health-badge'
 import { formatRelativeTime } from '@/lib/date'
-import { RiAlertFill } from '@remixicon/react'
-import { getMonitorActionItems, type MonitorActionHandlers } from './monitor-actions'
+import {
+  RiAlertFill,
+  RiDeleteBinLine,
+  RiEditLine,
+  RiPauseCircleLine,
+  RiPlayCircleLine,
+} from '@remixicon/react'
+import type { MonitorActionHandlers } from './monitor-actions'
 
 export type ColumnsOptions = MonitorActionHandlers
 
@@ -179,14 +185,36 @@ export function getColumns({
     },
     {
       id: 'actions',
+      header: '',
       enableSorting: false,
+      meta: {
+        className: 'w-0 p-0 border-none overflow-visible',
+      },
       cell: ({ row }) => {
-        const items = getMonitorActionItems(row.original, {
-          onEdit,
-          onDelete,
-          onTogglePause,
-        })
-        return <ActionMenu items={items} />
+        const monitor = row.original
+        const isPaused = monitor.isPaused || monitor.state === 'PAUSED'
+        const actions: TableAction<UptimeMonitor>[] = [
+          {
+            key: 'toggle-pause',
+            label: isPaused ? 'Resume' : 'Pause',
+            icon: isPaused ? RiPlayCircleLine : RiPauseCircleLine,
+            onClick: () => onTogglePause(monitor),
+          },
+          {
+            key: 'edit',
+            label: 'Edit',
+            icon: RiEditLine,
+            onClick: () => onEdit(monitor),
+          },
+          {
+            key: 'delete',
+            label: 'Delete',
+            icon: RiDeleteBinLine,
+            variant: 'danger',
+            onClick: () => onDelete(monitor),
+          },
+        ]
+        return <TableActions row={monitor} actions={actions} mode="fixed" />
       },
     },
   ]

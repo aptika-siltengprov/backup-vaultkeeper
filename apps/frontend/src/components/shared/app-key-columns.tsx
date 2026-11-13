@@ -1,6 +1,6 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { TableActions } from '@/components/shared/table-actions'
 import { formatDate, formatRelativeTime } from '@/lib/date'
 import type { AppKeyMetadata } from '@/types'
 import { RiAlertLine } from '@remixicon/react'
@@ -60,21 +60,29 @@ export function getBaseKeyColumns<T extends AppKeyMetadata>(
     },
     {
       id: 'actions',
+      header: 'Actions',
       enableSorting: false,
+      meta: {
+        className: 'w-1 text-right',
+      },
       cell: ({ row }) => {
         const key = row.original
         const isRevoked = key.revokedAt !== null
         if (isRevoked) return null
         return (
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => onRevoke?.(key)}
-            aria-label={`Revoke key: ${key.label}`}
-          >
-            <RiAlertLine />
-            Revoke
-          </Button>
+          <TableActions
+            actions={[
+              {
+                key: 'revoke',
+                label: 'Revoke',
+                icon: RiAlertLine,
+                variant: 'danger',
+                onClick: () => onRevoke?.(key),
+              },
+            ]}
+            row={key}
+            mode="normal"
+          />
         )
       },
     },

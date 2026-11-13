@@ -11,7 +11,7 @@ import {
   RiShieldCheckLine,
 } from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
-import { ActionMenu } from '@/components/shared/action-menu'
+import { TableActions, type TableAction } from '@/components/shared/table-actions'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { formatBytes, formatDuration } from '@/lib/formatters'
 import { formatRelativeTime } from '@/lib/date'
@@ -98,47 +98,50 @@ export function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProp
     }
   }, [appId, job.id, onSuccess])
 
-  const isActive = job.status === 'triggered' || job.status === 'in_progress'
-  const isTerminalFailed = job.status === 'failed' || job.status === 'rejected'
-  const menuItems: import('@/components/shared/action-menu').ActionMenuItem[] = [
-    { label: 'Detail', icon: RiInformationLine, onClick: () => setDetailOpen(true) },
-  ]
-
-  if (isActive) {
-    menuItems.push({
-      label: 'Cancel',
-      icon: RiStopLine,
-      onClick: () => setCancelConfirmOpen(true),
-    })
-  } else if (isTerminalFailed) {
-    menuItems.push({
+  const actions: TableAction<BackupJob>[] = [
+    {
+      key: 'download',
+      label: 'Download backup file',
+      icon: RiDownload2Line,
+      hidden: (j) => !j.filePath,
+      onClick: () => handleDownload(),
+    },
+    {
+      key: 'verify',
+      label: verifying ? 'Verifying...' : 'Verify File',
+      icon: verifying ? RiLoaderLine : RiShieldCheckLine,
+      hidden: (j) => !(j.status === 'success' && j.filePath),
+      disabled: verifying,
+      onClick: () => handleVerify(),
+    },
+    {
+      key: 'retry',
       label: 'Retry',
       icon: RiPlayLine,
-      onClick: handleRetry,
-    })
-  } else if (job.status === 'success' && job.filePath) {
-    menuItems.push({
-      label: 'Verify File',
-      icon: RiShieldCheckLine,
-      onClick: handleVerify,
-      disabled: verifying,
-    })
-  }
+      hidden: (j) => !(j.status === 'failed' || j.status === 'rejected'),
+      disabled: loading,
+      onClick: () => handleRetry(),
+    },
+    {
+      key: 'cancel',
+      label: 'Cancel',
+      icon: RiStopLine,
+      variant: 'danger',
+      hidden: (j) => !(j.status === 'triggered' || j.status === 'in_progress'),
+      disabled: loading,
+      onClick: () => setCancelConfirmOpen(true),
+    },
+    {
+      key: 'detail',
+      label: 'Detail',
+      icon: RiInformationLine,
+      onClick: () => setDetailOpen(true),
+    },
+  ]
 
   return (
     <>
-      <div className="flex items-center gap-1">
-        {job.filePath && (
-          <button
-            onClick={handleDownload}
-            className="inline-flex items-center justify-center rounded-md text-sm font-medium h-8 w-8 hover:bg-accent hover:text-accent-foreground"
-            title="Download backup file"
-          >
-            <RiDownload2Line className="h-4 w-4" />
-          </button>
-        )}
-        <ActionMenu items={menuItems} />
-      </div>
+      <TableActions actions={actions} row={job} mode="fixed" maxVisible={3} />
       <ConfirmDialog
         open={cancelConfirmOpen}
         onOpenChange={setCancelConfirmOpen}
@@ -242,7 +245,11 @@ export const getBackupColumns = (appId: number, onSuccess?: () => void): ColumnD
   },
   {
     id: 'actions',
+    header: '',
     enableSorting: false,
+    meta: {
+      className: 'w-0 p-0 border-none overflow-visible',
+    },
     cell: ({ row }) => <BackupRowActions job={row.original} appId={appId} onSuccess={onSuccess} />,
   },
 ]

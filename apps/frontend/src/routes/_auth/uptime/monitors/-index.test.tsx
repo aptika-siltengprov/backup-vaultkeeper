@@ -348,11 +348,8 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     renderMonitorsRoute()
     expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
 
-    const menuTriggers = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(menuTriggers[0])
-
-    const pauseItem = await screen.findByRole('menuitem', { name: /pause/i })
-    fireEvent.click(pauseItem)
+    const pauseBtn = screen.getAllByRole('button', { name: /pause/i })[0]
+    fireEvent.click(pauseBtn)
 
     await waitFor(() => {
       expect(pauseSpy).toHaveBeenCalledWith(1)
