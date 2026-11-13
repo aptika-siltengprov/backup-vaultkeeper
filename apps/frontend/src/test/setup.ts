@@ -51,6 +51,15 @@ if (typeof window !== 'undefined' && !window.PointerEvent) {
   }
   window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
 }
+if (typeof window !== 'undefined' && !window.ResizeObserver) {
+  class MockResizeObserver {
+    observe = vi.fn()
+    unobserve = vi.fn()
+    disconnect = vi.fn()
+  }
+  window.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
+  globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
+}
 
 if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = vi.fn()
