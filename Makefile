@@ -1,73 +1,75 @@
 .PHONY: dev dev-backend dev-frontend dev-scheduler build build-backend build-frontend
 .PHONY: typecheck typecheck-backend typecheck-frontend
 .PHONY: test test-backend test-frontend lint lint-backend lint-frontend lint-fix
-.PHONY: format format-check install
+.PHONY: format format-check check install
 .PHONY: db-migrate db-seed db-reset
 
 dev:
 	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & wait)
 
 dev-backend:
-	pnpm --filter vaultkeeper-backend run dev
+	pnpm --filter meeatwork-backend run dev
 
 dev-frontend:
-	pnpm --filter vaultkeeper-frontend run dev
+	pnpm --filter meeatwork-frontend run dev
 
 dev-scheduler:
-	pnpm --filter vaultkeeper-backend run dev:scheduler
+	pnpm --filter meeatwork-backend run dev:scheduler
 
 build: build-backend build-frontend
 
 build-backend:
-	pnpm --filter vaultkeeper-backend run build
+	pnpm --filter meeatwork-backend run build
 
 build-frontend:
-	pnpm --filter vaultkeeper-frontend run build
+	pnpm --filter meeatwork-frontend run build
 
 typecheck: typecheck-backend typecheck-frontend
 
 typecheck-backend:
-	pnpm --filter vaultkeeper-backend run typecheck
+	pnpm --filter meeatwork-backend run typecheck
 
 typecheck-frontend:
-	pnpm --filter vaultkeeper-frontend exec tsc -b --noEmit
+	pnpm --filter meeatwork-frontend exec tsc -b --noEmit
 
 test: test-backend test-frontend
 
 test-backend:
-	pnpm --filter vaultkeeper-backend run test
+	pnpm --filter meeatwork-backend run test
 
 test-frontend:
-	pnpm --filter vaultkeeper-frontend run test
+	pnpm --filter meeatwork-frontend run test
 
 lint: lint-backend lint-frontend
 
 lint-backend:
-	pnpm --filter vaultkeeper-backend run lint
+	pnpm --filter meeatwork-backend run lint
 
 lint-frontend:
-	pnpm --filter vaultkeeper-frontend run lint
+	pnpm --filter meeatwork-frontend run lint
 
 lint-fix:
-	pnpm --filter vaultkeeper-backend run lint:fix
-	pnpm --filter vaultkeeper-frontend run lint:fix
+	pnpm --filter meeatwork-backend run lint:fix
+	pnpm --filter meeatwork-frontend run lint:fix
 
 format:
-	pnpm --filter vaultkeeper-backend run format
-	pnpm --filter vaultkeeper-frontend run format
+	pnpm --filter meeatwork-backend run format
+	pnpm --filter meeatwork-frontend run format
 
 format-check:
-	pnpm --filter vaultkeeper-backend run format:check
-	pnpm --filter vaultkeeper-frontend run format:check
+	pnpm --filter meeatwork-backend run format:check
+	pnpm --filter meeatwork-frontend run format:check
+
+check: typecheck lint format-check
 
 install:
 	pnpm install
 
 db-migrate:
-	pnpm --filter vaultkeeper-backend run db:migrate
+	pnpm --filter meeatwork-backend run db:migrate
 
 db-seed:
-	pnpm --filter vaultkeeper-backend run db:seed
+	pnpm --filter meeatwork-backend run db:seed
 
 db-reset:
-	pnpm --filter vaultkeeper-backend run db:reset
+	pnpm --filter meeatwork-backend run db:reset

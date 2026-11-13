@@ -2,7 +2,7 @@
 
 Conventions for AI coding agents.
 
-**Vaultkeeper Backup Manager** — self-hosted backup orchestrator. Operators configure Storage Targets (S3 / SFTP / Local), register client Apps, trigger backups manual or cron, verify backup files, review job history. See `README.md` for security model, `CLIENT.md` for client-app integration guide.
+**MeeAtWork** — personal multitool and unified workspace for everyday jobs, task and project management, developer workflows, and self-hosted backup orchestration. Operators track tasks, organize projects, configure Storage Targets (S3 / SFTP / Local), register client Apps, trigger backups manual or cron, verify backup files, and review operations. See `README.md` for architecture and security model, `CLIENT.md` for client-app integration guide.
 
 ## Read first
 
@@ -18,12 +18,12 @@ Domain-specific conventions, tech stack details, and testing configurations are 
 
 ## Architecture
 
-pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `vaultkeeper-backend`, `vaultkeeper-frontend` (`pnpm --filter <name>`).
+pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `meeatwork-backend`, `meeatwork-frontend` (`pnpm --filter <name>`).
 
 ```
 .
 ├── apps/
-│   ├── backend/                       # vaultkeeper-backend — Express 5 API + scheduler
+│   ├── backend/                       # meeatwork-backend — Express 5 API + scheduler
 │   │   ├── src/
 │   │   │   ├── config/                # Typed env config (dotenv)
 │   │   │   ├── middlewares/           # error-handler, not-found, request-logger, signup-guard, upload
@@ -43,7 +43,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `vaultkeeper-backend
 │   │   ├── Dockerfile
 │   │   ├── vitest.config.ts / vitest.globalSetup.ts
 │   │   └── tsconfig.json / tsconfig.build.json
-│   └── frontend/                      # vaultkeeper-frontend — React SPA
+│   └── frontend/                      # meeatwork-frontend — React SPA
 │       ├── src/
 │       │   ├── components/
 │       │   │   ├── ui/                # shadcn/ui primitives
@@ -90,6 +90,7 @@ Run from repo root via `Makefile`. **Common commands listed — read [`Makefile`
 | ---------------- | -------------------------------------------------------- |
 | `make install`   | `pnpm install` (workspace)                               |
 | `make dev`       | Backend + frontend + scheduler in parallel               |
+| `make check`     | Code quality check (`typecheck` + `lint` + `format-check`) |
 | `make test`      | Backend + frontend Vitest                                |
 | `make typecheck` | `tsc` both apps                                          |
 | `make lint`      | ESLint both apps                                         |
@@ -97,8 +98,8 @@ Run from repo root via `Makefile`. **Common commands listed — read [`Makefile`
 | `make build`     | Build both apps                                          |
 | `make db-migrate`| Run DB migrations                                        |
 
-Single test: `pnpm --filter vaultkeeper-backend exec vitest run <path>` (same for `vaultkeeper-frontend`).
-User admin CLI (backend): `pnpm --filter vaultkeeper-backend run user:create` / `user:reset-password`.
+Single test: `pnpm --filter meeatwork-backend exec vitest run <path>` (same for `meeatwork-frontend`).
+User admin CLI (backend): `pnpm --filter meeatwork-backend run user:create` / `user:reset-password`.
 
 ## Conventions
 
@@ -106,11 +107,12 @@ User admin CLI (backend): `pnpm --filter vaultkeeper-backend run user:create` / 
 
 - Vitest in both apps; tests colocated as `*.test.ts(x)` next to source (`src/**`).
 - `restoreMocks: true` active in both configs. Mock modules with `vi.mock(...)` + `await import(...)`, avoid require hacks.
-- Bug fix or new behavior → add/adjust test in same change. Run `make test`, `make typecheck`, `make lint` before commit.
+- Bug fix or new behavior → add/adjust test in same change. Run targeted single-file tests and `make check` for localized changes; reserve full `make test` for cross-cutting changes or final pre-merge verification.
 - App-specific testing rules (SQLite test DB, supertest, jsdom polyfills) in `apps/backend/AGENTS.md` and `apps/frontend/AGENTS.md`.
 
 ### General
 
+- **Background commands**: When a long-running command runs in the background, simply end the turn and wait for the system's automatic completion event (do not poll status or set timers).
 - **TypeScript strict**: Both apps. No `any` without justification.
 - **No console.log** in backend — use Winston `logger`. Frontend OK for debug, do not commit.
 - **Named exports** preferred. No default exports unless tool requires (e.g. configs).

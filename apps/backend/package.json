@@ -1,7 +1,7 @@
 {
-  "name": "vaultkeeper-backend",
+  "name": "meeatwork-backend",
   "version": "1.0.0",
-  "description": "Vaultkeeper Backup Manager - Backend API",
+  "description": "MeeAtWork - Personal Developer Multitool & Operations Manager",
   "type": "module",
   "scripts": {
     "dev": "nodemon --exec tsx src/server.ts",

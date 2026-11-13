@@ -1,8 +1,8 @@
-# mee-at-work-backup
+# MeeAtWork
 
-A self-hosted web application for backup orchestration and personal
-project and task management, with Better Auth-based authentication
-supporting two operational modes.
+A self-hosted personal multitool and unified workspace for everyday jobs,
+tasks, project management, developer workflows, and backup orchestration,
+with Better Auth-based authentication supporting two operational modes.
 
 ## Language
 

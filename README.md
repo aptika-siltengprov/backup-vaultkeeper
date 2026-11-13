@@ -1,8 +1,14 @@
-# Vaultkeeper Backup Manager
+# MeeAtWork
 
-A secure, self-hosted backup orchestration and monitoring system. It allows operators to configure central Storage Targets (S3, SFTP, and Local filesystems), register client Apps, trigger backups on-demand or via scheduled crons, verify backup file integrity, and monitor backup event history.
+A self-hosted personal multitool and operations manager designed for everyday jobs, task and project tracking, developer workflows, and backup orchestration. MeeAtWork unifies your daily work focus, project management, and infrastructure monitoring into a single developer dashboard.
 
-## System Architecture & Security Model
+## Capabilities
+
+- **Personal Task & Project Management**: Organize projects, task boards (Kanban & table views), task sequences, milestones, labels, and focus queues (`My Focus`).
+- **Backup Orchestration & Monitoring**: Centralized storage targets (S3, SFTP, and Local filesystems), client app registry, on-demand or scheduled cron triggers, automated backup file integrity verification, and audit logs.
+- **Unified Security & Identity**: Session authentication via Better Auth (`password` or `full` mode), token encryption at rest, SSRF guards, and masked credentials.
+
+## Backup Orchestration Architecture & Security Model
 
 The system utilizes a secure **Two-Step Credential Flow** and a **Dual-Secret Authentication Pattern** to ensure target credentials never travel over insecure channels.
 
@@ -102,16 +108,16 @@ make dev
 
 ## Running with Docker Compose (Production)
 
-Vaultkeeper is designed to run in production out-of-the-box using Docker Compose. All services are routed through a single Nginx gateway.
+MeeAtWork is designed to run in production out-of-the-box using Docker Compose. All services are routed through a single Nginx gateway.
 
 ### 1. Production Settings
 Copy the root environment template to `.env.production`:
 ```bash
 cp .env.example .env.production
 ```
-Open `.env.production` and configure your settings. The default production domain is configured as `mee-at-vaultkeeper.null`:
-* `CORS_ORIGIN=http://mee-at-vaultkeeper.null`
-* `BETTER_AUTH_URL=http://mee-at-vaultkeeper.null/api/auth/ba`
+Open `.env.production` and configure your settings. The default production domain is configured as `mee-at-work.null`:
+* `CORS_ORIGIN=http://mee-at-work.null`
+* `BETTER_AUTH_URL=http://mee-at-work.null/api/auth/ba`
 * `HOST_PORT=80` (or `443` if SSL-terminated externally)
 * `BETTER_AUTH_SECRET`: A secure 32-character string (generate with `openssl rand -base64 32`).
 * `AUTH_MODE`: `password` (single owner) or `full` (multi-user).
@@ -120,12 +126,12 @@ Open `.env.production` and configure your settings. The default production domai
 * `SFTP_USER` & `SFTP_PASSWORD`: Credentials for the SFTP storage engine.
 
 ### 2. DNS Resolution for Staging/Testing
-To test the containerized system locally using the production domain `mee-at-vaultkeeper.null` (to resolve connection testing and pre-signed URL loopbacks):
-1. Add `mee-at-vaultkeeper.null` to your host machine's `/etc/hosts` file:
+To test the containerized system locally using the production domain `mee-at-work.null` (to resolve connection testing and pre-signed URL loopbacks):
+1. Add `mee-at-work.null` to your host machine's `/etc/hosts` file:
    ```text
-   127.0.0.1 mee-at-vaultkeeper.null
+   127.0.0.1 mee-at-work.null
    ```
-2. Inside `compose.yaml`, a network alias is defined for the `gateway` container to respond to `mee-at-vaultkeeper.null`. This ensures that when the `backend` container calls the storage services using the public domain, the internal Docker DNS routes the requests directly through the gateway.
+2. Inside `compose.yaml`, a network alias is defined for the `gateway` container to respond to `mee-at-work.null`. This ensures that when the `backend` container calls the storage services using the public domain, the internal Docker DNS routes the requests directly through the gateway.
 
 ### 3. Deploying the Stack
 Run the stack using Docker Compose:
@@ -136,7 +142,7 @@ This will launch:
 * **Gateway (Nginx)**: Proxying port 80 to backend/frontend services.
 * **Backend API**: Running the Node/Express app.
 * **Scheduler**: Running the backup trigger schedules and file verification schedules.
-* **Frontend Dashboard**: Served statically via Nginx on `http://mee-at-vaultkeeper.null`.
+* **Frontend Dashboard**: Served statically via Nginx on `http://mee-at-work.null`.
 * **RustFS**: S3-compatible storage engine (configured with the bucket `backups`).
 * **SFTP**: Local SFTP target server.
 

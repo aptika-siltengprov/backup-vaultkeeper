@@ -1,6 +1,6 @@
-# Vaultkeeper Backup Manager - Frontend Dashboard
+# MeeAtWork - Frontend Dashboard
 
-This directory contains the React client-side application for the Vaultkeeper Backup monitoring system.
+This directory contains the React client-side application for MeeAtWork — an all-in-one personal multitool for everyday jobs, tasks, development workflows, and backup management.
 
 ## Technologies Used
 

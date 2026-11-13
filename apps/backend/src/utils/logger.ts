@@ -19,6 +19,6 @@ const logFormat = winston.format.combine(
 export const logger = winston.createLogger({
   level: config.isTest ? 'silent' : config.isDev ? 'debug' : 'info',
   format: logFormat,
-  defaultMeta: { service: 'vaultkeeper-backend' },
+  defaultMeta: { service: 'meeatwork-backend' },
   transports: [new winston.transports.Console()],
 })

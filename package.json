@@ -1,8 +1,8 @@
 {
-  "name": "mee-at-work-backup",
+  "name": "mee-at-work",
   "version": "1.0.0",
   "private": true,
-  "description": "Backup management monorepo",
+  "description": "MeeAtWork - Personal multitool for everyday work, tasks, and development",
   "type": "module",
   "scripts": {
     "dev": "make dev",
@@ -11,7 +11,8 @@
     "test": "make test",
     "lint": "make lint",
     "format": "make format",
-    "format:check": "make format-check"
+    "format:check": "make format-check",
+    "check": "make check"
   },
   "packageManager": "pnpm@12.15.0"
 }

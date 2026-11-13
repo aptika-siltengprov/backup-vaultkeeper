@@ -1,4 +1,4 @@
-# Backend Agent Guidelines (vaultkeeper-backend)
+# Backend Agent Guidelines (meeatwork-backend)
 
 Conventions and rules for `apps/backend` (Express 5 API + background scheduler).
 
@@ -30,18 +30,18 @@ Run from repo root or package directory (`apps/backend`):
 
 ```bash
 # From workspace root:
-pnpm --filter vaultkeeper-backend run dev
-pnpm --filter vaultkeeper-backend run build
-pnpm --filter vaultkeeper-backend run typecheck
-pnpm --filter vaultkeeper-backend run lint
-pnpm --filter vaultkeeper-backend run test
-pnpm --filter vaultkeeper-backend exec vitest run <path> # single test
-pnpm --filter vaultkeeper-backend run dev:scheduler
-pnpm --filter vaultkeeper-backend run db:migrate
-pnpm --filter vaultkeeper-backend run db:seed
-pnpm --filter vaultkeeper-backend run db:reset
-pnpm --filter vaultkeeper-backend run user:create
-pnpm --filter vaultkeeper-backend run user:reset-password
+pnpm --filter meeatwork-backend run dev
+pnpm --filter meeatwork-backend run build
+pnpm --filter meeatwork-backend run typecheck
+pnpm --filter meeatwork-backend run lint
+pnpm --filter meeatwork-backend run test
+pnpm --filter meeatwork-backend exec vitest run <path> # single test
+pnpm --filter meeatwork-backend run dev:scheduler
+pnpm --filter meeatwork-backend run db:migrate
+pnpm --filter meeatwork-backend run db:seed
+pnpm --filter meeatwork-backend run db:reset
+pnpm --filter meeatwork-backend run user:create
+pnpm --filter meeatwork-backend run user:reset-password
 ```
 
 ## Conventions
@@ -67,4 +67,4 @@ pnpm --filter vaultkeeper-backend run user:reset-password
 - **Route tests**: Use `buildApp()` from `test-utils/build-app.ts` + `supertest`.
 - **Environment**: Sourced from `vitest.config.ts` and `.env.test`.
 - **Mocks**: `restoreMocks: true` is enabled. Mock modules with `vi.mock(...)` + `await import(...)` rather than require hacks.
-- **Single test run**: `pnpm --filter vaultkeeper-backend exec vitest run <path>`.
+- **Single test run**: `pnpm --filter meeatwork-backend exec vitest run <path>`.

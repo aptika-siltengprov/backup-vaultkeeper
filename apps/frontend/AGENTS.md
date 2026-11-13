@@ -1,4 +1,4 @@
-# Frontend Agent Guidelines (vaultkeeper-frontend)
+# Frontend Agent Guidelines (meeatwork-frontend)
 
 Conventions and rules for `apps/frontend` (React 19 SPA with TanStack Router).
 
@@ -33,13 +33,13 @@ Run from repo root or package directory (`apps/frontend`):
 
 ```bash
 # From workspace root:
-pnpm --filter vaultkeeper-frontend run dev
-pnpm --filter vaultkeeper-frontend run build
-pnpm --filter vaultkeeper-frontend run preview
-pnpm --filter vaultkeeper-frontend run typecheck # tsc -b
-pnpm --filter vaultkeeper-frontend run lint
-pnpm --filter vaultkeeper-frontend run test
-pnpm --filter vaultkeeper-frontend exec vitest run <path> # single test
+pnpm --filter meeatwork-frontend run dev
+pnpm --filter meeatwork-frontend run build
+pnpm --filter meeatwork-frontend run preview
+pnpm --filter meeatwork-frontend run typecheck # tsc -b
+pnpm --filter meeatwork-frontend run lint
+pnpm --filter meeatwork-frontend run test
+pnpm --filter meeatwork-frontend exec vitest run <path> # single test
 ```
 
 ## Conventions
@@ -68,4 +68,4 @@ pnpm --filter vaultkeeper-frontend exec vitest run <path> # single test
 - **Setup & polyfills**: Global browser polyfills (`PointerEvent`, `scrollIntoView`, `matchMedia`, `scrollTo`) are in `src/test/setup.ts` — do not repeat them in individual test files.
 - **Environment**: Testing Library + jsdom.
 - **Mocks**: `restoreMocks: true` is enabled in `vitest.config.ts`. Mock modules using `vi.mock(...)` + `await import(...)`.
-- **Single test run**: `pnpm --filter vaultkeeper-frontend exec vitest run <path>`.
+- **Single test run**: `pnpm --filter meeatwork-frontend exec vitest run <path>`.

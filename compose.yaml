@@ -21,9 +21,9 @@ services:
       NODE_ENV: production
       PORT: '3000'
       BACKEND_PORT: '3000'
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://mee-at-vaultkeeper.null}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://mee-at-work.null}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-work.null/api/auth/ba}
       AUTH_MODE: ${AUTH_MODE:-password}
       AUTH_OWNER_PASSWORD: ${AUTH_OWNER_PASSWORD:-}
       DATABASE_PATH: /app/data/auth.db
@@ -63,7 +63,7 @@ services:
     environment:
       NODE_ENV: production
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-vaultkeeper.null/api/auth/ba}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://mee-at-work.null/api/auth/ba}
       AUTH_MODE: ${AUTH_MODE:-password}
       AUTH_OWNER_PASSWORD: ${AUTH_OWNER_PASSWORD:-}
       DATABASE_PATH: /app/data/auth.db
@@ -95,7 +95,7 @@ services:
     networks:
       default:
         aliases:
-          - mee-at-vaultkeeper.null
+          - mee-at-work.null
     deploy:
       resources:
         limits:
