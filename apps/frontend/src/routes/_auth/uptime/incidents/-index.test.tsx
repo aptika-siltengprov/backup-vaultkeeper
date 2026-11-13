@@ -10,7 +10,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as createIncidentModule from '@/services/create-uptime-incident'
 import { Route as incidentsIndexRouteConfig } from './index'
-
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
 const mockIncidents = [
   {
     id: 1,
@@ -143,7 +144,15 @@ function renderIncidentsRoute() {
   const authRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/_auth',
-    component: () => <Outlet />,
+    component: () => (
+      <PageHeaderProvider>
+        <header>
+          <NavbarPageInfo />
+          <NavbarPageAction />
+        </header>
+        <Outlet />
+      </PageHeaderProvider>
+    ),
   })
 
   const uptimeRoute = createRoute({

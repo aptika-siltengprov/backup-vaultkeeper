@@ -9,7 +9,8 @@ import {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as projectsRouteConfig } from './index'
-
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
 interface MockDataOptions {
   projects?: Array<{
     id: number
@@ -126,7 +127,15 @@ function renderProjectsRoute(options?: MockDataOptions) {
   const authRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/_auth',
-    component: () => <Outlet />,
+    component: () => (
+      <PageHeaderProvider>
+        <header>
+          <NavbarPageInfo />
+          <NavbarPageAction />
+        </header>
+        <Outlet />
+      </PageHeaderProvider>
+    ),
   })
 
   const uptimeRoute = createRoute({

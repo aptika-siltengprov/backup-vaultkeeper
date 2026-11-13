@@ -12,7 +12,8 @@ import * as addNoteModule from '@/services/add-uptime-incident-note'
 import * as resolveIncidentModule from '@/services/resolve-uptime-incident'
 import type { Incident } from '@/types/uptime'
 import { Route as incidentDetailRouteConfig } from './$incidentId'
-
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
 const mockIncident = {
   id: 42,
   monitor_id: 10,
@@ -84,9 +85,16 @@ function renderIncidentDetailRoute(options?: {
   const authRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/_auth',
-    component: () => <Outlet />,
+    component: () => (
+      <PageHeaderProvider>
+        <header>
+          <NavbarPageInfo />
+          <NavbarPageAction />
+        </header>
+        <Outlet />
+      </PageHeaderProvider>
+    ),
   })
-
   const uptimeRoute = createRoute({
     getParentRoute: () => authRoute,
     path: '/uptime',

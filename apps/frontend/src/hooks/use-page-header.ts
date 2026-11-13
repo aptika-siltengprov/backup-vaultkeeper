@@ -9,6 +9,7 @@ export interface PageHeaderAction {
   onClick?: () => void
   variant?: React.ComponentProps<typeof Button>['variant']
   disabled?: boolean
+  ariaLabel?: string
 }
 
 export interface PageHeaderConfig {
@@ -63,6 +64,7 @@ export function usePageHeader(config: PageHeaderConfig) {
   const actionTo = config.action?.to
   const actionVariant = config.action?.variant
   const actionDisabled = config.action?.disabled
+  const actionAriaLabel = config.action?.ariaLabel
   const hasOnClick = Boolean(config.action?.onClick)
 
   React.useLayoutEffect(() => {
@@ -78,6 +80,7 @@ export function usePageHeader(config: PageHeaderConfig) {
             onClick: hasOnClick ? () => onClickRef.current?.() : undefined,
             variant: actionVariant,
             disabled: actionDisabled,
+            ariaLabel: actionAriaLabel,
           }
         : undefined,
     })
@@ -90,6 +93,7 @@ export function usePageHeader(config: PageHeaderConfig) {
     actionTo,
     actionVariant,
     actionDisabled,
+    actionAriaLabel,
     hasOnClick,
   ])
 

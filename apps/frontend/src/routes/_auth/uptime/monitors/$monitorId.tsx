@@ -1,6 +1,7 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { HealthBadge } from '@/components/shared/health-badge'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -24,7 +25,6 @@ import { resumeUptimeMonitor } from '@/services/resume-uptime-monitor'
 import type { Incident, MonitorMetrics, UptimeMonitor, UptimeProject } from '@/types/uptime'
 import {
   RiArrowDownSLine,
-  RiArrowLeftLine,
   RiArrowRightSLine,
   RiCheckLine,
   RiCloseLine,
@@ -154,21 +154,22 @@ function MonitorDetailContent({
       toast.error((err as Error).message)
     }
   }
+  usePageHeader({
+    title: monitor.name,
+    description:
+      monitor.targetUrl ||
+      (monitor.targetHost
+        ? `${monitor.targetHost}${monitor.targetPort ? `:${monitor.targetPort}` : ''}`
+        : undefined) ||
+      `${monitor.type.toUpperCase()} monitor`,
+  })
 
   return (
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <Link
-            to="/uptime/monitors"
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <RiArrowLeftLine className="size-3.5" />
-            Back to Monitors
-          </Link>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <h1 className="text-xl font-bold tracking-tight">{monitor.name}</h1>
             <HealthBadge state={monitor.state} />
             <Badge variant="outline" className="text-xs uppercase font-mono">
               {monitor.type}

@@ -11,7 +11,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as pauseMonitorModule from '@/services/pause-uptime-monitor'
 import type { UptimeMonitor } from '@/types/uptime'
 import { Route as monitorDetailRouteConfig } from './$monitorId'
-
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
 const mockMonitor = {
   id: 10,
   project_id: 1,
@@ -209,7 +210,15 @@ function renderMonitorDetailRoute(options?: {
   const authRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/_auth',
-    component: () => <Outlet />,
+    component: () => (
+      <PageHeaderProvider>
+        <header>
+          <NavbarPageInfo />
+          <NavbarPageAction />
+        </header>
+        <Outlet />
+      </PageHeaderProvider>
+    ),
   })
 
   const uptimeRoute = createRoute({
@@ -258,8 +267,7 @@ describe('Monitor Detail Route (/uptime/monitors/$monitorId)', () => {
     expect(screen.getAllByText('UP')[0]).toBeInTheDocument()
 
     // Target info
-    expect(screen.getByText('https://api.example.com/health')).toBeInTheDocument()
-
+    expect(screen.getAllByText('https://api.example.com/health').length).toBeGreaterThan(0)
     // Availability window stats
     expect(screen.getByText('99.8%')).toBeInTheDocument()
     expect(screen.getByText('99.5%')).toBeInTheDocument()

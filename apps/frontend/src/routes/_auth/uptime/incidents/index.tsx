@@ -1,6 +1,6 @@
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import {
@@ -120,26 +120,20 @@ function IncidentsContent({ initialIncidents, projects, monitors }: IncidentsCon
     })
   }, [initialIncidents, statusFilter, projectFilter, monitorFilter, searchQuery, monitors])
 
+  usePageHeader({
+    title: 'Incidents',
+    description:
+      'Monitor-level incidents, performance degradations, and operational resolution histories',
+    action: {
+      label: 'Open Incident',
+      ariaLabel: 'Open manual incident',
+      icon: <RiAddLine />,
+      onClick: () => setIsModalOpen(true),
+    },
+  })
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Incidents</h1>
-          <p className="text-xs text-muted-foreground pt-0.5">
-            Monitor-level incidents, performance degradations, and operational resolution histories.
-          </p>
-        </div>
-        <Button
-          onClick={() => setIsModalOpen(true)}
-          className="gap-1.5 self-start sm:self-auto"
-          aria-label="Open manual incident"
-        >
-          <RiAddLine className="size-4" />
-          Open Incident
-        </Button>
-      </div>
-
       {/* Filter Toolbar */}
       <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">

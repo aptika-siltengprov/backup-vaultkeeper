@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -92,28 +93,21 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
       setIsDeleting(false)
     }
   }
+  usePageHeader({
+    title: 'Projects',
+    description: 'Browse system hierarchies, service rollups, and manage top-level containers',
+    action: {
+      label: 'New Project',
+      icon: <RiAddLine />,
+      onClick: () => {
+        setEditingProject(null)
+        setModalOpen(true)
+      },
+    },
+  })
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Projects</h1>
-          <p className="text-xs text-muted-foreground">
-            Browse system hierarchies, service rollups, and manage top-level containers
-          </p>
-        </div>
-        <Button
-          onClick={() => {
-            setEditingProject(null)
-            setModalOpen(true)
-          }}
-          className="gap-1.5"
-        >
-          <RiAddLine className="size-4" />
-          New Project
-        </Button>
-      </div>
-
       <div className="flex items-center gap-2 max-w-sm">
         <div className="relative w-full">
           <RiSearchLine className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
