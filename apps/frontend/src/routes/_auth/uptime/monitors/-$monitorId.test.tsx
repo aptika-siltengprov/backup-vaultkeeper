@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import * as pauseMonitorModule from '@/services/pause-uptime-monitor'
+import * as pauseMonitorModule from '@/features/uptime/api/uptime-monitors-api.js'
 import type { UptimeMonitor } from '@/types/uptime'
 import { Route as monitorDetailRouteConfig } from './$monitorId'
 import { PageHeaderProvider } from '@/components/shared/page-header-provider'

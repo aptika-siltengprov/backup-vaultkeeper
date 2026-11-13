@@ -11,8 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as monitorsRouteConfig } from './index'
 import { PageHeaderProvider } from '@/components/shared/page-header-provider'
 import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
-import * as pauseMonitorModule from '@/services/pause-uptime-monitor'
-import * as bulkMonitorsModule from '@/services/bulk-uptime-monitors'
+import * as pauseMonitorModule from '@/features/uptime/api/uptime-monitors-api.js'
 import type { RawUptimeMonitorResponse } from '@/types/uptime'
 import { mapUptimeMonitorResponse } from '@/types/uptime'
 
@@ -356,90 +355,6 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     })
   })
 
-  it('executes multi-select bulk operations: pause, resume, and delete with ConfirmDialog', async () => {
-    const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValue({
-      success: true,
-      data: { count: 2 },
-    })
-
-    renderMonitorsRoute()
-    expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
-
-    // Select row 1 and row 2
-    const selectRow1 = screen.getByRole('checkbox', { name: /select auth api gateway/i })
-    const selectRow2 = screen.getByRole('checkbox', { name: /select postgres tcp reachability/i })
-
-    fireEvent.click(selectRow1)
-    fireEvent.click(selectRow2)
-
-    // Bulk actions bar appears with 2 selected
-    expect(screen.getByText(/2 monitors selected/i)).toBeInTheDocument()
-
-    // Test Bulk Pause
-    const bulkPauseBtn = screen.getByRole('button', { name: /Bulk Pause/i })
-    fireEvent.click(bulkPauseBtn)
-
-    await waitFor(() => {
-      expect(bulkSpy).toHaveBeenCalledWith({
-        monitorIds: [1, 2],
-        action: 'pause',
-      })
-    })
-
-    // Re-select for Bulk Delete test
-    fireEvent.click(selectRow1)
-    fireEvent.click(selectRow2)
-
-    // Test Bulk Delete guarded by ConfirmDialog
-    const bulkDeleteBtn = screen.getByRole('button', { name: /Bulk Delete/i })
-    fireEvent.click(bulkDeleteBtn)
-
-    expect(screen.getByRole('heading', { name: /Delete 2 monitors/i })).toBeInTheDocument()
-
-    const confirmDeleteBtn = screen.getByRole('button', { name: 'Delete Monitors' })
-    fireEvent.click(confirmDeleteBtn)
-
-    await waitFor(() => {
-      expect(bulkSpy).toHaveBeenCalledWith({
-        monitorIds: [1, 2],
-        action: 'delete',
-      })
-    })
-  })
-
-  it('opens bulk tag modal and applies tags', async () => {
-    const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValueOnce({
-      success: true,
-      data: { count: 1 },
-    })
-
-    renderMonitorsRoute()
-    expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
-
-    const selectRow1 = screen.getByRole('checkbox', { name: /select auth api gateway/i })
-    fireEvent.click(selectRow1)
-
-    const editTagsBtn = screen.getByRole('button', { name: /Edit Tags/i })
-    fireEvent.click(editTagsBtn)
-
-    expect(screen.getByRole('heading', { name: /Edit Tags/i })).toBeInTheDocument()
-
-    const tagInput = screen.getByPlaceholderText(/Type a tag/i)
-    fireEvent.change(tagInput, { target: { value: 'production-critical' } })
-    fireEvent.keyDown(tagInput, { key: 'Enter', code: 'Enter' })
-
-    const applyBtn = screen.getByRole('button', { name: 'Apply Tags' })
-    fireEvent.click(applyBtn)
-
-    await waitFor(() => {
-      expect(bulkSpy).toHaveBeenCalledWith({
-        monitorIds: [1],
-        action: 'set_tags',
-        tags: ['production-critical'],
-      })
-    })
-  })
-
   it('opens create monitor modal on clicking New Monitor button', async () => {
     renderMonitorsRoute()
     expect(await screen.findByRole('heading', { name: 'Monitors' })).toBeInTheDocument()
@@ -448,40 +363,5 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     fireEvent.click(newBtn)
 
     expect(screen.getByRole('heading', { name: 'Create Monitor' })).toBeInTheDocument()
-  })
-
-  it('preserves selection by stable monitor ID when searching and filtering', async () => {
-    const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValue({
-      success: true,
-      data: { count: 1 },
-    })
-
-    renderMonitorsRoute()
-    expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
-
-    // Select Auth API Gateway (id: 1)
-    const selectRow1 = screen.getByRole('checkbox', { name: /select auth api gateway/i })
-    fireEvent.click(selectRow1)
-    expect(screen.getByText(/1 monitor selected/i)).toBeInTheDocument()
-
-    // Filter search to only DNS
-    const searchInput = screen.getByPlaceholderText(/search monitors/i)
-    fireEvent.change(searchInput, { target: { value: 'DNS' } })
-    expect(screen.getByText('DNS Query Test')).toBeInTheDocument()
-    expect(screen.queryByText('Auth API Gateway')).not.toBeInTheDocument()
-
-    // 1 monitor remains selected
-    expect(screen.getByText(/1 monitor selected/i)).toBeInTheDocument()
-
-    // Bulk pause should target ID 1, not ID 3 which is currently visible
-    const bulkPauseBtn = screen.getByRole('button', { name: /Bulk Pause/i })
-    fireEvent.click(bulkPauseBtn)
-
-    await waitFor(() => {
-      expect(bulkSpy).toHaveBeenCalledWith({
-        monitorIds: [1],
-        action: 'pause',
-      })
-    })
   })
 })

@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import * as createIncidentModule from '@/services/create-uptime-incident'
+import * as createIncidentModule from '@/features/uptime/api/uptime-incidents-api.js'
 import { Route as incidentsIndexRouteConfig } from './index'
 import { PageHeaderProvider } from '@/components/shared/page-header-provider'
 import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
