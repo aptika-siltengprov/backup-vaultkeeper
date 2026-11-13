@@ -15,10 +15,11 @@ export async function updateProject(
       signal,
     })
 
-    const data = await res.json()
-
     if (!res.ok) {
-      const errData = data as { message?: string; fieldErrors?: Record<string, string[]> }
+      const errData = (await res.json().catch(() => ({}))) as {
+        message?: string
+        fieldErrors?: Record<string, string[]>
+      }
       return {
         success: false,
         error: errData.message || 'Failed to update project',
@@ -26,6 +27,7 @@ export async function updateProject(
       }
     }
 
+    const data = await res.json()
     return {
       success: true,
       data: data as Project,

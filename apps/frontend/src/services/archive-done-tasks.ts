@@ -11,16 +11,15 @@ export async function archiveDoneTasks(
       signal,
     })
 
-    const data = await res.json()
-
     if (!res.ok) {
-      const errData = data as { message?: string }
+      const errData = (await res.json().catch(() => ({}))) as { message?: string }
       return {
         success: false,
         error: errData.message || 'Failed to archive done tasks',
       }
     }
 
+    const data = await res.json()
     return {
       success: true,
       archivedCount: (data as { archivedCount: number }).archivedCount,

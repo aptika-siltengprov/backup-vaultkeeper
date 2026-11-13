@@ -12,14 +12,19 @@ export async function updateUptimeService(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     })
-    const body = await res.json()
     if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+        fieldErrors?: Record<string, string[]>
+      }
       return {
         success: false,
-        error: body.error || 'Failed to update service',
+        error: body.message || body.error || 'Failed to update service',
         fieldErrors: body.fieldErrors,
       }
     }
+    const body = await res.json()
     return { success: true, data: mapUptimeServiceResponse(body as RawUptimeServiceResponse) }
   } catch (err) {
     return { success: false, error: (err as Error).message }

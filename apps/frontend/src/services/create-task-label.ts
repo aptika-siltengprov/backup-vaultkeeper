@@ -13,15 +13,18 @@ export async function createTaskLabel(
       body: JSON.stringify(input),
       signal,
     })
-    const data = await res.json()
     if (!res.ok) {
-      const err = data as { message?: string; fieldErrors?: Record<string, string[]> }
+      const err = (await res.json().catch(() => ({}))) as {
+        message?: string
+        fieldErrors?: Record<string, string[]>
+      }
       return {
         success: false,
         error: err.message || 'Failed to create label',
         fieldErrors: err.fieldErrors,
       }
     }
+    const data = await res.json()
     return { success: true, data: data as TaskLabelRecord }
   } catch (err: unknown) {
     return toServiceError(err)

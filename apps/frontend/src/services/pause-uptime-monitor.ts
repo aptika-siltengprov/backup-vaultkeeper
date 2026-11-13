@@ -7,10 +7,14 @@ export async function pauseUptimeMonitor(id: number): Promise<MutationResult<Upt
     const res = await fetch(`/api/uptime/monitors/${id}/pause`, {
       method: 'POST',
     })
-    const body = await res.json()
     if (!res.ok) {
-      return { success: false, error: body.error || 'Failed to pause monitor' }
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+      }
+      return { success: false, error: body.message || body.error || 'Failed to pause monitor' }
     }
+    const body = await res.json()
     return { success: true, data: mapUptimeMonitorResponse(body as RawUptimeMonitorResponse) }
   } catch (err) {
     return { success: false, error: (err as Error).message }

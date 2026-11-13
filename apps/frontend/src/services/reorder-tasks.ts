@@ -16,7 +16,7 @@ export async function reorderTasks(
     })
 
     if (!res.ok) {
-      const errData = (await res.json()) as { message?: string }
+      const errData = (await res.json().catch(() => ({}))) as { message?: string }
       return {
         success: false,
         error: errData.message || 'Failed to reorder tasks',

@@ -24,14 +24,19 @@ export async function createUptimeIncident(
         ...(input.message ? { message: input.message } : {}),
       }),
     })
-    const body = await res.json()
     if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+        fieldErrors?: Record<string, string[]>
+      }
       return {
         success: false,
-        error: body.error || 'Failed to create incident',
+        error: body.message || body.error || 'Failed to create incident',
         fieldErrors: body.fieldErrors,
       }
     }
+    const body = await res.json()
     return { success: true, data: mapUptimeIncidentResponse(body as RawIncident) }
   } catch (err) {
     return { success: false, error: (err as Error).message }

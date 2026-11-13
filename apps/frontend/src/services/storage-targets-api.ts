@@ -105,10 +105,11 @@ async function handleJsonResponse<T>(
   onSuccess: (data: unknown) => T,
   errorFallback: string,
 ): Promise<T | { success: false; error: string; fieldErrors?: Record<string, string[]> }> {
-  const data = await res.json()
-
   if (!res.ok) {
-    const errData = data as { message?: string; fieldErrors?: Record<string, string[]> }
+    const errData = (await res.json().catch(() => ({}))) as {
+      message?: string
+      fieldErrors?: Record<string, string[]>
+    }
     return {
       success: false,
       error: errData.message || errorFallback,
@@ -116,6 +117,7 @@ async function handleJsonResponse<T>(
     }
   }
 
+  const data = await res.json()
   return onSuccess(data)
 }
 

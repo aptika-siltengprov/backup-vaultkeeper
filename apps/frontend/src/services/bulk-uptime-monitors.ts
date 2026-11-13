@@ -11,10 +11,14 @@ export async function bulkUptimeMonitors(input: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     })
-    const body = await res.json()
     if (!res.ok) {
-      return { success: false, error: body.error || 'Failed bulk monitor action' }
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+      }
+      return { success: false, error: body.message || body.error || 'Failed bulk monitor action' }
     }
+    const body = await res.json()
     return { success: true, data: body }
   } catch (err) {
     return { success: false, error: (err as Error).message }

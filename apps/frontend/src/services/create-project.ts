@@ -14,10 +14,11 @@ export async function createProject(
       signal,
     })
 
-    const data = await res.json()
-
     if (!res.ok) {
-      const errData = data as { message?: string; fieldErrors?: Record<string, string[]> }
+      const errData = (await res.json().catch(() => ({}))) as {
+        message?: string
+        fieldErrors?: Record<string, string[]>
+      }
       const message = errData.message || 'Failed to create project'
       const fieldErrors =
         res.status === 409 ? { ...errData.fieldErrors, key: [message] } : errData.fieldErrors
@@ -28,6 +29,7 @@ export async function createProject(
       }
     }
 
+    const data = await res.json()
     return {
       success: true,
       data: data as Project,

@@ -7,10 +7,14 @@ export async function deleteUptimeService(
     const res = await fetch(`/api/uptime/services/${serviceId}`, {
       method: 'DELETE',
     })
-    const body = await res.json()
     if (!res.ok) {
-      return { success: false, error: body.error || 'Failed to delete service' }
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+      }
+      return { success: false, error: body.message || body.error || 'Failed to delete service' }
     }
+    const body = await res.json()
     return { success: true, data: body }
   } catch (err) {
     return { success: false, error: (err as Error).message }

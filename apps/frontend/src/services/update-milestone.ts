@@ -14,12 +14,12 @@ export async function updateMilestone(
       body: JSON.stringify(input),
       signal,
     })
-    const data = (await res.json()) as {
-      message?: string
-      fieldErrors?: Record<string, string[]>
-      unfinishedTaskCount?: number
-    }
     if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string
+        fieldErrors?: Record<string, string[]>
+        unfinishedTaskCount?: number
+      }
       return {
         success: false,
         error: data.message || 'Failed to update milestone',
@@ -29,6 +29,7 @@ export async function updateMilestone(
           : {}),
       }
     }
+    const data = await res.json()
     return { success: true, data: data as MilestoneRecord }
   } catch (err: unknown) {
     return toServiceError(err)

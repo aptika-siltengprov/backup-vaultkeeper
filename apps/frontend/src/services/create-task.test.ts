@@ -62,3 +62,19 @@ it('returns cancellation message on AbortError', async () => {
 
   expect(result).toEqual({ success: false, error: 'Request was cancelled' })
 })
+
+it('handles non-JSON error responses without crashing', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: false,
+    status: 502,
+    json: () => Promise.reject(new SyntaxError('Unexpected token < in JSON at position 0')),
+  } as Response)
+
+  const result = await createTask(1, { title: 'New task' })
+
+  expect(result).toEqual({
+    success: false,
+    error: 'Failed to create task',
+    fieldErrors: undefined,
+  })
+})

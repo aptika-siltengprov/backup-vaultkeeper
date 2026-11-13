@@ -10,10 +10,14 @@ export async function addUptimeIncidentNote(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: note }),
     })
-    const body = await res.json()
     if (!res.ok) {
-      return { success: false, error: body.error || 'Failed to add note' }
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+      }
+      return { success: false, error: body.message || body.error || 'Failed to add note' }
     }
+    const body = await res.json()
     return { success: true, data: body }
   } catch (err) {
     return { success: false, error: (err as Error).message }

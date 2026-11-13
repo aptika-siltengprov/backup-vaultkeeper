@@ -51,4 +51,36 @@ describe('createUptimeMonitor', () => {
       expect(res.fieldErrors?.target).toEqual(['Invalid URL'])
     }
   })
+
+  it('extracts server message from backend errorHandler format', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      json: () =>
+        Promise.resolve({
+          status: 'error',
+          message: 'Target host is unreachable',
+        }),
+    } as Response)
+
+    const res = await createUptimeMonitor({ target: 'https://unreachable.local' })
+    expect(res).toEqual({
+      success: false,
+      error: 'Target host is unreachable',
+      fieldErrors: undefined,
+    })
+  })
+
+  it('handles non-JSON error response gracefully', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+    } as Response)
+
+    const res = await createUptimeMonitor({ target: 'https://test.com' })
+    expect(res).toEqual({
+      success: false,
+      error: 'Failed to create monitor',
+      fieldErrors: undefined,
+    })
+  })
 })

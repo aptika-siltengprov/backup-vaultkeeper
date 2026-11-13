@@ -13,14 +13,19 @@ export async function createUptimeProject(input: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     })
-    const body = await res.json()
     if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+        fieldErrors?: Record<string, string[]>
+      }
       return {
         success: false,
-        error: body.error || 'Failed to create project',
+        error: body.message || body.error || 'Failed to create project',
         fieldErrors: body.fieldErrors,
       }
     }
+    const body = await res.json()
     return { success: true, data: mapUptimeProjectResponse(body as RawUptimeProjectResponse) }
   } catch (err) {
     return { success: false, error: (err as Error).message }

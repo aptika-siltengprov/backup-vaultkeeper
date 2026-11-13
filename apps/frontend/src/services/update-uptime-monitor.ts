@@ -12,14 +12,19 @@ export async function updateUptimeMonitor(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     })
-    const body = await res.json()
     if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as {
+        message?: string
+        error?: string
+        fieldErrors?: Record<string, string[]>
+      }
       return {
         success: false,
-        error: body.error || 'Failed to update monitor',
+        error: body.message || body.error || 'Failed to update monitor',
         fieldErrors: body.fieldErrors,
       }
     }
+    const body = await res.json()
     return { success: true, data: mapUptimeMonitorResponse(body as RawUptimeMonitorResponse) }
   } catch (err) {
     return { success: false, error: (err as Error).message }
