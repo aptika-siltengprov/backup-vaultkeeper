@@ -39,6 +39,7 @@ pnpm --filter meeatwork-backend exec vitest run <path> # single test
 pnpm --filter meeatwork-backend run dev:scheduler
 pnpm --filter meeatwork-backend run db:migrate
 pnpm --filter meeatwork-backend run db:seed
+pnpm --filter meeatwork-backend run db:seed:mock # seeds production mock dataset
 pnpm --filter meeatwork-backend run db:reset
 pnpm --filter meeatwork-backend run user:create
 pnpm --filter meeatwork-backend run user:reset-password

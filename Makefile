@@ -2,7 +2,7 @@
 .PHONY: typecheck typecheck-backend typecheck-frontend
 .PHONY: test test-backend test-frontend lint lint-backend lint-frontend lint-fix
 .PHONY: format format-check check install
-.PHONY: db-migrate db-seed db-reset
+.PHONY: db-migrate db-seed db-seed-mock db-reset
 
 dev:
 	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & make dev-worker & wait)
@@ -73,6 +73,9 @@ db-migrate:
 
 db-seed:
 	pnpm --filter meeatwork-backend run db:seed
+
+db-seed-mock:
+	pnpm --filter meeatwork-backend run db:seed:mock
 
 db-reset:
 	pnpm --filter meeatwork-backend run db:reset
