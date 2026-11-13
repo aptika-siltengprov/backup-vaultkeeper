@@ -442,4 +442,39 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
 
     expect(screen.getByRole('heading', { name: 'Create Monitor' })).toBeInTheDocument()
   })
+
+  it('preserves selection by stable monitor ID when searching and filtering', async () => {
+    const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValue({
+      success: true,
+      data: { affected: 1 },
+    })
+
+    renderMonitorsRoute()
+    expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
+
+    // Select Auth API Gateway (id: 1)
+    const selectRow1 = screen.getByRole('checkbox', { name: /select auth api gateway/i })
+    fireEvent.click(selectRow1)
+    expect(screen.getByText(/1 monitor selected/i)).toBeInTheDocument()
+
+    // Filter search to only DNS
+    const searchInput = screen.getByPlaceholderText(/search monitors/i)
+    fireEvent.change(searchInput, { target: { value: 'DNS' } })
+    expect(screen.getByText('DNS Query Test')).toBeInTheDocument()
+    expect(screen.queryByText('Auth API Gateway')).not.toBeInTheDocument()
+
+    // 1 monitor remains selected
+    expect(screen.getByText(/1 monitor selected/i)).toBeInTheDocument()
+
+    // Bulk pause should target ID 1, not ID 3 which is currently visible
+    const bulkPauseBtn = screen.getByRole('button', { name: /Bulk Pause/i })
+    fireEvent.click(bulkPauseBtn)
+
+    await waitFor(() => {
+      expect(bulkSpy).toHaveBeenCalledWith({
+        monitorIds: [1],
+        action: 'pause',
+      })
+    })
+  })
 })

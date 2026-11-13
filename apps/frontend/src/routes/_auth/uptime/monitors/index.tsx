@@ -246,6 +246,7 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
   const table = useReactTable({
     data: filteredMonitors,
     columns,
+    getRowId: (row) => String(row.id),
     state: {
       sorting,
       rowSelection,
@@ -263,11 +264,11 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
     },
   })
 
-  // Selected monitors
-  const selectedRowModel = table.getSelectedRowModel()
-  const selectedMonitors = selectedRowModel.rows.map((r) => r.original)
-  const selectedIds = selectedMonitors.map((m) => m.id)
-
+  // Selected monitors mapped to stable IDs
+  const selectedMonitors = React.useMemo(() => {
+    return initialMonitors.filter((m) => Boolean(rowSelection[String(m.id)]))
+  }, [initialMonitors, rowSelection])
+  const selectedIds = React.useMemo(() => selectedMonitors.map((m) => m.id), [selectedMonitors])
   // Bulk actions handlers
   const handleBulkAction = async (action: 'pause' | 'resume') => {
     if (selectedIds.length === 0) return
@@ -328,7 +329,7 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
         <div>
           <h1 className="text-xl font-bold tracking-tight">Monitors</h1>
           <p className="text-xs text-muted-foreground">
-            Global monitor fleet, health status, and bulk management
+            Global monitor fleet, monitor states, and bulk management
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -584,8 +585,8 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
         /* Card View */
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredMonitors.map((m, index) => {
-              const isSelected = Boolean(rowSelection[index])
+            {filteredMonitors.map((m) => {
+              const isSelected = Boolean(rowSelection[String(m.id)])
               return (
                 <MonitorCard
                   key={m.id}
@@ -594,7 +595,7 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
                   onSelect={(_, selected) => {
                     setRowSelection((prev) => ({
                       ...prev,
-                      [index]: selected,
+                      [String(m.id)]: selected,
                     }))
                   }}
                   onEdit={handleEdit}

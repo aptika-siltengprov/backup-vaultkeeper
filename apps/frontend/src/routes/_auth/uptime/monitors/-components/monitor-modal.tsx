@@ -76,35 +76,76 @@ export function MonitorModal({
 
   // Advanced fields local state
   const [timeoutMs, setTimeoutMs] = React.useState<number>(
-    monitor?.timeoutSeconds ? monitor.timeoutSeconds * 1000 : 10000,
+    monitor?.timeoutMs ?? (monitor?.timeoutSeconds ? monitor.timeoutSeconds * 1000 : 10000),
   )
-  const [retryAttempts, setRetryAttempts] = React.useState<number>(1)
-  const [retryIntervalMs, setRetryIntervalMs] = React.useState<number>(5000)
-  const [failureThreshold, setFailureThreshold] = React.useState<number>(2)
-  const [degradedThresholdMs, setDegradedThresholdMs] = React.useState<string>('')
-  const [incidentOnDegraded, setIncidentOnDegraded] = React.useState<boolean>(false)
+  const [retryAttempts, setRetryAttempts] = React.useState<number>(monitor?.retryAttempts ?? 1)
+  const [retryIntervalMs, setRetryIntervalMs] = React.useState<number>(
+    monitor?.retryIntervalMs ?? 5000,
+  )
+  const [failureThreshold, setFailureThreshold] = React.useState<number>(
+    monitor?.failureThreshold ?? 2,
+  )
+  const [degradedThresholdMs, setDegradedThresholdMs] = React.useState<string>(
+    monitor?.degradedThresholdMs !== null && monitor?.degradedThresholdMs !== undefined
+      ? String(monitor.degradedThresholdMs)
+      : '',
+  )
+  const [incidentOnDegraded, setIncidentOnDegraded] = React.useState<boolean>(
+    monitor?.incidentOnDegraded ?? false,
+  )
 
   // HTTP fields local state
   const [httpMethod, setHttpMethod] = React.useState<string>(monitor?.httpMethod ?? 'GET')
   const [httpHeaders, setHttpHeaders] = React.useState<string>(
-    monitor?.requestHeaders ? JSON.stringify(monitor.requestHeaders, null, 2) : '',
+    monitor?.httpHeaders
+      ? JSON.stringify(monitor.httpHeaders, null, 2)
+      : monitor?.requestHeaders
+        ? JSON.stringify(monitor.requestHeaders, null, 2)
+        : '',
   )
-  const [httpBodyType, setHttpBodyType] = React.useState<'none' | 'json' | 'raw'>('none')
+  const [httpBodyType, setHttpBodyType] = React.useState<'none' | 'json' | 'raw'>(
+    (monitor?.httpBodyType as 'none' | 'json' | 'raw') ?? 'none',
+  )
   const [httpBody, setHttpBody] = React.useState<string>(monitor?.requestBody ?? '')
   const [httpAcceptedStatusCodes, setHttpAcceptedStatusCodes] = React.useState<string>(
-    monitor?.expectedStatusCode ? String(monitor.expectedStatusCode) : '200-299',
+    monitor?.httpAcceptedStatusCodes ??
+      (monitor?.expectedStatusCode ? String(monitor.expectedStatusCode) : '200-299'),
   )
-  const [httpFollowRedirects, setHttpFollowRedirects] = React.useState<boolean>(true)
-  const [httpMaxRedirects, setHttpMaxRedirects] = React.useState<number>(10)
-  const [httpVerifyTls, setHttpVerifyTls] = React.useState<boolean>(true)
+  const [httpFollowRedirects, setHttpFollowRedirects] = React.useState<boolean>(
+    monitor?.httpFollowRedirects ?? true,
+  )
+  const [httpMaxRedirects, setHttpMaxRedirects] = React.useState<number>(
+    monitor?.httpMaxRedirects ?? 10,
+  )
+  const [httpVerifyTls, setHttpVerifyTls] = React.useState<boolean>(monitor?.httpVerifyTls ?? true)
 
   // Auth fields
-  const [authType, setAuthType] = React.useState<'none' | 'bearer' | 'api_key' | 'basic'>('none')
+  const initialAuthType = (monitor?.authType ??
+    (monitor?.authConfig && typeof monitor.authConfig.type === 'string'
+      ? monitor.authConfig.type
+      : monitor?.authConfig
+        ? 'bearer'
+        : 'none')) as 'none' | 'bearer' | 'api_key' | 'basic'
+  const [authType, setAuthType] = React.useState<'none' | 'bearer' | 'api_key' | 'basic'>(
+    initialAuthType,
+  )
   const [authBearerToken, setAuthBearerToken] = React.useState<string>('')
-  const [authApiKeyName, setAuthApiKeyName] = React.useState<string>('')
+  const [authApiKeyName, setAuthApiKeyName] = React.useState<string>(
+    (monitor?.authConfig?.header_name as string) ??
+      (monitor?.authConfig?.query_param_name as string) ??
+      (monitor?.authConfig?.name as string) ??
+      (monitor?.authConfig?.key as string) ??
+      '',
+  )
   const [authApiKeyValue, setAuthApiKeyValue] = React.useState<string>('')
-  const [authApiKeyAddTo, setAuthApiKeyAddTo] = React.useState<'header' | 'query'>('header')
-  const [authBasicUsername, setAuthBasicUsername] = React.useState<string>('')
+  const [authApiKeyAddTo, setAuthApiKeyAddTo] = React.useState<'header' | 'query'>(
+    monitor?.authConfig?.query_param_name || monitor?.authConfig?.add_to === 'query'
+      ? 'query'
+      : 'header',
+  )
+  const [authBasicUsername, setAuthBasicUsername] = React.useState<string>(
+    (monitor?.authConfig?.username as string) ?? '',
+  )
   const [authBasicPassword, setAuthBasicPassword] = React.useState<string>('')
 
   // Assertions
@@ -134,9 +175,9 @@ export function MonitorModal({
       target_url: monitor?.targetUrl ?? '',
       target_host: monitor?.targetHost ?? '',
       target_port: monitor?.targetPort ? String(monitor.targetPort) : '',
-      dns_record_type: 'A' as DnsRecordType,
-      dns_expected_value: '',
-      ssl_warn_days: monitor?.sslDaysRemaining ?? 14,
+      dns_record_type: (monitor?.dnsRecordType ?? 'A') as DnsRecordType,
+      dns_expected_value: monitor?.dnsExpectedValue ?? '',
+      ssl_warn_days: monitor?.sslWarnDays ?? 14,
     },
     validators: {
       onChange: monitorFormSchema,
@@ -151,28 +192,47 @@ export function MonitorModal({
         if (authType === 'bearer') {
           if (authBearerToken.trim()) {
             authConfigPayload = { token: authBearerToken.trim() }
-          } else if (isEditing && monitor?.authConfig) {
-            authConfigPayload = null // backend keeps existing
+          } else if (isEditing && Boolean(monitor?.authConfig)) {
+            authConfigPayload = { token: '••••••••' }
           }
         } else if (authType === 'api_key') {
-          if (authApiKeyValue.trim() || authApiKeyName.trim()) {
+          const secretVal =
+            authApiKeyValue.trim() || (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
+          if (authApiKeyAddTo === 'header') {
             authConfigPayload = {
-              name: authApiKeyName.trim(),
-              value: authApiKeyValue.trim(),
-              addTo: authApiKeyAddTo,
+              header_name: authApiKeyName.trim() || 'X-API-Key',
+              header_value: secretVal,
             }
-          } else if (isEditing && monitor?.authConfig) {
-            authConfigPayload = null
+          } else {
+            authConfigPayload = {
+              query_param_name: authApiKeyName.trim() || 'api_key',
+              query_param_value: secretVal,
+            }
           }
         } else if (authType === 'basic') {
-          if (authBasicUsername.trim() || authBasicPassword.trim()) {
-            authConfigPayload = {
-              username: authBasicUsername.trim(),
-              password: authBasicPassword.trim(),
-            }
-          } else if (isEditing && monitor?.authConfig) {
-            authConfigPayload = null
+          const secretPwd =
+            authBasicPassword.trim() ||
+            (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
+          authConfigPayload = {
+            username: authBasicUsername.trim(),
+            password: secretPwd,
           }
+        }
+
+        if (timeoutMs <= 0 || isNaN(timeoutMs)) {
+          setServerFieldErrors({ timeout_ms: ['Timeout must be a positive integer'] })
+          setIsSubmitting(false)
+          return
+        }
+        if (retryAttempts < 0 || isNaN(retryAttempts)) {
+          setServerFieldErrors({ retry_attempts: ['Retry attempts cannot be negative'] })
+          setIsSubmitting(false)
+          return
+        }
+        if (failureThreshold < 1 || isNaN(failureThreshold)) {
+          setServerFieldErrors({ failure_threshold: ['Failure threshold must be at least 1'] })
+          setIsSubmitting(false)
+          return
         }
 
         let parsedHeaders: Record<string, string> | null = null
@@ -480,12 +540,57 @@ export function MonitorModal({
           )}
 
           {selectedType === 'dns' && (
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <form.Field name="target_host">
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2">
+                  <form.Field name="target_host">
+                    {(field) => (
+                      <FieldWrapper
+                        label="Target Host"
+                        htmlFor={field.name}
+                        invalid={
+                          field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                        }
+                        errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                      >
+                        <Input
+                          id={field.name}
+                          value={field.state.value ?? ''}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          placeholder="api.example.com"
+                          className="h-8 text-xs font-mono"
+                        />
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
+                </div>
+                <div>
+                  <form.Field name="dns_record_type">
+                    {(field) => (
+                      <FieldWrapper label="Record Type" htmlFor={field.name}>
+                        <select
+                          id={field.name}
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(e.target.value as DnsRecordType)}
+                          className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                        >
+                          <option value="A">A</option>
+                          <option value="AAAA">AAAA</option>
+                          <option value="CNAME">CNAME</option>
+                          <option value="MX">MX</option>
+                          <option value="TXT">TXT</option>
+                          <option value="NS">NS</option>
+                        </select>
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
+                </div>
+              </div>
+              <div>
+                <form.Field name="dns_expected_value">
                   {(field) => (
                     <FieldWrapper
-                      label="Target Host"
+                      label="Expected Value"
                       htmlFor={field.name}
                       invalid={
                         field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
@@ -496,30 +601,9 @@ export function MonitorModal({
                         id={field.name}
                         value={field.state.value ?? ''}
                         onChange={(e) => field.handleChange(e.target.value)}
-                        placeholder="api.example.com"
+                        placeholder="Expected IP, CNAME, or TXT record content"
                         className="h-8 text-xs font-mono"
                       />
-                    </FieldWrapper>
-                  )}
-                </form.Field>
-              </div>
-              <div>
-                <form.Field name="dns_record_type">
-                  {(field) => (
-                    <FieldWrapper label="Record Type" htmlFor={field.name}>
-                      <select
-                        id={field.name}
-                        value={field.state.value}
-                        onChange={(e) => field.handleChange(e.target.value as DnsRecordType)}
-                        className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
-                      >
-                        <option value="A">A</option>
-                        <option value="AAAA">AAAA</option>
-                        <option value="CNAME">CNAME</option>
-                        <option value="MX">MX</option>
-                        <option value="TXT">TXT</option>
-                        <option value="NS">NS</option>
-                      </select>
                     </FieldWrapper>
                   )}
                 </form.Field>
@@ -529,7 +613,7 @@ export function MonitorModal({
 
           {selectedType === 'ssl' && (
             <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
+              <div>
                 <form.Field name="target_host">
                   {(field) => (
                     <FieldWrapper
@@ -566,6 +650,30 @@ export function MonitorModal({
                   )}
                 </form.Field>
               </div>
+              <div>
+                <form.Field name="ssl_warn_days">
+                  {(field) => (
+                    <FieldWrapper
+                      label="Warn Days Before Expiry"
+                      htmlFor={field.name}
+                      invalid={
+                        field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                      }
+                      errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                    >
+                      <Input
+                        id={field.name}
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(Number(e.target.value))}
+                        className="h-8 text-xs font-mono"
+                      />
+                    </FieldWrapper>
+                  )}
+                </form.Field>
+              </div>
             </div>
           )}
 
@@ -580,15 +688,42 @@ export function MonitorModal({
                 >
                   <select
                     id={field.name}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(Number(e.target.value))}
+                    value={
+                      [30, 60, 300, 600].includes(field.state.value) ? field.state.value : 'custom'
+                    }
+                    onChange={(e) => {
+                      const val = e.target.value
+                      if (val === 'custom') {
+                        if ([30, 60, 300, 600].includes(field.state.value)) {
+                          field.handleChange(120)
+                        }
+                      } else {
+                        field.handleChange(Number(val))
+                      }
+                    }}
                     className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
                   >
                     <option value={30}>30s (Frequent)</option>
                     <option value={60}>60s / 1m (Default)</option>
                     <option value={300}>300s / 5m</option>
                     <option value={600}>600s / 10m</option>
+                    <option value="custom">Custom interval...</option>
                   </select>
+                  {![30, 60, 300, 600].includes(field.state.value) && (
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <Input
+                        type="number"
+                        min={30}
+                        value={field.state.value}
+                        onChange={(e) => field.handleChange(Number(e.target.value))}
+                        className="h-7 text-xs"
+                        placeholder="Seconds (min 30)"
+                      />
+                      <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        seconds
+                      </span>
+                    </div>
+                  )}
                 </FieldWrapper>
               )}
             </form.Field>
@@ -657,10 +792,12 @@ export function MonitorModal({
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-3 space-y-3.5 border-t mt-1">
                 <div className="grid grid-cols-4 gap-2.5">
-                  <div>
-                    <Label htmlFor="timeout_ms" className="text-[11px]">
-                      Timeout (ms)
-                    </Label>
+                  <FieldWrapper
+                    label="Timeout (ms)"
+                    htmlFor="timeout_ms"
+                    invalid={!!serverFieldErrors.timeout_ms}
+                    errors={mergeErrors([], serverFieldErrors.timeout_ms)}
+                  >
                     <Input
                       id="timeout_ms"
                       type="number"
@@ -668,11 +805,13 @@ export function MonitorModal({
                       onChange={(e) => setTimeoutMs(Number(e.target.value))}
                       className="h-8 text-xs"
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="retry_attempts" className="text-[11px]">
-                      Retry Attempts
-                    </Label>
+                  </FieldWrapper>
+                  <FieldWrapper
+                    label="Retry Attempts"
+                    htmlFor="retry_attempts"
+                    invalid={!!serverFieldErrors.retry_attempts}
+                    errors={mergeErrors([], serverFieldErrors.retry_attempts)}
+                  >
                     <Input
                       id="retry_attempts"
                       type="number"
@@ -680,11 +819,13 @@ export function MonitorModal({
                       onChange={(e) => setRetryAttempts(Number(e.target.value))}
                       className="h-8 text-xs"
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="retry_interval_ms" className="text-[11px]">
-                      Retry Gap (ms)
-                    </Label>
+                  </FieldWrapper>
+                  <FieldWrapper
+                    label="Retry Gap (ms)"
+                    htmlFor="retry_interval_ms"
+                    invalid={!!serverFieldErrors.retry_interval_ms}
+                    errors={mergeErrors([], serverFieldErrors.retry_interval_ms)}
+                  >
                     <Input
                       id="retry_interval_ms"
                       type="number"
@@ -692,11 +833,13 @@ export function MonitorModal({
                       onChange={(e) => setRetryIntervalMs(Number(e.target.value))}
                       className="h-8 text-xs"
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="failure_threshold" className="text-[11px]">
-                      Fail Threshold
-                    </Label>
+                  </FieldWrapper>
+                  <FieldWrapper
+                    label="Fail Threshold"
+                    htmlFor="failure_threshold"
+                    invalid={!!serverFieldErrors.failure_threshold}
+                    errors={mergeErrors([], serverFieldErrors.failure_threshold)}
+                  >
                     <Input
                       id="failure_threshold"
                       type="number"
@@ -704,14 +847,16 @@ export function MonitorModal({
                       onChange={(e) => setFailureThreshold(Number(e.target.value))}
                       className="h-8 text-xs"
                     />
-                  </div>
+                  </FieldWrapper>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label htmlFor="degraded_threshold_ms" className="text-[11px]">
-                      Degraded Latency Threshold (ms)
-                    </Label>
+                  <FieldWrapper
+                    label="Degraded Latency Threshold (ms)"
+                    htmlFor="degraded_threshold_ms"
+                    invalid={!!serverFieldErrors.degraded_threshold_ms}
+                    errors={mergeErrors([], serverFieldErrors.degraded_threshold_ms)}
+                  >
                     <Input
                       id="degraded_threshold_ms"
                       value={degradedThresholdMs}
@@ -719,7 +864,7 @@ export function MonitorModal({
                       onChange={(e) => setDegradedThresholdMs(e.target.value)}
                       className="h-8 text-xs"
                     />
-                  </div>
+                  </FieldWrapper>
                   <div className="flex items-center space-x-2 pt-5">
                     <Checkbox
                       id="incident_on_degraded"

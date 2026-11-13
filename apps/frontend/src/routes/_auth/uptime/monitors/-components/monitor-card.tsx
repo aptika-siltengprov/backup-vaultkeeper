@@ -2,16 +2,11 @@ import type { UptimeMonitor } from '@/types/uptime'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
-import { ActionMenu, type ActionMenuItem } from '@/components/shared/action-menu'
+import { ActionMenu } from '@/components/shared/action-menu'
 import { HealthBadge } from '../../projects/-components/health-badge'
 import { formatRelativeTime } from '@/lib/date'
-import {
-  RiAlertFill,
-  RiEditLine,
-  RiDeleteBinLine,
-  RiPauseCircleLine,
-  RiPlayCircleLine,
-} from '@remixicon/react'
+import { RiAlertFill } from '@remixicon/react'
+import { getMonitorActionItems } from './monitor-actions'
 
 export interface MonitorCardProps {
   monitor: UptimeMonitor
@@ -30,25 +25,11 @@ export function MonitorCard({
   onDelete,
   onTogglePause,
 }: MonitorCardProps) {
-  const isPaused = monitor.isPaused || monitor.state === 'PAUSED'
-  const actionItems: ActionMenuItem[] = [
-    {
-      label: isPaused ? 'Resume' : 'Pause',
-      icon: isPaused ? RiPlayCircleLine : RiPauseCircleLine,
-      onClick: () => onTogglePause(monitor),
-    },
-    {
-      label: 'Edit',
-      icon: RiEditLine,
-      onClick: () => onEdit(monitor),
-    },
-    {
-      label: 'Delete',
-      icon: RiDeleteBinLine,
-      variant: 'destructive',
-      onClick: () => onDelete(monitor),
-    },
-  ]
+  const actionItems = getMonitorActionItems(monitor, {
+    onEdit,
+    onDelete,
+    onTogglePause,
+  })
 
   return (
     <Card className={isSelected ? 'border-primary shadow-xs' : undefined}>

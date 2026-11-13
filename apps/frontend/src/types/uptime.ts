@@ -111,7 +111,13 @@ export interface UptimeMonitor {
   type: MonitorType
   state: MonitorState
   intervalSeconds: number
+  timeoutMs?: number
   timeoutSeconds: number
+  retryAttempts?: number
+  retryIntervalMs?: number
+  failureThreshold?: number
+  degradedThresholdMs?: number | null
+  incidentOnDegraded?: boolean
   consecutiveFailures: number
   isPaused: boolean
   isCritical: boolean
@@ -121,12 +127,22 @@ export interface UptimeMonitor {
   targetPort: number | null
   httpMethod: string | null
   httpPath: string | null
+  httpHeaders?: Record<string, string> | null
+  httpBodyType?: 'none' | 'json' | 'raw' | null
+  httpAcceptedStatusCodes?: string | null
+  httpFollowRedirects?: boolean
+  httpMaxRedirects?: number | null
+  httpVerifyTls?: boolean
   requestBody: string | null
   requestHeaders: Record<string, string> | null
+  authType?: 'none' | 'bearer' | 'api_key' | 'basic'
   authConfig: Record<string, unknown> | null
   expectedStatusCode: number | null
   responseBodyPattern: string | null
   assertions: HttpAssertion[]
+  dnsRecordType?: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS' | null
+  dnsExpectedValue?: string | null
+  sslWarnDays?: number | null
   sslDaysRemaining: number | null
   sslExpiresAt: string | null
   lastCheckAt: string | null
@@ -233,7 +249,13 @@ export interface RawUptimeMonitorResponse {
   type: MonitorType
   state: MonitorState
   interval_seconds: number
-  timeout_seconds: number
+  timeout_ms?: number
+  timeout_seconds?: number
+  retry_attempts?: number
+  retry_interval_ms?: number
+  failure_threshold?: number
+  degraded_threshold_ms?: number | null
+  incident_on_degraded?: boolean | number
   consecutive_failures: number
   is_paused: number | boolean
   is_critical?: number | boolean
@@ -244,12 +266,23 @@ export interface RawUptimeMonitorResponse {
   target_port: number | null
   http_method: string | null
   http_path: string | null
+  http_headers?: Record<string, string> | null
+  http_body?: string | null
+  http_body_type?: 'none' | 'json' | 'raw' | null
+  http_accepted_status_codes?: string | null
+  http_follow_redirects?: boolean | number
+  http_max_redirects?: number | null
+  http_verify_tls?: boolean | number
   request_body: string | null
   request_headers: Record<string, string> | null
+  auth_type?: 'none' | 'bearer' | 'api_key' | 'basic'
   auth_config: Record<string, unknown> | null
   expected_status_code: number | null
   response_body_pattern: string | null
   assertions: HttpAssertion[]
+  dns_record_type?: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS' | null
+  dns_expected_value?: string | null
+  ssl_warn_days?: number | null
   ssl_days_remaining: number | null
   ssl_expires_at: string | null
   last_check_at: string | null
@@ -330,7 +363,14 @@ export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeM
     type: raw.type,
     state: raw.state,
     intervalSeconds: raw.interval_seconds,
-    timeoutSeconds: raw.timeout_seconds,
+    timeoutMs: raw.timeout_ms ?? (raw.timeout_seconds ? raw.timeout_seconds * 1000 : 10000),
+    timeoutSeconds:
+      raw.timeout_seconds ?? (raw.timeout_ms ? Math.round(raw.timeout_ms / 1000) : 10),
+    retryAttempts: raw.retry_attempts ?? 1,
+    retryIntervalMs: raw.retry_interval_ms ?? 5000,
+    failureThreshold: raw.failure_threshold ?? 2,
+    degradedThresholdMs: raw.degraded_threshold_ms ?? null,
+    incidentOnDegraded: Boolean(raw.incident_on_degraded),
     consecutiveFailures: raw.consecutive_failures,
     isPaused: Boolean(raw.is_paused ?? raw.state === 'PAUSED'),
     isCritical: Boolean(raw.is_critical ?? raw.critical),
@@ -340,12 +380,27 @@ export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeM
     targetPort: raw.target_port,
     httpMethod: raw.http_method,
     httpPath: raw.http_path,
-    requestBody: raw.request_body,
-    requestHeaders: raw.request_headers,
+    httpHeaders: raw.http_headers ?? raw.request_headers ?? null,
+    httpBodyType: raw.http_body_type ?? 'none',
+    httpAcceptedStatusCodes: raw.http_accepted_status_codes ?? '200-299',
+    httpFollowRedirects:
+      raw.http_follow_redirects !== undefined ? Boolean(raw.http_follow_redirects) : true,
+    httpMaxRedirects: raw.http_max_redirects ?? 10,
+    httpVerifyTls: raw.http_verify_tls !== undefined ? Boolean(raw.http_verify_tls) : true,
+    requestBody: raw.http_body ?? raw.request_body,
+    requestHeaders: raw.http_headers ?? raw.request_headers,
+    authType:
+      raw.auth_type ??
+      (raw.auth_config && typeof raw.auth_config.type === 'string'
+        ? (raw.auth_config.type as 'none' | 'bearer' | 'api_key' | 'basic')
+        : 'none'),
     authConfig: raw.auth_config,
     expectedStatusCode: raw.expected_status_code,
     responseBodyPattern: raw.response_body_pattern,
     assertions: raw.assertions || [],
+    dnsRecordType: raw.dns_record_type ?? null,
+    dnsExpectedValue: raw.dns_expected_value ?? null,
+    sslWarnDays: raw.ssl_warn_days ?? 14,
     sslDaysRemaining: raw.ssl_days_remaining,
     sslExpiresAt: raw.ssl_expires_at,
     lastCheckAt: raw.last_check_at ?? raw.last_checked_at ?? null,

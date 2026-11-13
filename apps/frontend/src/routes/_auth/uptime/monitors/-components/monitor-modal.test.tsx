@@ -232,4 +232,117 @@ describe('MonitorModal (Seam 2)', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
   })
+
+  it('preserves masked auth secret on update when not rotated', async () => {
+    const onOpenChange = vi.fn()
+    const updateSpy = vi.spyOn(updateMonitorModule, 'updateUptimeMonitor').mockResolvedValueOnce({
+      success: true,
+      data: mockExistingMonitor,
+    })
+
+    const authenticatedMonitor: UptimeMonitor = {
+      ...mockExistingMonitor,
+      authType: 'bearer',
+      authConfig: { token: '••••••••' },
+    }
+
+    render(
+      <MonitorModal
+        open={true}
+        onOpenChange={onOpenChange}
+        projects={mockProjects}
+        monitor={authenticatedMonitor}
+      />,
+    )
+
+    const submitBtn = screen.getByRole('button', { name: 'Save Changes' })
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        42,
+        expect.objectContaining({
+          auth_type: 'bearer',
+          auth_config: { token: '••••••••' },
+        }),
+      )
+    })
+  })
+
+  it('supports custom interval selection and inputs', async () => {
+    const createSpy = vi.spyOn(createMonitorModule, 'createUptimeMonitor').mockResolvedValueOnce({
+      success: true,
+      data: mockExistingMonitor,
+    })
+
+    render(<MonitorModal open={true} onOpenChange={vi.fn()} projects={mockProjects} />)
+
+    fireEvent.change(screen.getByLabelText(/^Project$/i), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText(/^Service$/i), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText(/^Name$/i), {
+      target: { value: 'Custom Interval Monitor' },
+    })
+    fireEvent.change(screen.getByLabelText(/Target URL/i), {
+      target: { value: 'https://example.com/status' },
+    })
+
+    // Select custom interval
+    const intervalSelect = screen.getByLabelText(/^Interval$/i)
+    fireEvent.change(intervalSelect, { target: { value: 'custom' } })
+
+    const customInput = screen.getByPlaceholderText(/Seconds \(min 30\)/i)
+    expect(customInput).toBeInTheDocument()
+    fireEvent.change(customInput, { target: { value: '150' } })
+
+    const submitBtn = screen.getByRole('button', { name: 'Create Monitor' })
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(createSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          interval_seconds: 150,
+        }),
+      )
+    })
+  })
+
+  it('populates DNS and SSL configurations correctly in edit mode', async () => {
+    const updateSpy = vi.spyOn(updateMonitorModule, 'updateUptimeMonitor').mockResolvedValueOnce({
+      success: true,
+      data: mockExistingMonitor,
+    })
+
+    const dnsMonitor: UptimeMonitor = {
+      ...mockExistingMonitor,
+      type: 'dns',
+      targetHost: 'api.example.com',
+      dnsRecordType: 'CNAME',
+      dnsExpectedValue: 'cname.provider.net',
+    }
+
+    render(
+      <MonitorModal
+        open={true}
+        onOpenChange={vi.fn()}
+        projects={mockProjects}
+        monitor={dnsMonitor}
+      />,
+    )
+
+    expect(screen.getByLabelText(/Record Type/i)).toHaveValue('CNAME')
+    expect(screen.getByLabelText(/Expected Value/i)).toHaveValue('cname.provider.net')
+
+    const submitBtn = screen.getByRole('button', { name: 'Save Changes' })
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        42,
+        expect.objectContaining({
+          dns_record_type: 'CNAME',
+          dns_expected_value: 'cname.provider.net',
+        }),
+      )
+    })
+  })
 })
