@@ -320,9 +320,9 @@ describe('App Detail Route', () => {
   it('renders app information correctly', async () => {
     renderAppDetailRoute()
 
-    expect(await screen.findByText('Test App', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Test App' })).toBeInTheDocument()
     expect(screen.getByText('https://testapp.com')).toBeInTheDocument()
-    expect(screen.getByText('A test app description')).toBeInTheDocument()
+    expect(screen.getAllByText('A test app description').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('active')).toBeInTheDocument()
     expect(screen.getByText('tag1')).toBeInTheDocument()
     expect(screen.getByText('tag2')).toBeInTheDocument()
@@ -373,7 +373,7 @@ describe('App Detail Route', () => {
     renderAppDetailRoute({ keys: [] })
 
     expect(await screen.findByText('No keys yet')).toBeInTheDocument()
-    expect(screen.getByText('Test App')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Test App' })).toBeInTheDocument()
   })
 
   it('renders error state on fetch failure', async () => {

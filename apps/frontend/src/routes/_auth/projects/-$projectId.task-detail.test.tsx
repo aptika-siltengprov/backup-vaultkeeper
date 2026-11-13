@@ -473,7 +473,7 @@ describe('Task Detail Side Panel & Full Page', () => {
       expect(router.state.location.pathname).toBe('/projects/1/tasks/TM-1')
     })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByText('Design detail panel')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Design detail panel' })).toBeInTheDocument()
 
     const collapseLink = screen.getByRole('link', { name: /back to board|collapse/i })
     fireEvent.click(collapseLink)

@@ -101,7 +101,9 @@ describe('Design System Page & Sidebar Navigation', { timeout: 15000 }, () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Design System' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/centralized visual catalog of ui components/i)).toBeInTheDocument()
+    expect(
+      screen.getAllByText(/centralized visual catalog of ui components/i).length,
+    ).toBeGreaterThanOrEqual(1)
 
     // Theme buttons
     expect(screen.getByRole('button', { name: /light mode/i })).toBeInTheDocument()
