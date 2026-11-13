@@ -52,19 +52,17 @@ export function getMyFocus(today: string): MyFocusResponse {
   const dueNext7Days: TaskWithProjectRecord[] = []
 
   for (const row of rows) {
-    const hydrated = hydrateTaskWithProjectRecord(row)
-
     if (row.due_date !== null && row.due_date < today) {
-      overdue.push(hydrated)
+      overdue.push(hydrateTaskWithProjectRecord(row))
     } else if (row.status === 'in_progress' || row.status === 'testing') {
-      inProgress.push(hydrated)
+      inProgress.push(hydrateTaskWithProjectRecord(row))
     } else if (
       (row.status === 'backlog' || row.status === 'todo') &&
       row.due_date !== null &&
       row.due_date >= today &&
       row.due_date <= plus7Days
     ) {
-      dueNext7Days.push(hydrated)
+      dueNext7Days.push(hydrateTaskWithProjectRecord(row))
     }
   }
 
