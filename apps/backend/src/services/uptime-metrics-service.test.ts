@@ -5,6 +5,7 @@ import {
   computeP95,
   calculateAvailability,
   floorToHourIso,
+  recordHourlyRollup,
 } from './uptime-metrics-service.js'
 
 describe('uptime-metrics-service', () => {
@@ -218,5 +219,49 @@ describe('uptime-metrics-service', () => {
     const m14d1y = getMonitorMetrics(monitorId, { now, rawWindow: '14d', hourlyWindow: '1y' })
     expect(m14d1y.raw_checks).toHaveLength(3)
     expect(m14d1y.hourly_rollups).toHaveLength(3)
+  })
+
+  it('recordHourlyRollup computes aggregate stats and upserts into uptime_hourly_metrics', () => {
+    const nowIso = '2026-11-12T14:25:30.000Z'
+    // Insert samples into uptime_check_results in the 14:00 bucket
+    db.prepare(
+      `
+      INSERT INTO uptime_check_results (monitor_id, state, response_time_ms, checked_at)
+      VALUES (?, 'UP', 50, '2026-11-12T14:05:00.000Z'),
+             (?, 'DEGRADED', 200, '2026-11-12T14:10:00.000Z'),
+             (?, 'DOWN', 0, '2026-11-12T14:15:00.000Z')
+    `,
+    ).run(monitorId, monitorId, monitorId)
+
+    recordHourlyRollup({
+      monitorId,
+      nowIso,
+    })
+
+    const row = db
+      .prepare('SELECT * FROM uptime_hourly_metrics WHERE monitor_id = ? AND hour_bucket = ?')
+      .get(monitorId, '2026-11-12T14:00:00.000Z') as {
+      total_checks: number
+      up_checks: number
+      degraded_checks: number
+      down_checks: number
+      uptime_pct: number
+      min_response_ms: number
+      max_response_ms: number
+      avg_response_ms: number
+      p95_response_ms: number
+    }
+
+    expect(row).toBeDefined()
+    expect(row.total_checks).toBe(3)
+    expect(row.up_checks).toBe(1)
+    expect(row.degraded_checks).toBe(1)
+    expect(row.down_checks).toBe(1)
+    // 2 out of 3 UP/DEGRADED => 66.67%
+    expect(row.uptime_pct).toBe(66.67)
+    expect(row.min_response_ms).toBe(0)
+    expect(row.max_response_ms).toBe(200)
+    expect(row.avg_response_ms).toBe(83.33)
+    expect(row.p95_response_ms).toBe(200)
   })
 })

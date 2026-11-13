@@ -1,6 +1,7 @@
 import { db } from '../db.js'
 import { logger } from '../utils/logger.js'
-import { computeP95 } from './uptime-metrics-service.js'
+import { recordHourlyRollup } from './uptime-metrics-service.js'
+import { syncMonitorIncidentLifecycle } from './uptime-incidents-service.js'
 import { executeCheckCycle, type ProbeTarget, type ProbeResult } from './uptime-probes/index.js'
 import type {
   MonitorState,
@@ -83,19 +84,6 @@ interface QueueJoinRow {
   dns_expected_value: string | null
   ssl_warn_days: number | null
   consecutive_failures: number
-}
-
-function getHourBucket(date: Date): string {
-  const d = new Date(date)
-  d.setUTCMinutes(0, 0, 0)
-  return d.toISOString()
-}
-
-function getNextHourBucket(date: Date): string {
-  const d = new Date(date)
-  d.setUTCMinutes(0, 0, 0)
-  d.setUTCHours(d.getUTCHours() + 1)
-  return d.toISOString()
 }
 
 /**
@@ -241,58 +229,6 @@ export function buildProbeTarget(item: ClaimedQueueItem): ProbeTarget {
   }
 }
 
-function openAutoIncident(
-  monitorId: number,
-  title: string,
-  severity: 'down' | 'degraded',
-  detectedMessage: string,
-  openedMessage: string,
-  nowIso: string,
-): number {
-  const insertInc = db.prepare(`
-    INSERT INTO uptime_incidents (
-      monitor_id, title, severity, status, source, started_at, created_at, updated_at
-    ) VALUES (?, ?, ?, 'open', 'auto', ?, ?, ?) RETURNING id
-  `)
-  const incRow = insertInc.get(monitorId, title, severity, nowIso, nowIso, nowIso) as { id: number }
-
-  db.prepare(
-    `
-    INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-    VALUES (?, 'detected', ?, ?), (?, 'opened', ?, ?)
-  `,
-  ).run(incRow.id, detectedMessage, nowIso, incRow.id, openedMessage, nowIso)
-
-  return incRow.id
-}
-
-function resolveAutoIncident(
-  incidentId: number,
-  startedAt: string,
-  recoveredMessage: string,
-  now: Date,
-  nowIso: string,
-): void {
-  const durationSeconds = Math.max(
-    0,
-    Math.floor((now.getTime() - new Date(startedAt).getTime()) / 1000),
-  )
-  db.prepare(
-    `
-    UPDATE uptime_incidents
-    SET status = 'resolved', resolved_at = ?, duration_seconds = ?, updated_at = ?
-    WHERE id = ?
-  `,
-  ).run(nowIso, durationSeconds, nowIso, incidentId)
-
-  db.prepare(
-    `
-    INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-    VALUES (?, 'recovered', ?, ?), (?, 'resolved', ?, ?)
-  `,
-  ).run(incidentId, recoveredMessage, nowIso, incidentId, 'Incident automatically resolved', nowIso)
-}
-
 /**
  * Executes a single claimed check cycle and commits results + state machine updates.
  */
@@ -353,76 +289,10 @@ export async function processQueueItem(
     )
 
     // 2. Update hourly rollup metrics in uptime_hourly_metrics
-    const hourBucket = getHourBucket(now)
-    const nextHourBucket = getNextHourBucket(now)
-
-    const samples = db
-      .prepare(
-        `
-        SELECT state, response_time_ms
-        FROM uptime_check_results
-        WHERE monitor_id = ? AND checked_at >= ? AND checked_at < ?
-      `,
-      )
-      .all(item.monitor_id, hourBucket, nextHourBucket) as {
-      state: 'UP' | 'DEGRADED' | 'DOWN'
-      response_time_ms: number
-    }[]
-
-    const totalChecks = samples.length
-    const upChecks = samples.filter((s) => s.state === 'UP').length
-    const degradedChecks = samples.filter((s) => s.state === 'DEGRADED').length
-    const downChecks = samples.filter((s) => s.state === 'DOWN').length
-    const uptimePct =
-      totalChecks > 0 ? Math.round(((upChecks + degradedChecks) / totalChecks) * 10000) / 100 : 0
-
-    const latencies = samples
-      .map((s) => s.response_time_ms)
-      .filter((v) => typeof v === 'number' && !isNaN(v))
-    let minResponse: number | null = null
-    let maxResponse: number | null = null
-    let avgResponse: number | null = null
-    let p95Response: number | null = null
-
-    if (latencies.length > 0) {
-      minResponse = Math.min(...latencies)
-      maxResponse = Math.max(...latencies)
-      avgResponse =
-        Math.round((latencies.reduce((sum, val) => sum + val, 0) / latencies.length) * 100) / 100
-
-      p95Response = computeP95(latencies)
-    }
-
-    db.prepare(
-      `
-      INSERT INTO uptime_hourly_metrics (
-        monitor_id, hour_bucket, total_checks, up_checks, degraded_checks, down_checks,
-        uptime_pct, min_response_ms, max_response_ms, avg_response_ms, p95_response_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(monitor_id, hour_bucket) DO UPDATE SET
-        total_checks = excluded.total_checks,
-        up_checks = excluded.up_checks,
-        degraded_checks = excluded.degraded_checks,
-        down_checks = excluded.down_checks,
-        uptime_pct = excluded.uptime_pct,
-        min_response_ms = excluded.min_response_ms,
-        max_response_ms = excluded.max_response_ms,
-        avg_response_ms = excluded.avg_response_ms,
-        p95_response_ms = excluded.p95_response_ms
-    `,
-    ).run(
-      item.monitor_id,
-      hourBucket,
-      totalChecks,
-      upChecks,
-      degradedChecks,
-      downChecks,
-      uptimePct,
-      minResponse,
-      maxResponse,
-      avgResponse,
-      p95Response,
-    )
+    recordHourlyRollup({
+      monitorId: item.monitor_id,
+      nowIso,
+    })
 
     // 3. State Machine & Incidents Evaluation
     const currentMonitor = db
@@ -461,132 +331,32 @@ export async function processQueueItem(
       newConsecutiveFailures += 1
       if (newConsecutiveFailures >= item.failure_threshold) {
         newMonitorState = 'DOWN'
-
-        // Check if any open incident exists
-        const openIncident = db
-          .prepare(
-            `
-            SELECT id, severity FROM uptime_incidents
-            WHERE monitor_id = ? AND status = 'open'
-          `,
-          )
-          .get(item.monitor_id) as { id: number; severity: string } | undefined
-
-        const failureReason = probeResult.error_message || 'Check cycle failed'
-
-        if (!openIncident) {
-          openAutoIncident(
-            item.monitor_id,
-            `${item.name} is down`,
-            'down',
-            `Failure detected: ${failureReason}`,
-            `Incident automatically opened: monitor reached ${newConsecutiveFailures} consecutive failure(s)`,
-            nowIso,
-          )
-        } else if (openIncident.severity === 'degraded') {
-          // Escalate open degraded incident to down
-          db.prepare(
-            `
-            UPDATE uptime_incidents
-            SET severity = 'down', title = ?, updated_at = ?
-            WHERE id = ?
-          `,
-          ).run(`${item.name} is down`, nowIso, openIncident.id)
-
-          db.prepare(
-            `
-            INSERT INTO uptime_incident_events (incident_id, event_type, message, created_at)
-            VALUES (?, 'detected', ?, ?)
-          `,
-          ).run(
-            openIncident.id,
-            `Failure detected: ${failureReason}. Escalated from degraded to down`,
-            nowIso,
-          )
-        }
       }
     } else {
-      // Successful probe check cycle
       newConsecutiveFailures = 0
-
-      // If there was an open automatic incident with severity 'down', resolve it
-      const openDownIncident = db
-        .prepare(
-          `
-          SELECT id, started_at FROM uptime_incidents
-          WHERE monitor_id = ? AND status = 'open' AND source = 'auto' AND severity = 'down'
-        `,
-        )
-        .get(item.monitor_id) as { id: number; started_at: string } | undefined
-
-      if (openDownIncident) {
-        resolveAutoIncident(
-          openDownIncident.id,
-          openDownIncident.started_at,
-          `Service recovered: check passed (${probeResult.response_time_ms}ms)`,
-          now,
-          nowIso,
-        )
-      }
-
       if (isDegraded) {
         newMonitorState = 'DEGRADED'
-
-        if (item.incident_on_degraded) {
-          const openDegradedIncident = db
-            .prepare(
-              `
-              SELECT id FROM uptime_incidents
-              WHERE monitor_id = ? AND status = 'open'
-            `,
-            )
-            .get(item.monitor_id) as { id: number } | undefined
-
-          if (!openDegradedIncident) {
-            const isSslCertWarning =
-              item.type === 'ssl' &&
-              probeResult.ssl_days_remaining !== undefined &&
-              item.ssl_warn_days !== null &&
-              probeResult.ssl_days_remaining <= item.ssl_warn_days
-
-            const detectedMessage = isSslCertWarning
-              ? `Degraded state detected: SSL certificate expires in ${probeResult.ssl_days_remaining} day(s)`
-              : `Degraded performance detected: response time ${probeResult.response_time_ms}ms`
-
-            openAutoIncident(
-              item.monitor_id,
-              `${item.name} is degraded`,
-              'degraded',
-              detectedMessage,
-              'Incident automatically opened: monitor entered DEGRADED state',
-              nowIso,
-            )
-          }
-        }
       } else {
         newMonitorState = 'UP'
-
-        // Resolve any remaining open automatic incident (e.g. degraded incident)
-        const openAutoIncident = db
-          .prepare(
-            `
-            SELECT id, started_at FROM uptime_incidents
-            WHERE monitor_id = ? AND status = 'open' AND source = 'auto'
-          `,
-          )
-          .get(item.monitor_id) as { id: number; started_at: string } | undefined
-
-        if (openAutoIncident) {
-          resolveAutoIncident(
-            openAutoIncident.id,
-            openAutoIncident.started_at,
-            'Service check passed',
-            now,
-            nowIso,
-          )
-        }
       }
     }
+
+    syncMonitorIncidentLifecycle({
+      monitorId: item.monitor_id,
+      monitorName: item.name,
+      monitorType: item.type,
+      incidentOnDegraded: item.incident_on_degraded,
+      sslWarnDays: item.ssl_warn_days,
+      state: probeResult.state,
+      isDegraded,
+      reachedFailureThreshold: newConsecutiveFailures >= item.failure_threshold,
+      consecutiveFailures: newConsecutiveFailures,
+      responseTimeMs: probeResult.response_time_ms,
+      errorMessage: probeResult.error_message,
+      sslDaysRemaining: probeResult.ssl_days_remaining,
+      now,
+      nowIso,
+    })
 
     // 4. Update monitor record
     db.prepare(

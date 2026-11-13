@@ -311,3 +311,85 @@ export function getMonitorMetrics(
     hourly_rollups,
   }
 }
+
+export interface RecordHourlyRollupInput {
+  monitorId: number
+  nowIso: string
+  state?: 'UP' | 'DEGRADED' | 'DOWN'
+  responseTimeMs?: number
+}
+
+export function recordHourlyRollup(input: RecordHourlyRollupInput): void {
+  const hourBucket = floorToHourIso(input.nowIso)
+  const nextD = new Date(hourBucket)
+  nextD.setUTCHours(nextD.getUTCHours() + 1)
+  const nextHourBucket = nextD.toISOString()
+
+  const samples = db
+    .prepare(
+      `
+      SELECT state, response_time_ms
+      FROM uptime_check_results
+      WHERE monitor_id = ? AND checked_at >= ? AND checked_at < ?
+    `,
+    )
+    .all(input.monitorId, hourBucket, nextHourBucket) as {
+    state: 'UP' | 'DEGRADED' | 'DOWN'
+    response_time_ms: number
+  }[]
+
+  const totalChecks = samples.length
+  const upChecks = samples.filter((s) => s.state === 'UP').length
+  const degradedChecks = samples.filter((s) => s.state === 'DEGRADED').length
+  const downChecks = samples.filter((s) => s.state === 'DOWN').length
+  const uptimePct =
+    totalChecks > 0 ? Math.round(((upChecks + degradedChecks) / totalChecks) * 10000) / 100 : 0
+
+  const latencies = samples
+    .map((s) => s.response_time_ms)
+    .filter((v) => typeof v === 'number' && !isNaN(v))
+  let minResponse: number | null = null
+  let maxResponse: number | null = null
+  let avgResponse: number | null = null
+  let p95Response: number | null = null
+
+  if (latencies.length > 0) {
+    minResponse = Math.min(...latencies)
+    maxResponse = Math.max(...latencies)
+    avgResponse =
+      Math.round((latencies.reduce((sum, val) => sum + val, 0) / latencies.length) * 100) / 100
+
+    p95Response = computeP95(latencies)
+  }
+
+  db.prepare(
+    `
+    INSERT INTO uptime_hourly_metrics (
+      monitor_id, hour_bucket, total_checks, up_checks, degraded_checks, down_checks,
+      uptime_pct, min_response_ms, max_response_ms, avg_response_ms, p95_response_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(monitor_id, hour_bucket) DO UPDATE SET
+      total_checks = excluded.total_checks,
+      up_checks = excluded.up_checks,
+      degraded_checks = excluded.degraded_checks,
+      down_checks = excluded.down_checks,
+      uptime_pct = excluded.uptime_pct,
+      min_response_ms = excluded.min_response_ms,
+      max_response_ms = excluded.max_response_ms,
+      avg_response_ms = excluded.avg_response_ms,
+      p95_response_ms = excluded.p95_response_ms
+  `,
+  ).run(
+    input.monitorId,
+    hourBucket,
+    totalChecks,
+    upChecks,
+    degradedChecks,
+    downChecks,
+    uptimePct,
+    minResponse,
+    maxResponse,
+    avgResponse,
+    p95Response,
+  )
+}
