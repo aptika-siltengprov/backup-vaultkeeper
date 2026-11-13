@@ -70,12 +70,34 @@ function resolveJsonPath(obj: unknown, path: string): unknown {
   return current
 }
 
+function isPrimitive(val: unknown): val is string | number | boolean | bigint {
+  return (
+    typeof val === 'string' ||
+    typeof val === 'number' ||
+    typeof val === 'boolean' ||
+    typeof val === 'bigint'
+  )
+}
+
 function areValuesEqual(actual: unknown, expected: unknown): boolean {
   if (actual === expected) return true
+  if (actual === undefined || expected === undefined) return false
+  if (actual === null || expected === null) return false
   if (typeof actual === 'object' && typeof expected === 'object') {
     return JSON.stringify(actual) === JSON.stringify(expected)
   }
-  return String(actual) === String(expected)
+  if (isPrimitive(actual) && isPrimitive(expected)) {
+    return String(actual) === String(expected)
+  }
+  return false
+}
+function parseNumeric(val: unknown): number | null {
+  if (typeof val === 'number' && !Number.isNaN(val)) return val
+  if (typeof val === 'string' && val.trim() !== '') {
+    const num = Number(val)
+    if (!Number.isNaN(num)) return num
+  }
+  return null
 }
 
 export function evaluateAssertions(
@@ -225,31 +247,38 @@ export function evaluateAssertions(
             passed = actualVal !== undefined
             break
           case 'eq':
-            passed = areValuesEqual(actualVal, assertion.value)
+            passed = actualVal !== undefined && areValuesEqual(actualVal, assertion.value)
             break
           case 'neq':
-            passed = !areValuesEqual(actualVal, assertion.value)
+            passed = actualVal !== undefined && !areValuesEqual(actualVal, assertion.value)
             break
           case 'contains':
-            if (Array.isArray(actualVal)) {
+            if (actualVal === undefined || actualVal === null) {
+              passed = false
+            } else if (Array.isArray(actualVal)) {
               passed = actualVal.some((item) => areValuesEqual(item, assertion.value))
             } else if (typeof actualVal === 'string') {
               passed = actualVal.includes(String(assertion.value))
             }
             break
-          case 'gt':
-            passed =
-              typeof actualVal === 'number' &&
-              typeof assertion.value === 'number' &&
-              actualVal > assertion.value
+          case 'gt': {
+            const actualNum = parseNumeric(actualVal)
+            const expectedNum = parseNumeric(assertion.value)
+            passed = actualNum !== null && expectedNum !== null && actualNum > expectedNum
             break
-          case 'lt':
-            passed =
-              typeof actualVal === 'number' &&
-              typeof assertion.value === 'number' &&
-              actualVal < assertion.value
+          }
+          case 'lt': {
+            const actualNum = parseNumeric(actualVal)
+            const expectedNum = parseNumeric(assertion.value)
+            passed = actualNum !== null && expectedNum !== null && actualNum < expectedNum
             break
+          }
         }
+
+        const failureMessage =
+          actualVal === undefined && assertion.operator !== 'exists'
+            ? `JSONPath "${assertion.path}" not found in response body`
+            : `JSONPath "${assertion.path}" condition failed: ${assertion.operator} ${JSON.stringify(assertion.value)} (actual: ${JSON.stringify(actualVal)})`
 
         results.push({
           type: 'jsonpath',
@@ -257,9 +286,7 @@ export function evaluateAssertions(
           passed,
           expected: assertion.value,
           actual: actualVal,
-          message: passed
-            ? undefined
-            : `JSONPath "${assertion.path}" condition failed: ${assertion.operator} ${JSON.stringify(assertion.value)} (actual: ${JSON.stringify(actualVal)})`,
+          message: passed ? undefined : failureMessage,
         })
         break
       }

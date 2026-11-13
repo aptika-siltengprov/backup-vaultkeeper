@@ -4,6 +4,27 @@ import { useReactTable, getCoreRowModel, flexRender } from '@tanstack/react-tabl
 import type { UptimeMonitor } from '@/types/uptime'
 import { getColumns } from './columns'
 import { MonitorCard } from './monitor-card'
+vi.mock('@tanstack/react-router', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>()
+  return {
+    ...actual,
+    Link: ({
+      children,
+      to,
+      params,
+      className,
+    }: {
+      children: React.ReactNode
+      to?: string
+      params?: unknown
+      className?: string
+    }) => (
+      <a href={to} className={className} data-params={JSON.stringify(params)}>
+        {children}
+      </a>
+    ),
+  }
+})
 
 const mockMonitor: UptimeMonitor = {
   id: 1,
@@ -39,6 +60,7 @@ const mockMonitor: UptimeMonitor = {
   expectedStatusCode: 200,
   responseBodyPattern: null,
   assertions: [],
+  uptimePct24h: 99.8,
 }
 
 const mockPausedMonitor: UptimeMonitor = {
@@ -114,6 +136,10 @@ describe('Monitor Table Columns (Seam 3)', () => {
     expect(screen.getByText('payment-v2')).toBeInTheDocument()
     expect(screen.getByText(/145\s*ms/i)).toBeInTheDocument()
     expect(screen.getByText(/^Critical$/i)).toBeInTheDocument()
+    expect(screen.getByText('99.8%')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'Stripe Webhook Listener' })
+    expect(link).toBeInTheDocument()
+    expect(link).toHaveAttribute('href', '/uptime/monitors/$monitorId')
   })
 
   it('renders paused monitor state and action correctly', async () => {

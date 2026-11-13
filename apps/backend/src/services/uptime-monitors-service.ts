@@ -2,6 +2,7 @@ import { db } from '../db.js'
 import { AppError } from '../utils/app-error.js'
 import { encrypt, decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
+import { calculateAvailability, floorToHourIso } from './uptime-metrics-service.js'
 import type {
   CreateMonitorInput,
   UpdateMonitorInput,
@@ -22,6 +23,9 @@ interface RawMonitorRow {
   id: number
   project_id: number
   service_id: number
+  project_name?: string | null
+  service_name?: string | null
+  uptime_pct_24h?: number | null
   name: string
   type: string
   state: string
@@ -171,7 +175,11 @@ export function listUptimeTags(): string[] {
   return rows.map((r) => r.name)
 }
 
-function formatMonitorRow(row: RawMonitorRow, tags?: string[]): MonitorRecord {
+function formatMonitorRow(
+  row: RawMonitorRow,
+  tags?: string[],
+  uptimePct24h?: number | null,
+): MonitorRecord {
   const decryptedAuth = decryptAuthConfig(row.auth_config_encrypted)
   const maskedAuth = maskAuthConfig(row.auth_type || 'none', decryptedAuth)
 
@@ -193,10 +201,15 @@ function formatMonitorRow(row: RawMonitorRow, tags?: string[]): MonitorRecord {
     }
   }
 
+  const effectiveUptime = uptimePct24h !== undefined ? uptimePct24h : (row.uptime_pct_24h ?? null)
+
   return {
     id: row.id,
     project_id: row.project_id,
     service_id: row.service_id,
+    project_name: row.project_name ?? undefined,
+    service_name: row.service_name ?? undefined,
+    uptime_pct_24h: effectiveUptime,
     name: row.name,
     type: row.type as MonitorType,
     state: row.state as MonitorState,
@@ -343,12 +356,21 @@ export function createMonitor(input: CreateMonitorInput): MonitorRecord {
 }
 
 export function getMonitorById(id: number): MonitorRecord {
-  const row = db.prepare('SELECT * FROM uptime_monitors WHERE id = ?').get(id) as
-    RawMonitorRow | undefined
+  const row = db
+    .prepare(
+      `SELECT m.*, p.name AS project_name, s.name AS service_name
+       FROM uptime_monitors m
+       LEFT JOIN uptime_projects p ON m.project_id = p.id
+       LEFT JOIN uptime_services s ON m.service_id = s.id
+       WHERE m.id = ?`,
+    )
+    .get(id) as RawMonitorRow | undefined
   if (!row) {
     throw new AppError('Monitor not found', 404)
   }
-  return formatMonitorRow(row)
+  const twentyFourHoursAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const uptimePct = calculateAvailability({ monitorId: id, sinceIso: twentyFourHoursAgoIso })
+  return formatMonitorRow(row, undefined, uptimePct)
 }
 
 export interface ListMonitorsFilter {
@@ -407,10 +429,99 @@ export function listMonitors(filters: ListMonitorsFilter = {}): MonitorRecord[] 
 
   const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : ''
   const rows = db
-    .prepare(`SELECT m.* FROM uptime_monitors m ${whereSql} ORDER BY m.id DESC`)
+    .prepare(
+      `SELECT m.*, p.name AS project_name, s.name AS service_name
+       FROM uptime_monitors m
+       LEFT JOIN uptime_projects p ON m.project_id = p.id
+       LEFT JOIN uptime_services s ON m.service_id = s.id
+       ${whereSql}
+       ORDER BY m.id DESC`,
+    )
     .all(...params) as RawMonitorRow[]
 
-  return rows.map((row) => formatMonitorRow(row))
+  if (rows.length === 0) {
+    return []
+  }
+
+  const monitorIds = rows.map((r) => r.id)
+  const placeholders = monitorIds.map(() => '?').join(', ')
+
+  // Batch load tags
+  const tagsByMonitorId = new Map<number, string[]>()
+  const tagRows = db
+    .prepare(
+      `SELECT mt.monitor_id, t.name
+       FROM uptime_tags t
+       INNER JOIN uptime_monitor_tags mt ON t.id = mt.tag_id
+       WHERE mt.monitor_id IN (${placeholders})
+       ORDER BY t.name ASC`,
+    )
+    .all(...monitorIds) as Array<{ monitor_id: number; name: string }>
+
+  for (const r of tagRows) {
+    const list = tagsByMonitorId.get(r.monitor_id) || []
+    list.push(r.name)
+    tagsByMonitorId.set(r.monitor_id, list)
+  }
+
+  // Batch compute 24h uptime availability
+  const uptimeByMonitorId = new Map<number, number>()
+  const twentyFourHoursAgoIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const flooredHourIso = floorToHourIso(twentyFourHoursAgoIso)
+
+  // 1. From hourly metrics
+  const hourlyRows = db
+    .prepare(
+      `SELECT
+         monitor_id,
+         SUM(total_checks) AS total,
+         SUM(up_checks + degraded_checks) AS up
+       FROM uptime_hourly_metrics
+       WHERE monitor_id IN (${placeholders}) AND hour_bucket >= ?
+       GROUP BY monitor_id`,
+    )
+    .all(...monitorIds, flooredHourIso) as Array<{
+    monitor_id: number
+    total: number | null
+    up: number | null
+  }>
+
+  for (const h of hourlyRows) {
+    if (h.total && h.total > 0) {
+      uptimeByMonitorId.set(h.monitor_id, Math.round(((h.up ?? 0) / h.total) * 10000) / 100)
+    }
+  }
+
+  // 2. Fallback to raw checks for monitors without hourly metrics in window
+  const missingHourlyIds = monitorIds.filter((id) => !uptimeByMonitorId.has(id))
+  if (missingHourlyIds.length > 0) {
+    const rawPlaceholders = missingHourlyIds.map(() => '?').join(', ')
+    const rawRows = db
+      .prepare(
+        `SELECT
+           monitor_id,
+           COUNT(*) AS total,
+           SUM(CASE WHEN state IN ('UP', 'DEGRADED') THEN 1 ELSE 0 END) AS up
+         FROM uptime_check_results
+         WHERE monitor_id IN (${rawPlaceholders}) AND checked_at >= ?
+         GROUP BY monitor_id`,
+      )
+      .all(...missingHourlyIds, twentyFourHoursAgoIso) as Array<{
+      monitor_id: number
+      total: number
+      up: number | null
+    }>
+
+    for (const rw of rawRows) {
+      if (rw.total > 0) {
+        uptimeByMonitorId.set(rw.monitor_id, Math.round(((rw.up ?? 0) / rw.total) * 10000) / 100)
+      }
+    }
+  }
+
+  return rows.map((row) =>
+    formatMonitorRow(row, tagsByMonitorId.get(row.id) || [], uptimeByMonitorId.get(row.id) ?? null),
+  )
 }
 
 export function updateMonitor(id: number, input: UpdateMonitorInput): MonitorRecord {
@@ -610,12 +721,14 @@ export function pauseMonitor(id: number): MonitorRecord {
   }
 
   const now = new Date().toISOString()
-  db.prepare('UPDATE uptime_monitors SET state = ?, updated_at = ? WHERE id = ?').run(
-    'PAUSED',
-    now,
-    id,
-  )
-  db.prepare('DELETE FROM uptime_check_queue WHERE monitor_id = ?').run(id)
+  db.transaction(() => {
+    db.prepare('UPDATE uptime_monitors SET state = ?, updated_at = ? WHERE id = ?').run(
+      'PAUSED',
+      now,
+      id,
+    )
+    db.prepare('DELETE FROM uptime_check_queue WHERE monitor_id = ?').run(id)
+  })()
 
   return getMonitorById(id)
 }
@@ -627,12 +740,14 @@ export function resumeMonitor(id: number): MonitorRecord {
   }
 
   const now = new Date().toISOString()
-  db.prepare('UPDATE uptime_monitors SET state = ?, updated_at = ? WHERE id = ?').run(
-    'UNKNOWN',
-    now,
-    id,
-  )
-  db.prepare('DELETE FROM uptime_check_queue WHERE monitor_id = ?').run(id)
+  db.transaction(() => {
+    db.prepare('UPDATE uptime_monitors SET state = ?, updated_at = ? WHERE id = ?').run(
+      'UNKNOWN',
+      now,
+      id,
+    )
+    db.prepare('DELETE FROM uptime_check_queue WHERE monitor_id = ?').run(id)
+  })()
 
   return getMonitorById(id)
 }

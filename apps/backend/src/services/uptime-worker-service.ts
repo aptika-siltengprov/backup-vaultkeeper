@@ -425,9 +425,38 @@ export async function processQueueItem(
     )
 
     // 3. State Machine & Incidents Evaluation
+    const currentMonitor = db
+      .prepare('SELECT state FROM uptime_monitors WHERE id = ?')
+      .get(item.monitor_id) as { state: MonitorState } | undefined
+
+    if (currentMonitor?.state === 'PAUSED') {
+      // Monitor was paused while probe was in-flight.
+      // Record check diagnostics without overwriting PAUSED state or altering incidents.
+      db.prepare(
+        `
+        UPDATE uptime_monitors
+        SET last_checked_at = ?,
+            last_response_time_ms = ?,
+            ssl_expires_at = COALESCE(?, ssl_expires_at),
+            ssl_days_remaining = COALESCE(?, ssl_days_remaining),
+            updated_at = ?
+        WHERE id = ? AND state = 'PAUSED'
+      `,
+      ).run(
+        nowIso,
+        probeResult.response_time_ms,
+        probeResult.ssl_expires_at ?? null,
+        probeResult.ssl_days_remaining ?? null,
+        nowIso,
+        item.monitor_id,
+      )
+      db.prepare('DELETE FROM uptime_check_queue WHERE monitor_id = ?').run(item.monitor_id)
+      recordWorkerHeartbeat(workerId, nowIso, item.monitor_id)
+      return
+    }
+
     let newConsecutiveFailures = item.consecutive_failures
     let newMonitorState: MonitorState = item.state
-
     if (probeResult.state === 'DOWN') {
       newConsecutiveFailures += 1
       if (newConsecutiveFailures >= item.failure_threshold) {
@@ -570,7 +599,7 @@ export async function processQueueItem(
           ssl_expires_at = COALESCE(?, ssl_expires_at),
           ssl_days_remaining = COALESCE(?, ssl_days_remaining),
           updated_at = ?
-      WHERE id = ?
+      WHERE id = ? AND state != 'PAUSED'
     `,
     ).run(
       newConsecutiveFailures,

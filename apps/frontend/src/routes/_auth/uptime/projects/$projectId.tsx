@@ -297,7 +297,13 @@ function ProjectDetailContent({
                               <TableRow key={monitor.id}>
                                 <TableCell className="font-medium text-xs">
                                   <div className="flex flex-col">
-                                    <span>{monitor.name}</span>
+                                    <Link
+                                      to="/uptime/monitors/$monitorId"
+                                      params={{ monitorId: String(monitor.id) }}
+                                      className="hover:underline text-primary"
+                                    >
+                                      {monitor.name}
+                                    </Link>
                                     {targetDisplay ? (
                                       <span className="text-[11px] text-muted-foreground truncate">
                                         {targetDisplay}

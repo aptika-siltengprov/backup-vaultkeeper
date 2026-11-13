@@ -174,4 +174,30 @@ describe('uptime-overview-service', () => {
     expect(overview.self_monitoring.queue_depth).toBe(1)
     expect(overview.self_monitoring.max_queue_delay_seconds).toBe(15)
   })
+
+  it('excludes paused monitors from ssl expiration warnings', () => {
+    const nowIso = new Date().toISOString()
+    const proj = db
+      .prepare(
+        'INSERT INTO uptime_projects (name, slug, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
+      )
+      .get('Paused SSL Proj', 'paused-ssl-proj', nowIso, nowIso) as { id: number }
+
+    const svc = db
+      .prepare(
+        'INSERT INTO uptime_services (project_id, name, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
+      )
+      .get(proj.id, 'Paused SSL Svc', nowIso, nowIso) as { id: number }
+
+    const monPaused = db
+      .prepare(
+        `INSERT INTO uptime_monitors (
+          project_id, service_id, name, type, state, critical, target_host, ssl_warn_days, ssl_days_remaining, ssl_expires_at, created_at, updated_at
+        ) VALUES (?, ?, 'Paused SSL Mon', 'ssl', 'PAUSED', 1, 'paused.com', 14, 3, '2026-11-16T00:00:00.000Z', ?, ?) RETURNING id`,
+      )
+      .get(proj.id, svc.id, nowIso, nowIso) as { id: number }
+
+    const overview = getUptimeOverview(new Date())
+    expect(overview.ssl_warnings.find((w) => w.monitor_id === monPaused.id)).toBeUndefined()
+  })
 })

@@ -239,6 +239,7 @@ export interface UptimeMonitor {
   tags: string[]
   serviceName?: string
   projectName?: string
+  uptimePct24h?: number | null
 }
 
 // Raw backend response schemas
@@ -440,6 +441,7 @@ export interface RawUptimeMonitorResponse {
   tags?: string[]
   service_name?: string
   project_name?: string
+  uptime_pct_24h?: number | null
 }
 
 export function mapUptimeIncidentResponse(raw: RawIncident): Incident {
@@ -620,6 +622,7 @@ export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeM
     tags: raw.tags || [],
     serviceName: raw.service_name,
     projectName: raw.project_name,
+    uptimePct24h: raw.uptime_pct_24h ?? null,
   }
 }
 

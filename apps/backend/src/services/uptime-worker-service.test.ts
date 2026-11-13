@@ -468,6 +468,40 @@ describe('uptime-worker-service', () => {
       expect(hb).toBeDefined()
       expect(hb.last_heartbeat_at).toBe(now.toISOString())
     })
+
+    it('preserves PAUSED state when monitor was paused while probe was in-flight', async () => {
+      const monId = createMonitor({ name: 'Paused In Flight' })
+      enqueueMonitor(monId)
+      const item = claimQueueBatch('worker-1')[0]!
+
+      // Simulate monitor being paused concurrently while check executes
+      db.prepare("UPDATE uptime_monitors SET state = 'PAUSED' WHERE id = ?").run(monId)
+
+      vi.spyOn(probesModule, 'executeCheckCycle').mockResolvedValueOnce({
+        state: 'UP',
+        response_time_ms: 120,
+      })
+
+      const now = new Date('2026-11-12T13:00:00.000Z')
+      await processQueueItem(item, 'worker-1', now)
+
+      const updatedMon = db
+        .prepare('SELECT state, last_response_time_ms FROM uptime_monitors WHERE id = ?')
+        .get(monId) as { state: string; last_response_time_ms: number }
+
+      expect(updatedMon.state).toBe('PAUSED')
+      expect(updatedMon.last_response_time_ms).toBe(120)
+
+      // Queue item is cleaned up
+      const queueItem = db
+        .prepare('SELECT * FROM uptime_check_queue WHERE monitor_id = ?')
+        .get(monId)
+      expect(queueItem).toBeUndefined()
+
+      // No incidents opened
+      const incidents = db.prepare('SELECT * FROM uptime_incidents WHERE monitor_id = ?').all(monId)
+      expect(incidents).toHaveLength(0)
+    })
   })
 
   describe('executeWorkerCycle', () => {

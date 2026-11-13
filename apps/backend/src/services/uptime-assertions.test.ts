@@ -154,6 +154,31 @@ describe('uptime-assertions', () => {
       ])
     })
 
+    it('evaluates jsonpath gt and lt assertions with numeric string coercion', () => {
+      const assertions: Assertion[] = [
+        { type: 'jsonpath', path: '$.count', operator: 'gt', value: '40' },
+        { type: 'jsonpath', path: '$.count', operator: 'gt', value: '45' },
+        { type: 'jsonpath', path: '$.count', operator: 'lt', value: '50' },
+        { type: 'jsonpath', path: '$.count', operator: 'lt', value: '40' },
+        { type: 'jsonpath', path: '$.status', operator: 'gt', value: '10' }, // non-numeric target
+      ]
+      const results = evaluateAssertions(assertions, defaultContext)
+
+      expect(results.map((r) => r.passed)).toEqual([true, false, true, false, false])
+    })
+    it('fails jsonpath eq and neq when path does not exist in response', () => {
+      const assertions: Assertion[] = [
+        { type: 'jsonpath', path: '$.missing.key', operator: 'eq', value: 'anything' },
+        { type: 'jsonpath', path: '$.missing.key', operator: 'neq', value: 'anything' },
+      ]
+      const results = evaluateAssertions(assertions, defaultContext)
+
+      expect(results[0]?.passed).toBe(false)
+      expect(results[0]?.message).toContain('not found in response body')
+      expect(results[1]?.passed).toBe(false)
+      expect(results[1]?.message).toContain('not found in response body')
+    })
+
     it('handles non-JSON response gracefully for jsonpath', () => {
       const htmlContext: AssertionContext = {
         statusCode: 200,

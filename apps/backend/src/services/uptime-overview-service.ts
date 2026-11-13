@@ -173,6 +173,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
       FROM uptime_monitors
       WHERE ssl_days_remaining IS NOT NULL
         AND ssl_days_remaining <= COALESCE(ssl_warn_days, 14)
+        AND state != 'PAUSED'
       ORDER BY ssl_days_remaining ASC
     `,
     )

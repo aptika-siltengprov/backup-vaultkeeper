@@ -398,6 +398,9 @@ export interface MonitorRecord {
   id: number
   project_id: number
   service_id: number
+  project_name?: string
+  service_name?: string
+  uptime_pct_24h?: number | null
   name: string
   type: MonitorType
   state: MonitorState

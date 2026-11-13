@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { UptimeMonitor } from '@/types/uptime'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,7 +41,13 @@ export function MonitorCard({
             />
             <div>
               <div className="flex items-center gap-1.5 font-medium leading-none">
-                <span>{monitor.name}</span>
+                <Link
+                  to="/uptime/monitors/$monitorId"
+                  params={{ monitorId: String(monitor.id) }}
+                  className="hover:underline text-primary"
+                >
+                  {monitor.name}
+                </Link>
                 {monitor.isCritical && (
                   <Badge
                     variant="destructive"
@@ -78,6 +85,14 @@ export function MonitorCard({
             </Badge>
           </div>
         )}
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Uptime (24h):</span>
+          <span className="font-mono text-foreground font-medium">
+            {monitor.uptimePct24h !== null && monitor.uptimePct24h !== undefined
+              ? `${monitor.uptimePct24h.toFixed(1)}%`
+              : '—'}
+          </span>
+        </div>
 
         <div className="flex items-center justify-between text-muted-foreground">
           <span>Response:</span>

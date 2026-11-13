@@ -66,7 +66,6 @@ export function IncidentDetailPage() {
   )
 }
 
-
 function getTimelineIcon(type: IncidentEventType) {
   switch (type) {
     case 'detected':

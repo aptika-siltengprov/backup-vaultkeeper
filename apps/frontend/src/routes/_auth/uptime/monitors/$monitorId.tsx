@@ -13,11 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate, formatRelativeTime } from '@/lib/date'
-import {
-  formatIncidentDuration,
-  formatLatency,
-  formatPercentage,
-} from '@/lib/formatters'
+import { formatIncidentDuration, formatLatency, formatPercentage } from '@/lib/formatters'
 import { deleteUptimeMonitor } from '@/services/delete-uptime-monitor'
 import { fetchUptimeIncidents } from '@/services/fetch-uptime-incidents'
 import { fetchUptimeMonitor } from '@/services/fetch-uptime-monitor'
@@ -25,12 +21,7 @@ import { fetchUptimeMonitorMetrics } from '@/services/fetch-uptime-monitor-metri
 import { fetchUptimeProjects } from '@/services/fetch-uptime-projects'
 import { pauseUptimeMonitor } from '@/services/pause-uptime-monitor'
 import { resumeUptimeMonitor } from '@/services/resume-uptime-monitor'
-import type {
-  Incident,
-  MonitorMetrics,
-  UptimeMonitor,
-  UptimeProject,
-} from '@/types/uptime'
+import type { Incident, MonitorMetrics, UptimeMonitor, UptimeProject } from '@/types/uptime'
 import {
   RiArrowDownSLine,
   RiArrowLeftLine,
@@ -103,8 +94,6 @@ export function MonitorDetailPage() {
     </div>
   )
 }
-
-
 
 interface DetailContentProps {
   initialMonitor: UptimeMonitor
@@ -410,10 +399,7 @@ function MonitorDetailContent({
                   const dnsMs = check.dnsTimeMs ?? 0
                   const tcpMs = check.tcpTimeMs ?? 0
                   const tlsMs = check.tlsTimeMs ?? 0
-                  const serverWaitMs = Math.max(
-                    0,
-                    (check.ttfbMs ?? 0) - (dnsMs + tcpMs + tlsMs),
-                  )
+                  const serverWaitMs = Math.max(0, (check.ttfbMs ?? 0) - (dnsMs + tcpMs + tlsMs))
                   const transferMs = Math.max(
                     0,
                     check.responseTimeMs - Math.max(check.ttfbMs ?? 0, dnsMs + tcpMs + tlsMs),

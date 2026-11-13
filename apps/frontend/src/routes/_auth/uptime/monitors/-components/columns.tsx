@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import type { UptimeMonitor } from '@/types/uptime'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -50,7 +51,13 @@ export function getColumns({
         return (
           <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-1.5 font-medium">
-              <span>{monitor.name}</span>
+              <Link
+                to="/uptime/monitors/$monitorId"
+                params={{ monitorId: String(monitor.id) }}
+                className="hover:underline text-primary"
+              >
+                {monitor.name}
+              </Link>
               {monitor.isCritical && (
                 <Badge
                   variant="destructive"
@@ -121,6 +128,28 @@ export function getColumns({
           </div>
         )
       },
+    },
+    {
+      accessorKey: 'uptimePct24h',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Uptime (24h)" />,
+      cell: ({ row }) => {
+        const uptime = row.original.uptimePct24h
+        if (uptime === null || uptime === undefined) {
+          return <span className="text-xs text-muted-foreground">—</span>
+        }
+        const colorClass =
+          uptime >= 99
+            ? 'text-emerald-600 dark:text-emerald-400'
+            : uptime >= 95
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-red-600 dark:text-red-400'
+        return (
+          <span className={`text-sm tabular-nums font-mono font-medium ${colorClass}`}>
+            {uptime.toFixed(1)}%
+          </span>
+        )
+      },
+      meta: { className: 'w-24' },
     },
     {
       accessorKey: 'responseTimeMs',

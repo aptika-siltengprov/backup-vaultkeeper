@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/placeholder-states'
+import { HealthBadge } from '@/components/shared/health-badge'
 import { fetchUptimeOverview } from '@/services/fetch-uptime-overview'
-import type { UptimeOverview, MonitorState, IncidentStatus } from '@/types/uptime'
+import type { UptimeOverview, IncidentStatus } from '@/types/uptime'
 import { formatRelativeTime } from '@/lib/date'
 import {
   RiCheckLine,
@@ -18,7 +19,7 @@ export const Route = createFileRoute('/_auth/uptime/')({
   staticData: {
     breadcrumb: 'Overview',
   },
-  loader: async () => {
+  loader: () => {
     const overviewPromise = fetchUptimeOverview()
     return { overviewPromise }
   },
@@ -26,30 +27,18 @@ export const Route = createFileRoute('/_auth/uptime/')({
   errorComponent: () => <ErrorState message="Failed to load uptime overview. Please try again." />,
 })
 
-function getStateBadgeVariant(state: MonitorState) {
-  switch (state) {
-    case 'UP':
-      return 'success' as const
-    case 'DEGRADED':
-      return 'warning' as const
-    case 'DOWN':
-      return 'destructive' as const
-    case 'UNKNOWN':
-      return 'secondary' as const
-    case 'PAUSED':
-      return 'outline' as const
-  }
-}
-
 function getIncidentBadgeVariant(status: IncidentStatus) {
   switch (status) {
     case 'resolved':
       return 'success' as const
+    case 'open':
     case 'investigating':
       return 'destructive' as const
     case 'identified':
     case 'monitoring':
       return 'warning' as const
+    default:
+      return 'secondary' as const
   }
 }
 
@@ -268,9 +257,7 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
               <Card key={project.id}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">{project.name}</CardTitle>
-                  <Badge variant={getStateBadgeVariant(project.healthState)}>
-                    {project.healthState}
-                  </Badge>
+                  <HealthBadge state={project.healthState} />
                 </CardHeader>
                 <CardContent className="flex items-center justify-between pt-2">
                   <span className="text-xs text-muted-foreground">

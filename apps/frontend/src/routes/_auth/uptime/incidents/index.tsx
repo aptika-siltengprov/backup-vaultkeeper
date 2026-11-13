@@ -58,7 +58,6 @@ export function IncidentsIndexPage() {
   )
 }
 
-
 interface IncidentsContentProps {
   initialIncidents: Incident[]
   projects: UptimeProject[]
