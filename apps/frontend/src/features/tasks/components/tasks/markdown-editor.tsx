@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { RiCheckLine, RiEditLine, RiEyeLine, RiSaveLine } from '@remixicon/react'
-import * as React from 'react'
+import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -25,11 +25,11 @@ export function MarkdownEditor({
   minRows = 12,
   ariaLabel = 'Overview markdown',
 }: MarkdownEditorProps) {
-  const [mode, setMode] = React.useState<'write' | 'preview'>(readOnly ? 'preview' : 'write')
-  const [draft, setDraft] = React.useState(value)
-  const [prevValue, setPrevValue] = React.useState(value)
-  const [saving, setSaving] = React.useState(false)
-  const [savedIndicator, setSavedIndicator] = React.useState(false)
+  const [mode, setMode] = useState<'write' | 'preview'>(readOnly ? 'preview' : 'write')
+  const [draft, setDraft] = useState(value)
+  const [prevValue, setPrevValue] = useState(value)
+  const [saving, setSaving] = useState(false)
+  const [savedIndicator, setSavedIndicator] = useState(false)
 
   if (value !== prevValue) {
     setPrevValue(value)

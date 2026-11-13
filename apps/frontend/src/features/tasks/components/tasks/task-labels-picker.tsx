@@ -3,13 +3,15 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TASK_LABEL_COLOR_CLASSES } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
-import { createTaskLabel } from '@/services/create-task-label'
-import { deleteTaskLabel } from '@/services/delete-task-label'
-import { fetchTaskLabels } from '@/services/fetch-task-labels'
-import { updateTaskLabel } from '@/services/update-task-label'
-import type { TaskLabelColor, TaskLabelRecord, TaskLabelSummary } from '@/types'
+import {
+  createTaskLabel,
+  deleteTaskLabel,
+  fetchTaskLabels,
+  updateTaskLabel,
+} from '../../api/task-labels-api'
+import type { TaskLabelColor, TaskLabelRecord, TaskLabelSummary } from '../../types/task-label'
 import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiMoreFill } from '@remixicon/react'
-import * as React from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { toast } from 'sonner'
 
 const LABEL_COLORS: TaskLabelColor[] = [
@@ -37,14 +39,14 @@ export function TaskLabelsPicker({
   onChangeLabelIds,
   onGlobalLabelMutated,
 }: TaskLabelsPickerProps) {
-  const [open, setOpen] = React.useState(false)
-  const [allLabels, setAllLabels] = React.useState<TaskLabelRecord[]>([])
-  const [search, setSearch] = React.useState('')
-  const [managingId, setManagingId] = React.useState<number | null>(null)
-  const [renameDraft, setRenameDraft] = React.useState('')
-  const [busy, setBusy] = React.useState(false)
+  const [open, setOpen] = useState(false)
+  const [allLabels, setAllLabels] = useState<TaskLabelRecord[]>([])
+  const [search, setSearch] = useState('')
+  const [managingId, setManagingId] = useState<number | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const loadLabels = React.useCallback(async (signal?: AbortSignal) => {
+  const loadLabels = useCallback(async (signal?: AbortSignal) => {
     try {
       const list = await fetchTaskLabels(signal)
       setAllLabels(list)
@@ -52,7 +54,8 @@ export function TaskLabelsPicker({
       if (err instanceof DOMException && err.name === 'AbortError') return
     }
   }, [])
-  React.useEffect(() => {
+
+  useEffect(() => {
     if (!open) return
     const controller = new AbortController()
     fetchTaskLabels(controller.signal)
@@ -60,6 +63,7 @@ export function TaskLabelsPicker({
       .catch(() => {})
     return () => controller.abort()
   }, [open])
+
   const selectedIds = new Set(selectedLabels.map((l) => l.id))
   const trimmedSearch = search.trim()
   const filteredLabels = trimmedSearch

@@ -1,9 +1,11 @@
 import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
-import { createMilestone } from '@/services/create-milestone'
-import { deleteMilestone } from '@/services/delete-milestone'
-import { fetchProjectMilestones } from '@/services/fetch-project-milestones'
-import { updateMilestone } from '@/services/update-milestone'
+import {
+  createMilestone,
+  deleteMilestone,
+  fetchProjectMilestones,
+  updateMilestone,
+} from '@/features/tasks/api/milestones-api'
 import type { MilestoneWithCounts, ProjectDetails } from '@/types'
 import {
   createMemoryHistory,
@@ -54,19 +56,10 @@ vi.mock('@/services/fetch-tasks', async (importOriginal) => {
   }
 })
 
-vi.mock('@/services/fetch-project-milestones', () => ({
+vi.mock('@/features/tasks/api/milestones-api', () => ({
   fetchProjectMilestones: vi.fn(),
-}))
-
-vi.mock('@/services/create-milestone', () => ({
   createMilestone: vi.fn(),
-}))
-
-vi.mock('@/services/update-milestone', () => ({
   updateMilestone: vi.fn(),
-}))
-
-vi.mock('@/services/delete-milestone', () => ({
   deleteMilestone: vi.fn(),
 }))
 

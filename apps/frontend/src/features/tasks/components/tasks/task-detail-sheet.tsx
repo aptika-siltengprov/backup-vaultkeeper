@@ -1,10 +1,10 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchTask } from '@/services/fetch-task'
-import type { TaskDetailRecord } from '@/types'
+import { fetchTask } from '../../api/tasks-api'
+import type { TaskDetailRecord } from '../../types/task'
 import { useRouter } from '@tanstack/react-router'
-import * as React from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { TaskDetailView } from './task-detail-view'
 
 interface TaskDetailSheetProps {
@@ -23,10 +23,10 @@ export function TaskDetailSheet({
   onTaskDeleted,
 }: TaskDetailSheetProps) {
   const router = useRouter()
-  const [task, setTask] = React.useState<TaskDetailRecord | null>(null)
-  const [prevTaskKey, setPrevTaskKey] = React.useState(taskKey)
-  const [loading, setLoading] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(null)
+  const [task, setTask] = useState<TaskDetailRecord | null>(null)
+  const [prevTaskKey, setPrevTaskKey] = useState(taskKey)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   if (taskKey !== prevTaskKey) {
     setPrevTaskKey(taskKey)
@@ -35,7 +35,7 @@ export function TaskDetailSheet({
     setLoading(Boolean(taskKey))
   }
 
-  const reloadTask = React.useCallback(async (key: string): Promise<TaskDetailRecord | null> => {
+  const reloadTask = useCallback(async (key: string): Promise<TaskDetailRecord | null> => {
     try {
       const data = await fetchTask(key)
       setTask(data)
@@ -49,7 +49,7 @@ export function TaskDetailSheet({
     }
   }, [])
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (!taskKey) return
     const controller = new AbortController()
     fetchTask(taskKey, controller.signal)

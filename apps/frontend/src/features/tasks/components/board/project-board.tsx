@@ -1,36 +1,25 @@
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { TASK_STATUSES } from '@/lib/task-constants'
-import { archiveDoneTasks } from '@/services/archive-done-tasks'
-import { createTask } from '@/services/create-task'
-import { reorderTasks } from '@/services/reorder-tasks'
-import { updateTask } from '@/services/update-task'
-import type { TaskRecord, TaskStatus } from '@/types'
+import { archiveDoneTasks, reorderTasks, updateTask } from '../../api/tasks-api'
+import type { TaskRecord, TaskStatus } from '../../types/task'
 import {
   closestCorners,
   DndContext,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
-  useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
-  type Over,
 } from '@dnd-kit/core'
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable'
-import { RiArchiveLine } from '@remixicon/react'
+import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useRouter } from '@tanstack/react-router'
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { TaskBoardCard } from './task-board-card'
+import { TaskBoardCard } from '../tasks/task-board-card'
+import { BoardColumn } from './board-column'
+import { applyPositions, getInsertIndex, getSortedColumn, resolveOverTarget } from './board-utils'
 
 interface ProjectBoardProps {
   projectId: number
@@ -38,176 +27,6 @@ interface ProjectBoardProps {
   isArchived?: boolean
   onSelectTask?: (task: TaskRecord) => void
   onTasksChange?: (tasks: TaskRecord[]) => void
-}
-
-function getColumnId(status: TaskStatus): string {
-  return `column-${status}`
-}
-
-function resolveOverTarget(
-  over: Over,
-  current: TaskRecord[],
-): { targetStatus: TaskStatus; overItem?: TaskRecord } | null {
-  const data = over.data.current as { type?: string; status?: TaskStatus } | undefined
-  if (data?.type === 'column' && data.status) {
-    return { targetStatus: data.status }
-  }
-  const overItem = current.find((t) => t.id === Number(over.id))
-  if (overItem) {
-    return { targetStatus: overItem.status, overItem }
-  }
-  return null
-}
-
-function getSortedColumn(
-  tasks: TaskRecord[],
-  status: TaskStatus,
-  excludeId?: number,
-): TaskRecord[] {
-  return tasks
-    .filter((t) => t.status === status && t.id !== excludeId)
-    .sort((a, b) => a.position - b.position)
-}
-
-function applyPositions(
-  tasks: TaskRecord[],
-  positionMap: Map<number, { status: TaskStatus; position: number }>,
-): TaskRecord[] {
-  return tasks.map((t) => {
-    const next = positionMap.get(t.id)
-    return next ? { ...t, status: next.status, position: next.position } : t
-  })
-}
-
-function getInsertIndex(col: TaskRecord[], overItem: TaskRecord | undefined): number {
-  if (!overItem) return col.length
-  const idx = col.findIndex((t) => t.id === overItem.id)
-  return idx >= 0 ? idx : col.length
-}
-
-function ColumnQuickAdd({
-  projectId,
-  status,
-  label,
-  onCreated,
-}: {
-  projectId: number
-  status: TaskStatus
-  label: string
-  onCreated: (task: TaskRecord) => void
-}) {
-  const [title, setTitle] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    const trimmed = title.trim()
-    if (!trimmed || isSubmitting) return
-
-    setIsSubmitting(true)
-    const result = await createTask(projectId, { title: trimmed, status })
-    setIsSubmitting(false)
-
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
-
-    setTitle('')
-    onCreated(result.data)
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="mt-2 pt-1">
-      <Input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="+ Add task"
-        aria-label={`Add task to ${label}`}
-        disabled={isSubmitting}
-        className="h-8 border-dashed bg-background/60 text-xs placeholder:text-muted-foreground/80"
-      />
-    </form>
-  )
-}
-
-function BoardColumn({
-  projectId,
-  status,
-  label,
-  columnTasks,
-  isArchived,
-  onSelectTask,
-  onStatusChange,
-  onTaskCreated,
-  onArchiveDone,
-}: {
-  projectId: number
-  status: TaskStatus
-  label: string
-  columnTasks: TaskRecord[]
-  isArchived: boolean
-  onSelectTask?: (task: TaskRecord) => void
-  onStatusChange: (task: TaskRecord, nextStatus: TaskStatus) => void
-  onTaskCreated: (task: TaskRecord) => void
-  onArchiveDone?: () => void
-}) {
-  const { setNodeRef } = useDroppable({
-    id: getColumnId(status),
-    data: { type: 'column', status },
-    disabled: isArchived,
-  })
-
-  return (
-    <section
-      ref={setNodeRef}
-      data-testid={`board-column-${status}`}
-      aria-label={label}
-      className="flex min-h-[420px] w-72 shrink-0 flex-col border bg-muted/30 p-2.5 lg:min-w-[230px] lg:flex-1"
-    >
-      <header className="mb-2.5 flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-foreground uppercase">{label}</h3>
-          <span className="font-mono text-xs text-muted-foreground">{columnTasks.length}</span>
-        </div>
-        {status === 'done' && columnTasks.length > 0 && !isArchived && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onArchiveDone}
-            className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-          >
-            <RiArchiveLine className="mr-1 size-3" aria-hidden="true" />
-            Archive all Done
-          </Button>
-        )}
-      </header>
-
-      <SortableContext items={columnTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-1 flex-col gap-2">
-          {columnTasks.map((task) => (
-            <TaskBoardCard
-              key={task.id}
-              task={task}
-              isArchived={isArchived}
-              onClick={onSelectTask}
-              onStatusChange={onStatusChange}
-            />
-          ))}
-        </div>
-      </SortableContext>
-
-      {!isArchived && (
-        <ColumnQuickAdd
-          projectId={projectId}
-          status={status}
-          label={label}
-          onCreated={onTaskCreated}
-        />
-      )}
-    </section>
-  )
 }
 
 export function ProjectBoard({
@@ -250,6 +69,7 @@ export function ProjectBoard({
     }
     toast.error(error)
   }
+
   const displayedTasks = optimisticTasks ?? tasks
 
   const sensors = useSensors(

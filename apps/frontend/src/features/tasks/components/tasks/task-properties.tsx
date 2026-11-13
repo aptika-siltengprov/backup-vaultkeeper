@@ -3,16 +3,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_TYPE_LABELS } from '@/lib/task-constants'
-import { createMilestone } from '@/services/create-milestone'
-import { fetchProjectMilestones } from '@/services/fetch-project-milestones'
-import { updateTask } from '@/services/update-task'
+import { createMilestone, fetchProjectMilestones } from '../../api/milestones-api'
+import { updateTask } from '../../api/tasks-api'
 import type {
   MilestoneWithCounts,
   TaskDetailRecord,
   TaskPriority,
   TaskStatus,
   TaskType,
-} from '@/types'
+} from '../../types'
 import {
   RiAddLine,
   RiCheckLine,
@@ -21,7 +20,7 @@ import {
   RiExternalLinkLine,
   RiFileCopyLine,
 } from '@remixicon/react'
-import * as React from 'react'
+import { useState, useCallback, useEffect, type FormEvent } from 'react'
 import { TaskLabelsPicker } from './task-labels-picker'
 import { toast } from 'sonner'
 
@@ -35,13 +34,13 @@ const PRIORITIES: TaskPriority[] = ['none', 'low', 'medium', 'high']
 const TYPES: TaskType[] = ['feature', 'bug', 'chore']
 
 export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskPropertiesProps) {
-  const [milestones, setMilestones] = React.useState<MilestoneWithCounts[]>([])
-  const [milestoneOpen, setMilestoneOpen] = React.useState(false)
-  const [newMilestoneName, setNewMilestoneName] = React.useState('')
-  const [creatingMilestone, setCreatingMilestone] = React.useState(false)
-  const [editingLink, setEditingLink] = React.useState(false)
-  const [linkDraft, setLinkDraft] = React.useState(task.link)
-  const [prevLink, setPrevLink] = React.useState(task.link)
+  const [milestones, setMilestones] = useState<MilestoneWithCounts[]>([])
+  const [milestoneOpen, setMilestoneOpen] = useState(false)
+  const [newMilestoneName, setNewMilestoneName] = useState('')
+  const [creatingMilestone, setCreatingMilestone] = useState(false)
+  const [editingLink, setEditingLink] = useState(false)
+  const [linkDraft, setLinkDraft] = useState(task.link)
+  const [prevLink, setPrevLink] = useState(task.link)
 
   if (task.link !== prevLink) {
     setPrevLink(task.link)
@@ -68,7 +67,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
     }
   }
 
-  const loadMilestones = React.useCallback(
+  const loadMilestones = useCallback(
     async (signal?: AbortSignal) => {
       try {
         const list = await fetchProjectMilestones(task.projectId, signal)
@@ -80,13 +79,14 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
     [task.projectId],
   )
 
-  React.useEffect(() => {
+  useEffect(() => {
     const controller = new AbortController()
     fetchProjectMilestones(task.projectId, controller.signal)
       .then((list) => setMilestones(list))
       .catch(() => {})
     return () => controller.abort()
   }, [task.projectId])
+
   const patchTask = async (patch: Parameters<typeof updateTask>[1]) => {
     if (readOnly) return
     const result = await updateTask(task.id, patch)
@@ -97,7 +97,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
     await onTaskUpdated?.()
   }
 
-  const handleCreateMilestone = async (e: React.FormEvent) => {
+  const handleCreateMilestone = async (e: FormEvent) => {
     e.preventDefault()
     const trimmed = newMilestoneName.trim()
     if (!trimmed || creatingMilestone || readOnly) return

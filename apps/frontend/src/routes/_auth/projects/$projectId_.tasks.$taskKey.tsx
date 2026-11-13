@@ -1,9 +1,9 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TaskDetailView } from '@/features/tasks'
+import { fetchTask } from '@/features/tasks/api/tasks-api'
+import type { TaskDetailRecord } from '@/features/tasks/types'
 import { usePageHeader } from '@/hooks/use-page-header'
-import { TaskDetailView } from '@/routes/_auth/projects/-components/task-detail-view'
-import { fetchTask } from '@/services/fetch-task'
-import type { TaskDetailRecord } from '@/types'
 import { Await, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_auth/projects/$projectId_/tasks/$taskKey')({

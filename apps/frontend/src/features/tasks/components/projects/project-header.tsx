@@ -10,12 +10,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { deleteProject } from '@/services/delete-project'
-import { updateProject } from '@/services/update-project'
-import type { ProjectDetails } from '@/types'
+import { deleteProject, updateProject } from '../../api/projects-api'
+import type { ProjectDetails } from '../../types/project'
 import { RiArchiveLine, RiDeleteBinLine, RiMoreFill, RiRestartLine } from '@remixicon/react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
-import * as React from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 interface ProjectHeaderProps {
@@ -27,12 +26,13 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
   const navigate = useNavigate()
   const isArchived = project.archivedAt !== null
 
-  const [editingName, setEditingName] = React.useState(false)
-  const [nameDraft, setNameDraft] = React.useState(project.name)
-  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
-  const [deleteError, setDeleteError] = React.useState<string | null>(null)
-  const [restoring, setRestoring] = React.useState(false)
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState(project.name)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [restoring, setRestoring] = useState(false)
+
   const handleEmojiChange = async (emoji: string) => {
     if (isArchived || emoji === project.emoji) return
     const result = await updateProject(project.id, { emoji })

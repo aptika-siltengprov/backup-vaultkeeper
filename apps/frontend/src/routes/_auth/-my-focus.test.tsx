@@ -1,6 +1,6 @@
 import { fetchMyFocus } from '@/services/fetch-my-focus'
 import { fetchProjects } from '@/services/fetch-projects'
-import { updateTask } from '@/services/update-task'
+import { updateTask } from '@/features/tasks/api/tasks-api'
 import type { MyFocusResponse, TaskWithProjectRecord } from '@/types'
 import {
   createMemoryHistory,
@@ -51,8 +51,8 @@ vi.mock('@/services/fetch-my-focus', async (importOriginal) => {
   }
 })
 
-vi.mock('@/services/update-task', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/update-task')>()
+vi.mock('@/features/tasks/api/tasks-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/tasks/api/tasks-api')>()
   return {
     ...actual,
     updateTask: vi.fn(),

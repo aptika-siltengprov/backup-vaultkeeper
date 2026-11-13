@@ -1,12 +1,10 @@
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { createSubtask } from '@/services/create-subtask'
-import { deleteSubtask } from '@/services/delete-subtask'
-import { updateSubtask } from '@/services/update-subtask'
-import type { SubtaskRecord } from '@/types'
+import { createSubtask, deleteSubtask, updateSubtask } from '../../api/tasks-api'
+import type { SubtaskRecord } from '../../types/task'
 import { RiDeleteBinLine } from '@remixicon/react'
-import * as React from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 interface TaskSubtasksProps {
@@ -17,10 +15,10 @@ interface TaskSubtasksProps {
 }
 
 export function TaskSubtasks({ taskId, subtasks, readOnly, onChanged }: TaskSubtasksProps) {
-  const [newTitle, setNewTitle] = React.useState('')
-  const [adding, setAdding] = React.useState(false)
-  const [editingId, setEditingId] = React.useState<number | null>(null)
-  const [editDraft, setEditDraft] = React.useState('')
+  const [newTitle, setNewTitle] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [editDraft, setEditDraft] = useState('')
 
   const completedCount = subtasks.filter((s) => s.isDone).length
   const totalCount = subtasks.length

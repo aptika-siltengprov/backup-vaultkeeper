@@ -7,7 +7,7 @@ import {
   TASK_TYPE_LABELS,
 } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
-import type { TaskRecord, TaskStatus, TaskType } from '@/types'
+import type { TaskRecord, TaskStatus, TaskType } from '../../types/task'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {

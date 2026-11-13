@@ -3,9 +3,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
-import { deleteTask } from '@/services/delete-task'
-import { updateTask } from '@/services/update-task'
-import type { TaskDetailRecord } from '@/types'
+import { deleteTask, updateTask } from '../../api/tasks-api'
+import type { TaskDetailRecord } from '../../types/task'
 import {
   RiArchiveLine,
   RiContractLeftRightLine,
@@ -14,7 +13,7 @@ import {
   RiRestartLine,
 } from '@remixicon/react'
 import { Link } from '@tanstack/react-router'
-import * as React from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { MarkdownEditor } from './markdown-editor'
 import { TaskProperties } from './task-properties'
@@ -38,13 +37,13 @@ export function TaskDetailView({
   const isArchived = task.archivedAt !== null
   const isReadOnly = isProjectArchived
 
-  const [editingTitle, setEditingTitle] = React.useState(false)
-  const [titleDraft, setTitleDraft] = React.useState(task.title)
-  const [prevTitle, setPrevTitle] = React.useState(task.title)
-  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false)
-  const [deleting, setDeleting] = React.useState(false)
-  const [deleteError, setDeleteError] = React.useState<string | null>(null)
-  const [archiving, setArchiving] = React.useState(false)
+  const [editingTitle, setEditingTitle] = useState(false)
+  const [titleDraft, setTitleDraft] = useState(task.title)
+  const [prevTitle, setPrevTitle] = useState(task.title)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [archiving, setArchiving] = useState(false)
 
   if (task.title !== prevTitle) {
     setPrevTitle(task.title)

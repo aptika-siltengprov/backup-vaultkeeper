@@ -1,9 +1,5 @@
-import { deleteProject } from '@/services/delete-project'
-import { deleteTask } from '@/services/delete-task'
-import { fetchArchivedTasks } from '@/services/fetch-archived-tasks'
-import { fetchProjects } from '@/services/fetch-projects'
-import { updateProject } from '@/services/update-project'
-import { updateTask } from '@/services/update-task'
+import { deleteProject, fetchProjects, updateProject } from '@/features/tasks/api/projects-api'
+import { deleteTask, fetchArchivedTasks, updateTask } from '@/features/tasks/api/tasks-api'
 import type { Project, TaskWithProjectRecord } from '@/types'
 import {
   createMemoryHistory,
@@ -38,50 +34,22 @@ vi.mock(
     }) as unknown as Partial<typeof import('@/lib/auth-client')>,
 )
 
-vi.mock('@/services/fetch-projects', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/fetch-projects')>()
+vi.mock('@/features/tasks/api/projects-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/tasks/api/projects-api')>()
   return {
     ...actual,
     fetchProjects: vi.fn(),
-  }
-})
-
-vi.mock('@/services/fetch-archived-tasks', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/fetch-archived-tasks')>()
-  return {
-    ...actual,
-    fetchArchivedTasks: vi.fn(),
-  }
-})
-
-vi.mock('@/services/update-project', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/update-project')>()
-  return {
-    ...actual,
     updateProject: vi.fn(),
-  }
-})
-
-vi.mock('@/services/delete-project', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/delete-project')>()
-  return {
-    ...actual,
     deleteProject: vi.fn(),
   }
 })
 
-vi.mock('@/services/update-task', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/update-task')>()
+vi.mock('@/features/tasks/api/tasks-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/tasks/api/tasks-api')>()
   return {
     ...actual,
+    fetchArchivedTasks: vi.fn(),
     updateTask: vi.fn(),
-  }
-})
-
-vi.mock('@/services/delete-task', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/services/delete-task')>()
-  return {
-    ...actual,
     deleteTask: vi.fn(),
   }
 })
