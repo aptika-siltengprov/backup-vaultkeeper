@@ -345,4 +345,67 @@ describe('MonitorModal (Seam 2)', () => {
       )
     })
   })
+
+  it('hydrates and preserves existing assertions in edit mode', async () => {
+    const updateSpy = vi.spyOn(updateMonitorModule, 'updateUptimeMonitor').mockResolvedValueOnce({
+      success: true,
+      data: mockExistingMonitor,
+    })
+
+    const monitorWithAssertions: UptimeMonitor = {
+      ...mockExistingMonitor,
+      assertions: [
+        {
+          type: 'status_code',
+          value: '201',
+        },
+        {
+          type: 'header',
+          key: 'x-api-version',
+          value: 'v2',
+          operator: 'equals',
+        },
+      ],
+    }
+
+    render(
+      <MonitorModal
+        open={true}
+        onOpenChange={vi.fn()}
+        projects={mockProjects}
+        monitor={monitorWithAssertions}
+      />,
+    )
+
+    // Open advanced settings
+    const advancedTrigger = screen.getByRole('button', { name: /Advanced Settings/i })
+    fireEvent.click(advancedTrigger)
+
+    // Assertions are hydrated
+    expect(screen.getByText(/Assertion 1/i)).toBeInTheDocument()
+    expect(screen.getByText(/Assertion 2/i)).toBeInTheDocument()
+
+    // Status code input has value 201
+    expect(screen.getByDisplayValue('201')).toBeInTheDocument()
+
+    // Header inputs have key x-api-version and value v2
+    expect(screen.getByDisplayValue('x-api-version')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('v2')).toBeInTheDocument()
+
+    // Submit the form
+    const submitBtn = screen.getByRole('button', { name: 'Save Changes' })
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith(
+        mockExistingMonitor.id,
+        expect.objectContaining({
+          assertions: [
+            { type: 'status_code', value: '201' },
+            { type: 'header', key: 'x-api-version', value: 'v2', operator: 'equals' },
+          ],
+        }),
+      )
+    })
+  })
 })

@@ -3,18 +3,15 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { ActionMenu } from '@/components/shared/action-menu'
-import { HealthBadge } from '../../projects/-components/health-badge'
+import { HealthBadge } from '@/components/shared/health-badge'
 import { formatRelativeTime } from '@/lib/date'
 import { RiAlertFill } from '@remixicon/react'
-import { getMonitorActionItems } from './monitor-actions'
+import { getMonitorActionItems, type MonitorActionHandlers } from './monitor-actions'
 
-export interface MonitorCardProps {
+export interface MonitorCardProps extends MonitorActionHandlers {
   monitor: UptimeMonitor
   isSelected: boolean
   onSelect: (monitor: UptimeMonitor, selected: boolean) => void
-  onEdit: (monitor: UptimeMonitor) => void
-  onDelete: (monitor: UptimeMonitor) => void
-  onTogglePause: (monitor: UptimeMonitor) => void
 }
 
 export function MonitorCard({

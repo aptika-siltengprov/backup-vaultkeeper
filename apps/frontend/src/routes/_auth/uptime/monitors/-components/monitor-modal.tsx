@@ -49,6 +49,35 @@ const monitorFormSchema = z.object({
   dns_record_type: z.enum(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']),
   dns_expected_value: z.string(),
   ssl_warn_days: z.number().int().min(1).max(365),
+  timeout_ms: z
+    .number()
+    .int()
+    .min(100, 'Timeout must be at least 100ms')
+    .max(60000, 'Timeout cannot exceed 60000ms'),
+  retry_attempts: z
+    .number()
+    .int()
+    .min(0, 'Retry attempts cannot be negative')
+    .max(10, 'Retry attempts cannot exceed 10'),
+  retry_interval_ms: z.number().int().min(500, 'Retry interval must be at least 500ms').max(60000),
+  failure_threshold: z.number().int().min(1, 'Failure threshold must be at least 1').max(20),
+  degraded_threshold_ms: z.string(),
+  incident_on_degraded: z.boolean(),
+  http_method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']),
+  http_accepted_status_codes: z.string(),
+  http_headers: z.string(),
+  http_follow_redirects: z.boolean(),
+  http_max_redirects: z.number().int().min(0).max(50),
+  http_verify_tls: z.boolean(),
+  http_body_type: z.enum(['none', 'json', 'raw']),
+  http_body: z.string(),
+  auth_type: z.enum(['none', 'bearer', 'api_key', 'basic']),
+  auth_bearer_token: z.string(),
+  auth_api_key_name: z.string(),
+  auth_api_key_value: z.string(),
+  auth_api_key_add_to: z.enum(['header', 'query']),
+  auth_basic_username: z.string(),
+  auth_basic_password: z.string(),
 })
 
 export function MonitorModal({
@@ -74,89 +103,27 @@ export function MonitorModal({
   const selectedProjectObj = projects.find((p) => p.id === defaultProjectId) || projects[0]
   const defaultServiceId = monitor?.serviceId ?? (selectedProjectObj?.services?.[0]?.id || 1)
 
-  // Advanced fields local state
-  const [timeoutMs, setTimeoutMs] = React.useState<number>(
-    monitor?.timeoutMs ?? (monitor?.timeoutSeconds ? monitor.timeoutSeconds * 1000 : 10000),
-  )
-  const [retryAttempts, setRetryAttempts] = React.useState<number>(monitor?.retryAttempts ?? 1)
-  const [retryIntervalMs, setRetryIntervalMs] = React.useState<number>(
-    monitor?.retryIntervalMs ?? 5000,
-  )
-  const [failureThreshold, setFailureThreshold] = React.useState<number>(
-    monitor?.failureThreshold ?? 2,
-  )
-  const [degradedThresholdMs, setDegradedThresholdMs] = React.useState<string>(
-    monitor?.degradedThresholdMs !== null && monitor?.degradedThresholdMs !== undefined
-      ? String(monitor.degradedThresholdMs)
-      : '',
-  )
-  const [incidentOnDegraded, setIncidentOnDegraded] = React.useState<boolean>(
-    monitor?.incidentOnDegraded ?? false,
-  )
-
-  // HTTP fields local state
-  const [httpMethod, setHttpMethod] = React.useState<string>(monitor?.httpMethod ?? 'GET')
-  const [httpHeaders, setHttpHeaders] = React.useState<string>(
-    monitor?.httpHeaders
-      ? JSON.stringify(monitor.httpHeaders, null, 2)
-      : monitor?.requestHeaders
-        ? JSON.stringify(monitor.requestHeaders, null, 2)
-        : '',
-  )
-  const [httpBodyType, setHttpBodyType] = React.useState<'none' | 'json' | 'raw'>(
-    (monitor?.httpBodyType as 'none' | 'json' | 'raw') ?? 'none',
-  )
-  const [httpBody, setHttpBody] = React.useState<string>(monitor?.requestBody ?? '')
-  const [httpAcceptedStatusCodes, setHttpAcceptedStatusCodes] = React.useState<string>(
-    monitor?.httpAcceptedStatusCodes ??
-      (monitor?.expectedStatusCode ? String(monitor.expectedStatusCode) : '200-299'),
-  )
-  const [httpFollowRedirects, setHttpFollowRedirects] = React.useState<boolean>(
-    monitor?.httpFollowRedirects ?? true,
-  )
-  const [httpMaxRedirects, setHttpMaxRedirects] = React.useState<number>(
-    monitor?.httpMaxRedirects ?? 10,
-  )
-  const [httpVerifyTls, setHttpVerifyTls] = React.useState<boolean>(monitor?.httpVerifyTls ?? true)
-
-  // Auth fields
   const initialAuthType = (monitor?.authType ??
     (monitor?.authConfig && typeof monitor.authConfig.type === 'string'
       ? monitor.authConfig.type
       : monitor?.authConfig
         ? 'bearer'
         : 'none')) as 'none' | 'bearer' | 'api_key' | 'basic'
-  const [authType, setAuthType] = React.useState<'none' | 'bearer' | 'api_key' | 'basic'>(
-    initialAuthType,
-  )
-  const [authBearerToken, setAuthBearerToken] = React.useState<string>('')
-  const [authApiKeyName, setAuthApiKeyName] = React.useState<string>(
-    (monitor?.authConfig?.header_name as string) ??
-      (monitor?.authConfig?.query_param_name as string) ??
-      (monitor?.authConfig?.name as string) ??
-      (monitor?.authConfig?.key as string) ??
-      '',
-  )
-  const [authApiKeyValue, setAuthApiKeyValue] = React.useState<string>('')
-  const [authApiKeyAddTo, setAuthApiKeyAddTo] = React.useState<'header' | 'query'>(
-    monitor?.authConfig?.query_param_name || monitor?.authConfig?.add_to === 'query'
-      ? 'query'
-      : 'header',
-  )
-  const [authBasicUsername, setAuthBasicUsername] = React.useState<string>(
-    (monitor?.authConfig?.username as string) ?? '',
-  )
-  const [authBasicPassword, setAuthBasicPassword] = React.useState<string>('')
 
   // Assertions
   const [assertions, setAssertions] = React.useState<BuilderAssertion[]>(() => {
     if (!monitor?.assertions) return []
     return monitor.assertions.map((a) => ({
       type: (a.type as BuilderAssertion['type']) ?? 'status_code',
-      value: a.expected !== undefined ? String(a.expected) : undefined,
-      key: a.property,
-      operator: a.comparison,
-      path: a.property,
+      value:
+        a.value !== undefined
+          ? String(a.value)
+          : a.expected !== undefined
+            ? String(a.expected)
+            : undefined,
+      key: a.key ?? a.property,
+      operator: a.operator ?? a.comparison,
+      path: a.path ?? a.property,
     }))
   })
 
@@ -178,6 +145,46 @@ export function MonitorModal({
       dns_record_type: (monitor?.dnsRecordType ?? 'A') as DnsRecordType,
       dns_expected_value: monitor?.dnsExpectedValue ?? '',
       ssl_warn_days: monitor?.sslWarnDays ?? 14,
+      timeout_ms:
+        monitor?.timeoutMs ?? (monitor?.timeoutSeconds ? monitor.timeoutSeconds * 1000 : 10000),
+      retry_attempts: monitor?.retryAttempts ?? 1,
+      retry_interval_ms: monitor?.retryIntervalMs ?? 5000,
+      failure_threshold: monitor?.failureThreshold ?? 2,
+      degraded_threshold_ms:
+        monitor?.degradedThresholdMs !== null && monitor?.degradedThresholdMs !== undefined
+          ? String(monitor.degradedThresholdMs)
+          : '',
+      incident_on_degraded: monitor?.incidentOnDegraded ?? false,
+      http_method: (monitor?.httpMethod ?? 'GET') as
+        'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD',
+      http_accepted_status_codes:
+        monitor?.httpAcceptedStatusCodes ??
+        (monitor?.expectedStatusCode ? String(monitor.expectedStatusCode) : '200-299'),
+      http_headers: monitor?.httpHeaders
+        ? JSON.stringify(monitor.httpHeaders, null, 2)
+        : monitor?.requestHeaders
+          ? JSON.stringify(monitor.requestHeaders, null, 2)
+          : '',
+      http_follow_redirects: monitor?.httpFollowRedirects ?? true,
+      http_max_redirects: monitor?.httpMaxRedirects ?? 10,
+      http_verify_tls: monitor?.httpVerifyTls ?? true,
+      http_body_type: (monitor?.httpBodyType as 'none' | 'json' | 'raw') ?? 'none',
+      http_body: monitor?.requestBody ?? '',
+      auth_type: initialAuthType,
+      auth_bearer_token: '',
+      auth_api_key_name:
+        (monitor?.authConfig?.header_name as string) ??
+        (monitor?.authConfig?.query_param_name as string) ??
+        (monitor?.authConfig?.name as string) ??
+        (monitor?.authConfig?.key as string) ??
+        '',
+      auth_api_key_value: '',
+      auth_api_key_add_to: (monitor?.authConfig?.query_param_name ||
+      monitor?.authConfig?.add_to === 'query'
+        ? 'query'
+        : 'header') as 'header' | 'query',
+      auth_basic_username: (monitor?.authConfig?.username as string) ?? '',
+      auth_basic_password: '',
     },
     validators: {
       onChange: monitorFormSchema,
@@ -189,58 +196,44 @@ export function MonitorModal({
 
       try {
         let authConfigPayload: Record<string, unknown> | null = null
-        if (authType === 'bearer') {
-          if (authBearerToken.trim()) {
-            authConfigPayload = { token: authBearerToken.trim() }
-          } else if (isEditing && Boolean(monitor?.authConfig)) {
-            authConfigPayload = { token: '••••••••' }
+        if (value.auth_type === 'bearer') {
+          const secretToken =
+            value.auth_bearer_token.trim() ||
+            (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
+          if (secretToken) {
+            authConfigPayload = { token: secretToken }
           }
-        } else if (authType === 'api_key') {
+        } else if (value.auth_type === 'api_key') {
           const secretVal =
-            authApiKeyValue.trim() || (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
-          if (authApiKeyAddTo === 'header') {
+            value.auth_api_key_value.trim() ||
+            (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
+          if (value.auth_api_key_add_to === 'header') {
             authConfigPayload = {
-              header_name: authApiKeyName.trim() || 'X-API-Key',
+              header_name: value.auth_api_key_name.trim() || 'X-API-Key',
               header_value: secretVal,
             }
           } else {
             authConfigPayload = {
-              query_param_name: authApiKeyName.trim() || 'api_key',
+              query_param_name: value.auth_api_key_name.trim() || 'api_key',
               query_param_value: secretVal,
             }
           }
-        } else if (authType === 'basic') {
+        } else if (value.auth_type === 'basic') {
           const secretPwd =
-            authBasicPassword.trim() ||
+            value.auth_basic_password.trim() ||
             (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
           authConfigPayload = {
-            username: authBasicUsername.trim(),
+            username: value.auth_basic_username.trim(),
             password: secretPwd,
           }
         }
 
-        if (timeoutMs <= 0 || isNaN(timeoutMs)) {
-          setServerFieldErrors({ timeout_ms: ['Timeout must be a positive integer'] })
-          setIsSubmitting(false)
-          return
-        }
-        if (retryAttempts < 0 || isNaN(retryAttempts)) {
-          setServerFieldErrors({ retry_attempts: ['Retry attempts cannot be negative'] })
-          setIsSubmitting(false)
-          return
-        }
-        if (failureThreshold < 1 || isNaN(failureThreshold)) {
-          setServerFieldErrors({ failure_threshold: ['Failure threshold must be at least 1'] })
-          setIsSubmitting(false)
-          return
-        }
-
         let parsedHeaders: Record<string, string> | null = null
-        if (httpHeaders.trim()) {
+        if (value.http_headers.trim()) {
           try {
-            parsedHeaders = JSON.parse(httpHeaders.trim())
+            parsedHeaders = JSON.parse(value.http_headers.trim())
           } catch {
-            setServerError('Custom headers must be a valid JSON object')
+            setServerFieldErrors({ http_headers: ['Custom headers must be a valid JSON object'] })
             setIsSubmitting(false)
             return
           }
@@ -254,26 +247,28 @@ export function MonitorModal({
           critical: Boolean(value.critical),
           environment: value.environment.trim() || null,
           interval_seconds: Number(value.interval_seconds),
-          timeout_ms: Number(timeoutMs),
-          retry_attempts: Number(retryAttempts),
-          retry_interval_ms: Number(retryIntervalMs),
-          failure_threshold: Number(failureThreshold),
-          degraded_threshold_ms: degradedThresholdMs.trim() ? Number(degradedThresholdMs) : null,
-          incident_on_degraded: Boolean(incidentOnDegraded),
+          timeout_ms: Number(value.timeout_ms),
+          retry_attempts: Number(value.retry_attempts),
+          retry_interval_ms: Number(value.retry_interval_ms),
+          failure_threshold: Number(value.failure_threshold),
+          degraded_threshold_ms: value.degraded_threshold_ms.trim()
+            ? Number(value.degraded_threshold_ms)
+            : null,
+          incident_on_degraded: Boolean(value.incident_on_degraded),
           tags,
         }
 
         if (selectedType === 'http') {
           payload.target_url = value.target_url?.trim() || null
-          payload.http_method = httpMethod
+          payload.http_method = value.http_method
           payload.http_headers = parsedHeaders
-          payload.http_body_type = httpBodyType
-          payload.http_body = httpBody.trim() || null
-          payload.http_accepted_status_codes = httpAcceptedStatusCodes.trim() || '200-299'
-          payload.http_follow_redirects = httpFollowRedirects
-          payload.http_max_redirects = Number(httpMaxRedirects)
-          payload.http_verify_tls = httpVerifyTls
-          payload.auth_type = authType
+          payload.http_body_type = value.http_body_type
+          payload.http_body = value.http_body.trim() || null
+          payload.http_accepted_status_codes = value.http_accepted_status_codes.trim() || '200-299'
+          payload.http_follow_redirects = value.http_follow_redirects
+          payload.http_max_redirects = Number(value.http_max_redirects)
+          payload.http_verify_tls = value.http_verify_tls
+          payload.auth_type = value.auth_type
           if (authConfigPayload) {
             payload.auth_config = authConfigPayload
           }
@@ -792,233 +787,369 @@ export function MonitorModal({
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-3 space-y-3.5 border-t mt-1">
                 <div className="grid grid-cols-4 gap-2.5">
-                  <FieldWrapper
-                    label="Timeout (ms)"
-                    htmlFor="timeout_ms"
-                    invalid={!!serverFieldErrors.timeout_ms}
-                    errors={mergeErrors([], serverFieldErrors.timeout_ms)}
-                  >
-                    <Input
-                      id="timeout_ms"
-                      type="number"
-                      value={timeoutMs}
-                      onChange={(e) => setTimeoutMs(Number(e.target.value))}
-                      className="h-8 text-xs"
-                    />
-                  </FieldWrapper>
-                  <FieldWrapper
-                    label="Retry Attempts"
-                    htmlFor="retry_attempts"
-                    invalid={!!serverFieldErrors.retry_attempts}
-                    errors={mergeErrors([], serverFieldErrors.retry_attempts)}
-                  >
-                    <Input
-                      id="retry_attempts"
-                      type="number"
-                      value={retryAttempts}
-                      onChange={(e) => setRetryAttempts(Number(e.target.value))}
-                      className="h-8 text-xs"
-                    />
-                  </FieldWrapper>
-                  <FieldWrapper
-                    label="Retry Gap (ms)"
-                    htmlFor="retry_interval_ms"
-                    invalid={!!serverFieldErrors.retry_interval_ms}
-                    errors={mergeErrors([], serverFieldErrors.retry_interval_ms)}
-                  >
-                    <Input
-                      id="retry_interval_ms"
-                      type="number"
-                      value={retryIntervalMs}
-                      onChange={(e) => setRetryIntervalMs(Number(e.target.value))}
-                      className="h-8 text-xs"
-                    />
-                  </FieldWrapper>
-                  <FieldWrapper
-                    label="Fail Threshold"
-                    htmlFor="failure_threshold"
-                    invalid={!!serverFieldErrors.failure_threshold}
-                    errors={mergeErrors([], serverFieldErrors.failure_threshold)}
-                  >
-                    <Input
-                      id="failure_threshold"
-                      type="number"
-                      value={failureThreshold}
-                      onChange={(e) => setFailureThreshold(Number(e.target.value))}
-                      className="h-8 text-xs"
-                    />
-                  </FieldWrapper>
+                  <form.Field name="timeout_ms">
+                    {(field) => (
+                      <FieldWrapper
+                        label="Timeout (ms)"
+                        htmlFor={field.name}
+                        invalid={
+                          field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                        }
+                        errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                      >
+                        <Input
+                          id={field.name}
+                          type="number"
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(Number(e.target.value))}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
+                  <form.Field name="retry_attempts">
+                    {(field) => (
+                      <FieldWrapper
+                        label="Retry Attempts"
+                        htmlFor={field.name}
+                        invalid={
+                          field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                        }
+                        errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                      >
+                        <Input
+                          id={field.name}
+                          type="number"
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(Number(e.target.value))}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
+                  <form.Field name="retry_interval_ms">
+                    {(field) => (
+                      <FieldWrapper
+                        label="Retry Gap (ms)"
+                        htmlFor={field.name}
+                        invalid={
+                          field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                        }
+                        errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                      >
+                        <Input
+                          id={field.name}
+                          type="number"
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(Number(e.target.value))}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
+                  <form.Field name="failure_threshold">
+                    {(field) => (
+                      <FieldWrapper
+                        label="Fail Threshold"
+                        htmlFor={field.name}
+                        invalid={
+                          field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                        }
+                        errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                      >
+                        <Input
+                          id={field.name}
+                          type="number"
+                          value={field.state.value}
+                          onChange={(e) => field.handleChange(Number(e.target.value))}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <FieldWrapper
-                    label="Degraded Latency Threshold (ms)"
-                    htmlFor="degraded_threshold_ms"
-                    invalid={!!serverFieldErrors.degraded_threshold_ms}
-                    errors={mergeErrors([], serverFieldErrors.degraded_threshold_ms)}
-                  >
-                    <Input
-                      id="degraded_threshold_ms"
-                      value={degradedThresholdMs}
-                      placeholder="e.g. 1500"
-                      onChange={(e) => setDegradedThresholdMs(e.target.value)}
-                      className="h-8 text-xs"
-                    />
-                  </FieldWrapper>
-                  <div className="flex items-center space-x-2 pt-5">
-                    <Checkbox
-                      id="incident_on_degraded"
-                      checked={incidentOnDegraded}
-                      onCheckedChange={(val) => setIncidentOnDegraded(Boolean(val))}
-                    />
-                    <Label htmlFor="incident_on_degraded" className="text-[11px] cursor-pointer">
-                      Open incident on degradation
-                    </Label>
-                  </div>
+                  <form.Field name="degraded_threshold_ms">
+                    {(field) => (
+                      <FieldWrapper
+                        label="Degraded Latency Threshold (ms)"
+                        htmlFor={field.name}
+                        invalid={
+                          field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                        }
+                        errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+                      >
+                        <Input
+                          id={field.name}
+                          value={field.state.value}
+                          placeholder="e.g. 1500"
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          className="h-8 text-xs font-mono"
+                        />
+                      </FieldWrapper>
+                    )}
+                  </form.Field>
+                  <form.Field name="incident_on_degraded">
+                    {(field) => (
+                      <div className="flex items-center space-x-2 pt-5">
+                        <Checkbox
+                          id={field.name}
+                          checked={field.state.value}
+                          onCheckedChange={(val) => field.handleChange(Boolean(val))}
+                        />
+                        <Label htmlFor={field.name} className="text-[11px] cursor-pointer">
+                          Open incident on degradation
+                        </Label>
+                      </div>
+                    )}
+                  </form.Field>
                 </div>
 
                 {selectedType === 'http' && (
                   <div className="space-y-3 pt-2 border-t">
                     <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <Label htmlFor="http_method" className="text-[11px]">
-                          HTTP Method
-                        </Label>
-                        <select
-                          id="http_method"
-                          value={httpMethod}
-                          onChange={(e) => setHttpMethod(e.target.value)}
-                          className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                      <form.Field name="http_method">
+                        {(field) => (
+                          <FieldWrapper
+                            label="HTTP Method"
+                            htmlFor={field.name}
+                            invalid={
+                              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                            }
+                            errors={mergeErrors(
+                              field.state.meta.errors,
+                              serverFieldErrors[field.name],
+                            )}
+                          >
+                            <select
+                              id={field.name}
+                              value={field.state.value}
+                              onChange={(e) =>
+                                field.handleChange(
+                                  e.target.value as
+                                    'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD',
+                                )
+                              }
+                              className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                            >
+                              <option value="GET">GET</option>
+                              <option value="POST">POST</option>
+                              <option value="PUT">PUT</option>
+                              <option value="PATCH">PATCH</option>
+                              <option value="DELETE">DELETE</option>
+                              <option value="HEAD">HEAD</option>
+                            </select>
+                          </FieldWrapper>
+                        )}
+                      </form.Field>
+
+                      <form.Field name="http_accepted_status_codes">
+                        {(field) => (
+                          <FieldWrapper
+                            label="Accepted Status Codes"
+                            htmlFor={field.name}
+                            invalid={
+                              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                            }
+                            errors={mergeErrors(
+                              field.state.meta.errors,
+                              serverFieldErrors[field.name],
+                            )}
+                          >
+                            <Input
+                              id={field.name}
+                              value={field.state.value}
+                              onChange={(e) => field.handleChange(e.target.value)}
+                              placeholder="200-299, 301, 302"
+                              className="h-8 text-xs font-mono"
+                            />
+                          </FieldWrapper>
+                        )}
+                      </form.Field>
+                    </div>
+
+                    <form.Field name="http_headers">
+                      {(field) => (
+                        <FieldWrapper
+                          label="Custom Headers (JSON)"
+                          htmlFor={field.name}
+                          invalid={
+                            field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                          }
+                          errors={mergeErrors(
+                            field.state.meta.errors,
+                            serverFieldErrors[field.name],
+                          )}
                         >
-                          <option value="GET">GET</option>
-                          <option value="POST">POST</option>
-                          <option value="PUT">PUT</option>
-                          <option value="PATCH">PATCH</option>
-                          <option value="DELETE">DELETE</option>
-                          <option value="HEAD">HEAD</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <Label htmlFor="http_accepted_status_codes" className="text-[11px]">
-                          Accepted Status Codes
-                        </Label>
-                        <Input
-                          id="http_accepted_status_codes"
-                          value={httpAcceptedStatusCodes}
-                          onChange={(e) => setHttpAcceptedStatusCodes(e.target.value)}
-                          placeholder="200-299, 301, 302"
-                          className="h-8 text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <Label htmlFor="http_headers" className="text-[11px]">
-                        Custom Headers (JSON)
-                      </Label>
-                      <Textarea
-                        id="http_headers"
-                        value={httpHeaders}
-                        onChange={(e) => setHttpHeaders(e.target.value)}
-                        placeholder={`{\n  "X-Custom-Header": "value"\n}`}
-                        className="font-mono text-xs h-16"
-                      />
-                    </div>
+                          <Textarea
+                            id={field.name}
+                            value={field.state.value}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            placeholder={`{\n  "X-Custom-Header": "value"\n}`}
+                            className="font-mono text-xs h-16"
+                          />
+                        </FieldWrapper>
+                      )}
+                    </form.Field>
 
                     <div className="flex flex-wrap items-center gap-4 pt-1">
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="http_follow_redirects"
-                          checked={httpFollowRedirects}
-                          onCheckedChange={(val) => setHttpFollowRedirects(Boolean(val))}
-                        />
-                        <Label
-                          htmlFor="http_follow_redirects"
-                          className="text-[11px] cursor-pointer"
-                        >
-                          Follow Redirects
-                        </Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="http_verify_tls"
-                          checked={httpVerifyTls}
-                          onCheckedChange={(val) => setHttpVerifyTls(Boolean(val))}
-                        />
-                        <Label htmlFor="http_verify_tls" className="text-[11px] cursor-pointer">
-                          Verify TLS
-                        </Label>
-                      </div>
-                      {httpFollowRedirects && (
-                        <div className="flex items-center space-x-1.5 ml-auto">
-                          <Label htmlFor="http_max_redirects" className="text-[11px]">
-                            Max:
-                          </Label>
-                          <Input
-                            id="http_max_redirects"
-                            type="number"
-                            value={httpMaxRedirects}
-                            onChange={(e) => setHttpMaxRedirects(Number(e.target.value))}
-                            className="h-7 w-16 text-xs"
-                          />
-                        </div>
-                      )}
-                    </div>
-                    {httpMethod !== 'GET' && httpMethod !== 'HEAD' && (
-                      <div className="space-y-2">
-                        <div>
-                          <Label htmlFor="http_body_type" className="text-[11px]">
-                            Body Type
-                          </Label>
-                          <select
-                            id="http_body_type"
-                            value={httpBodyType}
-                            onChange={(e) =>
-                              setHttpBodyType(e.target.value as 'none' | 'json' | 'raw')
-                            }
-                            className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
-                          >
-                            <option value="none">None</option>
-                            <option value="json">JSON</option>
-                            <option value="raw">Raw</option>
-                          </select>
-                        </div>
-                        {httpBodyType !== 'none' && (
-                          <div>
-                            <Label htmlFor="http_body" className="text-[11px]">
-                              Request Body
-                            </Label>
-                            <Textarea
-                              id="http_body"
-                              value={httpBody}
-                              onChange={(e) => setHttpBody(e.target.value)}
-                              placeholder={`{\n  "check": "ping"\n}`}
-                              className="font-mono text-xs h-20"
+                      <form.Field name="http_follow_redirects">
+                        {(field) => (
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={field.name}
+                              checked={field.state.value}
+                              onCheckedChange={(val) => field.handleChange(Boolean(val))}
                             />
+                            <Label htmlFor={field.name} className="text-[11px] cursor-pointer">
+                              Follow Redirects
+                            </Label>
                           </div>
                         )}
-                      </div>
-                    )}
+                      </form.Field>
+
+                      <form.Field name="http_verify_tls">
+                        {(field) => (
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={field.name}
+                              checked={field.state.value}
+                              onCheckedChange={(val) => field.handleChange(Boolean(val))}
+                            />
+                            <Label htmlFor={field.name} className="text-[11px] cursor-pointer">
+                              Verify TLS
+                            </Label>
+                          </div>
+                        )}
+                      </form.Field>
+
+                      <form.Subscribe selector={(state) => state.values.http_follow_redirects}>
+                        {(followRedirects) =>
+                          followRedirects ? (
+                            <form.Field name="http_max_redirects">
+                              {(field) => (
+                                <div className="flex items-center space-x-1.5 ml-auto">
+                                  <Label htmlFor={field.name} className="text-[11px]">
+                                    Max:
+                                  </Label>
+                                  <Input
+                                    id={field.name}
+                                    type="number"
+                                    value={field.state.value}
+                                    onChange={(e) => field.handleChange(Number(e.target.value))}
+                                    className="h-7 w-16 text-xs font-mono"
+                                  />
+                                </div>
+                              )}
+                            </form.Field>
+                          ) : null
+                        }
+                      </form.Subscribe>
+                    </div>
+
+                    <form.Subscribe selector={(state) => state.values.http_method}>
+                      {(method) =>
+                        method !== 'GET' && method !== 'HEAD' ? (
+                          <div className="space-y-2">
+                            <form.Field name="http_body_type">
+                              {(field) => (
+                                <FieldWrapper
+                                  label="Body Type"
+                                  htmlFor={field.name}
+                                  invalid={
+                                    field.state.meta.errors.length > 0 ||
+                                    !!serverFieldErrors[field.name]
+                                  }
+                                  errors={mergeErrors(
+                                    field.state.meta.errors,
+                                    serverFieldErrors[field.name],
+                                  )}
+                                >
+                                  <select
+                                    id={field.name}
+                                    value={field.state.value}
+                                    onChange={(e) =>
+                                      field.handleChange(e.target.value as 'none' | 'json' | 'raw')
+                                    }
+                                    className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                                  >
+                                    <option value="none">None</option>
+                                    <option value="json">JSON</option>
+                                    <option value="raw">Raw</option>
+                                  </select>
+                                </FieldWrapper>
+                              )}
+                            </form.Field>
+
+                            <form.Subscribe selector={(state) => state.values.http_body_type}>
+                              {(bodyType) =>
+                                bodyType !== 'none' ? (
+                                  <form.Field name="http_body">
+                                    {(field) => (
+                                      <FieldWrapper
+                                        label="Request Body"
+                                        htmlFor={field.name}
+                                        invalid={
+                                          field.state.meta.errors.length > 0 ||
+                                          !!serverFieldErrors[field.name]
+                                        }
+                                        errors={mergeErrors(
+                                          field.state.meta.errors,
+                                          serverFieldErrors[field.name],
+                                        )}
+                                      >
+                                        <Textarea
+                                          id={field.name}
+                                          value={field.state.value}
+                                          onChange={(e) => field.handleChange(e.target.value)}
+                                          placeholder={`{\n  "check": "ping"\n}`}
+                                          className="font-mono text-xs h-20"
+                                        />
+                                      </FieldWrapper>
+                                    )}
+                                  </form.Field>
+                                ) : null
+                              }
+                            </form.Subscribe>
+                          </div>
+                        ) : null
+                      }
+                    </form.Subscribe>
 
                     {/* Authentication Config */}
                     <div className="p-2.5 border rounded bg-muted/20 space-y-2">
-                      <Label htmlFor="auth_type" className="text-[11px] font-semibold">
-                        Authentication
-                      </Label>
-                      <select
-                        id="auth_type"
-                        value={authType}
-                        onChange={(e) =>
-                          setAuthType(e.target.value as 'none' | 'bearer' | 'api_key' | 'basic')
-                        }
-                        className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
-                      >
-                        <option value="none">None</option>
-                        <option value="bearer">Bearer Token</option>
-                        <option value="api_key">API Key</option>
-                        <option value="basic">Basic Auth</option>
-                      </select>
+                      <form.Field name="auth_type">
+                        {(field) => (
+                          <FieldWrapper
+                            label="Authentication"
+                            htmlFor={field.name}
+                            invalid={
+                              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name]
+                            }
+                            errors={mergeErrors(
+                              field.state.meta.errors,
+                              serverFieldErrors[field.name],
+                            )}
+                          >
+                            <select
+                              id={field.name}
+                              value={field.state.value}
+                              onChange={(e) =>
+                                field.handleChange(
+                                  e.target.value as 'none' | 'bearer' | 'api_key' | 'basic',
+                                )
+                              }
+                              className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs font-semibold"
+                            >
+                              <option value="none">None</option>
+                              <option value="bearer">Bearer Token</option>
+                              <option value="api_key">API Key</option>
+                              <option value="basic">Basic Auth</option>
+                            </select>
+                          </FieldWrapper>
+                        )}
+                      </form.Field>
 
                       {isEditing && Boolean(monitor?.authConfig) && (
                         <p className="text-[11px] text-muted-foreground italic">
@@ -1026,107 +1157,190 @@ export function MonitorModal({
                         </p>
                       )}
 
-                      {authType === 'bearer' && (
-                        <div>
-                          <Label htmlFor="auth_token" className="text-[11px]">
-                            Token
-                          </Label>
-                          <Input
-                            id="auth_token"
-                            type="password"
-                            value={authBearerToken}
-                            onChange={(e) => setAuthBearerToken(e.target.value)}
-                            placeholder={
-                              isEditing && Boolean(monitor?.authConfig)
-                                ? '••••••••'
-                                : 'Enter bearer token'
-                            }
-                            className="h-8 text-xs font-mono"
-                          />
-                        </div>
-                      )}
+                      <form.Subscribe selector={(state) => state.values.auth_type}>
+                        {(currentAuthType) => (
+                          <>
+                            {currentAuthType === 'bearer' && (
+                              <form.Field name="auth_bearer_token">
+                                {(field) => (
+                                  <FieldWrapper
+                                    label="Token"
+                                    htmlFor={field.name}
+                                    invalid={
+                                      field.state.meta.errors.length > 0 ||
+                                      !!serverFieldErrors[field.name]
+                                    }
+                                    errors={mergeErrors(
+                                      field.state.meta.errors,
+                                      serverFieldErrors[field.name],
+                                    )}
+                                  >
+                                    <Input
+                                      id={field.name}
+                                      type="password"
+                                      value={field.state.value}
+                                      onChange={(e) => field.handleChange(e.target.value)}
+                                      placeholder={
+                                        isEditing && Boolean(monitor?.authConfig)
+                                          ? '••••••••'
+                                          : 'Enter bearer token'
+                                      }
+                                      className="h-8 text-xs font-mono"
+                                    />
+                                  </FieldWrapper>
+                                )}
+                              </form.Field>
+                            )}
 
-                      {authType === 'api_key' && (
-                        <div className="grid grid-cols-3 gap-2">
-                          <div>
-                            <Label htmlFor="auth_api_key_name" className="text-[11px]">
-                              Key Name
-                            </Label>
-                            <Input
-                              id="auth_api_key_name"
-                              value={authApiKeyName}
-                              onChange={(e) => setAuthApiKeyName(e.target.value)}
-                              placeholder="X-API-Key"
-                              className="h-8 text-xs"
-                            />
-                          </div>
-                          <div>
-                            <Label htmlFor="auth_api_key_val" className="text-[11px]">
-                              Key Value
-                            </Label>
-                            <Input
-                              id="auth_api_key_val"
-                              type="password"
-                              value={authApiKeyValue}
-                              onChange={(e) => setAuthApiKeyValue(e.target.value)}
-                              placeholder={
-                                isEditing && Boolean(monitor?.authConfig)
-                                  ? '••••••••'
-                                  : 'Key secret'
-                              }
-                              className="h-8 text-xs font-mono"
-                            />
-                          </div>
-                          <div>
-                            <Label htmlFor="auth_api_key_add_to" className="text-[11px]">
-                              Add To
-                            </Label>
-                            <select
-                              id="auth_api_key_add_to"
-                              value={authApiKeyAddTo}
-                              onChange={(e) =>
-                                setAuthApiKeyAddTo(e.target.value as 'header' | 'query')
-                              }
-                              className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
-                            >
-                              <option value="header">Header</option>
-                              <option value="query">Query Param</option>
-                            </select>
-                          </div>
-                        </div>
-                      )}
+                            {currentAuthType === 'api_key' && (
+                              <div className="grid grid-cols-3 gap-2">
+                                <form.Field name="auth_api_key_name">
+                                  {(field) => (
+                                    <FieldWrapper
+                                      label="Key Name"
+                                      htmlFor={field.name}
+                                      invalid={
+                                        field.state.meta.errors.length > 0 ||
+                                        !!serverFieldErrors[field.name]
+                                      }
+                                      errors={mergeErrors(
+                                        field.state.meta.errors,
+                                        serverFieldErrors[field.name],
+                                      )}
+                                    >
+                                      <Input
+                                        id={field.name}
+                                        value={field.state.value}
+                                        onChange={(e) => field.handleChange(e.target.value)}
+                                        placeholder="X-API-Key"
+                                        className="h-8 text-xs"
+                                      />
+                                    </FieldWrapper>
+                                  )}
+                                </form.Field>
 
-                      {authType === 'basic' && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <div>
-                            <Label htmlFor="auth_basic_user" className="text-[11px]">
-                              Username
-                            </Label>
-                            <Input
-                              id="auth_basic_user"
-                              value={authBasicUsername}
-                              onChange={(e) => setAuthBasicUsername(e.target.value)}
-                              placeholder="admin"
-                              className="h-8 text-xs"
-                            />
-                          </div>
-                          <div>
-                            <Label htmlFor="auth_basic_pass" className="text-[11px]">
-                              Password
-                            </Label>
-                            <Input
-                              id="auth_basic_pass"
-                              type="password"
-                              value={authBasicPassword}
-                              onChange={(e) => setAuthBasicPassword(e.target.value)}
-                              placeholder={
-                                isEditing && Boolean(monitor?.authConfig) ? '••••••••' : 'Password'
-                              }
-                              className="h-8 text-xs font-mono"
-                            />
-                          </div>
-                        </div>
-                      )}
+                                <form.Field name="auth_api_key_value">
+                                  {(field) => (
+                                    <FieldWrapper
+                                      label="Key Value"
+                                      htmlFor={field.name}
+                                      invalid={
+                                        field.state.meta.errors.length > 0 ||
+                                        !!serverFieldErrors[field.name]
+                                      }
+                                      errors={mergeErrors(
+                                        field.state.meta.errors,
+                                        serverFieldErrors[field.name],
+                                      )}
+                                    >
+                                      <Input
+                                        id={field.name}
+                                        type="password"
+                                        value={field.state.value}
+                                        onChange={(e) => field.handleChange(e.target.value)}
+                                        placeholder={
+                                          isEditing && Boolean(monitor?.authConfig)
+                                            ? '••••••••'
+                                            : 'Key secret'
+                                        }
+                                        className="h-8 text-xs font-mono"
+                                      />
+                                    </FieldWrapper>
+                                  )}
+                                </form.Field>
+
+                                <form.Field name="auth_api_key_add_to">
+                                  {(field) => (
+                                    <FieldWrapper
+                                      label="Add To"
+                                      htmlFor={field.name}
+                                      invalid={
+                                        field.state.meta.errors.length > 0 ||
+                                        !!serverFieldErrors[field.name]
+                                      }
+                                      errors={mergeErrors(
+                                        field.state.meta.errors,
+                                        serverFieldErrors[field.name],
+                                      )}
+                                    >
+                                      <select
+                                        id={field.name}
+                                        value={field.state.value}
+                                        onChange={(e) =>
+                                          field.handleChange(e.target.value as 'header' | 'query')
+                                        }
+                                        className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                                      >
+                                        <option value="header">Header</option>
+                                        <option value="query">Query Param</option>
+                                      </select>
+                                    </FieldWrapper>
+                                  )}
+                                </form.Field>
+                              </div>
+                            )}
+
+                            {currentAuthType === 'basic' && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <form.Field name="auth_basic_username">
+                                  {(field) => (
+                                    <FieldWrapper
+                                      label="Username"
+                                      htmlFor={field.name}
+                                      invalid={
+                                        field.state.meta.errors.length > 0 ||
+                                        !!serverFieldErrors[field.name]
+                                      }
+                                      errors={mergeErrors(
+                                        field.state.meta.errors,
+                                        serverFieldErrors[field.name],
+                                      )}
+                                    >
+                                      <Input
+                                        id={field.name}
+                                        value={field.state.value}
+                                        onChange={(e) => field.handleChange(e.target.value)}
+                                        placeholder="admin"
+                                        className="h-8 text-xs"
+                                      />
+                                    </FieldWrapper>
+                                  )}
+                                </form.Field>
+
+                                <form.Field name="auth_basic_password">
+                                  {(field) => (
+                                    <FieldWrapper
+                                      label="Password"
+                                      htmlFor={field.name}
+                                      invalid={
+                                        field.state.meta.errors.length > 0 ||
+                                        !!serverFieldErrors[field.name]
+                                      }
+                                      errors={mergeErrors(
+                                        field.state.meta.errors,
+                                        serverFieldErrors[field.name],
+                                      )}
+                                    >
+                                      <Input
+                                        id={field.name}
+                                        type="password"
+                                        value={field.state.value}
+                                        onChange={(e) => field.handleChange(e.target.value)}
+                                        placeholder={
+                                          isEditing && Boolean(monitor?.authConfig)
+                                            ? '••••••••'
+                                            : 'Password'
+                                        }
+                                        className="h-8 text-xs font-mono"
+                                      />
+                                    </FieldWrapper>
+                                  )}
+                                </form.Field>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </form.Subscribe>
                     </div>
 
                     {/* Assertion Builder */}

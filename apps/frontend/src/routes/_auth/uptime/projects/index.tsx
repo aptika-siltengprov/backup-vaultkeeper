@@ -16,7 +16,7 @@ import {
 import { Await, createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
-import { HealthBadge } from './-components/health-badge'
+import { HealthBadge } from '@/components/shared/health-badge'
 import { ProjectModal } from './-components/project-modal'
 
 export const Route = createFileRoute('/_auth/uptime/projects/')({

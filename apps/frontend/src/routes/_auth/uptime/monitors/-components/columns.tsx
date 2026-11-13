@@ -4,16 +4,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { ActionMenu } from '@/components/shared/action-menu'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
-import { HealthBadge } from '../../projects/-components/health-badge'
+import { HealthBadge } from '@/components/shared/health-badge'
 import { formatRelativeTime } from '@/lib/date'
 import { RiAlertFill } from '@remixicon/react'
-import { getMonitorActionItems } from './monitor-actions'
+import { getMonitorActionItems, type MonitorActionHandlers } from './monitor-actions'
 
-export interface ColumnsOptions {
-  onEdit: (monitor: UptimeMonitor) => void
-  onDelete: (monitor: UptimeMonitor) => void
-  onTogglePause: (monitor: UptimeMonitor) => void
-}
+export type ColumnsOptions = MonitorActionHandlers
 
 export function getColumns({
   onEdit,

@@ -2,10 +2,17 @@ export type MonitorState = 'UP' | 'DEGRADED' | 'DOWN' | 'UNKNOWN' | 'PAUSED'
 export type MonitorType = 'http' | 'tcp' | 'dns' | 'ssl'
 export type IncidentStatus = 'investigating' | 'identified' | 'monitoring' | 'resolved'
 
+export type HttpAssertionType =
+  'status_code' | 'keyword_present' | 'keyword_absent' | 'regex' | 'header' | 'jsonpath'
+
 export interface HttpAssertion {
-  type: string
+  type: HttpAssertionType | string
+  value?: string
+  key?: string
+  operator?: string
+  path?: string
   property?: string
-  comparison: string
+  comparison?: string
   expected?: string | number
 }
 
