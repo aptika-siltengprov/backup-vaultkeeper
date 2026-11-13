@@ -4,7 +4,9 @@ import {
   mapUptimeProjectResponse,
   mapUptimeMonitorResponse,
   mapUptimeIncidentResponse,
+  mapMonitorMetricsResponse,
   type RawUptimeMonitorResponse,
+  type RawMonitorMetricsResponse,
 } from './uptime'
 
 describe('uptime mappers', () => {
@@ -341,5 +343,101 @@ describe('uptime mappers', () => {
     expect(mapped.monitorId).toBe(5)
     expect(mapped.status).toBe('resolved')
     expect(mapped.durationSeconds).toBe(1800)
+  })
+
+  it('maps incident with events, title, and project/service info', () => {
+    const rawIncident = {
+      id: 51,
+      monitor_id: 5,
+      monitor_name: 'API Ping',
+      project_id: 1,
+      project_name: 'Production',
+      service_id: 2,
+      service_name: 'Backend',
+      title: 'Database connection failed',
+      severity: 'down' as const,
+      status: 'open' as const,
+      source: 'auto' as const,
+      started_at: '2026-11-12T10:00:00.000Z',
+      resolved_at: null,
+      duration_seconds: null,
+      events: [
+        {
+          id: 1,
+          incident_id: 51,
+          event_type: 'detected' as const,
+          message: 'Check failed 2 consecutive times',
+          created_at: '2026-11-12T10:00:00.000Z',
+        },
+      ],
+    }
+
+    const mapped = mapUptimeIncidentResponse(rawIncident)
+    expect(mapped.title).toBe('Database connection failed')
+    expect(mapped.projectName).toBe('Production')
+    expect(mapped.serviceName).toBe('Backend')
+    expect(mapped.events).toHaveLength(1)
+    expect(mapped.events?.[0].eventType).toBe('detected')
+  })
+
+  it('maps monitor metrics response', () => {
+    const rawMetrics: RawMonitorMetricsResponse = {
+      monitor_id: 42,
+      availability: {
+        uptime_24h: 99.8,
+        uptime_7d: 99.5,
+        uptime_30d: 99.0,
+        uptime_1y: 98.5,
+      },
+      latency: {
+        current: 45,
+        avg: 50.2,
+        min: 20,
+        max: 300,
+        p95: 120,
+      },
+      raw_checks: [
+        {
+          id: 1,
+          monitor_id: 42,
+          state: 'UP',
+          status_code: 200,
+          response_time_ms: 45.2,
+          dns_time_ms: 5.1,
+          tcp_time_ms: 10.2,
+          tls_time_ms: 15.0,
+          ttfb_ms: 14.9,
+          response_size_bytes: 1024,
+          assertions_result: [{ type: 'status_code', passed: true }],
+          error_message: null,
+          checked_at: '2026-11-12T10:00:00.000Z',
+        },
+      ],
+      hourly_rollups: [
+        {
+          monitor_id: 42,
+          hour_bucket: '2026-11-12T09:00:00.000Z',
+          total_checks: 60,
+          up_checks: 60,
+          degraded_checks: 0,
+          down_checks: 0,
+          uptime_pct: 100,
+          min_response_ms: 40,
+          max_response_ms: 100,
+          avg_response_ms: 52,
+          p95_response_ms: 80,
+        },
+      ],
+    }
+
+    const mapped = mapMonitorMetricsResponse(rawMetrics)
+    expect(mapped.monitorId).toBe(42)
+    expect(mapped.availability.uptime24h).toBe(99.8)
+    expect(mapped.latency.p95).toBe(120)
+    expect(mapped.rawChecks).toHaveLength(1)
+    expect(mapped.rawChecks[0].dnsTimeMs).toBe(5.1)
+    expect(mapped.rawChecks[0].assertionsResult?.[0].passed).toBe(true)
+    expect(mapped.hourlyRollups).toHaveLength(1)
+    expect(mapped.hourlyRollups[0].uptimePct).toBe(100)
   })
 })

@@ -8,7 +8,7 @@ export async function addUptimeIncidentNote(
     const res = await fetch(`/api/uptime/incidents/${incidentId}/notes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note }),
+      body: JSON.stringify({ message: note, note }),
     })
     const body = await res.json()
     if (!res.ok) {

@@ -1,6 +1,8 @@
 export type MonitorState = 'UP' | 'DEGRADED' | 'DOWN' | 'UNKNOWN' | 'PAUSED'
 export type MonitorType = 'http' | 'tcp' | 'dns' | 'ssl'
-export type IncidentStatus = 'investigating' | 'identified' | 'monitoring' | 'resolved'
+export type IncidentStatus = 'investigating' | 'identified' | 'monitoring' | 'resolved' | 'open'
+export type IncidentSeverity = 'down' | 'degraded'
+export type IncidentEventType = 'detected' | 'opened' | 'note' | 'recovered' | 'resolved'
 
 export type HttpAssertionType =
   'status_code' | 'keyword_present' | 'keyword_absent' | 'regex' | 'header' | 'jsonpath'
@@ -62,16 +64,93 @@ export interface ProjectHealthSummary {
   totalMonitors: number
 }
 
+export interface IncidentEvent {
+  id: number
+  incidentId: number
+  eventType: IncidentEventType
+  message: string
+  createdAt: string
+}
+
 export interface Incident {
   id: number
   monitorId: number
   monitorName?: string
+  projectId?: number
+  projectName?: string
+  serviceId?: number
+  serviceName?: string
+  title?: string
   cause: string
+  severity?: IncidentSeverity
   status: IncidentStatus
+  source?: 'auto' | 'manual'
   startedAt: string
   acknowledgedAt: string | null
   resolvedAt: string | null
   durationSeconds: number | null
+  events?: IncidentEvent[]
+}
+
+export interface LatencyStats {
+  current: number | null
+  avg: number | null
+  min: number | null
+  max: number | null
+  p95: number | null
+}
+
+export interface AvailabilityStats {
+  uptime24h: number | null
+  uptime7d: number | null
+  uptime30d: number | null
+  uptime1y: number | null
+}
+
+export interface AssertionResultItem {
+  type: string
+  passed: boolean
+  message?: string
+  expected?: unknown
+  actual?: unknown
+}
+
+export interface CheckResult {
+  id: number
+  monitorId: number
+  state: MonitorState
+  statusCode: number | null
+  responseTimeMs: number
+  dnsTimeMs: number | null
+  tcpTimeMs: number | null
+  tlsTimeMs: number | null
+  ttfbMs: number | null
+  responseSizeBytes: number | null
+  assertionsResult: AssertionResultItem[] | null
+  errorMessage: string | null
+  checkedAt: string
+}
+
+export interface HourlyRollup {
+  monitorId: number
+  hourBucket: string
+  totalChecks: number
+  upChecks: number
+  degradedChecks: number
+  downChecks: number
+  uptimePct: number
+  minResponseMs: number | null
+  maxResponseMs: number | null
+  avgResponseMs: number | null
+  p95ResponseMs: number | null
+}
+
+export interface MonitorMetrics {
+  monitorId: number
+  availability: AvailabilityStats
+  latency: LatencyStats
+  rawChecks: CheckResult[]
+  hourlyRollups: HourlyRollup[]
 }
 
 export interface UptimeOverview {
@@ -200,16 +279,75 @@ export interface RawProjectHealthSummary {
   total_monitors: number
 }
 
+export interface RawIncidentEvent {
+  id: number
+  incident_id: number
+  event_type: IncidentEventType
+  message: string
+  created_at: string
+}
+
 export interface RawIncident {
   id: number
   monitor_id: number
   monitor_name?: string
-  cause: string
+  project_id?: number
+  project_name?: string
+  service_id?: number
+  service_name?: string
+  title?: string
+  cause?: string
+  severity?: IncidentSeverity
   status: IncidentStatus
+  source?: 'auto' | 'manual'
   started_at: string
-  acknowledged_at: string | null
+  acknowledged_at?: string | null
   resolved_at: string | null
   duration_seconds: number | null
+  events?: RawIncidentEvent[]
+}
+
+export interface RawCheckResult {
+  id: number
+  monitor_id: number
+  state: MonitorState
+  status_code: number | null
+  response_time_ms: number
+  dns_time_ms: number | null
+  tcp_time_ms: number | null
+  tls_time_ms: number | null
+  ttfb_ms: number | null
+  response_size_bytes: number | null
+  assertions_result: AssertionResultItem[] | null
+  error_message: string | null
+  checked_at: string
+}
+
+export interface RawHourlyRollup {
+  monitor_id: number
+  hour_bucket: string
+  total_checks: number
+  up_checks: number
+  degraded_checks: number
+  down_checks: number
+  uptime_pct: number
+  min_response_ms: number | null
+  max_response_ms: number | null
+  avg_response_ms: number | null
+  p95_response_ms: number | null
+}
+
+export interface RawMonitorMetricsResponse {
+  monitor_id: number
+  availability: {
+    uptime_24h: number | null
+    uptime_7d: number | null
+    uptime_30d: number | null
+    uptime_1y: number | null
+  }
+  latency: LatencyStats
+  raw_checks: RawCheckResult[]
+  hourly_rollups: RawHourlyRollup[]
 }
 
 export interface RawUptimeOverviewResponse {
@@ -305,16 +443,80 @@ export interface RawUptimeMonitorResponse {
 }
 
 export function mapUptimeIncidentResponse(raw: RawIncident): Incident {
-  return {
+  const res: Incident = {
     id: raw.id,
     monitorId: raw.monitor_id,
-    monitorName: raw.monitor_name,
-    cause: raw.cause,
+    cause: raw.cause ?? raw.title ?? '',
     status: raw.status,
     startedAt: raw.started_at,
-    acknowledgedAt: raw.acknowledged_at,
-    resolvedAt: raw.resolved_at,
-    durationSeconds: raw.duration_seconds,
+    acknowledgedAt: raw.acknowledged_at ?? null,
+    resolvedAt: raw.resolved_at ?? null,
+    durationSeconds: raw.duration_seconds ?? null,
+  }
+  if (raw.monitor_name !== undefined) res.monitorName = raw.monitor_name
+  if (raw.title !== undefined) res.title = raw.title
+  if (raw.severity !== undefined) res.severity = raw.severity
+  if (raw.source !== undefined) res.source = raw.source
+  if (raw.project_id !== undefined) res.projectId = raw.project_id
+  if (raw.project_name !== undefined) res.projectName = raw.project_name
+  if (raw.service_id !== undefined) res.serviceId = raw.service_id
+  if (raw.service_name !== undefined) res.serviceName = raw.service_name
+  if (raw.events !== undefined) {
+    res.events = raw.events.map((e) => ({
+      id: e.id,
+      incidentId: e.incident_id,
+      eventType: e.event_type,
+      message: e.message,
+      createdAt: e.created_at,
+    }))
+  }
+  return res
+}
+
+export function mapMonitorMetricsResponse(raw: RawMonitorMetricsResponse): MonitorMetrics {
+  return {
+    monitorId: raw.monitor_id,
+    availability: {
+      uptime24h: raw.availability.uptime_24h,
+      uptime7d: raw.availability.uptime_7d,
+      uptime30d: raw.availability.uptime_30d,
+      uptime1y: raw.availability.uptime_1y,
+    },
+    latency: {
+      current: raw.latency.current,
+      avg: raw.latency.avg,
+      min: raw.latency.min,
+      max: raw.latency.max,
+      p95: raw.latency.p95,
+    },
+    rawChecks: (raw.raw_checks || []).map((c) => ({
+      id: c.id,
+      monitorId: c.monitor_id,
+      state: c.state,
+      statusCode: c.status_code,
+      responseTimeMs: c.response_time_ms,
+      dnsTimeMs: c.dns_time_ms,
+      tcpTimeMs: c.tcp_time_ms,
+      tlsTimeMs: c.tls_time_ms,
+      ttfbMs: c.ttfb_ms,
+      responseSizeBytes: c.response_size_bytes,
+      assertionsResult: c.assertions_result,
+      errorMessage: c.error_message,
+      checkedAt: c.checked_at,
+    })),
+    hourlyRollups: (raw.hourly_rollups || []).map((h) => ({
+      monitorId: h.monitor_id,
+      hourBucket: h.hour_bucket,
+      totalChecks: h.total_checks,
+      upChecks: h.up_checks,
+      degradedChecks: h.degraded_checks,
+      downChecks: h.down_checks,
+      uptimePct: h.uptime_pct,
+      minResponseMs: h.min_response_ms,
+      maxResponseMs: h.max_response_ms,
+      avgResponseMs: h.avg_response_ms,
+      p95ResponseMs: h.p95_response_ms,
+    })),
   }
 }
 

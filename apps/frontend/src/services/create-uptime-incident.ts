@@ -2,17 +2,28 @@ import type { Incident, RawIncident } from '@/types/uptime'
 import { mapUptimeIncidentResponse } from '@/types/uptime'
 import type { MutationResult } from '@/services/types'
 
-export async function createUptimeIncident(input: {
+export interface CreateIncidentInput {
   monitorId: number
-  cause: string
-}): Promise<MutationResult<Incident>> {
+  title?: string
+  cause?: string
+  severity?: 'down' | 'degraded'
+  message?: string
+}
+
+export async function createUptimeIncident(
+  input: CreateIncidentInput,
+): Promise<MutationResult<Incident>> {
   try {
     const res = await fetch('/api/uptime/incidents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         monitor_id: input.monitorId,
-        cause: input.cause,
+        monitorId: input.monitorId,
+        title: input.title || input.cause || 'Manual Incident',
+        cause: input.cause || input.title || 'Manual Incident',
+        severity: input.severity || 'down',
+        ...(input.message ? { message: input.message } : {}),
       }),
     })
     const body = await res.json()
