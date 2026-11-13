@@ -5,8 +5,8 @@ import {
   storageTargetValidationSchema,
   storageTargetUpdateSchema,
 } from '../types/storage-targets-schemas.js'
-import { testConnection } from './connection-testers/index.js'
-import type { TestResult } from './connection-testers/index.js'
+import { testConnection } from './storage-drivers/index.js'
+import type { TestResult } from './storage-drivers/index.js'
 import { parseOrThrow } from '../utils/validation.js'
 import { config } from '../config/index.js'
 import { encrypt, decrypt, isEncrypted } from '../utils/encryption.js'

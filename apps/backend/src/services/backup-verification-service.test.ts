@@ -16,6 +16,7 @@ vi.mock(import('@aws-sdk/client-s3'), () => {
   return {
     S3Client: class {
       send = mockSend
+      destroy = vi.fn()
     },
     HeadObjectCommand: class {
       constructor(public params: any) {}

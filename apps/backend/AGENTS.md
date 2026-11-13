@@ -7,7 +7,7 @@ Conventions and rules for `apps/backend` (Express 5 API + background scheduler).
 - **Entry points**: `src/server.ts` (HTTP API server), `src/scheduler.ts` (cron scheduler process, ADR-0011).
 - **Two-layer pattern**: Routes (`src/routes/`) handle HTTP concerns (param parsing, status codes, middleware). Services (`src/services/`) hold pure business logic without Express types. No controller layer (ADR-0003). Handlers call services directly.
 - **Database**: SQLite via `src/db.ts` only; never import `better-sqlite3` elsewhere. Migrations in `src/db-init-service.ts`.
-- **Target testers**: `src/services/connection-testers/` (`s3-tester.ts`, `sftp-tester.ts`).
+- **Storage drivers**: `src/services/storage-drivers/` (`local-driver.ts`, `s3-driver.ts`, `sftp-driver.ts`).
 - **CLI scripts**: `src/scripts/` delegate to services for migrations, seeds, and user management.
 
 ## Tech Stack

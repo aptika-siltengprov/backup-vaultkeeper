@@ -22,6 +22,7 @@ vi.mock(import('@aws-sdk/client-s3'), () => {
   return {
     S3Client: class {
       send = mockSend
+      destroy = vi.fn()
     },
     GetObjectCommand: class {
       constructor(public params: any) {}
@@ -117,6 +118,44 @@ describe('Backup Download Service', () => {
       expect(res.stream).toBe(dummyStream)
       expect(res.fileName).toBe(job.file_name || `backup-${job.id}`)
       expect(res.contentType).toBe('application/octet-stream')
+    })
+
+    it('succeeds for valid S3 target path', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: s3TargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'backups/backup-02.tar.gz',
+      })
+
+      const dummyStream = Readable.from(['s3 content'])
+      mockSend.mockResolvedValueOnce({
+        Body: dummyStream,
+        ContentType: 'application/gzip',
+        ContentLength: 10,
+      })
+
+      const res = await getBackupFileStream(job.id)
+      expect(res.stream).toBe(dummyStream)
+      expect(res.contentType).toBe('application/gzip')
+      expect(res.contentLength).toBe(10)
+    })
+
+    it('succeeds for valid SFTP target path', async () => {
+      const job = createJob({
+        app_id: appId,
+        storage_target_id: sftpTargetId,
+        triggered_by: 'manual',
+        status: 'success',
+        bytes_uploaded: 1000,
+        file_path: 'backups/backup-03.tar.gz',
+      })
+
+      const res = await getBackupFileStream(job.id)
+      expect(res.contentType).toBe('application/octet-stream')
+      expect(res.stream).toBeDefined()
     })
   })
 

@@ -30,7 +30,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `meeatwork-backend`,
 │   │   │   ├── routes/                # Express Routers (auth, users, apps, app-keys, storage-targets, backup-jobs, dashboard, health)
 │   │   │   ├── scripts/               # CLI entry points (db-*, create-user, reset-password) — delegate to services
 │   │   │   ├── services/              # Biz logic (pure fns, no HTTP)
-│   │   │   │   └── connection-testers/  # s3-tester, sftp-tester
+│   │   │   │   └── storage-drivers/     # local, s3, sftp (ports & adapters)
 │   │   │   ├── test-utils/            # buildApp(), DB query helpers
 │   │   │   ├── types/                 # Shared interfaces, Zod schemas
 │   │   │   ├── utils/                 # logger, AppError, wrap(), crypto/encryption, path-validator

@@ -10,8 +10,7 @@ import {
 } from './storage-targets-service.js'
 import { AppError } from '../utils/app-error.js'
 import type { StorageTargetResponse } from '../types/index.js'
-import * as s3Tester from './connection-testers/s3-tester.js'
-import * as sftpTester from './connection-testers/sftp-tester.js'
+import * as storageDrivers from './storage-drivers/index.js'
 import { encrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
 
@@ -369,7 +368,7 @@ describe('storage-targets-service', () => {
           encryptedSecretKey,
         )
 
-      const spy = vi.spyOn(s3Tester, 'testS3Connection').mockResolvedValue({
+      const spy = vi.spyOn(storageDrivers, 'testConnection').mockResolvedValue({
         success: true,
         message: 'Mock S3 Connection Success',
       })
@@ -411,7 +410,7 @@ describe('storage-targets-service', () => {
           '/path',
         )
 
-      const spy = vi.spyOn(sftpTester, 'testSftpConnection').mockResolvedValue({
+      const spy = vi.spyOn(storageDrivers, 'testConnection').mockResolvedValue({
         success: true,
         message: 'Mock SFTP Connection Success',
       })

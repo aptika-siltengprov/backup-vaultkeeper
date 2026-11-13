@@ -1,64 +1,11 @@
-import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
-import { S3Client, HeadObjectCommand } from '@aws-sdk/client-s3'
-import { NodeHttpHandler } from '@smithy/node-http-handler'
-import { Client } from 'ssh2'
-import type { ConnectConfig, SFTPWrapper, Stats } from 'ssh2'
 import { db } from '../db.js'
 import { logger } from '../utils/logger.js'
 import { AppError } from '../utils/app-error.js'
 import { getJobById } from './backup-jobs-service.js'
 import { getStorageTargetWithSecrets } from './storage-targets-service.js'
+import { getStorageDriver } from './storage-drivers/index.js'
 import type { BackupFileVerification } from '../types/backup-file-verifications-schemas.js'
-import type { StorageTargetResponse } from '../types/index.js'
-import { safeJoin, validateRelativePath } from '../utils/path-validator.js'
-
-/**
- * Helper to stat a remote file on an SFTP storage target.
- */
-function sftpStat(target: StorageTargetResponse, filePath: string): Promise<Stats> {
-  return new Promise((resolve, reject) => {
-    const client = new Client()
-
-    const connectConfig: ConnectConfig = {
-      host: target.sftp_host!,
-      port: target.sftp_port || 22,
-      username: target.sftp_username!,
-      readyTimeout: 10000,
-      hostVerifier: () => true,
-    }
-
-    if (target.sftp_password) {
-      connectConfig.password = target.sftp_password
-    } else if (target.sftp_private_key) {
-      connectConfig.privateKey = target.sftp_private_key
-    }
-
-    client.on('ready', () => {
-      client.sftp((err: Error | undefined, sftp: SFTPWrapper) => {
-        if (err) {
-          client.end()
-          reject(err)
-          return
-        }
-        sftp.stat(filePath, (err: Error | undefined, stats: Stats) => {
-          client.end()
-          if (err) {
-            reject(err)
-          } else {
-            resolve(stats)
-          }
-        })
-      })
-    })
-
-    client.on('error', (err: Error) => {
-      reject(err)
-    })
-
-    client.connect(connectConfig)
-  })
-}
+import { validateRelativePath } from '../utils/path-validator.js'
 
 /**
  * Gets all verification records for a specific backup job, sorted by verified_at DESC.
@@ -110,51 +57,9 @@ export async function verifyBackupFile(
   let fileSizeOnTarget: number | null = null
 
   try {
-    switch (target.type) {
-      case 'local': {
-        const basePath = target.local_path!
-        const resolvedPath = safeJoin(basePath, job.file_path)
-        const fileStats = await stat(resolvedPath)
-        fileSizeOnTarget = fileStats.size
-        break
-      }
-      case 's3': {
-        const basePath = target.s3_path || ''
-        const key = basePath ? join(basePath, job.file_path) : job.file_path
-
-        const client = new S3Client({
-          endpoint: target.s3_endpoint!,
-          region: target.s3_region || 'us-east-1',
-          credentials: {
-            accessKeyId: target.s3_access_key || '',
-            secretAccessKey: target.s3_secret_key || '',
-          },
-          forcePathStyle: true,
-          requestHandler: new NodeHttpHandler({
-            connectionTimeout: 10000,
-            socketTimeout: 30000,
-          }),
-        })
-
-        const command = new HeadObjectCommand({
-          Bucket: target.s3_bucket!,
-          Key: key,
-        })
-
-        const response = await client.send(command)
-        fileSizeOnTarget = response.ContentLength ?? null
-        break
-      }
-      case 'sftp': {
-        const basePath = target.sftp_path || ''
-        const remotePath = basePath ? join(basePath, job.file_path) : job.file_path
-        const remoteStats = await sftpStat(target, remotePath)
-        fileSizeOnTarget = remoteStats.size
-        break
-      }
-      default:
-        throw new Error('Unsupported storage target type')
-    }
+    const driver = getStorageDriver(target)
+    const fileStats = await driver.stat(job.file_path)
+    fileSizeOnTarget = fileStats.size
 
     // Perform size validation if bytes_uploaded is present in job metadata
     if (job.bytes_uploaded !== null && fileSizeOnTarget !== null) {
