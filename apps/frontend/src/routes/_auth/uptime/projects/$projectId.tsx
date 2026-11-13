@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -20,7 +21,6 @@ import {
   RiAddLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
-  RiArrowLeftLine,
   RiDeleteBinLine,
   RiEditLine,
   RiFolderLine,
@@ -134,29 +134,27 @@ function ProjectDetailContent({
 
   const services = project.services || []
 
+  usePageHeader({
+    title: project.name,
+    description: project.description || `${project.slug} • ${services.length} services`,
+    action: {
+      label: 'Add Service',
+      icon: <RiAddLine />,
+      onClick: () => {
+        setEditingService(null)
+        setServiceModalOpen(true)
+      },
+    },
+  })
+
   return (
     <div className="space-y-6">
-      {/* Back button and title strip */}
+      {/* Project metadata strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Link
-              to="/uptime/projects"
-              className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
-            >
-              <RiArrowLeftLine className="size-3.5" />
-              Projects
-            </Link>
-          </div>
-          <div className="flex items-center gap-3">
-            <RiFolderLine className="size-6 text-muted-foreground" />
-            <h1 className="text-xl font-bold tracking-tight">{project.name}</h1>
-            <span className="text-xs font-mono text-muted-foreground">{project.slug}</span>
-            <HealthBadge state={project.healthState} />
-          </div>
-          {project.description ? (
-            <p className="text-xs text-muted-foreground max-w-2xl">{project.description}</p>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <RiFolderLine className="size-5 text-muted-foreground" />
+          <span className="text-xs font-mono text-muted-foreground">{project.slug}</span>
+          <HealthBadge state={project.healthState} />
         </div>
 
         <div className="flex items-center gap-2">
@@ -169,20 +167,8 @@ function ProjectDetailContent({
             <RiEditLine className="size-4" />
             Edit Project
           </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingService(null)
-              setServiceModalOpen(true)
-            }}
-            className="gap-1.5"
-          >
-            <RiAddLine className="size-4" />
-            Add Service
-          </Button>
         </div>
       </div>
-
       {/* Services and Monitors hierarchy */}
       {services.length === 0 ? (
         <EmptyState message="No services found in this project. Create a service to organize monitors." />

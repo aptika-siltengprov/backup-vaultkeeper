@@ -710,12 +710,8 @@ describe('App Detail Route', () => {
 
       const rows = screen.getAllByRole('row')
       const failedRow = rows.find((r) => r.textContent?.includes('Failed'))!
-      const failedActionBtn = within(failedRow).getByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(failedActionBtn, { button: 0 })
-
-      const retryBtn = await screen.findByText('Retry')
+      const retryBtn = within(failedRow).getByRole('button', { name: 'Retry' })
       fireEvent.click(retryBtn)
-
       await waitFor(() => {
         expect(triggerSpy).toHaveBeenCalledTimes(1)
         expect(triggerSpy).toHaveBeenCalledWith({
@@ -746,10 +742,11 @@ describe('App Detail Route', () => {
       expect(failedRow).toBeDefined()
       expect(rejectedRow).toBeDefined()
 
-      const allRows = [triggeredRow, inProgressRow, successRow, failedRow, rejectedRow]
-      for (const row of allRows) {
-        expect(within(row).queryByRole('button', { name: /open menu/i })).not.toBeNull()
-      }
+      expect(within(triggeredRow).queryByRole('button', { name: 'Cancel' })).not.toBeNull()
+      expect(within(inProgressRow).queryByRole('button', { name: 'Cancel' })).not.toBeNull()
+      expect(within(successRow).queryByRole('button', { name: 'Cancel' })).toBeNull()
+      expect(within(failedRow).queryByRole('button', { name: 'Cancel' })).toBeNull()
+      expect(within(rejectedRow).queryByRole('button', { name: 'Cancel' })).toBeNull()
     })
 
     it('opens cancel confirm dialog and calls cancel API on confirm for in_progress job', async () => {
@@ -778,12 +775,8 @@ describe('App Detail Route', () => {
 
       const rows = screen.getAllByRole('row')
       const inProgressRow = rows.find((r) => r.textContent?.includes('In Progress'))!
-      const actionBtn = within(inProgressRow).getByRole('button', { name: /open menu/i })
-      fireEvent.pointerDown(actionBtn, { button: 0 })
-
-      const cancelBtn = await screen.findByText('Cancel')
+      const cancelBtn = within(inProgressRow).getByRole('button', { name: 'Cancel' })
       fireEvent.click(cancelBtn)
-
       await screen.findByText('Cancel Backup')
       fireEvent.click(screen.getByRole('button', { name: /cancel job/i }))
 

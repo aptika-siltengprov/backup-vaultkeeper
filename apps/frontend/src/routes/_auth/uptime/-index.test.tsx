@@ -10,7 +10,8 @@ import {
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as uptimeOverviewRouteConfig } from './index'
-
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageInfo, NavbarPageAction } from '../../_auth'
 const mockOverview: UptimeOverview = {
   fleetCounts: {
     up: 10,
@@ -234,7 +235,15 @@ function renderUptimeOverviewRoute(options?: {
   const authRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/_auth',
-    component: () => <Outlet />,
+    component: () => (
+      <PageHeaderProvider>
+        <header>
+          <NavbarPageInfo />
+          <NavbarPageAction />
+        </header>
+        <Outlet />
+      </PageHeaderProvider>
+    ),
   })
 
   const uptimeRoute = createRoute({

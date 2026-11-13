@@ -247,6 +247,17 @@ describe('Storage Targets Table and Columns', () => {
     expect(screen.getByText('sftp.secure.com:2222/var/backups')).toBeInTheDocument()
   })
 
+  it('renders TableActions in normal mode by default', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const normalActions = document.querySelectorAll(
+      '[data-slot="table-actions"][data-mode="normal"]',
+    )
+    expect(normalActions.length).toBeGreaterThan(0)
+  })
+
   it('searches targets by name', async () => {
     renderStorageTargetsRoute({ targets: mockTargetsRaw })
 
@@ -794,10 +805,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -811,10 +819,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -828,10 +833,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -850,10 +852,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Offsite SFTP')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[2], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[2]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -872,10 +871,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -944,10 +940,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -1018,10 +1011,7 @@ describe('Edit Storage Target Modal', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const editBtn = await screen.findByText('Edit')
+    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[0]
     fireEvent.click(editBtn)
 
     expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
@@ -1070,10 +1060,7 @@ describe('Delete Storage Target', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const menuDeleteBtn = await screen.findByText('Delete')
+    const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
     fireEvent.click(menuDeleteBtn)
 
     expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
@@ -1089,10 +1076,7 @@ describe('Delete Storage Target', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const menuDeleteBtn = await screen.findByText('Delete')
+    const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
     fireEvent.click(menuDeleteBtn)
 
     expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
@@ -1131,10 +1115,7 @@ describe('Delete Storage Target', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const menuDeleteBtn = await screen.findByText('Delete')
+    const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
     fireEvent.click(menuDeleteBtn)
 
     expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
@@ -1152,10 +1133,7 @@ describe('Delete Storage Target', () => {
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const menuDeleteBtn = await screen.findByText('Delete')
+    const menuDeleteBtn = screen.getAllByRole('button', { name: 'Delete' })[0]
     fireEvent.click(menuDeleteBtn)
 
     expect(screen.getByText('Delete Storage Target')).toBeInTheDocument()
@@ -1218,10 +1196,7 @@ describe('Test Connection', () => {
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const testBtn = await screen.findByText('Test Connection')
+    const testBtn = screen.getAllByRole('button', { name: /test connection/i })[0]
     fireEvent.click(testBtn)
 
     await waitFor(() => {
@@ -1256,24 +1231,15 @@ describe('Test Connection', () => {
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
 
-    // Open menu and click Test Connection
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const testBtn = await screen.findByText('Test Connection')
+    // Click Test Connection button directly from TableActions
+    const testBtn = screen.getAllByRole('button', { name: /test connection/i })[0]
     fireEvent.click(testBtn)
 
-    // Reopen the menu while request is still pending (controlled promise)
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 50))
+    // While request is pending, the Test Connection button should be disabled
+    await waitFor(() => {
+      const pendingBtn = screen.getAllByRole('button', { name: /testing connection/i })[0]
+      expect(pendingBtn).toBeDisabled()
     })
-    const reopenBtn = screen.getAllByRole('button', { name: /open menu/i })[0]
-    fireEvent.pointerDown(reopenBtn, { button: 0 })
-
-    // The Test Connection menu item should be disabled while loading
-    const testConnItem = await screen.findByText('Test Connection')
-    const menuItem = testConnItem.closest('[role="menuitem"]')
-    expect(menuItem).toHaveAttribute('data-disabled', '')
 
     // Resolve the request
     await act(async () => {
@@ -1285,16 +1251,10 @@ describe('Test Connection', () => {
     })
 
     // After the request completes, loading should be cleared
-    // Reopen menu again to verify loading state is gone
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 50))
+    await waitFor(() => {
+      const activeBtn = screen.getAllByRole('button', { name: /test connection/i })[0]
+      expect(activeBtn).toBeEnabled()
     })
-    const reopenBtn2 = screen.getAllByRole('button', { name: /open menu/i })[0]
-    fireEvent.pointerDown(reopenBtn2, { button: 0 })
-
-    const testConnItem2 = await screen.findByText('Test Connection')
-    const menuItem2 = testConnItem2.closest('[role="menuitem"]')
-    expect(menuItem2).not.toHaveAttribute('data-disabled')
   })
 
   it('shows success toast when test connection succeeds', async () => {
@@ -1322,10 +1282,7 @@ describe('Test Connection', () => {
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const testBtn = await screen.findByText('Test Connection')
+    const testBtn = screen.getAllByRole('button', { name: /test connection/i })[0]
     fireEvent.click(testBtn)
 
     expect(await screen.findByText("Connected to S3 bucket 'prod-backups'")).toBeInTheDocument()
@@ -1356,10 +1313,7 @@ describe('Test Connection', () => {
       return Promise.reject(new Error(`Unexpected fetch: ${input}`))
     })
 
-    const actionButtons = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(actionButtons[0], { button: 0 })
-
-    const testBtn = await screen.findByText('Test Connection')
+    const testBtn = screen.getAllByRole('button', { name: /test connection/i })[0]
     fireEvent.click(testBtn)
 
     expect(await screen.findByText('Storage target not found')).toBeInTheDocument()

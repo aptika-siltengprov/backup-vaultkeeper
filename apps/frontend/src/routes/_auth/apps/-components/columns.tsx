@@ -1,11 +1,10 @@
-import { ActionMenu } from '@/components/shared/action-menu'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
+import { TableActions } from '@/components/shared/table-actions'
 import { Badge } from '@/components/ui/badge'
 import type { App } from '@/types'
 import { RiDeleteBin5Line, RiEdit2Line, RiKey2Line } from '@remixicon/react'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-
 function RowActions({
   app,
   onEdit,
@@ -15,25 +14,35 @@ function RowActions({
   onEdit: (app: App) => void
   onDelete: (app: App) => void
 }) {
+  const router = useRouter()
   return (
-    <ActionMenu
-      items={[
+    <TableActions
+      row={app}
+      mode="normal"
+      actions={[
         {
+          key: 'manage-keys',
           label: 'Manage Keys',
           icon: RiKey2Line,
-          to: '/apps/$appId',
-          params: { appId: String(app.id) },
+          onClick: (item) => {
+            router.navigate({
+              to: '/apps/$appId',
+              params: { appId: String(item.id) },
+            })
+          },
         },
         {
+          key: 'edit',
           label: 'Edit',
           icon: RiEdit2Line,
           onClick: () => onEdit(app),
         },
         {
+          key: 'delete',
           label: 'Delete',
           icon: RiDeleteBin5Line,
           onClick: () => onDelete(app),
-          variant: 'destructive',
+          variant: 'danger',
         },
       ]}
     />
@@ -142,7 +151,11 @@ export const getColumns = (
   },
   {
     id: 'actions',
+    header: 'Actions',
     enableSorting: false,
+    meta: {
+      className: 'w-1 text-right',
+    },
     cell: ({ row }) => <RowActions app={row.original} onEdit={onEdit} onDelete={onDelete} />,
   },
 ]

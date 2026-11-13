@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { HealthBadge } from '@/components/shared/health-badge'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { fetchUptimeOverview } from '@/services/fetch-uptime-overview'
 import type { UptimeOverview, IncidentStatus } from '@/types/uptime'
 import { formatRelativeTime } from '@/lib/date'
@@ -63,17 +64,13 @@ function UptimeOverviewSkeleton() {
 export function UptimeOverviewPage() {
   const { overviewPromise } = Route.useLoaderData() as { overviewPromise: Promise<UptimeOverview> }
 
+  usePageHeader({
+    title: 'Uptime Overview',
+    description: 'Fleet status, active incidents, and system diagnostics',
+  })
+
   return (
     <div className="space-y-6 pt-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Uptime Overview</h1>
-          <p className="text-xs text-muted-foreground">
-            Fleet status, active incidents, and system diagnostics
-          </p>
-        </div>
-      </div>
-
       <Await promise={overviewPromise} fallback={<UptimeOverviewSkeleton />}>
         {(overview) => <UptimeOverviewContent overview={overview} />}
       </Await>

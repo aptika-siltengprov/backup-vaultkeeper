@@ -1,4 +1,5 @@
-import { ActionMenu } from '@/components/shared/action-menu'
+import { TableActionsDemo } from '@/components/shared/table-actions-demo'
+import { TableActions } from '@/components/shared/table-actions'
 import { DataTable } from '@/components/shared/data-table'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { TriggerBadge } from '@/components/shared/trigger-badge'
@@ -175,28 +176,33 @@ export function TablesSection() {
       },
       {
         id: 'actions',
-        header: '',
+        header: 'Actions',
         meta: {
-          className: 'w-10 text-right',
+          className: 'w-1 text-right',
         },
-        cell: () => (
-          <ActionMenu
-            items={[
+        cell: ({ row }) => (
+          <TableActions
+            row={row.original}
+            mode="normal"
+            actions={[
               {
+                key: 'run-again',
                 label: 'Run Again',
                 icon: RiPlayLine,
                 onClick: () => {},
               },
               {
+                key: 'download-log',
                 label: 'Download Log',
                 icon: RiDownloadLine,
                 onClick: () => {},
               },
               {
+                key: 'purge-backup',
                 label: 'Purge Backup',
                 icon: RiDeleteBinLine,
+                variant: 'danger',
                 onClick: () => {},
-                variant: 'destructive',
               },
             ]}
           />
@@ -281,6 +287,20 @@ export function TablesSection() {
               searchableColumns={['appName', 'jobKey', 'target']}
             />
           </div>
+        </ComponentShowcase>
+
+        <ComponentShowcase
+          title="TableActions: Normal vs Fixed (Gmail-style) Hover Actions"
+          description="Dual-mode action buttons with 150ms hover tooltips, 32x32px ghost triggers, maxVisible overflow dropdown, and seamless --row-bg horizontal gradient overlay matching normal, hover, and selected row states."
+          tags={[
+            'TableActions',
+            'Gmail Hover',
+            'Tooltips',
+            'Dropdown Overflow',
+            'Gradient Overlay',
+          ]}
+        >
+          <TableActionsDemo />
         </ComponentShowcase>
       </div>
     </SectionCard>

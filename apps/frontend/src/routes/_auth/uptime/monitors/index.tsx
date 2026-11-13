@@ -23,6 +23,7 @@ import {
 import { DataTablePagination } from '@/components/shared/data-table-pagination'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { getColumns } from './-components/columns'
 import { MonitorCard } from './-components/monitor-card'
 import { MonitorModal } from './-components/monitor-modal'
@@ -321,56 +322,21 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
     setRowSelection({})
     await router.invalidate()
   }
+  usePageHeader({
+    title: 'Monitors',
+    description: 'Global monitor fleet, monitor states, and bulk management',
+    action: {
+      label: 'New Monitor',
+      icon: <RiAddLine />,
+      onClick: () => {
+        setEditingMonitor(null)
+        setModalOpen(true)
+      },
+    },
+  })
 
   return (
     <div className="space-y-4">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Monitors</h1>
-          <p className="text-xs text-muted-foreground">
-            Global monitor fleet, monitor states, and bulk management
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* View toggle */}
-          <div className="inline-flex rounded-md border p-0.5 bg-muted/40">
-            <Button
-              type="button"
-              variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-              size="icon-sm"
-              aria-label="Table view"
-              onClick={() => setViewMode('table')}
-              className="h-7 w-7"
-            >
-              <RiTableLine className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant={viewMode === 'card' ? 'secondary' : 'ghost'}
-              size="icon-sm"
-              aria-label="Card view"
-              onClick={() => setViewMode('card')}
-              className="h-7 w-7"
-            >
-              <RiLayoutGridLine className="size-4" />
-            </Button>
-          </div>
-
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingMonitor(null)
-              setModalOpen(true)
-            }}
-            className="gap-1.5"
-          >
-            <RiAddLine className="size-4" />
-            New Monitor
-          </Button>
-        </div>
-      </div>
-
       {/* Multi-facet Filter Toolbar */}
       <div className="p-3 border rounded bg-card/60 space-y-3">
         <div className="flex flex-col sm:flex-row gap-2.5">
@@ -484,6 +450,30 @@ function UptimeMonitorsContent({ initialMonitors, projects, availableTags }: Con
                 ))}
               </select>
             )}
+
+            {/* View toggle */}
+            <div className="inline-flex rounded-md border p-0.5 bg-muted/40 ml-auto">
+              <Button
+                type="button"
+                variant={viewMode === 'table' ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-label="Table view"
+                onClick={() => setViewMode('table')}
+                className="h-7 w-7"
+              >
+                <RiTableLine className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant={viewMode === 'card' ? 'secondary' : 'ghost'}
+                size="icon-sm"
+                aria-label="Card view"
+                onClick={() => setViewMode('card')}
+                className="h-7 w-7"
+              >
+                <RiLayoutGridLine className="size-4" />
+              </Button>
+            </div>
           </div>
         </div>
 

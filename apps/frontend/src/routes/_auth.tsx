@@ -83,7 +83,7 @@ function LayoutBreadcrumbs() {
   )
 }
 
-function NavbarPageInfo() {
+export function NavbarPageInfo() {
   const header = usePageHeaderValue()
   if (!header) return null
 
@@ -102,14 +102,20 @@ function NavbarPageInfo() {
   )
 }
 
-function NavbarPageAction() {
+export function NavbarPageAction() {
   const header = usePageHeaderValue()
   const action = header?.action
   if (!action) return null
 
   if (action.to) {
     return (
-      <Button asChild size="sm" variant={action.variant ?? 'default'} className="shrink-0">
+      <Button
+        asChild
+        size="sm"
+        variant={action.variant ?? 'default'}
+        aria-label={action.ariaLabel}
+        className="shrink-0"
+      >
         <Link to={action.to}>
           {action.icon}
           {action.label}
@@ -124,6 +130,7 @@ function NavbarPageAction() {
       variant={action.variant ?? 'default'}
       onClick={action.onClick}
       disabled={action.disabled}
+      aria-label={action.ariaLabel}
       className="shrink-0"
     >
       {action.icon}

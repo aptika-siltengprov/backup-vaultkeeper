@@ -19,6 +19,7 @@
     "start:worker": "node dist/uptime-worker.js",
     "db:migrate": "tsx src/scripts/db-migrate.ts",
     "db:seed": "tsx src/scripts/db-seed.ts",
+    "db:seed:mock": "tsx src/scripts/db-seed-prod.ts",
     "db:reset": "tsx src/scripts/db-reset.ts",
     "user:create": "tsx src/scripts/create-user.ts",
     "user:reset-password": "tsx src/scripts/reset-password.ts"

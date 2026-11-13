@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,7 +13,6 @@ import { resolveUptimeIncident } from '@/services/resolve-uptime-incident'
 import type { Incident, IncidentEventType } from '@/types/uptime'
 import {
   RiAlarmWarningLine,
-  RiArrowLeftLine,
   RiChat3Line,
   RiCheckLine,
   RiCheckboxCircleLine,
@@ -135,49 +135,37 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
   }
 
   const events = incident.events ?? []
+  usePageHeader({
+    title: incident.title || incident.cause,
+    description: incident.monitorName
+      ? `${incident.monitorName}${incident.projectName ? ` • ${incident.projectName}` : ''}`
+      : 'Incident Details',
+    action: isOpen
+      ? {
+          label: 'Resolve Incident',
+          ariaLabel: 'Resolve incident',
+          icon: <RiCheckLine />,
+          onClick: () => setIsResolveDialogOpen(true),
+        }
+      : undefined,
+  })
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <Link
-            to="/uptime/incidents"
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <RiArrowLeftLine className="size-3.5" />
-            Back to Incidents
-          </Link>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <h1 className="text-xl font-bold tracking-tight">{incident.title || incident.cause}</h1>
-            <Badge
-              variant={isOpen ? 'destructive' : 'success'}
-              className="text-xs uppercase font-mono"
-            >
-              {incident.status}
-            </Badge>
-            <Badge
-              variant={incident.severity === 'degraded' ? 'warning' : 'destructive'}
-              className="text-xs uppercase font-mono"
-            >
-              {incident.severity || 'down'}
-            </Badge>
-            <Badge variant="outline" className="text-xs">
-              Source: {incident.source || 'auto'}
-            </Badge>
-          </div>
-        </div>
-
-        {isOpen && (
-          <Button
-            onClick={() => setIsResolveDialogOpen(true)}
-            className="gap-1.5 self-start sm:self-auto bg-emerald-600 hover:bg-emerald-700 text-white"
-            aria-label="Resolve incident"
-          >
-            <RiCheckLine className="size-4" />
-            Resolve Incident
-          </Button>
-        )}
+      {/* Status Badges Strip */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={isOpen ? 'destructive' : 'success'} className="text-xs uppercase font-mono">
+          {incident.status}
+        </Badge>
+        <Badge
+          variant={incident.severity === 'degraded' ? 'warning' : 'destructive'}
+          className="text-xs uppercase font-mono"
+        >
+          {incident.severity || 'down'}
+        </Badge>
+        <Badge variant="outline" className="text-xs">
+          Source: {incident.source || 'auto'}
+        </Badge>
       </div>
 
       {/* Incident Summary Info Cards */}

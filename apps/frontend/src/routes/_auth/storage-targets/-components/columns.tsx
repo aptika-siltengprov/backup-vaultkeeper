@@ -1,5 +1,5 @@
-import { ActionMenu } from '@/components/shared/action-menu'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
+import { TableActions } from '@/components/shared/table-actions'
 import { Badge } from '@/components/ui/badge'
 import type { StorageTarget } from '@/types'
 import { RiDeleteBinLine, RiEditLine, RiLinkUnlinkM } from '@remixicon/react'
@@ -20,24 +20,29 @@ function RowActions({
 }) {
   const isTesting = testingId === target.id
   return (
-    <ActionMenu
-      items={[
+    <TableActions
+      row={target}
+      mode="normal"
+      actions={[
         {
+          key: 'test-connection',
+          label: isTesting ? 'Testing Connection...' : 'Test Connection',
+          icon: RiLinkUnlinkM,
+          disabled: isTesting,
+          onClick: (item) => onTest(item),
+        },
+        {
+          key: 'edit',
           label: 'Edit',
           icon: RiEditLine,
-          onClick: () => onEdit(target),
+          onClick: (item) => onEdit(item),
         },
         {
+          key: 'delete',
           label: 'Delete',
           icon: RiDeleteBinLine,
-          onClick: () => onDelete(target),
-          variant: 'destructive',
-        },
-        {
-          label: 'Test Connection',
-          icon: RiLinkUnlinkM,
-          onClick: () => onTest(target),
-          loading: isTesting,
+          variant: 'danger',
+          onClick: (item) => onDelete(item),
         },
       ]}
     />
@@ -119,7 +124,11 @@ export const getColumns = (
   },
   {
     id: 'actions',
+    header: 'Actions',
     enableSorting: false,
+    meta: {
+      className: 'w-1 text-right',
+    },
     cell: ({ row }) => {
       return (
         <RowActions

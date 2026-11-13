@@ -149,3 +149,57 @@
 .dark .cn-toast[data-type='error'] {
   @apply bg-destructive/15! text-red-400! border-destructive/20!;
 }
+
+/* Table row background variable wired to row states:
+ * --row-bg powers the seamless fade gradient in Gmail-style fixed TableActions.
+ * 1. Default: var(--background) matches standard light/dark row fill.
+ * 2. Hover: 50% mix of var(--muted) and var(--background) matches shadcn hover:bg-muted/50.
+ * 3. Selected: var(--muted) matches data-[state=selected]:bg-muted.
+ * 4. Selected hover: 80% mix of var(--muted) and var(--background).
+ * 5. Active dropdown / dialog in row: retains hover background so gradient doesn't flicker when cursor enters portal.
+ * 6. Striped rows: even rows use 25% muted mix, hover uses 65% muted mix.
+ */
+[data-slot='table-row'],
+tr.group {
+  --row-bg: var(--background);
+  background-color: var(--row-bg);
+}
+
+[data-slot='table-row']:hover,
+tr.group:hover,
+[data-slot='table-row']:has([aria-expanded='true']),
+tr.group:has([aria-expanded='true']),
+[data-slot='table-row']:has([data-dropdown-open='true']),
+tr.group:has([data-dropdown-open='true']) {
+  --row-bg: color-mix(in oklch, var(--muted) 50%, var(--background));
+}
+
+[data-slot='table-row'][data-state='selected'],
+tr.group[data-state='selected'] {
+  --row-bg: var(--muted);
+}
+
+[data-slot='table-row'][data-state='selected']:hover,
+tr.group[data-state='selected']:hover {
+  --row-bg: color-mix(in oklch, var(--muted) 80%, var(--background));
+}
+
+[data-slot='table-row'].striped:nth-child(even),
+tr.group.striped:nth-child(even) {
+  --row-bg: color-mix(in oklch, var(--muted) 25%, var(--background));
+}
+
+[data-slot='table-row'].striped:nth-child(even):hover,
+tr.group.striped:nth-child(even):hover {
+  --row-bg: color-mix(in oklch, var(--muted) 65%, var(--background));
+}
+
+/* Touch devices (no hover capability): always keep fixed actions visible */
+@media (hover: none) {
+  .table-actions-fixed,
+  [data-slot='table-actions'][data-mode='fixed'] {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    transform: none !important;
+  }
+}

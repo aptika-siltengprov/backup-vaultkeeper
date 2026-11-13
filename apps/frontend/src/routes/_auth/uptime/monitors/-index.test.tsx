@@ -9,6 +9,8 @@ import {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as monitorsRouteConfig } from './index'
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageInfo, NavbarPageAction } from '../../../_auth'
 import * as pauseMonitorModule from '@/services/pause-uptime-monitor'
 import * as bulkMonitorsModule from '@/services/bulk-uptime-monitors'
 import type { RawUptimeMonitorResponse } from '@/types/uptime'
@@ -215,7 +217,15 @@ function renderMonitorsRoute(options?: { shouldFail?: boolean }) {
   const authRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/_auth',
-    component: () => <Outlet />,
+    component: () => (
+      <PageHeaderProvider>
+        <header>
+          <NavbarPageInfo />
+          <NavbarPageAction />
+        </header>
+        <Outlet />
+      </PageHeaderProvider>
+    ),
   })
 
   const uptimeRoute = createRoute({
@@ -338,11 +348,8 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     renderMonitorsRoute()
     expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
 
-    const menuTriggers = screen.getAllByRole('button', { name: /open menu/i })
-    fireEvent.pointerDown(menuTriggers[0])
-
-    const pauseItem = await screen.findByRole('menuitem', { name: /pause/i })
-    fireEvent.click(pauseItem)
+    const pauseBtn = screen.getAllByRole('button', { name: /pause/i })[0]
+    fireEvent.click(pauseBtn)
 
     await waitFor(() => {
       expect(pauseSpy).toHaveBeenCalledWith(1)
