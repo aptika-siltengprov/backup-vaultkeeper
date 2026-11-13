@@ -2,7 +2,11 @@ import { db } from '../../../db.js'
 import { logger } from '../../../utils/logger.js'
 import { addDaysUtc, subHours } from '../../../seed/types.js'
 
-export function seedTasksDomain(now: Date, nowIso: string, todayCal: string): void {
+export function seedTasksDomain(
+  now: Date = new Date(),
+  nowIso: string = now.toISOString(),
+  todayCal: string = nowIso.slice(0, 10),
+): void {
   logger.info('Seeding project management (projects, milestones, tasks)...')
 
   const insertProject = db.prepare(`
