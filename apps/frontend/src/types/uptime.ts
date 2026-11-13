@@ -242,6 +242,52 @@ export interface UptimeMonitor {
   uptimePct24h?: number | null
 }
 
+export interface CreateUptimeMonitorInput {
+  projectId?: number
+  serviceId?: number
+  name?: string
+  type?: MonitorType
+  critical?: boolean
+  environment?: string | null
+  interval_seconds?: number
+  intervalSeconds?: number
+  timeout_ms?: number
+  retry_attempts?: number
+  retry_interval_ms?: number
+  failure_threshold?: number
+  degraded_threshold_ms?: number | null
+  incident_on_degraded?: boolean
+  tags?: string[]
+
+  // Target aliases
+  target?: string | null
+  target_url?: string | null
+  target_host?: string | null
+  target_port?: number | null
+
+  // HTTP fields
+  http_method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'
+  http_headers?: Record<string, string> | null
+  http_body_type?: 'none' | 'json' | 'raw'
+  http_body?: string | null
+  http_accepted_status_codes?: string
+  http_follow_redirects?: boolean
+  http_max_redirects?: number
+  http_verify_tls?: boolean
+  auth_type?: 'none' | 'bearer' | 'api_key' | 'basic'
+  auth_config?: Record<string, unknown> | null
+  assertions?: HttpAssertion[]
+
+  // DNS fields
+  dns_record_type?: 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS'
+  dns_expected_value?: string | null
+
+  // SSL fields
+  ssl_warn_days?: number
+}
+
+export type UpdateUptimeMonitorInput = Partial<CreateUptimeMonitorInput>
+
 // Raw backend response schemas
 export interface RawSelfMonitoringComponentStatus {
   healthy: boolean

@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { useForm } from '@tanstack/react-form'
 import { useRouter } from '@tanstack/react-router'
-import { z } from 'zod'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -21,6 +20,14 @@ import { TagInput } from '@/components/shared/tag-input'
 import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { mergeErrors } from '@/components/shared/field-errors'
 import { AssertionBuilder, type BuilderAssertion } from './assertion-builder'
+import {
+  SECRET_MASK,
+  monitorFormSchema,
+  resolveInitialAuthType,
+  toInitialMonitorState,
+  toMonitorPayload,
+  type DnsRecordType,
+} from './monitor-form-adapter'
 import { createUptimeMonitor } from '@/services/create-uptime-monitor'
 import { updateUptimeMonitor } from '@/services/update-uptime-monitor'
 import type { UptimeMonitor, UptimeProject, MonitorType } from '@/types/uptime'
@@ -33,52 +40,6 @@ export interface MonitorModalProps {
   monitor?: UptimeMonitor | null
   onSuccess?: () => void
 }
-type DnsRecordType = 'A' | 'AAAA' | 'CNAME' | 'MX' | 'TXT' | 'NS'
-
-const monitorFormSchema = z.object({
-  projectId: z.number().int().positive('Project is required'),
-  serviceId: z.number().int().positive('Service is required'),
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  type: z.enum(['http', 'tcp', 'dns', 'ssl']),
-  critical: z.boolean(),
-  environment: z.string().trim().max(50),
-  interval_seconds: z.number().int().min(30, 'Interval must be at least 30s'),
-  target_url: z.string(),
-  target_host: z.string(),
-  target_port: z.string(),
-  dns_record_type: z.enum(['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS']),
-  dns_expected_value: z.string(),
-  ssl_warn_days: z.number().int().min(1).max(365),
-  timeout_ms: z
-    .number()
-    .int()
-    .min(100, 'Timeout must be at least 100ms')
-    .max(60000, 'Timeout cannot exceed 60000ms'),
-  retry_attempts: z
-    .number()
-    .int()
-    .min(0, 'Retry attempts cannot be negative')
-    .max(10, 'Retry attempts cannot exceed 10'),
-  retry_interval_ms: z.number().int().min(500, 'Retry interval must be at least 500ms').max(60000),
-  failure_threshold: z.number().int().min(1, 'Failure threshold must be at least 1').max(20),
-  degraded_threshold_ms: z.string(),
-  incident_on_degraded: z.boolean(),
-  http_method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']),
-  http_accepted_status_codes: z.string(),
-  http_headers: z.string(),
-  http_follow_redirects: z.boolean(),
-  http_max_redirects: z.number().int().min(0).max(50),
-  http_verify_tls: z.boolean(),
-  http_body_type: z.enum(['none', 'json', 'raw']),
-  http_body: z.string(),
-  auth_type: z.enum(['none', 'bearer', 'api_key', 'basic']),
-  auth_bearer_token: z.string(),
-  auth_api_key_name: z.string(),
-  auth_api_key_value: z.string(),
-  auth_api_key_add_to: z.enum(['header', 'query']),
-  auth_basic_username: z.string(),
-  auth_basic_password: z.string(),
-})
 
 export function MonitorModal({
   open,
@@ -103,89 +64,21 @@ export function MonitorModal({
   const selectedProjectObj = projects.find((p) => p.id === defaultProjectId) || projects[0]
   const defaultServiceId = monitor?.serviceId ?? (selectedProjectObj?.services?.[0]?.id || 1)
 
-  const initialAuthType = (monitor?.authType ??
-    (monitor?.authConfig && typeof monitor.authConfig.type === 'string'
-      ? monitor.authConfig.type
-      : monitor?.authConfig
-        ? 'bearer'
-        : 'none')) as 'none' | 'bearer' | 'api_key' | 'basic'
+  const initialAuthType = resolveInitialAuthType(monitor)
+
+  const initialState = React.useMemo(
+    () => toInitialMonitorState(monitor, { defaultProjectId, defaultServiceId }),
+    [monitor, defaultProjectId, defaultServiceId],
+  )
 
   // Assertions
-  const [assertions, setAssertions] = React.useState<BuilderAssertion[]>(() => {
-    if (!monitor?.assertions) return []
-    return monitor.assertions.map((a) => ({
-      type: (a.type as BuilderAssertion['type']) ?? 'status_code',
-      value:
-        a.value !== undefined
-          ? String(a.value)
-          : a.expected !== undefined
-            ? String(a.expected)
-            : undefined,
-      key: a.key ?? a.property,
-      operator: a.operator ?? a.comparison,
-      path: a.path ?? a.property,
-    }))
-  })
+  const [assertions, setAssertions] = React.useState<BuilderAssertion[]>(initialState.assertions)
 
   // Tags
-  const [tags, setTags] = React.useState<string[]>(monitor?.tags ?? [])
+  const [tags, setTags] = React.useState<string[]>(initialState.tags)
 
   const form = useForm({
-    defaultValues: {
-      projectId: defaultProjectId,
-      serviceId: defaultServiceId,
-      name: monitor?.name ?? '',
-      type: (monitor?.type ?? 'http') as MonitorType,
-      critical: monitor?.isCritical ?? true,
-      environment: monitor?.environment ?? 'production',
-      interval_seconds: monitor?.intervalSeconds ?? 60,
-      target_url: monitor?.targetUrl ?? '',
-      target_host: monitor?.targetHost ?? '',
-      target_port: monitor?.targetPort ? String(monitor.targetPort) : '',
-      dns_record_type: (monitor?.dnsRecordType ?? 'A') as DnsRecordType,
-      dns_expected_value: monitor?.dnsExpectedValue ?? '',
-      ssl_warn_days: monitor?.sslWarnDays ?? 14,
-      timeout_ms:
-        monitor?.timeoutMs ?? (monitor?.timeoutSeconds ? monitor.timeoutSeconds * 1000 : 10000),
-      retry_attempts: monitor?.retryAttempts ?? 1,
-      retry_interval_ms: monitor?.retryIntervalMs ?? 5000,
-      failure_threshold: monitor?.failureThreshold ?? 2,
-      degraded_threshold_ms:
-        monitor?.degradedThresholdMs !== null && monitor?.degradedThresholdMs !== undefined
-          ? String(monitor.degradedThresholdMs)
-          : '',
-      incident_on_degraded: monitor?.incidentOnDegraded ?? false,
-      http_method: (monitor?.httpMethod ?? 'GET') as
-        'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD',
-      http_accepted_status_codes:
-        monitor?.httpAcceptedStatusCodes ??
-        (monitor?.expectedStatusCode ? String(monitor.expectedStatusCode) : '200-299'),
-      http_headers: monitor?.httpHeaders
-        ? JSON.stringify(monitor.httpHeaders, null, 2)
-        : monitor?.requestHeaders
-          ? JSON.stringify(monitor.requestHeaders, null, 2)
-          : '',
-      http_follow_redirects: monitor?.httpFollowRedirects ?? true,
-      http_max_redirects: monitor?.httpMaxRedirects ?? 10,
-      http_verify_tls: monitor?.httpVerifyTls ?? true,
-      http_body_type: (monitor?.httpBodyType as 'none' | 'json' | 'raw') ?? 'none',
-      http_body: monitor?.requestBody ?? '',
-      auth_type: initialAuthType,
-      auth_bearer_token: '',
-      auth_api_key_name:
-        (monitor?.authConfig?.header_name as string) ??
-        (monitor?.authConfig?.query_param_name as string) ??
-        (monitor?.authConfig?.name as string) ??
-        (monitor?.authConfig?.key as string) ??
-        '',
-      auth_api_key_value: '',
-      auth_api_key_add_to: (monitor?.authConfig?.query_param_name ||
-      monitor?.authConfig?.add_to === 'query'
-        ? 'query'
-        : 'header') as 'header' | 'query',
-      auth_basic_username: (monitor?.authConfig?.username as string) ?? '',
-      auth_basic_password: '',
-    },
+    defaultValues: initialState.formValues,
     validators: {
       onChange: monitorFormSchema,
     },
@@ -195,119 +88,25 @@ export function MonitorModal({
       setIsSubmitting(true)
 
       try {
-        let authConfigPayload: Record<string, unknown> | null = null
-        if (value.auth_type === 'bearer') {
-          const secretToken =
-            value.auth_bearer_token.trim() ||
-            (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
-          if (secretToken) {
-            authConfigPayload = { token: secretToken }
-          }
-        } else if (value.auth_type === 'api_key') {
-          const secretVal =
-            value.auth_api_key_value.trim() ||
-            (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
-          if (value.auth_api_key_add_to === 'header') {
-            authConfigPayload = {
-              header_name: value.auth_api_key_name.trim() || 'X-API-Key',
-              header_value: secretVal,
-            }
-          } else {
-            authConfigPayload = {
-              query_param_name: value.auth_api_key_name.trim() || 'api_key',
-              query_param_value: secretVal,
-            }
-          }
-        } else if (value.auth_type === 'basic') {
-          const secretPwd =
-            value.auth_basic_password.trim() ||
-            (isEditing && Boolean(monitor?.authConfig) ? '••••••••' : '')
-          authConfigPayload = {
-            username: value.auth_basic_username.trim(),
-            password: secretPwd,
-          }
-        }
-
-        let parsedHeaders: Record<string, string> | null = null
-        if (value.http_headers.trim()) {
-          try {
-            parsedHeaders = JSON.parse(value.http_headers.trim())
-          } catch {
-            setServerFieldErrors({ http_headers: ['Custom headers must be a valid JSON object'] })
-            setIsSubmitting(false)
-            return
-          }
-        }
-
-        const payload: Record<string, unknown> = {
-          projectId: Number(value.projectId),
-          serviceId: Number(value.serviceId),
-          name: value.name.trim(),
-          type: selectedType,
-          critical: Boolean(value.critical),
-          environment: value.environment.trim() || null,
-          interval_seconds: Number(value.interval_seconds),
-          timeout_ms: Number(value.timeout_ms),
-          retry_attempts: Number(value.retry_attempts),
-          retry_interval_ms: Number(value.retry_interval_ms),
-          failure_threshold: Number(value.failure_threshold),
-          degraded_threshold_ms: value.degraded_threshold_ms.trim()
-            ? Number(value.degraded_threshold_ms)
-            : null,
-          incident_on_degraded: Boolean(value.incident_on_degraded),
+        const payloadResult = toMonitorPayload({
+          values: value,
+          selectedType,
+          assertions,
           tags,
-        }
+          isEditing,
+          monitor,
+        })
 
-        if (selectedType === 'http') {
-          payload.target_url = value.target_url?.trim() || null
-          payload.http_method = value.http_method
-          payload.http_headers = parsedHeaders
-          payload.http_body_type = value.http_body_type
-          payload.http_body = value.http_body.trim() || null
-          payload.http_accepted_status_codes = value.http_accepted_status_codes.trim() || '200-299'
-          payload.http_follow_redirects = value.http_follow_redirects
-          payload.http_max_redirects = Number(value.http_max_redirects)
-          payload.http_verify_tls = value.http_verify_tls
-          payload.auth_type = value.auth_type
-          if (authConfigPayload) {
-            payload.auth_config = authConfigPayload
-          }
-          payload.assertions = assertions.map((a) => {
-            if (a.type === 'header') {
-              return {
-                type: 'header',
-                key: a.key ?? '',
-                value: a.value ?? '',
-                operator: a.operator ?? 'equals',
-              }
-            }
-            if (a.type === 'jsonpath') {
-              return {
-                type: 'jsonpath',
-                path: a.path ?? '',
-                operator: a.operator ?? 'eq',
-                value: a.value,
-              }
-            }
-            return { type: a.type, value: a.value ?? '' }
-          })
-        } else if (selectedType === 'tcp') {
-          payload.target_host = value.target_host?.trim() || null
-          payload.target_port = value.target_port ? Number(value.target_port) : null
-        } else if (selectedType === 'dns') {
-          payload.target_host = value.target_host?.trim() || null
-          payload.dns_record_type = value.dns_record_type
-          payload.dns_expected_value = value.dns_expected_value?.trim() || null
-        } else if (selectedType === 'ssl') {
-          payload.target_host = value.target_host?.trim() || null
-          payload.target_port = value.target_port ? Number(value.target_port) : 443
-          payload.ssl_warn_days = Number(value.ssl_warn_days) || 14
+        if (!payloadResult.success) {
+          setServerFieldErrors(payloadResult.fieldErrors)
+          setIsSubmitting(false)
+          return
         }
 
         const res =
           isEditing && monitor
-            ? await updateUptimeMonitor(monitor.id, payload)
-            : await createUptimeMonitor(payload)
+            ? await updateUptimeMonitor(monitor.id, payloadResult.payload)
+            : await createUptimeMonitor(payloadResult.payload)
 
         if (!res.success) {
           if (res.fieldErrors) {
@@ -1181,8 +980,10 @@ export function MonitorModal({
                                       value={field.state.value}
                                       onChange={(e) => field.handleChange(e.target.value)}
                                       placeholder={
-                                        isEditing && Boolean(monitor?.authConfig)
-                                          ? '••••••••'
+                                        isEditing &&
+                                        Boolean(monitor?.authConfig) &&
+                                        currentAuthType === initialAuthType
+                                          ? SECRET_MASK
                                           : 'Enter bearer token'
                                       }
                                       className="h-8 text-xs font-mono"
@@ -1239,8 +1040,10 @@ export function MonitorModal({
                                         value={field.state.value}
                                         onChange={(e) => field.handleChange(e.target.value)}
                                         placeholder={
-                                          isEditing && Boolean(monitor?.authConfig)
-                                            ? '••••••••'
+                                          isEditing &&
+                                          Boolean(monitor?.authConfig) &&
+                                          currentAuthType === initialAuthType
+                                            ? SECRET_MASK
                                             : 'Key secret'
                                         }
                                         className="h-8 text-xs font-mono"
@@ -1327,8 +1130,10 @@ export function MonitorModal({
                                         value={field.state.value}
                                         onChange={(e) => field.handleChange(e.target.value)}
                                         placeholder={
-                                          isEditing && Boolean(monitor?.authConfig)
-                                            ? '••••••••'
+                                          isEditing &&
+                                          Boolean(monitor?.authConfig) &&
+                                          currentAuthType === initialAuthType
+                                            ? SECRET_MASK
                                             : 'Password'
                                         }
                                         className="h-8 text-xs font-mono"
