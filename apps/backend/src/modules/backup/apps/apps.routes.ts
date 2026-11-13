@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { uploadLogo } from '../../../middlewares/upload-middleware.js'
 import { storeLogo } from './logo-store.js'
 import { validateAppInput } from './apps.domain.js'

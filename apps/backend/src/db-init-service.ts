@@ -644,7 +644,7 @@ export async function runAuthMigrations(): Promise<void> {
   try {
     logger.info('Running Better Auth database migrations...')
     const { getMigrations } = await import('better-auth/db/migration')
-    const { auth } = await import('./services/auth-service.js')
+    const { auth } = await import('./platform/index.js')
 
     const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options)
     if (toBeCreated.length > 0 || toBeAdded.length > 0) {

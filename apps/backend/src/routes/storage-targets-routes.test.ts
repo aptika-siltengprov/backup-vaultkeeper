@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
-import type { StorageTargetResponse } from '../types/index.js'
+import type { StorageTargetResponse } from '../modules/backup/index.js'
 import { encrypt, decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
 
@@ -14,7 +14,7 @@ describe('Storage Targets API Endpoints', () => {
     app = await buildApp('full')
 
     const testEmail = `test-api-${Date.now()}@mail.local`
-    const { createUser } = await import('../services/auth-service.js')
+    const { createUser } = await import('../platform/index.js')
     await createUser({
       email: testEmail,
       password: 'password123',
@@ -1118,8 +1118,7 @@ describe('Storage Targets API Endpoints', () => {
 
     beforeEach(async () => {
       // Create active App and App Key
-      const { createApp } = await import('../services/apps-service.js')
-      const { createAppKey } = await import('../services/app-keys-service.js')
+      const { createApp, createAppKey } = await import('../modules/backup/index.js')
 
       const appRecord = createApp({
         name: 'Credential Fetch App',
@@ -1214,7 +1213,7 @@ describe('Storage Targets API Endpoints', () => {
         .run('Target B', 'local', 'active', now, now, '/var/backups/b')
 
       // Create job referencing Target A
-      const { createJob } = await import('../services/backup-jobs-service.js')
+      const { createJob } = await import('../modules/backup/index.js')
       const job = createJob({
         app_id: appId,
         storage_target_id: Number(targetAId),
@@ -1234,8 +1233,7 @@ describe('Storage Targets API Endpoints', () => {
 
     it('returns 403 when job_id references a job belonging to a different app', async () => {
       // Arrange — create App B with its own job
-      const { createApp } = await import('../services/apps-service.js')
-      const { createAppKey } = await import('../services/app-keys-service.js')
+      const { createApp, createAppKey } = await import('../modules/backup/index.js')
 
       const appB = createApp({
         name: 'Credential Fetch App B',
@@ -1252,7 +1250,7 @@ describe('Storage Targets API Endpoints', () => {
         )
         .run('Shared Target', 'local', 'active', now, now, '/var/backups')
 
-      const { createJob } = await import('../services/backup-jobs-service.js')
+      const { createJob } = await import('../modules/backup/index.js')
       const jobB = createJob({
         app_id: appB.id,
         storage_target_id: Number(targetId),
@@ -1286,7 +1284,7 @@ describe('Storage Targets API Endpoints', () => {
         .run('Local Job Target', 'local', 'active', now, now, '/var/backups')
 
       // Create backup job in triggered state
-      const { createJob } = await import('../services/backup-jobs-service.js')
+      const { createJob } = await import('../modules/backup/index.js')
       const job = createJob({
         app_id: appId,
         storage_target_id: Number(targetId),
@@ -1340,7 +1338,7 @@ describe('Storage Targets API Endpoints', () => {
         )
         .run('Local Target Rejected Job', 'local', 'active', now, now, '/var/backups')
 
-      const { createJob } = await import('../services/backup-jobs-service.js')
+      const { createJob } = await import('../modules/backup/index.js')
       const job = createJob({
         app_id: appId,
         storage_target_id: Number(targetId),

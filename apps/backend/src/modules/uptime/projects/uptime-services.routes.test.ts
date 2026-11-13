@@ -12,7 +12,7 @@ describe('Uptime Services API Endpoints', () => {
     app = await buildApp('full')
 
     const testEmail = `uptime-services-test-${Date.now()}@mail.local`
-    const { createUser } = await import('../../../services/auth-service.js')
+    const { createUser } = await import('../../../platform/index.js')
     await createUser({
       email: testEmail,
       password: 'password123',

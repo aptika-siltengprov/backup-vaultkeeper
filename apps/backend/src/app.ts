@@ -7,7 +7,7 @@ import { apiRouter } from './routes/index.js'
 import { errorHandler } from './middlewares/error-handler.js'
 import { notFoundHandler } from './middlewares/not-found-handler.js'
 import { requestLogger } from './middlewares/request-logger.js'
-import { handler } from './services/auth-service.js'
+import { authHandler as handler } from './platform/index.js'
 import { signUpGuard } from './middlewares/signup-guard.js'
 import path from 'node:path'
 

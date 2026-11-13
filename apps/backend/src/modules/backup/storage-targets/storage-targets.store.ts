@@ -3,7 +3,7 @@ import { config } from '../../../config/index.js'
 import { encrypt, decrypt, isEncrypted } from '../../../utils/encryption.js'
 import { AppError } from '../../../utils/app-error.js'
 import { parseOrThrow } from '../../../utils/validation.js'
-import type { StorageTargetResponse } from '../../../types/index.js'
+import type { StorageTargetResponse } from './storage-targets.schemas.js'
 import {
   storageTargetValidationSchema,
   storageTargetUpdateSchema,

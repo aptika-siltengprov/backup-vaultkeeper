@@ -52,9 +52,14 @@ export interface App {
   url: string
   description: string | null
   status: 'active' | 'inactive'
-  logo_url: string | null
+  logo_path: string | null
+  logo_url?: string | null
   trigger_token?: string | null
   default_storage_target_id: number | null
+  default_storage_target?: {
+    name: string
+    status: 'active' | 'inactive'
+  } | null
   backup_schedule: string | null
   verification_schedule: string | null
   tags?: string[]

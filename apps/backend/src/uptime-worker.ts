@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import { initDatabase } from './db-init-service.js'
 import { logger } from './utils/logger.js'
-import { executeWorkerCycle } from './services/uptime-worker-service.js'
+import { executeWorkerCycle } from './modules/uptime/index.js'
 
 let isRunning = false
 let pollTimeout: ReturnType<typeof setTimeout> | null = null

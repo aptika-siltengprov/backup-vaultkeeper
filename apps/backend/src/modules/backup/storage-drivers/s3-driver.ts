@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
-import type { StorageTargetResponse } from '../../../types/index.js'
+import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
 import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
 
 export class S3StorageDriver implements StorageDriver {

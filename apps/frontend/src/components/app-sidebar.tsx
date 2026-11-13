@@ -1,6 +1,6 @@
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'
-import { NewProjectDialog } from '@/components/new-project-dialog'
+import { NewProjectDialog, fetchProjects, type Project } from '@/features/tasks'
 import {
   Sidebar,
   SidebarContent,
@@ -12,8 +12,7 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { useSession } from '@/lib/auth-client'
-import { fetchProjects } from '@/services/fetch-projects'
-import type { Project, SidebarNavItem } from '@/types'
+import type { SidebarNavItem } from '@/types/platform'
 import {
   RiAddLine,
   RiAlarmWarningLine,

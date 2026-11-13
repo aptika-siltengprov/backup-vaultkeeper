@@ -225,3 +225,33 @@ export const storageTargetUpdateSchema = z
 
 export type StorageTargetValidationInput = z.infer<typeof storageTargetValidationSchema>
 export type StorageTargetUpdateInput = z.infer<typeof storageTargetUpdateSchema>
+
+export interface StorageTargetResponse {
+  id: number
+  name: string
+  type: 's3' | 'local' | 'sftp'
+  status: 'active' | 'inactive'
+  description: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+
+  // S3 fields
+  s3_endpoint: string | null
+  s3_region: string | null
+  s3_bucket: string | null
+  s3_access_key?: string | null
+  s3_secret_key?: string | null
+  s3_path: string | null
+
+  // Local fields
+  local_path: string | null
+
+  // SFTP fields
+  sftp_host: string | null
+  sftp_port: number | null
+  sftp_username: string | null
+  sftp_private_key?: string | null
+  sftp_password?: string | null
+  sftp_path: string | null
+}

@@ -1,4 +1,4 @@
-import type { StorageTargetResponse } from '../../../types/index.js'
+import type { StorageTargetResponse } from './storage-targets.schemas.js'
 
 export function maskSecret(
   value: string | null | undefined,

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import {
@@ -109,7 +110,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     }
   }
 
-  const jobId = data.id ?? `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  const jobId = data.id ?? `bk_${crypto.randomBytes(16).toString('hex')}`
 
   db.prepare(
     `

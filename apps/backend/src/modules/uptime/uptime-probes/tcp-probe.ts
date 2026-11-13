@@ -1,6 +1,6 @@
 import net from 'node:net'
 import { performance } from 'node:perf_hooks'
-import { validateHostNotSSRF } from '../../../services/ssrf-guard.js'
+import { validateHostNotSSRF } from '../../../platform/index.js'
 import { roundMs, type ProbeResult, type TcpProbeOptions } from './types.js'
 
 export async function executeTcpProbe(options: TcpProbeOptions): Promise<ProbeResult> {

@@ -1,4 +1,4 @@
-import { validateUrlNotSSRF } from '../../../services/ssrf-guard.js'
+import { validateUrlNotSSRF } from '../../../platform/index.js'
 import { config } from '../../../config/index.js'
 
 export interface TriggerResult {

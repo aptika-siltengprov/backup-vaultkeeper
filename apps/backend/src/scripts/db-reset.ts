@@ -1,7 +1,7 @@
 import { db } from '../db.js'
 import { logger } from '../utils/logger.js'
 import { initDatabase, runAuthMigrations } from '../db-init-service.js'
-import { seedOwner } from '../services/auth-service.js'
+import { seedOwner } from '../platform/index.js'
 
 async function main() {
   try {

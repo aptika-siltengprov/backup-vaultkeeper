@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { requireAppKey } from '../app-keys/require-app-key.js'
 import { triggerBackup } from './backup-jobs.trigger.js'
 import {

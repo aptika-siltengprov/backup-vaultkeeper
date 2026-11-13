@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 const mockCreateUser = vi.hoisted(() => vi.fn())
 
-vi.mock(import('../services/auth-service.js'), () => ({
+vi.mock(import('../platform/index.js'), () => ({
   createUser: mockCreateUser,
 }))
 

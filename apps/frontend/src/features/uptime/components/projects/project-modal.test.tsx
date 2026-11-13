@@ -1,8 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProjectModal } from './project-modal'
-import * as createProjectModule from '@/services/create-uptime-project'
-import * as updateProjectModule from '@/services/update-uptime-project'
+import * as uptimeProjectsApi from '../../api/index.js'
 import type { UptimeProject } from '@/types/uptime'
 
 const mockInvalidate = vi.fn().mockResolvedValue(undefined)
@@ -54,7 +53,7 @@ describe('ProjectModal', () => {
     const onOpenChange = vi.fn()
     const onSuccess = vi.fn()
 
-    const spy = vi.spyOn(createProjectModule, 'createUptimeProject').mockResolvedValueOnce({
+    const spy = vi.spyOn(uptimeProjectsApi, 'createUptimeProject').mockResolvedValueOnce({
       success: true,
       data: {
         id: 10,
@@ -98,7 +97,7 @@ describe('ProjectModal', () => {
       services: [],
     }
 
-    const spy = vi.spyOn(updateProjectModule, 'updateUptimeProject').mockResolvedValueOnce({
+    const spy = vi.spyOn(uptimeProjectsApi, 'updateUptimeProject').mockResolvedValueOnce({
       success: true,
       data: {
         ...existingProject,
@@ -131,7 +130,7 @@ describe('ProjectModal', () => {
   })
 
   it('displays field errors from server', async () => {
-    vi.spyOn(createProjectModule, 'createUptimeProject').mockResolvedValueOnce({
+    vi.spyOn(uptimeProjectsApi, 'createUptimeProject').mockResolvedValueOnce({
       success: false,
       error: 'Validation failed',
       fieldErrors: {

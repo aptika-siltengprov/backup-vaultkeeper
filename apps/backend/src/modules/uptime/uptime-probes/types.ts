@@ -1,6 +1,6 @@
 import type { Assertion, DnsRecordType } from '../schemas/index.js'
 import type { AssertionResult } from '../worker/uptime-assertions.js'
-import type { SSRFGuardOptions } from '../../../services/ssrf-guard.js'
+import type { SSRFGuardOptions } from '../../../platform/index.js'
 
 export interface ProbeResult {
   state: 'UP' | 'DOWN'

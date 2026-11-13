@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { wrap } from '../../../utils/wrap.js'
 import { parseId, parseOrThrow } from '../../../utils/validation.js'
 import { updateSubtaskSchema } from './tasks.schemas.js'

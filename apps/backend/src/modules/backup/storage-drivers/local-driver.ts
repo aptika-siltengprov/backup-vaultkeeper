@@ -2,7 +2,7 @@ import { access, stat } from 'node:fs/promises'
 import { constants, createReadStream } from 'node:fs'
 import { safeJoin, validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
-import type { StorageTargetResponse } from '../../../types/index.js'
+import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
 import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
 
 export class LocalStorageDriver implements StorageDriver {

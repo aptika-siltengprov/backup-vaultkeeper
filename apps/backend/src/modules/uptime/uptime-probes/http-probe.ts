@@ -2,7 +2,7 @@
 import http from 'node:http'
 import https from 'node:https'
 import { performance } from 'node:perf_hooks'
-import { validateUrlNotSSRF } from '../../../services/ssrf-guard.js'
+import { validateUrlNotSSRF } from '../../../platform/index.js'
 import {
   evaluateAssertions,
   evaluateStatusCodeRule,

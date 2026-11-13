@@ -1,6 +1,6 @@
 import tls from 'node:tls'
 import { performance } from 'node:perf_hooks'
-import { validateHostNotSSRF } from '../../../services/ssrf-guard.js'
+import { validateHostNotSSRF } from '../../../platform/index.js'
 import { roundMs, type ProbeResult, type SslProbeOptions } from './types.js'
 
 export async function executeSslProbe(options: SslProbeOptions): Promise<ProbeResult> {

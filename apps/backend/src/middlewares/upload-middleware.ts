@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import { JSDOM } from 'jsdom'
 import createDOMPurify from 'dompurify'
 import { AppError } from '../utils/app-error.js'
-import { getLogoUploadDir } from '../services/logo-store.js'
+import { getLogoUploadDir } from '../modules/backup/apps/logo-store.js'
 
 // Ensure destination exists
 const uploadDir = getLogoUploadDir()

@@ -7,7 +7,7 @@ describe('Auth routes — password mode', () => {
 
   beforeAll(async () => {
     app = await buildApp('password')
-    const { seedOwner } = await import('../services/auth-service.js')
+    const { seedOwner } = await import('../platform/index.js')
     await seedOwner()
   })
 
@@ -54,7 +54,7 @@ describe('Auth routes — password mode', () => {
     })
 
     it('re-seeding does not create a duplicate owner', async () => {
-      const { seedOwner } = await import('../services/auth-service.js')
+      const { seedOwner } = await import('../platform/index.js')
       await seedOwner()
 
       const count = queryUserCount('owner@mail.local')

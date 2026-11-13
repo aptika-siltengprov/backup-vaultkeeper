@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream'
-import type { StorageTargetResponse } from '../../../types/index.js'
+import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
 import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
 
 /**

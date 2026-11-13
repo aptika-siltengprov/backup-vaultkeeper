@@ -3,7 +3,7 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
-import type { AppKeyMetadataResponse, GlobalAppKeyResponse } from '../types/index.js'
+import type { AppKeyMetadataResponse, GlobalAppKeyResponse } from '../modules/backup/index.js'
 
 describe('App Keys API Endpoints', () => {
   let app: Express
@@ -13,7 +13,7 @@ describe('App Keys API Endpoints', () => {
     app = await buildApp('full')
 
     const testEmail = `test-api-keys-${Date.now()}@mail.local`
-    const { createUser } = await import('../services/auth-service.js')
+    const { createUser } = await import('../platform/index.js')
     await createUser({
       email: testEmail,
       password: 'password123',

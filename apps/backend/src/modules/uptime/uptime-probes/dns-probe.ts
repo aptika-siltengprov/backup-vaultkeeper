@@ -1,6 +1,6 @@
 import * as dnsPromises from 'node:dns/promises'
 import { performance } from 'node:perf_hooks'
-import { validateHostNotSSRF } from '../../../services/ssrf-guard.js'
+import { validateHostNotSSRF } from '../../../platform/index.js'
 import { roundMs, type DnsProbeOptions, type ProbeResult } from './types.js'
 
 export async function executeDnsProbe(options: DnsProbeOptions): Promise<ProbeResult> {

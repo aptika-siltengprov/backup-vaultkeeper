@@ -1,6 +1,15 @@
 import type { Request, Response, NextFunction } from 'express'
 import { authenticateAppKey } from './app-keys.store.js'
 
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      appId?: number
+    }
+  }
+}
+
 export function requireAppKey(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization
 

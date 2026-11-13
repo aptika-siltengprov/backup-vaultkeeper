@@ -3,9 +3,7 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
-import { createApp } from '../services/apps-service.js'
-import { createStorageTarget } from '../services/storage-targets-service.js'
-import { createJob } from '../services/backup-jobs-service.js'
+import { createApp, createStorageTarget, createJob } from '../modules/backup/index.js'
 
 describe('Dashboard API Endpoints', () => {
   let app: Express
@@ -16,7 +14,7 @@ describe('Dashboard API Endpoints', () => {
     app = await buildApp('full')
 
     testEmail = `dashboard-test-${Date.now()}@mail.local`
-    const { createUser } = await import('../services/auth-service.js')
+    const { createUser } = await import('../platform/index.js')
     await createUser({
       email: testEmail,
       password: 'password123',

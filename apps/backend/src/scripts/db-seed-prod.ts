@@ -1,6 +1,6 @@
 import { initDatabase, runAuthMigrations } from '../db-init-service.js'
-import { seedOwner } from '../services/auth-service.js'
-import { seedProdMockData } from '../services/prod-seed-service.js'
+import { seedOwner } from '../platform/index.js'
+import { seedProdMockData } from '../seed/prod-seed.js'
 import { logger } from '../utils/logger.js'
 
 async function main() {

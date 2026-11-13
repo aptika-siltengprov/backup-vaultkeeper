@@ -32,7 +32,7 @@ describe('Auth routes — full mode', () => {
 
   describe('Programmatic/server-side sign-up still works', () => {
     it('can register a user programmatically using createUser', async () => {
-      const { createUser } = await import('../services/auth-service.js')
+      const { createUser } = await import('../platform/index.js')
       const userId = await createUser({
         email: `user-${Date.now()}@mail.local`,
         password: 'password123',
@@ -50,7 +50,7 @@ describe('Auth routes — full mode', () => {
     beforeAll(async () => {
       const uniqueId = Date.now()
       testEmail = `test-email-${uniqueId}@mail.local`
-      const { createUser } = await import('../services/auth-service.js')
+      const { createUser } = await import('../platform/index.js')
       await createUser({ email: testEmail, password: 'password123', name: 'Test Email User' })
     })
 
@@ -70,7 +70,7 @@ describe('Auth routes — full mode', () => {
     beforeAll(async () => {
       const uniqueId = Date.now()
       testUsername = `testuser_${uniqueId}`
-      const { createUser } = await import('../services/auth-service.js')
+      const { createUser } = await import('../platform/index.js')
       await createUser({
         email: `test-username-${uniqueId}@mail.local`,
         password: 'password123',

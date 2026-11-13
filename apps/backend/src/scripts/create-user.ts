@@ -1,4 +1,4 @@
-import { createUser } from '../services/auth-service.js'
+import { createUser } from '../platform/index.js'
 
 function parseArgs(argv: string[]): Record<string, string> {
   const args: Record<string, string> = {}

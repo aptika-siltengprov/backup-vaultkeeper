@@ -28,7 +28,7 @@ describe('Auth routes — security hardening', () => {
 
   describe('Server-side createUser (not HTTP)', () => {
     it('can register a user programmatically in password mode', async () => {
-      const { createUser } = await import('../services/auth-service.js')
+      const { createUser } = await import('../platform/index.js')
       const userId = await createUser({
         email: `programmatic-${Date.now()}@mail.local`,
         password: 'password123',
@@ -39,7 +39,7 @@ describe('Auth routes — security hardening', () => {
     })
 
     it('can register a user programmatically in full mode', async () => {
-      const { createUser } = await import('../services/auth-service.js')
+      const { createUser } = await import('../platform/index.js')
       const userId = await createUser({
         email: `programmatic-full-${Date.now()}@mail.local`,
         password: 'password123',
@@ -58,7 +58,7 @@ describe('Auth routes — security hardening', () => {
       process.env.AUTH_RATE_LIMIT_WINDOW_MS = '300000'
 
       app = await buildApp('password')
-      const { seedOwner } = await import('../services/auth-service.js')
+      const { seedOwner } = await import('../platform/index.js')
       await seedOwner()
     })
 

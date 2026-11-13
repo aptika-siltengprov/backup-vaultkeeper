@@ -1,7 +1,7 @@
 import { app } from './app.js'
 import { config } from './config/index.js'
 import { logger } from './utils/logger.js'
-import { seedOwner } from './services/auth-service.js'
+import { seedOwner } from './platform/index.js'
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import type { Server } from 'node:http'
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { logger } from './utils/logger.js'
-import * as workerService from './services/uptime-worker-service.js'
+import * as workerService from './modules/uptime/index.js'
 import { startUptimeWorker, gracefulShutdown } from './uptime-worker.js'
 
 describe('uptime-worker entrypoint lifecycle', () => {

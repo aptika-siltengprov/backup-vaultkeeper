@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { wrap } from '../../../utils/wrap.js'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { parseOrThrow, parseId } from '../../../utils/validation.js'
 import { AppError } from '../../../utils/app-error.js'
 import {

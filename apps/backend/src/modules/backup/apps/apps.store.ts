@@ -33,12 +33,19 @@ function mapRowToApp(row: AppRow): App {
     url: row.url,
     description: row.description,
     status: row.status,
+    logo_path: row.logo_path,
     logo_url: row.logo_path,
     created_at: row.created_at,
     updated_at: row.updated_at,
     tags: row.tags_list ? row.tags_list.split(',') : [],
     deleted_at: row.deleted_at,
     default_storage_target_id: row.default_storage_target_id,
+    default_storage_target: row.default_storage_target_id
+      ? {
+          name: row.default_storage_target_name || '',
+          status: row.default_storage_target_status || 'active',
+        }
+      : null,
     backup_schedule: row.backup_schedule,
     verification_schedule: row.verification_schedule,
   }

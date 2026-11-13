@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { wrap } from '../../../utils/wrap.js'
 import { parseOrThrow, parseId } from '../../../utils/validation.js'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { updateMilestoneSchema } from './milestones.schemas.js'
 import { updateMilestone, deleteMilestone } from './milestones.store.js'
 

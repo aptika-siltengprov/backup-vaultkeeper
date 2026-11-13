@@ -1,4 +1,4 @@
-import type { StorageTargetResponse } from '../../../types/index.js'
+import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
 import { AppError } from '../../../utils/app-error.js'
 import { LocalStorageDriver } from './local-driver.js'
 import { S3StorageDriver } from './s3-driver.js'

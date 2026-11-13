@@ -3,18 +3,19 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../test-utils/build-app.js'
 import { db } from '../db.js'
-import { createApp } from '../services/apps-service.js'
-import { createAppKey } from '../services/app-keys-service.js'
-import { createStorageTarget } from '../services/storage-targets-service.js'
-import { createJob } from '../services/backup-jobs-service.js'
+import { createApp, createAppKey, createStorageTarget, createJob } from '../modules/backup/index.js'
 
-vi.mock(import('../services/trigger-sender.js'), () => ({
-  sendTrigger: vi.fn(),
+const mockSendTrigger = vi.hoisted(() => vi.fn())
+const mockVerifyBackupFile = vi.hoisted(() => vi.fn())
+const mockGetVerificationsForJob = vi.hoisted(() => vi.fn())
+
+vi.mock(import('../modules/backup/apps/trigger-sender.js'), () => ({
+  sendTrigger: mockSendTrigger,
 }))
 
-vi.mock(import('../services/backup-verification-service.js'), () => ({
-  verifyBackupFile: vi.fn(),
-  getVerificationsForJob: vi.fn(),
+vi.mock(import('../modules/backup/jobs/backup-verification.service.js'), () => ({
+  verifyBackupFile: mockVerifyBackupFile,
+  getVerificationsForJob: mockGetVerificationsForJob,
 }))
 
 describe('Backup Jobs API Endpoints', () => {
@@ -28,7 +29,7 @@ describe('Backup Jobs API Endpoints', () => {
     app = await buildApp('full')
 
     const testEmail = `trigger-test-${Date.now()}@mail.local`
-    const { createUser } = await import('../services/auth-service.js')
+    const { createUser } = await import('../platform/index.js')
     await createUser({
       email: testEmail,
       password: 'password123',
@@ -340,9 +341,8 @@ describe('Backup Jobs API Endpoints', () => {
   })
 
   describe('POST /api/backup-jobs/trigger (Operator Trigger)', () => {
-    beforeEach(async () => {
-      const { sendTrigger } = await import('../services/trigger-sender.js')
-      ;(sendTrigger as ReturnType<typeof vi.fn>).mockResolvedValue({
+    beforeEach(() => {
+      mockSendTrigger.mockResolvedValue({
         success: true,
         status: 200,
       })
@@ -357,7 +357,7 @@ describe('Backup Jobs API Endpoints', () => {
     })
 
     it('creates a triggered job and returns 201 on successful webhook', async () => {
-      const { sendTrigger } = await import('../services/trigger-sender.js')
+      // sendTrigger mocked via mockSendTrigger
 
       const res = await request(app)
         .post('/api/backup-jobs/trigger')
@@ -374,8 +374,8 @@ describe('Backup Jobs API Endpoints', () => {
         /^http:\/\/localhost:3000\/api\/backup-jobs\/bk_[a-f0-9]+\/result$/,
       )
 
-      expect(sendTrigger).toHaveBeenCalledTimes(1)
-      expect(sendTrigger).toHaveBeenCalledWith(
+      expect(mockSendTrigger).toHaveBeenCalledTimes(1)
+      expect(mockSendTrigger).toHaveBeenCalledWith(
         'http://localhost:3000',
         expect.stringMatching(/^tr_[0-9a-f]{32}$/),
         res.body.id,
@@ -457,8 +457,7 @@ describe('Backup Jobs API Endpoints', () => {
     })
 
     it('returns 502 and updates job to rejected when app returns non-200', async () => {
-      const { sendTrigger } = await import('../services/trigger-sender.js')
-      ;(sendTrigger as ReturnType<typeof vi.fn>).mockResolvedValue({
+      mockSendTrigger.mockResolvedValue({
         success: false,
         status: 500,
         error: 'App returned 500: Internal Server Error',
@@ -475,8 +474,7 @@ describe('Backup Jobs API Endpoints', () => {
     })
 
     it('returns 502 and updates job to rejected when app is unreachable', async () => {
-      const { sendTrigger } = await import('../services/trigger-sender.js')
-      ;(sendTrigger as ReturnType<typeof vi.fn>).mockResolvedValue({
+      mockSendTrigger.mockResolvedValue({
         success: false,
         status: undefined,
         error: 'App unreachable: getaddrinfo ENOTFOUND localhost',
@@ -699,7 +697,7 @@ describe('Backup Jobs API Endpoints', () => {
     })
 
     it('POST /api/backup-jobs/:id/verify triggers verification and returns 201', async () => {
-      const { verifyBackupFile } = await import('../services/backup-verification-service.js')
+      // verifyBackupFile mocked via mockVerifyBackupFile
       const mockVerification = {
         id: 1,
         backup_job_id: 'bk_123',
@@ -709,7 +707,7 @@ describe('Backup Jobs API Endpoints', () => {
         file_size_on_target: 1000,
         verified_by: 'user' as const,
       }
-      vi.mocked(verifyBackupFile).mockResolvedValueOnce(mockVerification)
+      mockVerifyBackupFile.mockResolvedValueOnce(mockVerification)
 
       const res = await request(app)
         .post('/api/backup-jobs/bk_123/verify')
@@ -717,11 +715,11 @@ describe('Backup Jobs API Endpoints', () => {
 
       expect(res.status).toBe(201)
       expect(res.body).toEqual(mockVerification)
-      expect(verifyBackupFile).toHaveBeenCalledWith('bk_123', 'user')
+      expect(mockVerifyBackupFile).toHaveBeenCalledWith('bk_123', 'user')
     })
 
     it('GET /api/backup-jobs/:id/verifications returns history and 200', async () => {
-      const { getVerificationsForJob } = await import('../services/backup-verification-service.js')
+      // getVerificationsForJob mocked via mockGetVerificationsForJob
       const mockHistory = [
         {
           id: 1,
@@ -733,7 +731,7 @@ describe('Backup Jobs API Endpoints', () => {
           verified_by: 'user' as const,
         },
       ]
-      vi.mocked(getVerificationsForJob).mockReturnValueOnce(mockHistory)
+      mockGetVerificationsForJob.mockReturnValueOnce(mockHistory)
 
       const res = await request(app)
         .get('/api/backup-jobs/bk_123/verifications')
@@ -741,7 +739,7 @@ describe('Backup Jobs API Endpoints', () => {
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual(mockHistory)
-      expect(getVerificationsForJob).toHaveBeenCalledWith('bk_123')
+      expect(mockGetVerificationsForJob).toHaveBeenCalledWith('bk_123')
     })
   })
 })

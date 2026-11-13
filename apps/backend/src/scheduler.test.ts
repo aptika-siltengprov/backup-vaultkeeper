@@ -1,22 +1,20 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initDatabase } from './db-init-service.js'
 import { db } from './db.js'
-import { createApp } from './services/apps-service.js'
-import { createJob } from './services/backup-jobs-service.js'
-import { createStorageTarget } from './services/storage-targets-service.js'
+import { createApp, createJob, createStorageTarget } from './modules/backup/index.js'
 
 vi.mock(import('./scheduler-cron.js'), () => ({
   cronMatches: vi.fn(),
 }))
 
-vi.mock(import('./services/trigger-sender.js'), () => ({
+vi.mock(import('./modules/backup/apps/trigger-sender.js'), () => ({
   sendTrigger: vi.fn(),
 }))
 
 import { cronMatches } from './scheduler-cron.js'
 import { alignToMinute, executeTick, gracefulShutdown, startScheduler } from './scheduler.js'
 
-import { sendTrigger } from './services/trigger-sender.js'
+import { sendTrigger } from './modules/backup/apps/trigger-sender.js'
 import { logger } from './utils/logger.js'
 
 describe('scheduler executeTick', () => {

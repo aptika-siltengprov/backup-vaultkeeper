@@ -1,4 +1,4 @@
-import { resetPassword } from '../services/auth-service.js'
+import { resetPassword } from '../platform/index.js'
 
 function parseArgs(argv: string[]): Record<string, string> {
   const args: Record<string, string> = {}

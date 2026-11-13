@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { wrap } from '../../../utils/wrap.js'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { getUptimeOverview } from './uptime-overview.store.js'
 
 export const uptimeOverviewRouter = Router()

@@ -7,6 +7,7 @@ export { backupDashboardRouter } from './dashboard/backup-dashboard.routes.js'
 
 export { requireAppKey } from './app-keys/require-app-key.js'
 export { triggerBackup, type TriggerBackupOpts } from './jobs/backup-jobs.trigger.js'
+export { sendTrigger, type TriggerResult } from './apps/trigger-sender.js'
 export { scheduleVerification, verifyBackupFile } from './jobs/backup-verification.service.js'
 export { getBackupFileStream } from './jobs/backup-download.service.js'
 export {

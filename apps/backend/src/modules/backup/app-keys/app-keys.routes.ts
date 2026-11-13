@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { createAppKey, listAllKeys, listKeysByApp, revokeKey } from './app-keys.store.js'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { createAppKeySchema } from './app-keys.schemas.js'
 import { parseId, parseOrThrow } from '../../../utils/validation.js'
 import { wrap } from '../../../utils/wrap.js'

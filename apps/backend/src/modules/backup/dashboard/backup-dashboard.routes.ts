@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../services/auth-service.js'
+import { requireAuth } from '../../../platform/index.js'
 import { getDashboardStats } from './backup-dashboard.store.js'
 import { wrap } from '../../../utils/wrap.js'
 

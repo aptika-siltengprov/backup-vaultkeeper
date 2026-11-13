@@ -2,7 +2,7 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from './build-app.js'
 import { db } from '../db.js'
-import { createUser } from '../services/auth-service.js'
+import { createUser } from '../platform/index.js'
 
 export async function setupAuthenticatedTaskApp(prefix: string): Promise<{
   app: Express

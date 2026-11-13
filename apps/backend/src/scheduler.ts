@@ -1,10 +1,8 @@
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
-import { triggerBackup } from './services/backup-jobs-service.js'
-import { scheduleVerification } from './services/backup-verification-service.js'
-import { listSchedulableApps } from './services/apps-service.js'
-import { executeUptimeSchedulerTick } from './services/uptime-scheduler-service.js'
+import { triggerBackup, scheduleVerification, listSchedulableApps } from './modules/backup/index.js'
+import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 
 const TICK_INTERVAL_MS = 60_000
 const UPTIME_TICK_INTERVAL_MS = 10_000
