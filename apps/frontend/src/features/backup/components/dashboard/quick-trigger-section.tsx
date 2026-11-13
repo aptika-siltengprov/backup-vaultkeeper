@@ -1,0 +1,76 @@
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { RiPlayLine } from '@remixicon/react'
+import { Link } from '@tanstack/react-router'
+import type { App } from '../../types'
+
+export interface QuickTriggerSectionProps {
+  apps: App[]
+  onTrigger: (app: App) => void
+}
+
+export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProps) {
+  const appsWithDefault = apps.filter((app) => app.defaultStorageTargetId !== null)
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold tracking-tight">Quick Trigger</h2>
+      <Card className="rounded-none bg-card">
+        <CardContent className="p-0">
+          {appsWithDefault.length === 0 ? (
+            <div className="p-6 text-center text-sm text-muted-foreground">
+              No apps have a default Storage Target configured. Configure one on the App details
+              page.
+            </div>
+          ) : (
+            <div className="divide-y">
+              {appsWithDefault.map((app) => {
+                const logoUrl = app.logoPath
+                  ? app.logoPath.startsWith('http')
+                    ? app.logoPath
+                    : `/${app.logoPath}`
+                  : `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(app.name)}`
+                return (
+                  <div
+                    key={app.id}
+                    className="flex items-center justify-between p-4 hover:bg-muted/5 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center border bg-card overflow-hidden">
+                        <img src={logoUrl} alt={app.name} className="h-full w-full object-cover" />
+                      </div>
+                      <div className="min-w-0">
+                        <Link
+                          to="/apps/$appId"
+                          params={{ appId: String(app.id) }}
+                          className="font-semibold text-sm hover:underline block truncate"
+                        >
+                          {app.name}
+                        </Link>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 min-w-0">
+                          <span className="truncate">
+                            Default: {app.defaultStorageTarget?.name}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => onTrigger(app)}
+                      disabled={app.defaultStorageTarget?.status !== 'active'}
+                      className="ml-2"
+                    >
+                      <RiPlayLine className="h-4 w-4" />
+                      Trigger
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

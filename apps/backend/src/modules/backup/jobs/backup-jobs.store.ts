@@ -1,0 +1,341 @@
+import { db } from '../../../db.js'
+import { AppError } from '../../../utils/app-error.js'
+import {
+  createBackupJobSchema,
+  updateBackupJobStatusSchema,
+  type BackupJob,
+} from './backup-jobs.schemas.js'
+import { allowedTransitions } from './backup-jobs.domain.js'
+import { parseOrThrow } from '../../../utils/validation.js'
+
+const TRIGGERED_TIMEOUT_MS = 30_000
+
+export function getJobById(id: string): BackupJob | null {
+  const row = db
+    .prepare(
+      `
+      SELECT id, app_id, storage_target_id, triggered_by, status, triggered_at,
+             started_at, completed_at, bytes_uploaded, duration_seconds, error_message,
+             file_name, file_path, callback_url, created_at, updated_at
+      FROM backup_jobs
+      WHERE id = ?
+    `,
+    )
+    .get(id) as BackupJob | undefined
+
+  return row ?? null
+}
+
+export function listBackupJobsForApp(
+  appId: number,
+): (BackupJob & { storage_target_name: string })[] {
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  return db
+    .prepare(
+      `
+      SELECT bj.id, bj.app_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.file_name, bj.file_path, bj.callback_url, bj.created_at, bj.updated_at,
+             COALESCE(st.name, 'Unknown Target') as storage_target_name
+      FROM backup_jobs bj
+      LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
+      WHERE bj.app_id = ?
+      ORDER BY bj.triggered_at DESC
+    `,
+    )
+    .all(appId) as (BackupJob & { storage_target_name: string })[]
+}
+
+export function expireStaleTriggeredJobs(appId: number): number {
+  const cutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
+  const now = new Date().toISOString()
+  const result = db
+    .prepare(
+      `UPDATE backup_jobs
+       SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
+       WHERE app_id = ? AND status = 'triggered' AND triggered_at < ?`,
+    )
+    .run(now, now, appId, cutoff)
+  return result.changes
+}
+
+export function hasActiveJob(appId: number): boolean {
+  expireStaleTriggeredJobs(appId)
+
+  const row = db
+    .prepare(
+      `
+      SELECT id FROM backup_jobs
+      WHERE app_id = ? AND status IN ('triggered', 'in_progress')
+      LIMIT 1
+    `,
+    )
+    .get(appId)
+
+  return !!row
+}
+
+export function createJob(input: Record<string, unknown>): BackupJob {
+  const data = parseOrThrow(createBackupJobSchema, input)
+
+  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(data.app_id)
+  if (!app) {
+    throw new AppError('App not found', 404)
+  }
+
+  const target = db
+    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
+    .get(data.storage_target_id) as
+    { id: number; status: string; deleted_at: string | null } | undefined
+
+  if (!target || target.deleted_at !== null) {
+    throw new AppError('Storage target not found', 400)
+  }
+
+  if (target.status !== 'active') {
+    throw new AppError('Storage target is inactive', 400)
+  }
+
+  const now = new Date().toISOString()
+  const triggeredAt = data.triggered_at ?? now
+
+  if (['triggered', 'in_progress'].includes(data.status)) {
+    if (hasActiveJob(data.app_id)) {
+      throw new AppError('A backup is already in progress for this App', 409)
+    }
+  }
+
+  const jobId = data.id ?? `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+
+  db.prepare(
+    `
+    INSERT INTO backup_jobs (
+      id, app_id, storage_target_id, triggered_by, status,
+      triggered_at, started_at, completed_at, bytes_uploaded,
+      duration_seconds, error_message, file_name, file_path,
+      callback_url, created_at, updated_at
+    ) VALUES (
+      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?
+    )
+  `,
+  ).run(
+    jobId,
+    data.app_id,
+    data.storage_target_id,
+    data.triggered_by,
+    data.status,
+    triggeredAt,
+    data.started_at ?? null,
+    data.completed_at ?? null,
+    data.bytes_uploaded ?? null,
+    data.duration_seconds ?? null,
+    data.error_message ?? null,
+    data.file_name ?? null,
+    data.file_path ?? null,
+    data.callback_url ?? null,
+    now,
+    now,
+  )
+
+  return getJobById(jobId)!
+}
+
+export function updateStatus(
+  id: string,
+  newStatus: string,
+  metadata?: Record<string, unknown>,
+): BackupJob {
+  const payload = parseOrThrow(updateBackupJobStatusSchema, {
+    status: newStatus,
+    ...metadata,
+  })
+
+  const job = getJobById(id)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+
+  const currentStatus = job.status
+  const allowed = allowedTransitions[currentStatus]
+  if (!allowed || !allowed.includes(payload.status)) {
+    throw new AppError(
+      `Invalid status transition from '${currentStatus}' to '${payload.status}'`,
+      400,
+    )
+  }
+
+  const now = new Date().toISOString()
+  const setClauses: string[] = ['status = ?', 'updated_at = ?']
+  const values: unknown[] = [payload.status, now]
+
+  if (metadata) {
+    if ('started_at' in metadata) {
+      setClauses.push('started_at = ?')
+      values.push(payload.started_at ?? null)
+    }
+    if ('completed_at' in metadata) {
+      setClauses.push('completed_at = ?')
+      values.push(payload.completed_at ?? null)
+    }
+    if ('bytes_uploaded' in metadata) {
+      setClauses.push('bytes_uploaded = ?')
+      values.push(payload.bytes_uploaded ?? null)
+    }
+    if ('duration_seconds' in metadata) {
+      setClauses.push('duration_seconds = ?')
+      values.push(payload.duration_seconds ?? null)
+    }
+    if ('error_message' in metadata) {
+      setClauses.push('error_message = ?')
+      values.push(payload.error_message ?? null)
+    }
+    if ('file_name' in metadata) {
+      setClauses.push('file_name = ?')
+      values.push(payload.file_name ?? null)
+    }
+    if ('file_path' in metadata) {
+      setClauses.push('file_path = ?')
+      values.push(payload.file_path ?? null)
+    }
+  }
+
+  values.push(id)
+
+  db.prepare(
+    `
+    UPDATE backup_jobs
+    SET ${setClauses.join(', ')}
+    WHERE id = ?
+  `,
+  ).run(...values)
+
+  const updated = getJobById(id)
+  if (!updated) throw new AppError('Failed to retrieve updated job', 500)
+  return updated
+}
+
+export function rejectActiveForApp(appId: number): number {
+  const now = new Date().toISOString()
+  const result = db
+    .prepare(
+      `UPDATE backup_jobs
+     SET status = 'rejected', error_message = 'App was deleted', updated_at = ?
+     WHERE app_id = ? AND status IN ('triggered', 'in_progress')`,
+    )
+    .run(now, appId)
+  return result.changes
+}
+
+export function cancelJob(jobId: string, appId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if (job.app_id !== appId) {
+    throw new AppError('Forbidden', 403)
+  }
+  if (job.status !== 'triggered' && job.status !== 'in_progress') {
+    throw new AppError('Only active jobs can be cancelled', 400)
+  }
+
+  const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
+  return updateStatus(jobId, targetStatus, {
+    error_message: 'Cancelled by user',
+    completed_at: new Date().toISOString(),
+  })
+}
+
+export function markInProgress(jobId: string, appId: number, targetId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Referenced backup job not found', 404)
+  }
+  if (job.app_id !== appId) {
+    throw new AppError('Forbidden', 403)
+  }
+  if (job.storage_target_id !== targetId) {
+    throw new AppError('Job does not reference this storage target', 400)
+  }
+  if (['rejected', 'failed', 'success'].includes(job.status)) {
+    throw new AppError(
+      `Cannot mark job in progress: job is already in terminal state '${job.status}'`,
+      400,
+    )
+  }
+  if (job.status === 'triggered') {
+    return updateStatus(jobId, 'in_progress', {
+      started_at: new Date().toISOString(),
+    })
+  }
+  return job
+}
+
+export interface ReportResultData {
+  status: 'success' | 'failed'
+  bytes_uploaded?: number | null
+  duration_seconds?: number | null
+  error_message?: string | null
+  file_name?: string | null
+  file_path?: string | null
+}
+
+export function reportResult(jobId: string, appId: number, data: ReportResultData): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if (job.app_id !== appId) {
+    throw new AppError('Backup job not found', 404)
+  }
+  return updateStatus(jobId, data.status, {
+    completed_at: new Date().toISOString(),
+    bytes_uploaded: data.bytes_uploaded ?? null,
+    duration_seconds: data.duration_seconds ?? null,
+    error_message: data.error_message ?? null,
+    file_name: data.file_name ?? null,
+    file_path: data.file_path ?? null,
+  })
+}
+
+export interface SelfReportData {
+  storage_target_id: number
+  status: 'success' | 'failed'
+  bytes_uploaded?: number | null
+  duration_seconds?: number | null
+  error_message?: string | null
+  file_name?: string | null
+  file_path?: string | null
+}
+
+export function selfReport(appId: number, data: SelfReportData): BackupJob {
+  const target = db
+    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
+    .get(data.storage_target_id) as
+    { id: number; status: string; deleted_at: string | null } | undefined
+  if (!target || target.deleted_at !== null || target.status !== 'active') {
+    throw new AppError('Storage target not found or is inactive', 400)
+  }
+
+  const now = new Date().toISOString()
+  return createJob({
+    app_id: appId,
+    storage_target_id: data.storage_target_id,
+    triggered_by: 'self',
+    status: data.status,
+    bytes_uploaded: data.bytes_uploaded ?? null,
+    duration_seconds: data.duration_seconds ?? null,
+    error_message: data.error_message ?? null,
+    file_name: data.file_name ?? null,
+    file_path: data.file_path ?? null,
+    triggered_at: now,
+    started_at: now,
+    completed_at: now,
+  })
+}

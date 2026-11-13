@@ -4,11 +4,13 @@ Conventions and rules for `apps/backend` (Express 5 API + background scheduler).
 
 ## Architecture
 
-- **Entry points**: `src/server.ts` (HTTP API server), `src/scheduler.ts` (cron scheduler process, ADR-0011).
-- **Two-layer pattern**: Routes (`src/routes/`) handle HTTP concerns (param parsing, status codes, middleware). Services (`src/services/`) hold pure business logic without Express types. No controller layer (ADR-0003). Handlers call services directly.
-- **Database**: SQLite via `src/db.ts` only; never import `better-sqlite3` elsewhere. Migrations in `src/db-init-service.ts`.
-- **Storage drivers**: `src/services/storage-drivers/` (`local-driver.ts`, `s3-driver.ts`, `sftp-driver.ts`).
-- **CLI scripts**: `src/scripts/` delegate to services for migrations, seeds, and user management.
+- **Entry points**: `src/server.ts` (HTTP API server), `src/scheduler.ts` (cron scheduler process, ADR-0011), `src/uptime-worker.ts` (uptime check worker, ADR-0013).
+- **Target vertical domain modules**: Place new domains/features (`backup`, `tasks`, `uptime`) in `src/modules/<domain>/` with a narrow `index.ts` facade, `*.routes.ts` (HTTP adapter), `*.domain.ts` (pure Functional Core, no DB/HTTP), `*.store.ts` (concrete SQLite queries/transactions), `*.schemas.ts`, and `ports.ts` + adapters only where 2+ implementations or external I/O boundaries exist (e.g. `storage-drivers/`, `uptime-probes/`). See the `modular-architecture` skill when creating, structuring, or splitting modules.
+- **Two-layer HTTP pattern**: Routes handle HTTP concerns (param parsing, status codes, middleware) and call domain facades/services directly. No controller layer (ADR-0003).
+- **Cross-domain & platform boundaries**: Shared infra (`db.ts`, `auth`, `users`, `health`, `config`, `middlewares`, `utils`) lives in `src/platform/` or root shared folders. Domains import only from `platform/` or another domain's `index.ts` barrel — never internal `*.store.ts`, `*.domain.ts`, or SQL tables. Module imports must form a DAG (zero circular imports).
+- **Legacy coexistence**: Existing flat `src/routes/`, `src/services/`, and `src/types/` remain valid until migrated via the scoped boy-scout rule (surgical bugfixes stay in place; feature work extracts the touched/new cohesive slice or splits a dedicated `refactor` commit first).
+- **Database**: SQLite via `src/db.ts` only; never import `better-sqlite3` elsewhere. Append-only migrations in `src/db-init-service.ts` (exempt from file-size limits); split `prod-seed` fixtures by domain (`seed/<domain>-seed.ts`).
+- **CLI scripts**: `src/scripts/` delegate to domain facades/services for migrations, seeds, and user management.
 
 ## Tech Stack
 
@@ -56,7 +58,8 @@ pnpm --filter meeatwork-backend run user:reset-password
 - **Logging**: Shared `logger` from `utils/logger.ts`. No `console.log`. Winston logs colorized text in development, JSON in production.
 - **Env vars**: Read only in `config/index.ts` via `getEnvVar()`. Add new env vars there with default or required, and mirror in `apps/backend/.env.example`, `.env.test`, and `compose*.yaml`.
 - **File extensions**: Use `.js` in import paths (`import { foo } from './bar.js'`) — NodeNext.
-- **New routes**: Service in `services/`, route router in `routes/`, register router in `routes/index.ts` (mounted under `/api`).
+- **New modules & routes**: Build new features in `src/modules/<domain>/` (`index.ts` facade, `*.routes.ts`, `*.domain.ts`, `*.store.ts`, `*.schemas.ts`) and mount the router in `routes/index.ts` under `/api`. Separate pure domain logic (`*.domain.ts`, zero DB/HTTP) from concrete SQLite stores (`*.store.ts`); add formal `ports.ts` + adapters only when 2+ variants or external I/O seams exist.
+- **File size & splitting**: Target `<= 200–250` LOC for domain/store/adapter files, `<= 300` LOC for schemas, and `<= 350–400` LOC for test suites (test at the module facade; split oversized suites by capability). Never create single-adapter repository interfaces or pass-through wrappers; see the `modular-architecture` skill.
 - **Secrets**: Trigger tokens encrypted at rest (ADR-0007); App Keys bcrypt-hashed, shown once. Storage-target secrets are masked in operator-facing responses and returned unmasked only through the credentials endpoint for an active job (ADR-0008). Never log secrets.
 - **Outbound requests**: Webhook and app URLs must go through `ssrf-guard.ts`. File paths for backup downloads and verification must go through `utils/path-validator.ts` (`safeJoin`). Never bypass either.
 - **Scheduler**: `scheduler.ts` runs as a separate process from `server.ts` (ADR-0011). Backup triggers (manual and scheduled) share one execution path in `backup-jobs-service.ts`.

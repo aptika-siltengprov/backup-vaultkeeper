@@ -1,0 +1,98 @@
+export interface BackupJob {
+  id: string
+  appId: number
+  storageTargetId: number
+  storageTargetName: string
+  triggeredBy: 'manual' | 'self' | 'scheduled'
+  status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
+  triggeredAt: string
+  startedAt: string | null
+  completedAt: string | null
+  bytesUploaded: number | null
+  durationSeconds: number | null
+  errorMessage: string | null
+  fileName: string | null
+  filePath: string | null
+  callbackUrl: string | null
+  createdAt: string
+  updatedAt: string
+  appName?: string
+}
+
+export interface BackupJobResponse {
+  id: string
+  app_id: number
+  storage_target_id: number
+  triggered_by: 'manual' | 'self' | 'scheduled'
+  status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
+  triggered_at: string
+  started_at: string | null
+  completed_at: string | null
+  bytes_uploaded: number | null
+  duration_seconds: number | null
+  error_message: string | null
+  file_name: string | null
+  file_path: string | null
+  callback_url: string | null
+  created_at: string
+  updated_at: string
+  storage_target_name?: string
+  app_name?: string
+}
+
+export function mapBackupJobResponse(job: BackupJobResponse): BackupJob {
+  return {
+    id: job.id,
+    appId: job.app_id,
+    storageTargetId: job.storage_target_id,
+    storageTargetName: job.storage_target_name || 'Unknown Target',
+    appName: job.app_name,
+    triggeredBy: job.triggered_by,
+    status: job.status,
+    triggeredAt: job.triggered_at,
+    startedAt: job.started_at,
+    completedAt: job.completed_at,
+    bytesUploaded: job.bytes_uploaded,
+    durationSeconds: job.duration_seconds,
+    errorMessage: job.error_message,
+    fileName: job.file_name,
+    filePath: job.file_path,
+    callbackUrl: job.callback_url,
+    createdAt: job.created_at,
+    updatedAt: job.updated_at,
+  }
+}
+
+export interface BackupFileVerification {
+  id: number
+  backupJobId: string
+  status: 'success' | 'failed'
+  verifiedAt: string
+  errorMessage: string | null
+  fileSizeOnTarget: number | null
+  verifiedBy: 'user' | 'system'
+}
+
+export interface BackupFileVerificationResponse {
+  id: number
+  backup_job_id: string
+  status: 'success' | 'failed'
+  verified_at: string
+  error_message: string | null
+  file_size_on_target: number | null
+  verified_by: 'user' | 'system'
+}
+
+export function mapBackupFileVerificationResponse(
+  r: BackupFileVerificationResponse,
+): BackupFileVerification {
+  return {
+    id: r.id,
+    backupJobId: r.backup_job_id,
+    status: r.status,
+    verifiedAt: r.verified_at,
+    errorMessage: r.error_message,
+    fileSizeOnTarget: r.file_size_on_target,
+    verifiedBy: r.verified_by,
+  }
+}

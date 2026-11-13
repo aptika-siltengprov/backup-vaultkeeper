@@ -1,0 +1,71 @@
+import { access, stat } from 'node:fs/promises'
+import { constants, createReadStream } from 'node:fs'
+import { safeJoin, validateRelativePath } from '../../../utils/path-validator.js'
+import { AppError } from '../../../utils/app-error.js'
+import type { StorageTargetResponse } from '../../../types/index.js'
+import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
+
+export class LocalStorageDriver implements StorageDriver {
+  constructor(private readonly target: StorageTargetResponse) {}
+
+  async test(): Promise<TestResult> {
+    const path = this.target.local_path
+    if (!path) {
+      return { success: false, error: 'Local: path is required' }
+    }
+
+    let timeoutId: NodeJS.Timeout | undefined
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => {
+        reject(new Error('connection timeout'))
+      }, 5000)
+    })
+
+    try {
+      await Promise.race([access(path, constants.W_OK), timeoutPromise])
+      return { success: true, message: `Connected to local path '${path}'` }
+    } catch (err: unknown) {
+      const error = err as NodeJS.ErrnoException
+      if (error.code === 'ENOENT') {
+        return { success: false, error: `Local: path '${path}' does not exist` }
+      }
+      if (error.code === 'EACCES') {
+        return { success: false, error: `Local: path '${path}' is not writable` }
+      }
+      return { success: false, error: `Local: ${error.message || String(err)}` }
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId)
+      }
+    }
+  }
+
+  async stat(filePath: string): Promise<FileStats> {
+    const basePath = this.target.local_path
+    if (!basePath) {
+      throw new AppError('Local storage path is not configured', 400)
+    }
+    validateRelativePath(filePath)
+    const resolvedPath = safeJoin(basePath, filePath)
+    const fileStats = await stat(resolvedPath)
+    return { size: fileStats.size }
+  }
+
+  openStream(filePath: string): Promise<FileStreamResult> {
+    try {
+      const basePath = this.target.local_path
+      if (!basePath) {
+        throw new AppError('Local storage path is not configured', 400)
+      }
+      validateRelativePath(filePath)
+      const resolvedPath = safeJoin(basePath, filePath)
+      const stream = createReadStream(resolvedPath)
+      return Promise.resolve({
+        stream,
+        contentType: 'application/octet-stream',
+      })
+    } catch (err: unknown) {
+      return Promise.reject(err instanceof Error ? err : new Error(String(err)))
+    }
+  }
+}

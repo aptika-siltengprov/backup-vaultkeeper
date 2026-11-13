@@ -1,0 +1,46 @@
+import type { StorageTargetResponse } from '../../../types/index.js'
+
+export function maskSecret(
+  value: string | null | undefined,
+  type: 's3_access_key' | 's3_secret_key' | 'sftp_private_key' | 'sftp_password',
+): string | undefined {
+  if (!value) return undefined
+  if (type === 's3_access_key') {
+    if (value.length <= 4) {
+      return '*'.repeat(value.length)
+    }
+    return '*'.repeat(value.length - 4) + value.slice(-4)
+  }
+  if (type === 's3_secret_key' || type === 'sftp_password') {
+    return '••••••••'
+  }
+  if (type === 'sftp_private_key') {
+    const firstLine = value.split('\n')[0]
+    return firstLine + '...'
+  }
+  return undefined
+}
+
+export function applyTypeConditionalMasks(
+  row: StorageTargetResponse,
+  type: string,
+): StorageTargetResponse {
+  if (type === 's3') {
+    row.s3_access_key = maskSecret(row.s3_access_key, 's3_access_key')
+    row.s3_secret_key = maskSecret(row.s3_secret_key, 's3_secret_key')
+    delete row.sftp_private_key
+    delete row.sftp_password
+  } else if (type === 'sftp') {
+    row.sftp_private_key = maskSecret(row.sftp_private_key, 'sftp_private_key')
+    row.sftp_password = maskSecret(row.sftp_password, 'sftp_password')
+    delete row.s3_access_key
+    delete row.s3_secret_key
+  } else {
+    delete row.s3_access_key
+    delete row.s3_secret_key
+    delete row.sftp_private_key
+    delete row.sftp_password
+  }
+
+  return row
+}

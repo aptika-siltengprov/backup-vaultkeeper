@@ -74,11 +74,14 @@ export interface TestConnectionError {
 
 export type TestConnectionResult = TestConnectionSuccess | TestConnectionError
 
-export type ActionResult<T> =
-  | { success: true; data: T }
-  | { success: false; error: string; fieldErrors?: Record<string, string[]> }
-
-export type VoidResult = { success: true } | { success: false; error: string }
+export type {
+  MutationSuccess,
+  MutationError,
+  MutationResult,
+  ActionResult,
+  VoidResult,
+} from '@/lib/api-types'
+import type { ActionResult, VoidResult } from '@/lib/api-types'
 
 export type ProjectResult = ActionResult<Project>
 export type DeleteProjectResult = VoidResult
@@ -99,16 +102,3 @@ export type UpdateMilestoneResult =
       fieldErrors?: Record<string, string[]>
       unfinishedTaskCount?: number
     }
-
-export interface MutationSuccess<T> {
-  success: true
-  data: T
-}
-
-export interface MutationError {
-  success: false
-  error: string
-  fieldErrors?: Record<string, string[]>
-}
-
-export type MutationResult<T> = MutationSuccess<T> | MutationError

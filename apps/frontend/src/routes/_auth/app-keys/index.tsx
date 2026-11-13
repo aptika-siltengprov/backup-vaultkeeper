@@ -1,12 +1,8 @@
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { DataTable } from '@/components/shared/data-table'
-import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
-import { usePageHeader } from '@/hooks/use-page-header'
-import { useRevokeKey } from '@/hooks/use-revoke-key'
-import { fetchGlobalKeys } from '@/services/fetch-app-keys'
-import type { GlobalAppKey } from '@/types'
-import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
-import { getColumns } from './-components/columns'
+import { ErrorState } from '@/components/shared/placeholder-states'
+import { createFileRoute, useLoaderData } from '@tanstack/react-router'
+import { fetchGlobalKeys } from '@/features/backup/api/app-keys-api'
+import { GlobalAppKeysPage } from '@/features/backup/components/app-keys/global-app-keys-page'
+import type { GlobalAppKey } from '@/features/backup/types/app-key'
 
 export const Route = createFileRoute('/_auth/app-keys/')({
   staticData: {
@@ -18,67 +14,15 @@ export const Route = createFileRoute('/_auth/app-keys/')({
     const keysPromise = fetchGlobalKeys()
     return { keysPromise }
   },
-  component: AppKeysPage,
+  component: AppKeysRouteComponent,
   errorComponent: () => (
     <ErrorState message="Failed to load App Keys. Please try again." className="pt-4" />
   ),
 })
 
-function AppKeysPage() {
-  const router = useRouter()
-  const { keysPromise } = Route.useLoaderData() as {
+function AppKeysRouteComponent() {
+  const { keysPromise } = useLoaderData({ strict: false }) as {
     keysPromise: Promise<GlobalAppKey[]>
   }
-  const {
-    revokeTarget,
-    revokeError,
-    loading,
-    initiateRevoke,
-    handleRevokeConfirm,
-    handleRevokeDialogOpenChange,
-  } = useRevokeKey<GlobalAppKey>({
-    onSuccess: () => router.invalidate(),
-    getAppId: (key) => key.appId,
-  })
-
-  usePageHeader({
-    title: 'App Keys',
-    description: 'Review and revoke authentication keys across all apps',
-  })
-
-  return (
-    <div className="space-y-6 pt-4">
-      <Await
-        promise={keysPromise}
-        fallback={<TableSkeleton columnWidths={['w-24', 'w-32', 'w-20']} className="pt-4" />}
-      >
-        {(keys) => {
-          const appKeys = keys as GlobalAppKey[]
-          return appKeys.length === 0 ? (
-            <EmptyState message="No App Keys found" className="pt-4" />
-          ) : (
-            <>
-              <DataTable
-                columns={getColumns((key) => {
-                  initiateRevoke(key)
-                })}
-                data={appKeys}
-                searchableColumns={['appName', 'label']}
-              />
-              <ConfirmDialog
-                open={revokeTarget !== null}
-                onOpenChange={handleRevokeDialogOpenChange}
-                title="Revoke Key"
-                description={`Are you sure you want to revoke the key labeled '${revokeTarget?.label ?? ''}'? The App using this key will no longer be able to authenticate.`}
-                confirmText="Revoke"
-                onConfirm={handleRevokeConfirm}
-                error={revokeError}
-                loading={loading}
-              />
-            </>
-          )
-        }}
-      </Await>
-    </div>
-  )
+  return <GlobalAppKeysPage keysPromise={keysPromise} />
 }

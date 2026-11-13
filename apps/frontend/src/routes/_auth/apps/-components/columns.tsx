@@ -5,6 +5,7 @@ import type { App } from '@/types'
 import { RiDeleteBin5Line, RiEdit2Line, RiKey2Line } from '@remixicon/react'
 import { Link, useRouter } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
+
 function RowActions({
   app,
   onEdit,
@@ -28,6 +29,7 @@ function RowActions({
             router.navigate({
               to: '/apps/$appId',
               params: { appId: String(item.id) },
+              from: '/',
             })
           },
         },
