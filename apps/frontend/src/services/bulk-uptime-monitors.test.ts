@@ -9,7 +9,7 @@ describe('bulkUptimeMonitors', () => {
   it('performs bulk action successfully', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
-      json: () => Promise.resolve({ affected: 3 }),
+      json: () => Promise.resolve({ count: 3 }),
     } as Response)
 
     const res = await bulkUptimeMonitors({
@@ -18,7 +18,7 @@ describe('bulkUptimeMonitors', () => {
     })
     expect(res.success).toBe(true)
     if (res.success) {
-      expect(res.data.affected).toBe(3)
+      expect(res.data.count).toBe(3)
     }
   })
 

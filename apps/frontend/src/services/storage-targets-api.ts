@@ -2,6 +2,7 @@ import type { StorageTarget, StorageTargetInput, StorageTargetResponse } from '@
 import { mapStorageTargetResponse } from '@/types'
 import type { StorageTargetResult, TestConnectionResult } from './types'
 import { STORAGE_TARGET_KEY_MAP } from './types'
+import { toServiceError } from './service-error'
 
 // ============================================================================
 // Payload Transformation (internal, but exported for testing)
@@ -121,13 +122,6 @@ async function handleJsonResponse<T>(
   return onSuccess(data)
 }
 
-function handleRequestError(err: unknown): { success: false; error: string } {
-  if (err instanceof DOMException && err.name === 'AbortError') {
-    return { success: false, error: 'Request was cancelled' }
-  }
-  return { success: false, error: err instanceof Error ? err.message : 'An error occurred' }
-}
-
 // ============================================================================
 // Public API
 // ============================================================================
@@ -169,7 +163,7 @@ export async function create(
       'Something went wrong',
     )
   } catch (err: unknown) {
-    return handleRequestError(err)
+    return toServiceError(err)
   }
 }
 
@@ -197,7 +191,7 @@ export async function update(
       'Something went wrong',
     )
   } catch (err: unknown) {
-    return handleRequestError(err)
+    return toServiceError(err)
   }
 }
 
@@ -215,7 +209,7 @@ export async function remove(id: number, signal?: AbortSignal): Promise<StorageT
 
     return { success: true, data: { id } as never }
   } catch (err: unknown) {
-    return handleRequestError(err)
+    return toServiceError(err)
   }
 }
 
@@ -243,6 +237,6 @@ export async function testConnection(
       return { success: false, error: data.error }
     }
   } catch (err: unknown) {
-    return handleRequestError(err)
+    return toServiceError(err)
   }
 }

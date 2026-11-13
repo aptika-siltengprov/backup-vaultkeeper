@@ -1,22 +1,12 @@
 import type { RawUptimeMonitorResponse, UptimeMonitor } from '@/types/uptime'
 import { mapUptimeMonitorResponse } from '@/types/uptime'
 import type { MutationResult } from '@/services/types'
+import { apiMutate } from '@/services/http-client'
 
 export async function pauseUptimeMonitor(id: number): Promise<MutationResult<UptimeMonitor>> {
-  try {
-    const res = await fetch(`/api/uptime/monitors/${id}/pause`, {
-      method: 'POST',
-    })
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as {
-        message?: string
-        error?: string
-      }
-      return { success: false, error: body.message || body.error || 'Failed to pause monitor' }
-    }
-    const body = await res.json()
-    return { success: true, data: mapUptimeMonitorResponse(body as RawUptimeMonitorResponse) }
-  } catch (err) {
-    return { success: false, error: (err as Error).message }
-  }
+  return apiMutate<UptimeMonitor, RawUptimeMonitorResponse>(`/api/uptime/monitors/${id}/pause`, {
+    method: 'POST',
+    fallbackError: 'Failed to pause monitor',
+    transform: mapUptimeMonitorResponse,
+  })
 }

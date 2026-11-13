@@ -176,7 +176,7 @@ function renderMonitorsRoute(options?: { shouldFail?: boolean }) {
     if (url.includes('/api/uptime/monitors/bulk')) {
       return Promise.resolve({
         ok: true,
-        json: () => Promise.resolve({ affected: 2 }),
+        json: () => Promise.resolve({ count: 2 }),
       } as Response)
     }
 
@@ -352,7 +352,7 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
   it('executes multi-select bulk operations: pause, resume, and delete with ConfirmDialog', async () => {
     const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValue({
       success: true,
-      data: { affected: 2 },
+      data: { count: 2 },
     })
 
     renderMonitorsRoute()
@@ -403,7 +403,7 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
   it('opens bulk tag modal and applies tags', async () => {
     const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValueOnce({
       success: true,
-      data: { affected: 1 },
+      data: { count: 1 },
     })
 
     renderMonitorsRoute()
@@ -446,7 +446,7 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
   it('preserves selection by stable monitor ID when searching and filtering', async () => {
     const bulkSpy = vi.spyOn(bulkMonitorsModule, 'bulkUptimeMonitors').mockResolvedValue({
       success: true,
-      data: { affected: 1 },
+      data: { count: 1 },
     })
 
     renderMonitorsRoute()
