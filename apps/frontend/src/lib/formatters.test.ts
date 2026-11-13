@@ -1,5 +1,11 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { formatDuration, formatBytes, formatIncidentDuration } from './formatters'
+import {
+  formatDuration,
+  formatBytes,
+  formatIncidentDuration,
+  formatLatency,
+  formatPercentage,
+} from './formatters'
 import { formatRelativeTime } from './date'
 
 describe('formatters', () => {
@@ -38,6 +44,34 @@ describe('formatters', () => {
     it('formats hours and remaining minutes', () => {
       expect(formatIncidentDuration(3600)).toBe('1h')
       expect(formatIncidentDuration(3720)).toBe('1h 2m')
+    })
+  })
+
+  describe('formatLatency', () => {
+    it('returns fallback for null or undefined', () => {
+      expect(formatLatency(null)).toBe('—')
+      expect(formatLatency(undefined)).toBe('—')
+      expect(formatLatency(null, 'N/A')).toBe('N/A')
+    })
+
+    it('formats millisecond numbers to 1 decimal place', () => {
+      expect(formatLatency(42.456)).toBe('42.5 ms')
+      expect(formatLatency(100)).toBe('100 ms')
+      expect(formatLatency(0)).toBe('0 ms')
+    })
+  })
+
+  describe('formatPercentage', () => {
+    it('returns fallback for null or undefined', () => {
+      expect(formatPercentage(null)).toBe('—')
+      expect(formatPercentage(undefined)).toBe('—')
+      expect(formatPercentage(null, 'N/A')).toBe('N/A')
+    })
+
+    it('formats percentage numbers to 1 decimal place', () => {
+      expect(formatPercentage(99.94)).toBe('99.9%')
+      expect(formatPercentage(100)).toBe('100%')
+      expect(formatPercentage(0)).toBe('0%')
     })
   })
 

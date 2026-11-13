@@ -7,7 +7,7 @@ describe('resolveUptimeIncident', () => {
   })
 
   it('resolves incident successfully', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
       json: () =>
         Promise.resolve({
@@ -24,6 +24,11 @@ describe('resolveUptimeIncident', () => {
 
     const res = await resolveUptimeIncident(1)
     expect(res.success).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/uptime/incidents/1/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    })
     if (res.success) {
       expect(res.data.status).toBe('RESOLVED')
       expect(res.data.resolvedAt).toBe(2000)

@@ -13,7 +13,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate, formatRelativeTime } from '@/lib/date'
-import { formatIncidentDuration } from '@/lib/formatters'
+import {
+  formatIncidentDuration,
+  formatLatency,
+  formatPercentage,
+} from '@/lib/formatters'
 import { deleteUptimeMonitor } from '@/services/delete-uptime-monitor'
 import { fetchUptimeIncidents } from '@/services/fetch-uptime-incidents'
 import { fetchUptimeMonitor } from '@/services/fetch-uptime-monitor'
@@ -100,16 +104,6 @@ export function MonitorDetailPage() {
   )
 }
 
-
-function formatLatency(ms: number | null): string {
-  if (ms === null || ms === undefined) return '—'
-  return `${Number(ms.toFixed(1))} ms`
-}
-
-function formatPercentage(pct: number | null): string {
-  if (pct === null || pct === undefined) return '—'
-  return `${Number(pct.toFixed(1))}%`
-}
 
 
 interface DetailContentProps {
@@ -402,7 +396,10 @@ function MonitorDetailContent({
                   <span className="size-2.5 rounded-full bg-purple-500" /> TLS
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-full bg-emerald-500" /> TTFB
+                  <span className="size-2.5 rounded-full bg-emerald-500" /> Server (TTFB)
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full bg-slate-400" /> Transfer
                 </span>
               </div>
 
@@ -410,10 +407,23 @@ function MonitorDetailContent({
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                 {metrics.rawChecks.slice(0, 10).map((check) => {
                   const total = Math.max(check.responseTimeMs, 1)
-                  const dnsPct = ((check.dnsTimeMs ?? 0) / total) * 100
-                  const tcpPct = ((check.tcpTimeMs ?? 0) / total) * 100
-                  const tlsPct = ((check.tlsTimeMs ?? 0) / total) * 100
-                  const ttfbPct = ((check.ttfbMs ?? 0) / total) * 100
+                  const dnsMs = check.dnsTimeMs ?? 0
+                  const tcpMs = check.tcpTimeMs ?? 0
+                  const tlsMs = check.tlsTimeMs ?? 0
+                  const serverWaitMs = Math.max(
+                    0,
+                    (check.ttfbMs ?? 0) - (dnsMs + tcpMs + tlsMs),
+                  )
+                  const transferMs = Math.max(
+                    0,
+                    check.responseTimeMs - Math.max(check.ttfbMs ?? 0, dnsMs + tcpMs + tlsMs),
+                  )
+
+                  const dnsPct = (dnsMs / total) * 100
+                  const tcpPct = (tcpMs / total) * 100
+                  const tlsPct = (tlsMs / total) * 100
+                  const serverWaitPct = (serverWaitMs / total) * 100
+                  const transferPct = (transferMs / total) * 100
 
                   return (
                     <div key={check.id} className="space-y-1">
@@ -445,11 +455,18 @@ function MonitorDetailContent({
                             title={`TLS: ${formatLatency(check.tlsTimeMs)}`}
                           />
                         )}
-                        {ttfbPct > 0 && (
+                        {serverWaitPct > 0 && (
                           <div
-                            style={{ width: `${ttfbPct}%` }}
+                            style={{ width: `${serverWaitPct}%` }}
                             className="bg-emerald-500"
-                            title={`TTFB: ${formatLatency(check.ttfbMs)}`}
+                            title={`Server wait: ${formatLatency(serverWaitMs)} (TTFB: ${formatLatency(check.ttfbMs)})`}
+                          />
+                        )}
+                        {transferPct > 0 && (
+                          <div
+                            style={{ width: `${transferPct}%` }}
+                            className="bg-slate-400"
+                            title={`Transfer: ${formatLatency(transferMs)}`}
                           />
                         )}
                       </div>

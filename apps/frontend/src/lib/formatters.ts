@@ -36,3 +36,13 @@ export function formatIncidentDuration(
   if (remainingMins === 0) return `${hours}h`
   return `${hours}h ${remainingMins}m`
 }
+
+export function formatLatency(ms: number | null | undefined, fallback = '—'): string {
+  if (ms === null || ms === undefined) return fallback
+  return `${Number(ms.toFixed(1))} ms`
+}
+
+export function formatPercentage(pct: number | null | undefined, fallback = '—'): string {
+  if (pct === null || pct === undefined) return fallback
+  return `${Number(pct.toFixed(1))}%`
+}

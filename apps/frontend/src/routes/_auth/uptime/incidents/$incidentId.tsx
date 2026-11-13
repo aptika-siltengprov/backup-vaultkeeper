@@ -91,7 +91,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
   const [isResolveDialogOpen, setIsResolveDialogOpen] = React.useState(false)
   const [isResolving, setIsResolving] = React.useState(false)
 
-  const isOpen = incident.status === 'open' || incident.status !== 'resolved'
+  const isOpen = incident.status === 'open'
 
   const handlePostNote = async () => {
     const trimmed = newNote.trim()

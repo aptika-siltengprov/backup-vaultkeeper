@@ -227,7 +227,7 @@ function IncidentsContent({ initialIncidents, projects, monitors }: IncidentsCon
                 </TableHeader>
                 <TableBody>
                   {filteredIncidents.map((incident) => {
-                    const isOpen = incident.status === 'open' || incident.status !== 'resolved'
+                    const isOpen = incident.status === 'open'
                     return (
                       <TableRow
                         key={incident.id}

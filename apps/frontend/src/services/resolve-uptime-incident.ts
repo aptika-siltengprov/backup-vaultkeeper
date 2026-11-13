@@ -9,8 +9,8 @@ export async function resolveUptimeIncident(
   try {
     const res = await fetch(`/api/uptime/incidents/${incidentId}/resolve`, {
       method: 'POST',
-      headers: payload ? { 'Content-Type': 'application/json' } : undefined,
-      body: payload ? JSON.stringify(payload) : undefined,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload ?? {}),
     })
     const body = await res.json()
     if (!res.ok) {
