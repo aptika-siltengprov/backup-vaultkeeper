@@ -13,6 +13,10 @@ import { tasksRouter } from './tasks-routes.js'
 import { subtasksRouter } from './subtasks-routes.js'
 import { taskLabelsRouter } from './task-labels-routes.js'
 import { myFocusRouter } from './my-focus-routes.js'
+import { uptimeProjectsRouter } from './uptime-projects-routes.js'
+import { uptimeMonitorsRouter } from './uptime-monitors-routes.js'
+import { uptimeIncidentsRouter } from './uptime-incidents-routes.js'
+import { uptimeOverviewRouter } from './uptime-overview-routes.js'
 
 const router = Router()
 
@@ -30,5 +34,9 @@ router.use('/tasks', tasksRouter)
 router.use('/subtasks', subtasksRouter)
 router.use('/task-labels', taskLabelsRouter)
 router.use('/my-focus', myFocusRouter)
+router.use('/uptime', uptimeOverviewRouter)
+router.use('/uptime', uptimeProjectsRouter)
+router.use('/uptime', uptimeMonitorsRouter)
+router.use('/uptime', uptimeIncidentsRouter)
 
 export { router as apiRouter }

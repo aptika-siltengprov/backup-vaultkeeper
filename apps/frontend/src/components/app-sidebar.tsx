@@ -16,12 +16,16 @@ import { fetchProjects } from '@/services/fetch-projects'
 import type { Project, SidebarNavItem } from '@/types'
 import {
   RiAddLine,
+  RiAlarmWarningLine,
   RiApps2AddLine,
   RiArchiveLine,
+  RiBroadcastLine,
   RiDashboard2Line,
   RiFocus3Line,
+  RiFolderLine,
   RiKey2Line,
   RiPaletteLine,
+  RiPulseLine,
   RiServerLine,
   RiUserLine,
 } from '@remixicon/react'
@@ -30,6 +34,7 @@ import * as React from 'react'
 
 const data: {
   navMain: SidebarNavItem[]
+  navUptime: SidebarNavItem[]
 } = {
   navMain: [
     {
@@ -56,6 +61,28 @@ const data: {
       title: 'Manage User',
       url: '/users',
       icon: <RiUserLine />,
+    },
+  ],
+  navUptime: [
+    {
+      title: 'Overview',
+      url: '/uptime',
+      icon: <RiPulseLine />,
+    },
+    {
+      title: 'Projects',
+      url: '/uptime/projects',
+      icon: <RiFolderLine />,
+    },
+    {
+      title: 'Monitors',
+      url: '/uptime/monitors',
+      icon: <RiBroadcastLine />,
+    },
+    {
+      title: 'Incidents',
+      url: '/uptime/incidents',
+      icon: <RiAlarmWarningLine />,
     },
   ],
 }
@@ -110,7 +137,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <NavUser user={user} />
         </SidebarHeader>
         <SidebarContent>
-          <NavMain items={data.navMain} />
+          <NavMain items={data.navMain} label="Backups" />
+          <NavMain items={data.navUptime} label="Uptime" />
           <SidebarGroup>
             <SidebarGroupLabel>Tasks &amp; Projects</SidebarGroupLabel>
             <SidebarMenu>

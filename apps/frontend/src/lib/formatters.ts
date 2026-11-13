@@ -21,3 +21,28 @@ export function formatBytes(bytes: number | null | undefined): string {
   }
   return `${parseFloat(val.toFixed(1))} ${sizes[i]}`
 }
+
+export function formatIncidentDuration(
+  seconds: number | null | undefined,
+  fallback = 'Ongoing',
+): string {
+  if (seconds === null || seconds === undefined) return fallback
+  const rounded = Math.round(seconds)
+  if (rounded < 60) return `${rounded}s`
+  const mins = Math.floor(rounded / 60)
+  if (mins < 60) return `${mins}m`
+  const hours = Math.floor(mins / 60)
+  const remainingMins = mins % 60
+  if (remainingMins === 0) return `${hours}h`
+  return `${hours}h ${remainingMins}m`
+}
+
+export function formatLatency(ms: number | null | undefined, fallback = '—'): string {
+  if (ms === null || ms === undefined) return fallback
+  return `${Number(ms.toFixed(1))} ms`
+}
+
+export function formatPercentage(pct: number | null | undefined, fallback = '—'): string {
+  if (pct === null || pct === undefined) return fallback
+  return `${Number(pct.toFixed(1))}%`
+}

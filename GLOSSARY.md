@@ -208,7 +208,6 @@ _Avoid_: Health check schedule, automatic check schedule, file check cron
 A check that validates the actual existence and size/integrity of a specific successful Backup Job's file on its associated Storage Target. It can be initiated manually by the operator (user) or automatically (system). Each check execution is recorded in a historical log.
 _Avoid_: Backup health check, file check, connection test
 
-
 ### Task & Project Management
 
 **Project**:
@@ -266,3 +265,37 @@ _Avoid_: Hard-delete, purge, archive
 **My Focus**:
 A cross-project home view surfacing non-Done, unarchived Tasks from active Projects across three mutually exclusive sections: `Overdue`, `In progress` (which includes `Testing`), and `Due in the next 7 days`.
 _Avoid_: Dashboard, inbox, today view, my tasks
+
+### Uptime Monitoring
+
+**Project**:
+The top-level organizational grouping for uptime monitoring, independent of Backup Apps. A Project groups one or more logical Services.
+_Avoid_: Workspace, organization, application, app group
+
+**Service**:
+A logical component or application tier within a Project (such as a frontend or backend API) that groups related Monitors. Distinct from a Backup App.
+_Avoid_: Component, module, app, resource
+
+**Monitor**:
+A configured synthetic probe (`http`, `tcp`, `dns`, or `ssl`) within a Service that periodically checks the availability and response performance of a target endpoint.
+_Avoid_: Probe, health check, watcher, ping, sensor
+
+**Assertion**:
+A validation rule evaluated against an HTTP Monitor's response (such as status code range, keyword presence, regular expression, header match, or JSONPath value) that must pass for a Check Cycle to succeed.
+_Avoid_: Check rule, validator, matcher, condition
+
+**Critical Monitor**:
+A Monitor flagged as essential to its parent Service's operation. Only Critical Monitors determine the aggregate health of their parent Service and Project.
+_Avoid_: Primary monitor, required check, tier-1 monitor
+
+**Check Cycle**:
+A single scheduled evaluation of a Monitor, encompassing the initial request and any configured immediate retries before producing a final outcome.
+_Avoid_: Poll, tick, execution run, attempt
+
+**Monitor State**:
+The current operational health of a Monitor: `UP`, `DEGRADED`, `DOWN`, `UNKNOWN`, or `PAUSED`. Distinct from the active/inactive Status on Backup Apps and Storage Targets.
+_Avoid_: Monitor status, health status, availability state
+
+**Incident**:
+A recorded period of unavailability or degradation for a Monitor, opened automatically after consecutive failed Check Cycles (or created manually) and resolved when the Monitor returns to `UP`.
+_Avoid_: Outage, alert, downtime event, ticket

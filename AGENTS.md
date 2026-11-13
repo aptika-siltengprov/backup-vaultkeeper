@@ -7,7 +7,7 @@ Conventions for AI coding agents.
 ## Read first
 
 - `GLOSSARY.md` — domain vocabulary (Owner, App, Storage Target, App Key, Trigger Token, Auth Mode …). Use terms in code, tests, commits, issues; avoid listed synonyms.
-- `docs/adr/` — ADRs 0001–0011. Read relevant ADRs. Explicitly state contradictions; do not silently override.
+- `docs/adr/` — ADRs 0001–0013. Read relevant ADRs. Explicitly state contradictions; do not silently override.
 - `docs/agents/` — issue tracker, triage labels, domain-doc rules (see [Agent skills](#agent-skills)).
 
 ## Domain guidelines

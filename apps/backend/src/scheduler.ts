@@ -4,10 +4,13 @@ import { cronMatches } from './scheduler-cron.js'
 import { triggerBackup } from './services/backup-jobs-service.js'
 import { scheduleVerification } from './services/backup-verification-service.js'
 import { listSchedulableApps } from './services/apps-service.js'
+import { executeUptimeSchedulerTick } from './services/uptime-scheduler-service.js'
 
 const TICK_INTERVAL_MS = 60_000
+const UPTIME_TICK_INTERVAL_MS = 10_000
 
 let tickInterval: ReturnType<typeof setInterval> | null = null
+let uptimeTickInterval: ReturnType<typeof setInterval> | null = null
 
 /**
  * Executes a single scheduler tick: evaluates all app schedules
@@ -67,6 +70,17 @@ export async function startScheduler(): Promise<void> {
     executeTick().catch((err) => logger.error('Scheduler tick failed: %s', err))
   }
 
+  const runUptimeTick = (): void => {
+    try {
+      executeUptimeSchedulerTick()
+    } catch (err) {
+      logger.error('Uptime scheduler tick failed: %s', err)
+    }
+  }
+
+  runUptimeTick()
+  uptimeTickInterval = setInterval(runUptimeTick, UPTIME_TICK_INTERVAL_MS)
+
   setTimeout(() => {
     runTick()
     tickInterval = setInterval(runTick, TICK_INTERVAL_MS)
@@ -79,6 +93,11 @@ export function gracefulShutdown(signal: string, exitProcess = true): void {
   if (tickInterval) {
     clearInterval(tickInterval)
     tickInterval = null
+  }
+
+  if (uptimeTickInterval) {
+    clearInterval(uptimeTickInterval)
+    uptimeTickInterval = null
   }
 
   logger.info('Scheduler stopped')

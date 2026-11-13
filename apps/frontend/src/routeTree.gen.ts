@@ -17,12 +17,23 @@ import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthArchivedRouteImport } from './routes/_auth/archived'
 import { Route as AuthDesignSystemRouteImport } from './routes/_auth/design-system'
 import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
+import { Route as AuthUptimeRouteImport } from './routes/_auth/uptime'
 import { Route as AuthAppKeysIndexRouteImport } from './routes/_auth/app-keys/index'
 import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
 import { Route as AuthAppsAppIdRouteImport } from './routes/_auth/apps/$appId'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
+import { Route as AuthUptimeIndexRouteImport } from './routes/_auth/uptime/index'
+import { Route as AuthUptimeIncidentsRouteImport } from './routes/_auth/uptime/incidents'
+import { Route as AuthUptimeMonitorsRouteImport } from './routes/_auth/uptime/monitors'
+import { Route as AuthUptimeProjectsRouteImport } from './routes/_auth/uptime/projects'
 import { Route as AuthUsersIndexRouteImport } from './routes/_auth/users/index'
+import { Route as AuthUptimeIncidentsIndexRouteImport } from './routes/_auth/uptime/incidents/index'
+import { Route as AuthUptimeIncidentsIncidentIdRouteImport } from './routes/_auth/uptime/incidents/$incidentId'
+import { Route as AuthUptimeMonitorsIndexRouteImport } from './routes/_auth/uptime/monitors/index'
+import { Route as AuthUptimeMonitorsMonitorIdRouteImport } from './routes/_auth/uptime/monitors/$monitorId'
+import { Route as AuthUptimeProjectsIndexRouteImport } from './routes/_auth/uptime/projects/index'
+import { Route as AuthUptimeProjectsProjectIdRouteImport } from './routes/_auth/uptime/projects/$projectId'
 import { Route as AuthProjectsProjectIdTasksTaskKeyRouteImport } from './routes/_auth/projects/$projectId_.tasks.$taskKey'
 
 const AuthRoute = AuthRouteImport.update({
@@ -64,6 +75,11 @@ const AuthMyFocusRoute = AuthMyFocusRouteImport.update({
   path: '/my-focus',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthUptimeRoute = AuthUptimeRouteImport.update({
+  id: '/uptime',
+  path: '/uptime',
+  getParentRoute: () => AuthRoute,
+} as any)
 const AuthAppKeysIndexRoute = AuthAppKeysIndexRouteImport.update({
   id: '/app-keys/',
   path: '/app-keys/',
@@ -89,11 +105,65 @@ const AuthStorageTargetsIndexRoute = AuthStorageTargetsIndexRouteImport.update({
   path: '/storage-targets/',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthUptimeIndexRoute = AuthUptimeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthUptimeRoute,
+} as any)
+const AuthUptimeIncidentsRoute = AuthUptimeIncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
+  getParentRoute: () => AuthUptimeRoute,
+} as any)
+const AuthUptimeMonitorsRoute = AuthUptimeMonitorsRouteImport.update({
+  id: '/monitors',
+  path: '/monitors',
+  getParentRoute: () => AuthUptimeRoute,
+} as any)
+const AuthUptimeProjectsRoute = AuthUptimeProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AuthUptimeRoute,
+} as any)
 const AuthUsersIndexRoute = AuthUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
   getParentRoute: () => AuthRoute,
 } as any)
+const AuthUptimeIncidentsIndexRoute =
+  AuthUptimeIncidentsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthUptimeIncidentsRoute,
+  } as any)
+const AuthUptimeIncidentsIncidentIdRoute =
+  AuthUptimeIncidentsIncidentIdRouteImport.update({
+    id: '/$incidentId',
+    path: '/$incidentId',
+    getParentRoute: () => AuthUptimeIncidentsRoute,
+  } as any)
+const AuthUptimeMonitorsIndexRoute = AuthUptimeMonitorsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthUptimeMonitorsRoute,
+} as any)
+const AuthUptimeMonitorsMonitorIdRoute =
+  AuthUptimeMonitorsMonitorIdRouteImport.update({
+    id: '/$monitorId',
+    path: '/$monitorId',
+    getParentRoute: () => AuthUptimeMonitorsRoute,
+  } as any)
+const AuthUptimeProjectsIndexRoute = AuthUptimeProjectsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthUptimeProjectsRoute,
+} as any)
+const AuthUptimeProjectsProjectIdRoute =
+  AuthUptimeProjectsProjectIdRouteImport.update({
+    id: '/$projectId',
+    path: '/$projectId',
+    getParentRoute: () => AuthUptimeProjectsRoute,
+  } as any)
 const AuthProjectsProjectIdTasksTaskKeyRoute =
   AuthProjectsProjectIdTasksTaskKeyRouteImport.update({
     id: '/projects/$projectId_/tasks/$taskKey',
@@ -109,12 +179,23 @@ export interface FileRoutesByFullPath {
   '/archived': typeof AuthArchivedRoute
   '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
+  '/uptime': typeof AuthUptimeRouteWithChildren
   '/apps/$appId': typeof AuthAppsAppIdRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
+  '/uptime/incidents': typeof AuthUptimeIncidentsRouteWithChildren
+  '/uptime/monitors': typeof AuthUptimeMonitorsRouteWithChildren
+  '/uptime/projects': typeof AuthUptimeProjectsRouteWithChildren
   '/app-keys/': typeof AuthAppKeysIndexRoute
   '/apps/': typeof AuthAppsIndexRoute
   '/storage-targets/': typeof AuthStorageTargetsIndexRoute
+  '/uptime/': typeof AuthUptimeIndexRoute
   '/users/': typeof AuthUsersIndexRoute
+  '/uptime/incidents/$incidentId': typeof AuthUptimeIncidentsIncidentIdRoute
+  '/uptime/monitors/$monitorId': typeof AuthUptimeMonitorsMonitorIdRoute
+  '/uptime/projects/$projectId': typeof AuthUptimeProjectsProjectIdRoute
+  '/uptime/incidents/': typeof AuthUptimeIncidentsIndexRoute
+  '/uptime/monitors/': typeof AuthUptimeMonitorsIndexRoute
+  '/uptime/projects/': typeof AuthUptimeProjectsIndexRoute
   '/projects/$projectId/tasks/$taskKey': typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 export interface FileRoutesByTo {
@@ -129,7 +210,14 @@ export interface FileRoutesByTo {
   '/app-keys': typeof AuthAppKeysIndexRoute
   '/apps': typeof AuthAppsIndexRoute
   '/storage-targets': typeof AuthStorageTargetsIndexRoute
+  '/uptime': typeof AuthUptimeIndexRoute
   '/users': typeof AuthUsersIndexRoute
+  '/uptime/incidents/$incidentId': typeof AuthUptimeIncidentsIncidentIdRoute
+  '/uptime/monitors/$monitorId': typeof AuthUptimeMonitorsMonitorIdRoute
+  '/uptime/projects/$projectId': typeof AuthUptimeProjectsProjectIdRoute
+  '/uptime/incidents': typeof AuthUptimeIncidentsIndexRoute
+  '/uptime/monitors': typeof AuthUptimeMonitorsIndexRoute
+  '/uptime/projects': typeof AuthUptimeProjectsIndexRoute
   '/projects/$projectId/tasks/$taskKey': typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 export interface FileRoutesById {
@@ -141,13 +229,24 @@ export interface FileRoutesById {
   '/_auth/archived': typeof AuthArchivedRoute
   '/_auth/design-system': typeof AuthDesignSystemRoute
   '/_auth/my-focus': typeof AuthMyFocusRoute
+  '/_auth/uptime': typeof AuthUptimeRouteWithChildren
   '/_auth/': typeof AuthIndexRoute
   '/_auth/apps/$appId': typeof AuthAppsAppIdRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
+  '/_auth/uptime/incidents': typeof AuthUptimeIncidentsRouteWithChildren
+  '/_auth/uptime/monitors': typeof AuthUptimeMonitorsRouteWithChildren
+  '/_auth/uptime/projects': typeof AuthUptimeProjectsRouteWithChildren
   '/_auth/app-keys/': typeof AuthAppKeysIndexRoute
   '/_auth/apps/': typeof AuthAppsIndexRoute
   '/_auth/storage-targets/': typeof AuthStorageTargetsIndexRoute
+  '/_auth/uptime/': typeof AuthUptimeIndexRoute
   '/_auth/users/': typeof AuthUsersIndexRoute
+  '/_auth/uptime/incidents/$incidentId': typeof AuthUptimeIncidentsIncidentIdRoute
+  '/_auth/uptime/monitors/$monitorId': typeof AuthUptimeMonitorsMonitorIdRoute
+  '/_auth/uptime/projects/$projectId': typeof AuthUptimeProjectsProjectIdRoute
+  '/_auth/uptime/incidents/': typeof AuthUptimeIncidentsIndexRoute
+  '/_auth/uptime/monitors/': typeof AuthUptimeMonitorsIndexRoute
+  '/_auth/uptime/projects/': typeof AuthUptimeProjectsIndexRoute
   '/_auth/projects/$projectId_/tasks/$taskKey': typeof AuthProjectsProjectIdTasksTaskKeyRoute
 }
 export interface FileRouteTypes {
@@ -160,12 +259,23 @@ export interface FileRouteTypes {
     | '/archived'
     | '/design-system'
     | '/my-focus'
+    | '/uptime'
     | '/apps/$appId'
     | '/projects/$projectId'
+    | '/uptime/incidents'
+    | '/uptime/monitors'
+    | '/uptime/projects'
     | '/app-keys/'
     | '/apps/'
     | '/storage-targets/'
+    | '/uptime/'
     | '/users/'
+    | '/uptime/incidents/$incidentId'
+    | '/uptime/monitors/$monitorId'
+    | '/uptime/projects/$projectId'
+    | '/uptime/incidents/'
+    | '/uptime/monitors/'
+    | '/uptime/projects/'
     | '/projects/$projectId/tasks/$taskKey'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -180,7 +290,14 @@ export interface FileRouteTypes {
     | '/app-keys'
     | '/apps'
     | '/storage-targets'
+    | '/uptime'
     | '/users'
+    | '/uptime/incidents/$incidentId'
+    | '/uptime/monitors/$monitorId'
+    | '/uptime/projects/$projectId'
+    | '/uptime/incidents'
+    | '/uptime/monitors'
+    | '/uptime/projects'
     | '/projects/$projectId/tasks/$taskKey'
   id:
     | '__root__'
@@ -191,13 +308,24 @@ export interface FileRouteTypes {
     | '/_auth/archived'
     | '/_auth/design-system'
     | '/_auth/my-focus'
+    | '/_auth/uptime'
     | '/_auth/'
     | '/_auth/apps/$appId'
     | '/_auth/projects/$projectId'
+    | '/_auth/uptime/incidents'
+    | '/_auth/uptime/monitors'
+    | '/_auth/uptime/projects'
     | '/_auth/app-keys/'
     | '/_auth/apps/'
     | '/_auth/storage-targets/'
+    | '/_auth/uptime/'
     | '/_auth/users/'
+    | '/_auth/uptime/incidents/$incidentId'
+    | '/_auth/uptime/monitors/$monitorId'
+    | '/_auth/uptime/projects/$projectId'
+    | '/_auth/uptime/incidents/'
+    | '/_auth/uptime/monitors/'
+    | '/_auth/uptime/projects/'
     | '/_auth/projects/$projectId_/tasks/$taskKey'
   fileRoutesById: FileRoutesById
 }
@@ -264,6 +392,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthMyFocusRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/uptime': {
+      id: '/_auth/uptime'
+      path: '/uptime'
+      fullPath: '/uptime'
+      preLoaderRoute: typeof AuthUptimeRouteImport
+      parentRoute: typeof AuthRoute
+    }
     '/_auth/app-keys/': {
       id: '/_auth/app-keys/'
       path: '/app-keys'
@@ -299,12 +434,82 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthStorageTargetsIndexRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/_auth/uptime/': {
+      id: '/_auth/uptime/'
+      path: '/'
+      fullPath: '/uptime/'
+      preLoaderRoute: typeof AuthUptimeIndexRouteImport
+      parentRoute: typeof AuthUptimeRoute
+    }
+    '/_auth/uptime/incidents': {
+      id: '/_auth/uptime/incidents'
+      path: '/incidents'
+      fullPath: '/uptime/incidents'
+      preLoaderRoute: typeof AuthUptimeIncidentsRouteImport
+      parentRoute: typeof AuthUptimeRoute
+    }
+    '/_auth/uptime/monitors': {
+      id: '/_auth/uptime/monitors'
+      path: '/monitors'
+      fullPath: '/uptime/monitors'
+      preLoaderRoute: typeof AuthUptimeMonitorsRouteImport
+      parentRoute: typeof AuthUptimeRoute
+    }
+    '/_auth/uptime/projects': {
+      id: '/_auth/uptime/projects'
+      path: '/projects'
+      fullPath: '/uptime/projects'
+      preLoaderRoute: typeof AuthUptimeProjectsRouteImport
+      parentRoute: typeof AuthUptimeRoute
+    }
     '/_auth/users/': {
       id: '/_auth/users/'
       path: '/users'
       fullPath: '/users/'
       preLoaderRoute: typeof AuthUsersIndexRouteImport
       parentRoute: typeof AuthRoute
+    }
+    '/_auth/uptime/incidents/': {
+      id: '/_auth/uptime/incidents/'
+      path: '/'
+      fullPath: '/uptime/incidents/'
+      preLoaderRoute: typeof AuthUptimeIncidentsIndexRouteImport
+      parentRoute: typeof AuthUptimeIncidentsRoute
+    }
+    '/_auth/uptime/incidents/$incidentId': {
+      id: '/_auth/uptime/incidents/$incidentId'
+      path: '/$incidentId'
+      fullPath: '/uptime/incidents/$incidentId'
+      preLoaderRoute: typeof AuthUptimeIncidentsIncidentIdRouteImport
+      parentRoute: typeof AuthUptimeIncidentsRoute
+    }
+    '/_auth/uptime/monitors/': {
+      id: '/_auth/uptime/monitors/'
+      path: '/'
+      fullPath: '/uptime/monitors/'
+      preLoaderRoute: typeof AuthUptimeMonitorsIndexRouteImport
+      parentRoute: typeof AuthUptimeMonitorsRoute
+    }
+    '/_auth/uptime/monitors/$monitorId': {
+      id: '/_auth/uptime/monitors/$monitorId'
+      path: '/$monitorId'
+      fullPath: '/uptime/monitors/$monitorId'
+      preLoaderRoute: typeof AuthUptimeMonitorsMonitorIdRouteImport
+      parentRoute: typeof AuthUptimeMonitorsRoute
+    }
+    '/_auth/uptime/projects/': {
+      id: '/_auth/uptime/projects/'
+      path: '/'
+      fullPath: '/uptime/projects/'
+      preLoaderRoute: typeof AuthUptimeProjectsIndexRouteImport
+      parentRoute: typeof AuthUptimeProjectsRoute
+    }
+    '/_auth/uptime/projects/$projectId': {
+      id: '/_auth/uptime/projects/$projectId'
+      path: '/$projectId'
+      fullPath: '/uptime/projects/$projectId'
+      preLoaderRoute: typeof AuthUptimeProjectsProjectIdRouteImport
+      parentRoute: typeof AuthUptimeProjectsRoute
     }
     '/_auth/projects/$projectId_/tasks/$taskKey': {
       id: '/_auth/projects/$projectId_/tasks/$taskKey'
@@ -330,12 +535,70 @@ const AuthAppsRouteWithChildren = AuthAppsRoute._addFileChildren(
   AuthAppsRouteChildren,
 )
 
+interface AuthUptimeIncidentsRouteChildren {
+  AuthUptimeIncidentsIncidentIdRoute: typeof AuthUptimeIncidentsIncidentIdRoute
+  AuthUptimeIncidentsIndexRoute: typeof AuthUptimeIncidentsIndexRoute
+}
+
+const AuthUptimeIncidentsRouteChildren: AuthUptimeIncidentsRouteChildren = {
+  AuthUptimeIncidentsIncidentIdRoute: AuthUptimeIncidentsIncidentIdRoute,
+  AuthUptimeIncidentsIndexRoute: AuthUptimeIncidentsIndexRoute,
+}
+
+const AuthUptimeIncidentsRouteWithChildren =
+  AuthUptimeIncidentsRoute._addFileChildren(AuthUptimeIncidentsRouteChildren)
+
+interface AuthUptimeMonitorsRouteChildren {
+  AuthUptimeMonitorsMonitorIdRoute: typeof AuthUptimeMonitorsMonitorIdRoute
+  AuthUptimeMonitorsIndexRoute: typeof AuthUptimeMonitorsIndexRoute
+}
+
+const AuthUptimeMonitorsRouteChildren: AuthUptimeMonitorsRouteChildren = {
+  AuthUptimeMonitorsMonitorIdRoute: AuthUptimeMonitorsMonitorIdRoute,
+  AuthUptimeMonitorsIndexRoute: AuthUptimeMonitorsIndexRoute,
+}
+
+const AuthUptimeMonitorsRouteWithChildren =
+  AuthUptimeMonitorsRoute._addFileChildren(AuthUptimeMonitorsRouteChildren)
+
+interface AuthUptimeProjectsRouteChildren {
+  AuthUptimeProjectsProjectIdRoute: typeof AuthUptimeProjectsProjectIdRoute
+  AuthUptimeProjectsIndexRoute: typeof AuthUptimeProjectsIndexRoute
+}
+
+const AuthUptimeProjectsRouteChildren: AuthUptimeProjectsRouteChildren = {
+  AuthUptimeProjectsProjectIdRoute: AuthUptimeProjectsProjectIdRoute,
+  AuthUptimeProjectsIndexRoute: AuthUptimeProjectsIndexRoute,
+}
+
+const AuthUptimeProjectsRouteWithChildren =
+  AuthUptimeProjectsRoute._addFileChildren(AuthUptimeProjectsRouteChildren)
+
+interface AuthUptimeRouteChildren {
+  AuthUptimeIncidentsRoute: typeof AuthUptimeIncidentsRouteWithChildren
+  AuthUptimeMonitorsRoute: typeof AuthUptimeMonitorsRouteWithChildren
+  AuthUptimeProjectsRoute: typeof AuthUptimeProjectsRouteWithChildren
+  AuthUptimeIndexRoute: typeof AuthUptimeIndexRoute
+}
+
+const AuthUptimeRouteChildren: AuthUptimeRouteChildren = {
+  AuthUptimeIncidentsRoute: AuthUptimeIncidentsRouteWithChildren,
+  AuthUptimeMonitorsRoute: AuthUptimeMonitorsRouteWithChildren,
+  AuthUptimeProjectsRoute: AuthUptimeProjectsRouteWithChildren,
+  AuthUptimeIndexRoute: AuthUptimeIndexRoute,
+}
+
+const AuthUptimeRouteWithChildren = AuthUptimeRoute._addFileChildren(
+  AuthUptimeRouteChildren,
+)
+
 interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute
   AuthAppsRoute: typeof AuthAppsRouteWithChildren
   AuthArchivedRoute: typeof AuthArchivedRoute
   AuthDesignSystemRoute: typeof AuthDesignSystemRoute
   AuthMyFocusRoute: typeof AuthMyFocusRoute
+  AuthUptimeRoute: typeof AuthUptimeRouteWithChildren
   AuthIndexRoute: typeof AuthIndexRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthAppKeysIndexRoute: typeof AuthAppKeysIndexRoute
@@ -350,6 +613,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthArchivedRoute: AuthArchivedRoute,
   AuthDesignSystemRoute: AuthDesignSystemRoute,
   AuthMyFocusRoute: AuthMyFocusRoute,
+  AuthUptimeRoute: AuthUptimeRouteWithChildren,
   AuthIndexRoute: AuthIndexRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthAppKeysIndexRoute: AuthAppKeysIndexRoute,
