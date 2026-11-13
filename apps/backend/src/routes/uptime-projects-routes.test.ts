@@ -102,8 +102,8 @@ describe('Uptime Projects & Services API Endpoints', () => {
       expect(dupRes.body.message).toMatch(/slug already exists/i)
     })
 
-    it('lists all projects with GET /api/uptime/projects', async () => {
-      await request(app)
+    it('lists all projects with GET /api/uptime/projects including services_count and monitors_count', async () => {
+      const p1 = await request(app)
         .post('/api/uptime/projects')
         .set('Cookie', sessionCookie)
         .send({ name: 'Project A', slug: 'project-a' })
@@ -112,14 +112,22 @@ describe('Uptime Projects & Services API Endpoints', () => {
         .set('Cookie', sessionCookie)
         .send({ name: 'Project B', slug: 'project-b' })
 
+      await request(app)
+        .post(`/api/uptime/projects/${p1.body.id}/services`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Service A1' })
+
       const res = await request(app).get('/api/uptime/projects').set('Cookie', sessionCookie)
 
       expect(res.status).toBe(200)
       const projects = res.body as ProjectRecord[]
       expect(projects.length).toBe(2)
-      expect(projects.map((p) => p.slug)).toEqual(
-        expect.arrayContaining(['project-a', 'project-b']),
-      )
+      const projA = projects.find((p) => p.slug === 'project-a')
+      const projB = projects.find((p) => p.slug === 'project-b')
+      expect(projA?.services_count).toBe(1)
+      expect(projA?.monitors_count).toBe(0)
+      expect(projB?.services_count).toBe(0)
+      expect(projB?.monitors_count).toBe(0)
     })
 
     it('fetches a project by ID with nested services and 404 for missing', async () => {

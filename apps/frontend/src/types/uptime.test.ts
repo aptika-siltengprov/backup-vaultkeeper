@@ -220,6 +220,19 @@ describe('uptime mappers', () => {
     expect(mapped.monitorsCount).toBe(8)
     expect(mapped.healthState).toBe('DOWN')
   })
+  it('maps project with undefined counts when neither counts nor services are provided', () => {
+    const rawProject = {
+      id: 2,
+      name: 'Empty Project',
+      slug: 'empty-project',
+      description: null,
+      created_at: '2026-11-12T00:00:00.000Z',
+      updated_at: '2026-11-12T00:00:00.000Z',
+    }
+    const mapped = mapUptimeProjectResponse(rawProject)
+    expect(mapped.servicesCount).toBeUndefined()
+    expect(mapped.monitorsCount).toBeUndefined()
+  })
 
   it('maps monitor response', () => {
     const rawMonitor = {

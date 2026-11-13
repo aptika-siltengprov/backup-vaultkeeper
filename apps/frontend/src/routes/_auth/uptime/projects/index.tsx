@@ -4,9 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { deleteUptimeProject } from '@/services/delete-uptime-project'
-import { fetchUptimeMonitors } from '@/services/fetch-uptime-monitors'
 import { fetchUptimeProjects } from '@/services/fetch-uptime-projects'
-import type { UptimeMonitor, UptimeProject } from '@/types/uptime'
+import type { UptimeProject } from '@/types/uptime'
 import {
   RiAddLine,
   RiDeleteBinLine,
@@ -21,13 +20,9 @@ import { HealthBadge } from './-components/health-badge'
 import { ProjectModal } from './-components/project-modal'
 
 export const Route = createFileRoute('/_auth/uptime/projects/')({
-  staticData: {
-    breadcrumb: 'Projects',
-  },
-  loader: async () => {
+  loader: () => {
     const projectsPromise = fetchUptimeProjects()
-    const monitorsPromise = fetchUptimeMonitors().catch(() => [] as UptimeMonitor[])
-    return { projectsPromise, monitorsPromise }
+    return { projectsPromise }
   },
   component: UptimeProjectsPage,
   errorComponent: () => (
@@ -39,32 +34,23 @@ export const Route = createFileRoute('/_auth/uptime/projects/')({
 })
 
 export function UptimeProjectsPage() {
-  const { projectsPromise, monitorsPromise } = Route.useLoaderData() as {
+  const { projectsPromise } = Route.useLoaderData() as {
     projectsPromise: Promise<UptimeProject[]>
-    monitorsPromise: Promise<UptimeMonitor[]>
   }
 
   return (
     <div className="space-y-6 pt-4">
       <Await
-        promise={Promise.all([projectsPromise, monitorsPromise])}
+        promise={projectsPromise}
         fallback={<TableSkeleton rowCount={4} columnWidths={['w-36', 'w-24', 'w-48']} />}
       >
-        {([projects, monitors]) => (
-          <UptimeProjectsContent projects={projects} monitors={monitors} />
-        )}
+        {(projects) => <UptimeProjectsContent projects={projects} />}
       </Await>
     </div>
   )
 }
 
-function UptimeProjectsContent({
-  projects,
-  monitors,
-}: {
-  projects: UptimeProject[]
-  monitors: UptimeMonitor[]
-}) {
+function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
   const router = useRouter()
   const [search, setSearch] = React.useState('')
   const [modalOpen, setModalOpen] = React.useState(false)
@@ -72,16 +58,6 @@ function UptimeProjectsContent({
   const [deletingProject, setDeletingProject] = React.useState<UptimeProject | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
-
-  const monitorsByProjectId = React.useMemo(() => {
-    const map = new Map<number, number>()
-    for (const m of monitors) {
-      if (m.projectId != null) {
-        map.set(m.projectId, (map.get(m.projectId) ?? 0) + 1)
-      }
-    }
-    return map
-  }, [monitors])
 
   const filteredProjects = React.useMemo(() => {
     const query = search.toLowerCase().trim()
@@ -164,7 +140,6 @@ function UptimeProjectsContent({
             const serviceCount = project.servicesCount ?? project.services?.length ?? 0
             const monitorCount =
               project.monitorsCount ??
-              monitorsByProjectId.get(project.id) ??
               project.services?.reduce((acc, s) => acc + (s.monitorsCount ?? 0), 0) ??
               0
 

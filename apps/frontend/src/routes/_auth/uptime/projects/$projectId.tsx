@@ -43,12 +43,10 @@ export const Route = createFileRoute('/_auth/uptime/projects/$projectId')({
       return 'Project Detail'
     },
   },
-  loader: async ({ params: { projectId } }) => {
+  loader: ({ params: { projectId } }) => {
     const id = Number(projectId)
     const projectPromise = fetchUptimeProject(id)
-    const monitorsPromise = fetchUptimeMonitors({ projectId: id }).catch(
-      () => [] as UptimeMonitor[],
-    )
+    const monitorsPromise = fetchUptimeMonitors({ projectId: id })
     return { projectPromise, monitorsPromise }
   },
   component: ProjectDetailPage,
@@ -218,9 +216,6 @@ function ProjectDetailContent({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-sm">{service.name}</span>
-                        <span className="text-xs text-muted-foreground font-mono">
-                          {service.slug}
-                        </span>
                         <HealthBadge state={service.healthState} />
                       </div>
                       {service.description ? (

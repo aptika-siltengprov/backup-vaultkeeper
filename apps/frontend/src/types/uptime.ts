@@ -82,7 +82,7 @@ export interface UptimeService {
   id: number
   projectId: number
   name: string
-  slug: string
+  slug?: string
   description: string | null
   createdAt: string
   updatedAt: string
@@ -202,7 +202,7 @@ export interface RawUptimeServiceResponse {
   id: number
   project_id: number
   name: string
-  slug: string
+  slug?: string
   description: string | null
   created_at: string
   updated_at: string
@@ -290,6 +290,19 @@ export function mapUptimeServiceResponse(raw: RawUptimeServiceResponse): UptimeS
 
 export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeProject {
   const services = (raw.services || []).map(mapUptimeServiceResponse)
+  const servicesCount =
+    typeof raw.services_count === 'number'
+      ? raw.services_count
+      : services.length > 0
+        ? services.length
+        : undefined
+  const monitorsCount =
+    typeof raw.monitors_count === 'number'
+      ? raw.monitors_count
+      : services.length > 0
+        ? services.reduce((acc, s) => acc + (s.monitorsCount ?? 0), 0)
+        : undefined
+
   return {
     id: raw.id,
     name: raw.name,
@@ -299,9 +312,8 @@ export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeP
     updatedAt: raw.updated_at,
     healthState: raw.health_state,
     services,
-    servicesCount: raw.services_count ?? services.length,
-    monitorsCount:
-      raw.monitors_count ?? services.reduce((acc, s) => acc + (s.monitorsCount ?? 0), 0),
+    servicesCount,
+    monitorsCount,
   }
 }
 

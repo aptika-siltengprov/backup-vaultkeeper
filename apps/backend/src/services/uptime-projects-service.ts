@@ -70,9 +70,17 @@ export function listProjects(): ProjectRecord[] {
   const projects = db
     .prepare(
       `
-      SELECT id, name, slug, description, created_at, updated_at
-      FROM uptime_projects
-      ORDER BY name ASC
+      SELECT
+        p.id,
+        p.name,
+        p.slug,
+        p.description,
+        p.created_at,
+        p.updated_at,
+        (SELECT COUNT(*) FROM uptime_services s WHERE s.project_id = p.id) AS services_count,
+        (SELECT COUNT(*) FROM uptime_monitors m WHERE m.project_id = p.id) AS monitors_count
+      FROM uptime_projects p
+      ORDER BY p.name ASC
     `,
     )
     .all() as Array<{
@@ -82,6 +90,8 @@ export function listProjects(): ProjectRecord[] {
     description: string | null
     created_at: string
     updated_at: string
+    services_count: number
+    monitors_count: number
   }>
 
   return projects.map((proj) => ({
@@ -137,13 +147,18 @@ export function getProjectById(projectId: number): ProjectRecord {
     health_state: computeServiceHealth(s.id),
   }))
 
+  const monitorsCountRow = db
+    .prepare('SELECT COUNT(*) AS count FROM uptime_monitors WHERE project_id = ?')
+    .get(projectId) as { count: number }
+
   return {
     ...proj,
     health_state: computeProjectHealth(proj.id),
     services: servicesWithHealth,
+    services_count: servicesWithHealth.length,
+    monitors_count: monitorsCountRow.count,
   }
 }
-
 export function createProject(data: CreateProjectInput): ProjectRecord {
   const existing = db.prepare('SELECT id FROM uptime_projects WHERE slug = ?').get(data.slug)
   if (existing) {

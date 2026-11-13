@@ -47,6 +47,7 @@ interface MockDetailOptions {
     updated_at: string
   }>
   shouldFail?: boolean
+  monitorsFail?: boolean
 }
 
 function renderProjectDetailRoute(options?: MockDetailOptions) {
@@ -74,7 +75,6 @@ function renderProjectDetailRoute(options?: MockDetailOptions) {
                   id: 101,
                   project_id: 1,
                   name: 'Auth Gateway',
-                  slug: 'auth-gw',
                   description: 'Authenticates tokens',
                   created_at: '2026-11-12T00:00:00.000Z',
                   updated_at: '2026-11-12T00:00:00.000Z',
@@ -84,7 +84,6 @@ function renderProjectDetailRoute(options?: MockDetailOptions) {
                   id: 102,
                   project_id: 1,
                   name: 'Database Cluster',
-                  slug: 'db-cluster',
                   description: 'Postgres & Redis',
                   created_at: '2026-11-12T00:00:00.000Z',
                   updated_at: '2026-11-12T00:00:00.000Z',
@@ -97,6 +96,9 @@ function renderProjectDetailRoute(options?: MockDetailOptions) {
     }
 
     if (url.includes('/api/uptime/monitors')) {
+      if (options?.monitorsFail) {
+        return Promise.resolve({ ok: false, status: 500 } as Response)
+      }
       return Promise.resolve({
         ok: true,
         json: () =>
@@ -318,6 +320,11 @@ describe('/uptime/projects/$projectId route', () => {
 
   it('renders error state on fetch failure', async () => {
     renderProjectDetailRoute({ shouldFail: true })
+
+    expect(await screen.findByText(/Failed to load project details/i)).toBeInTheDocument()
+  })
+  it('renders error state when monitors fetch fails', async () => {
+    renderProjectDetailRoute({ monitorsFail: true })
 
     expect(await screen.findByText(/Failed to load project details/i)).toBeInTheDocument()
   })

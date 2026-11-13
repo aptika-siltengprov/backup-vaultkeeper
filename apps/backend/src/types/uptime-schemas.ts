@@ -99,6 +99,8 @@ export interface ProjectRecord {
   description: string | null
   health_state: MonitorState
   services?: ServiceRecord[]
+  services_count?: number
+  monitors_count?: number
   created_at: string
   updated_at: string
 }
