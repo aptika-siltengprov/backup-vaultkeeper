@@ -263,9 +263,10 @@ function ProjectDetailContent({
                 {!isCollapsed ? (
                   <CardContent className="p-0">
                     {serviceMonitors.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-muted-foreground">
-                        No monitors configured for this service yet.
-                      </div>
+                      <EmptyState
+                        message="No monitors configured for this service yet."
+                        className="py-6 border-0"
+                      />
                     ) : (
                       <Table>
                         <TableHeader>
@@ -286,15 +287,22 @@ function ProjectDetailContent({
                             const responseTime =
                               monitor.responseTimeMs != null ? `${monitor.responseTimeMs} ms` : '-'
 
+                            const targetDisplay =
+                              monitor.targetUrl ||
+                              (monitor.targetHost
+                                ? `${monitor.targetHost}${monitor.targetPort ? `:${monitor.targetPort}` : ''}`
+                                : null)
+
                             return (
                               <TableRow key={monitor.id}>
                                 <TableCell className="font-medium text-xs">
                                   <div className="flex flex-col">
                                     <span>{monitor.name}</span>
-                                    <span className="text-[11px] text-muted-foreground truncate">
-                                      {monitor.targetHost}
-                                      {monitor.targetPort ? `:${monitor.targetPort}` : ''}
-                                    </span>
+                                    {targetDisplay ? (
+                                      <span className="text-[11px] text-muted-foreground truncate">
+                                        {targetDisplay}
+                                      </span>
+                                    ) : null}
                                   </div>
                                 </TableCell>
                                 <TableCell className="text-xs uppercase font-mono text-muted-foreground">

@@ -246,8 +246,9 @@ describe('uptime mappers', () => {
       consecutive_failures: 0,
       is_paused: 0,
       is_critical: 1,
-      target_host: 'api.example.com',
-      target_port: 443,
+      target_url: 'https://api.example.com/health',
+      target_host: null,
+      target_port: null,
       http_method: 'GET',
       http_path: '/health',
       request_body: null,
@@ -270,7 +271,8 @@ describe('uptime mappers', () => {
     expect(mapped.serviceId).toBe(10)
     expect(mapped.isPaused).toBe(false)
     expect(mapped.isCritical).toBe(true)
-    expect(mapped.targetHost).toBe('api.example.com')
+    expect(mapped.targetUrl).toBe('https://api.example.com/health')
+    expect(mapped.targetHost).toBeNull()
     expect(mapped.tags).toEqual(['prod', 'api'])
   })
 
@@ -300,6 +302,25 @@ describe('uptime mappers', () => {
     expect(mapped.isCritical).toBe(true)
     expect(mapped.lastCheckAt).toBe('2026-11-12T12:05:00.000Z')
     expect(mapped.responseTimeMs).toBe(250)
+  })
+  it('maps monitor with target_host and null target_url', () => {
+    const raw = {
+      id: 7,
+      service_id: 11,
+      name: 'Redis',
+      type: 'tcp' as const,
+      state: 'UP' as const,
+      interval_seconds: 60,
+      timeout_seconds: 5,
+      consecutive_failures: 0,
+      target_host: 'redis.internal',
+      target_port: 6379,
+      created_at: '2026-11-12T00:00:00.000Z',
+      updated_at: '2026-11-12T00:00:00.000Z',
+    }
+    const mapped = mapUptimeMonitorResponse(raw as unknown as RawUptimeMonitorResponse)
+    expect(mapped.targetHost).toBe('redis.internal')
+    expect(mapped.targetUrl).toBeNull()
   })
 
   it('maps incident record', () => {

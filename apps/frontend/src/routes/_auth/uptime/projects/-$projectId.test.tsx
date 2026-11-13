@@ -112,8 +112,9 @@ function renderProjectDetailRoute(options?: MockDetailOptions) {
                 type: 'http',
                 state: 'UP',
                 critical: 1,
-                target_host: 'auth.internal',
-                target_port: 443,
+                target_url: 'https://auth.internal/health',
+                target_host: null,
+                target_port: null,
                 last_checked_at: new Date(Date.now() - 30_000).toISOString(),
                 last_response_time_ms: 125,
                 created_at: '2026-11-12T00:00:00.000Z',
@@ -237,11 +238,13 @@ describe('/uptime/projects/$projectId route', () => {
 
     // Click to expand Auth Gateway if not already expanded, or verify child monitor
     expect(screen.getByText('OAuth Ping')).toBeInTheDocument()
+    expect(screen.getByText('https://auth.internal/health')).toBeInTheDocument()
     expect(screen.getByText('125 ms')).toBeInTheDocument()
     expect(screen.getAllByText('Critical')[0]).toBeInTheDocument()
 
     // Check Database Cluster monitors
     expect(screen.getByText('Redis TCP')).toBeInTheDocument()
+    expect(screen.getByText('redis.internal:6379')).toBeInTheDocument()
     expect(screen.getByText('450 ms')).toBeInTheDocument()
     expect(screen.getByText('Metrics Probe')).toBeInTheDocument()
     expect(screen.getByText('Non-critical')).toBeInTheDocument()
@@ -264,6 +267,17 @@ describe('/uptime/projects/$projectId route', () => {
     })
 
     expect(await screen.findByText(/No services found in this project/i)).toBeInTheDocument()
+  })
+
+  it('renders EmptyState placeholder when a service has no monitors', async () => {
+    renderProjectDetailRoute({
+      monitors: [],
+    })
+
+    await screen.findByText('Auth Gateway')
+    expect(
+      screen.getAllByText('No monitors configured for this service yet.').length,
+    ).toBeGreaterThan(0)
   })
 
   it('opens create service modal via "+ Add Service"', async () => {

@@ -115,7 +115,8 @@ export interface UptimeMonitor {
   consecutiveFailures: number
   isPaused: boolean
   isCritical: boolean
-  targetHost: string
+  targetUrl?: string | null
+  targetHost: string | null
   targetPort: number | null
   httpMethod: string | null
   httpPath: string | null
@@ -236,7 +237,8 @@ export interface RawUptimeMonitorResponse {
   is_paused: number | boolean
   is_critical?: number | boolean
   critical?: number | boolean
-  target_host: string
+  target_url?: string | null
+  target_host: string | null
   target_port: number | null
   http_method: string | null
   http_path: string | null
@@ -330,7 +332,8 @@ export function mapUptimeMonitorResponse(raw: RawUptimeMonitorResponse): UptimeM
     consecutiveFailures: raw.consecutive_failures,
     isPaused: Boolean(raw.is_paused ?? raw.state === 'PAUSED'),
     isCritical: Boolean(raw.is_critical ?? raw.critical),
-    targetHost: raw.target_host,
+    targetUrl: raw.target_url ?? null,
+    targetHost: raw.target_host ?? null,
     targetPort: raw.target_port,
     httpMethod: raw.http_method,
     httpPath: raw.http_path,
