@@ -15,6 +15,7 @@ import { Route as AuthIndexRouteImport } from './routes/_auth/index'
 import { Route as AuthAboutRouteImport } from './routes/_auth/about'
 import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthArchivedRouteImport } from './routes/_auth/archived'
+import { Route as AuthDesignSystemRouteImport } from './routes/_auth/design-system'
 import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
 import { Route as AuthAppKeysIndexRouteImport } from './routes/_auth/app-keys/index'
 import { Route as AuthAppsIndexRouteImport } from './routes/_auth/apps/index'
@@ -51,6 +52,11 @@ const AuthAppsRoute = AuthAppsRouteImport.update({
 const AuthArchivedRoute = AuthArchivedRouteImport.update({
   id: '/archived',
   path: '/archived',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthDesignSystemRoute = AuthDesignSystemRouteImport.update({
+  id: '/design-system',
+  path: '/design-system',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthMyFocusRoute = AuthMyFocusRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AuthAboutRoute
   '/apps': typeof AuthAppsRouteWithChildren
   '/archived': typeof AuthArchivedRoute
+  '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
   '/apps/$appId': typeof AuthAppsAppIdRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
   '/archived': typeof AuthArchivedRoute
+  '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
   '/': typeof AuthIndexRoute
   '/apps/$appId': typeof AuthAppsAppIdRoute
@@ -131,6 +139,7 @@ export interface FileRoutesById {
   '/_auth/about': typeof AuthAboutRoute
   '/_auth/apps': typeof AuthAppsRouteWithChildren
   '/_auth/archived': typeof AuthArchivedRoute
+  '/_auth/design-system': typeof AuthDesignSystemRoute
   '/_auth/my-focus': typeof AuthMyFocusRoute
   '/_auth/': typeof AuthIndexRoute
   '/_auth/apps/$appId': typeof AuthAppsAppIdRoute
@@ -149,6 +158,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/apps'
     | '/archived'
+    | '/design-system'
     | '/my-focus'
     | '/apps/$appId'
     | '/projects/$projectId'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/about'
     | '/archived'
+    | '/design-system'
     | '/my-focus'
     | '/'
     | '/apps/$appId'
@@ -178,6 +189,7 @@ export interface FileRouteTypes {
     | '/_auth/about'
     | '/_auth/apps'
     | '/_auth/archived'
+    | '/_auth/design-system'
     | '/_auth/my-focus'
     | '/_auth/'
     | '/_auth/apps/$appId'
@@ -236,6 +248,13 @@ declare module '@tanstack/react-router' {
       path: '/archived'
       fullPath: '/archived'
       preLoaderRoute: typeof AuthArchivedRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/design-system': {
+      id: '/_auth/design-system'
+      path: '/design-system'
+      fullPath: '/design-system'
+      preLoaderRoute: typeof AuthDesignSystemRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/my-focus': {
@@ -315,6 +334,7 @@ interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute
   AuthAppsRoute: typeof AuthAppsRouteWithChildren
   AuthArchivedRoute: typeof AuthArchivedRoute
+  AuthDesignSystemRoute: typeof AuthDesignSystemRoute
   AuthMyFocusRoute: typeof AuthMyFocusRoute
   AuthIndexRoute: typeof AuthIndexRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
@@ -328,6 +348,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthAboutRoute: AuthAboutRoute,
   AuthAppsRoute: AuthAppsRouteWithChildren,
   AuthArchivedRoute: AuthArchivedRoute,
+  AuthDesignSystemRoute: AuthDesignSystemRoute,
   AuthMyFocusRoute: AuthMyFocusRoute,
   AuthIndexRoute: AuthIndexRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,

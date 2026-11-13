@@ -28,7 +28,7 @@ export function NavUser({
     avatar: string
   }
 }) {
-  const { isMobile } = useSidebar()
+  const { isMobile, state } = useSidebar()
   const navigate = useNavigate()
   const { theme, setTheme } = useTheme()
 
@@ -92,8 +92,8 @@ export function NavUser({
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
-            side={isMobile ? 'bottom' : 'top'}
-            align="end"
+            side={isMobile ? 'bottom' : state === 'collapsed' ? 'right' : 'bottom'}
+            align={state === 'collapsed' ? 'start' : 'end'}
             sideOffset={4}
           >
             <DropdownMenuLabel className="p-0 font-normal">

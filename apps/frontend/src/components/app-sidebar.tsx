@@ -1,11 +1,9 @@
-import { AppLogo } from '@/components/app-logo'
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'
 import { NewProjectDialog } from '@/components/new-project-dialog'
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupLabel,
   SidebarHeader,
@@ -23,6 +21,7 @@ import {
   RiDashboard2Line,
   RiFocus3Line,
   RiKey2Line,
+  RiPaletteLine,
   RiServerLine,
   RiUserLine,
 } from '@remixicon/react'
@@ -108,13 +107,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     <>
       <Sidebar variant="inset" {...props}>
         <SidebarHeader>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton size="lg" asChild>
-                <AppLogo />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+          <NavUser user={user} />
         </SidebarHeader>
         <SidebarContent>
           <NavMain items={data.navMain} />
@@ -159,10 +152,20 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupLabel>Development</SidebarGroupLabel>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Design System">
+                  <Link to="/design-system">
+                    <RiPaletteLine />
+                    <span>Design System</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
-          <NavUser user={user} />
-        </SidebarFooter>
       </Sidebar>
       <NewProjectDialog
         open={newProjectOpen}
