@@ -155,7 +155,10 @@ function CreateIncidentForm({
       {/* Monitor Selector */}
       <form.Field name="monitorId">
         {(field) => {
-          const errors = mergeErrors(field.state.meta.errors, serverFieldErrors.monitor_id)
+          const errors = mergeErrors(
+            field.state.meta.errors,
+            serverFieldErrors.monitorId ?? serverFieldErrors.monitor_id,
+          )
           return (
             <FieldWrapper label="Monitor" errors={errors} htmlFor="incident-monitor">
               <select
@@ -188,7 +191,7 @@ function CreateIncidentForm({
                 id="incident-title"
                 value={field.state.value}
                 onChange={(e) => field.handleChange(e.target.value)}
-                placeholder="e.g. Major Gateway Outage"
+                placeholder="e.g. Major Gateway Incident"
               />
             </FieldWrapper>
           )
@@ -207,7 +210,7 @@ function CreateIncidentForm({
                 onChange={(e) => field.handleChange(e.target.value as 'down' | 'degraded')}
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
               >
-                <option value="down">Down (Critical Outage)</option>
+                <option value="down">Down (Critical Incident)</option>
                 <option value="degraded">Degraded (Performance Slowdown)</option>
               </select>
             </FieldWrapper>

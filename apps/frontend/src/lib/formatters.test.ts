@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { formatDuration, formatBytes } from './formatters'
+import { formatDuration, formatBytes, formatIncidentDuration } from './formatters'
 import { formatRelativeTime } from './date'
 
 describe('formatters', () => {
@@ -17,6 +17,27 @@ describe('formatters', () => {
     it('formats minutes and seconds', () => {
       expect(formatDuration(60)).toBe('1m 0s')
       expect(formatDuration(132)).toBe('2m 12s')
+    })
+  })
+
+  describe('formatIncidentDuration', () => {
+    it('returns fallback for null or undefined', () => {
+      expect(formatIncidentDuration(null)).toBe('Ongoing')
+      expect(formatIncidentDuration(undefined)).toBe('Ongoing')
+      expect(formatIncidentDuration(null, '—')).toBe('—')
+    })
+
+    it('formats seconds under a minute', () => {
+      expect(formatIncidentDuration(45)).toBe('45s')
+    })
+
+    it('formats minutes under an hour', () => {
+      expect(formatIncidentDuration(120)).toBe('2m')
+    })
+
+    it('formats hours and remaining minutes', () => {
+      expect(formatIncidentDuration(3600)).toBe('1h')
+      expect(formatIncidentDuration(3720)).toBe('1h 2m')
     })
   })
 

@@ -30,6 +30,31 @@ describe('resolveUptimeIncident', () => {
     }
   })
 
+  it('resolves incident with message payload when provided', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          id: 1,
+          monitor_id: 1,
+          cause: 'Manual Outage',
+          status: 'RESOLVED',
+          started_at: 1000,
+          acknowledged_at: null,
+          resolved_at: 2000,
+          timeline: [],
+        }),
+    } as Response)
+
+    const res = await resolveUptimeIncident(1, { message: 'Root cause fixed' })
+    expect(res.success).toBe(true)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/uptime/incidents/1/resolve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Root cause fixed' }),
+    })
+  })
+
   it('returns failure when resolve fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: false,

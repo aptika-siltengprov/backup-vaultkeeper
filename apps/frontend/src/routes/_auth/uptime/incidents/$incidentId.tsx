@@ -1,10 +1,11 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDate, formatRelativeTime } from '@/lib/date'
+import { formatIncidentDuration } from '@/lib/formatters'
 import { addUptimeIncidentNote } from '@/services/add-uptime-incident-note'
 import { fetchUptimeIncident } from '@/services/fetch-uptime-incident'
 import { resolveUptimeIncident } from '@/services/resolve-uptime-incident'
@@ -65,15 +66,6 @@ export function IncidentDetailPage() {
   )
 }
 
-function formatDurationSeconds(seconds: number | null): string {
-  if (seconds === null || seconds === undefined) return 'Ongoing'
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`
-}
 
 function getTimelineIcon(type: IncidentEventType) {
   switch (type) {
@@ -97,7 +89,6 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
   const [newNote, setNewNote] = React.useState('')
   const [isPostingNote, setIsPostingNote] = React.useState(false)
   const [isResolveDialogOpen, setIsResolveDialogOpen] = React.useState(false)
-  const [resolveMessage, setResolveMessage] = React.useState('')
   const [isResolving, setIsResolving] = React.useState(false)
 
   const isOpen = incident.status === 'open' || incident.status !== 'resolved'
@@ -127,9 +118,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
   const handleResolve = async () => {
     setIsResolving(true)
     try {
-      const res = await resolveUptimeIncident(incident.id, {
-        message: resolveMessage.trim() || undefined,
-      })
+      const res = await resolveUptimeIncident(incident.id)
 
       if (!res.success) {
         toast.error(res.error || 'Failed to resolve incident')
@@ -138,7 +127,6 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
 
       toast.success('Incident resolved successfully')
       setIsResolveDialogOpen(false)
-      setResolveMessage('')
       await router.invalidate()
     } catch (err) {
       toast.error((err as Error).message)
@@ -243,7 +231,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
           <CardHeader className="p-3 pb-1">
             <CardDescription className="text-xs">Total Duration</CardDescription>
             <CardTitle className="text-sm font-semibold font-mono">
-              {formatDurationSeconds(incident.durationSeconds)}
+              {formatIncidentDuration(incident.durationSeconds)}
             </CardTitle>
             <p className="text-xs text-muted-foreground pt-0.5">
               {isOpen ? 'Accumulating' : 'Final duration'}
@@ -257,15 +245,13 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Event Timeline</CardTitle>
           <CardDescription className="text-xs">
-            Chronological audit trail of automated probe triggers, status shifts, and operator
+            Chronological audit trail of automated check cycle triggers, status shifts, and operator
             notes.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {events.length === 0 ? (
-            <div className="py-6 text-center text-xs text-muted-foreground">
-              No timeline events recorded yet.
-            </div>
+            <EmptyState message="No timeline events recorded yet." className="py-6" />
           ) : (
             <div className="relative pl-6 space-y-6 before:absolute before:bottom-0 before:top-2 before:left-[11px] before:w-[2px] before:bg-border/60">
               {events.map((event) => (

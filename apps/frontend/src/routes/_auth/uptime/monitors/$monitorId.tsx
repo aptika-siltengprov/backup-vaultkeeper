@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { HealthBadge } from '@/components/shared/health-badge'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,6 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate, formatRelativeTime } from '@/lib/date'
+import { formatIncidentDuration } from '@/lib/formatters'
 import { deleteUptimeMonitor } from '@/services/delete-uptime-monitor'
 import { fetchUptimeIncidents } from '@/services/fetch-uptime-incidents'
 import { fetchUptimeMonitor } from '@/services/fetch-uptime-monitor'
@@ -22,7 +24,6 @@ import { resumeUptimeMonitor } from '@/services/resume-uptime-monitor'
 import type {
   Incident,
   MonitorMetrics,
-  MonitorState,
   UptimeMonitor,
   UptimeProject,
 } from '@/types/uptime'
@@ -99,20 +100,6 @@ export function MonitorDetailPage() {
   )
 }
 
-function getStateBadgeVariant(state: MonitorState) {
-  switch (state) {
-    case 'UP':
-      return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-    case 'DEGRADED':
-      return 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-    case 'DOWN':
-      return 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20'
-    case 'PAUSED':
-      return 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20'
-    default:
-      return 'bg-zinc-500/10 text-zinc-600 dark:text-zinc-400 border-zinc-500/20'
-  }
-}
 
 function formatLatency(ms: number | null): string {
   if (ms === null || ms === undefined) return '—'
@@ -124,15 +111,6 @@ function formatPercentage(pct: number | null): string {
   return `${Number(pct.toFixed(1))}%`
 }
 
-function formatDurationSeconds(seconds: number | null): string {
-  if (seconds === null || seconds === undefined) return '—'
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`
-}
 
 interface DetailContentProps {
   initialMonitor: UptimeMonitor
@@ -208,13 +186,7 @@ function MonitorDetailContent({
           </Link>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <h1 className="text-xl font-bold tracking-tight">{monitor.name}</h1>
-            <span
-              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${getStateBadgeVariant(
-                monitor.state,
-              )}`}
-            >
-              {monitor.state}
-            </span>
+            <HealthBadge state={monitor.state} />
             <Badge variant="outline" className="text-xs uppercase font-mono">
               {monitor.type}
             </Badge>
@@ -495,14 +467,12 @@ function MonitorDetailContent({
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Recent Check Cycles</CardTitle>
           <CardDescription className="text-xs">
-            Individual probe executions and assertion evaluation outcomes
+            Individual check cycle executions and assertion evaluation outcomes
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {metrics.rawChecks.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              No check cycles recorded yet.
-            </div>
+            <EmptyState message="No check cycles recorded yet." className="p-6" />
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -547,13 +517,7 @@ function MonitorDetailContent({
                             {formatDate(check.checkedAt)}
                           </TableCell>
                           <TableCell>
-                            <span
-                              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${getStateBadgeVariant(
-                                check.state,
-                              )}`}
-                            >
-                              {check.state}
-                            </span>
+                            <HealthBadge state={check.state} />
                           </TableCell>
                           <TableCell className="font-mono font-medium">
                             {check.statusCode ?? '—'}
@@ -632,7 +596,7 @@ function MonitorDetailContent({
           <div>
             <CardTitle className="text-sm font-semibold">Incident History</CardTitle>
             <CardDescription className="text-xs">
-              Past outages and degradation incidents scoped to this monitor
+              Past degradation and downtime incidents scoped to this monitor
             </CardDescription>
           </div>
           <Link
@@ -644,9 +608,7 @@ function MonitorDetailContent({
         </CardHeader>
         <CardContent className="p-0">
           {incidents.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              No incidents recorded for this monitor.
-            </div>
+            <EmptyState message="No incidents recorded for this monitor." className="p-6" />
           ) : (
             <Table>
               <TableHeader>
@@ -685,7 +647,7 @@ function MonitorDetailContent({
                       {formatDate(incident.startedAt)}
                     </TableCell>
                     <TableCell className="font-mono text-muted-foreground">
-                      {formatDurationSeconds(incident.durationSeconds)}
+                      {formatIncidentDuration(incident.durationSeconds, '—')}
                     </TableCell>
                     <TableCell>
                       <Link

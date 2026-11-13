@@ -1,4 +1,4 @@
-import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,19 +12,17 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate } from '@/lib/date'
+import { formatIncidentDuration } from '@/lib/formatters'
 import { fetchUptimeIncidents } from '@/services/fetch-uptime-incidents'
 import { fetchUptimeMonitors } from '@/services/fetch-uptime-monitors'
 import { fetchUptimeProjects } from '@/services/fetch-uptime-projects'
 import type { Incident, UptimeMonitor, UptimeProject } from '@/types/uptime'
-import { RiAddLine, RiAlarmWarningLine, RiSearchLine } from '@remixicon/react'
+import { RiAddLine, RiSearchLine } from '@remixicon/react'
 import { Await, createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { CreateIncidentModal } from './-components/create-incident-modal'
 
 export const Route = createFileRoute('/_auth/uptime/incidents/')({
-  staticData: {
-    breadcrumb: 'Incidents',
-  },
   loader: () => {
     const incidentsPromise = fetchUptimeIncidents()
     const projectsPromise = fetchUptimeProjects()
@@ -60,15 +58,6 @@ export function IncidentsIndexPage() {
   )
 }
 
-function formatDurationSeconds(seconds: number | null): string {
-  if (seconds === null || seconds === undefined) return 'Ongoing'
-  if (seconds < 60) return `${seconds}s`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return `${minutes}m`
-  const hours = Math.floor(minutes / 60)
-  const remainingMinutes = minutes % 60
-  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`
-}
 
 interface IncidentsContentProps {
   initialIncidents: Incident[]
@@ -139,7 +128,7 @@ function IncidentsContent({ initialIncidents, projects, monitors }: IncidentsCon
         <div>
           <h1 className="text-xl font-bold tracking-tight">Incidents</h1>
           <p className="text-xs text-muted-foreground pt-0.5">
-            Monitor-level outages, performance degradations, and operational resolution histories.
+            Monitor-level incidents, performance degradations, and operational resolution histories.
           </p>
         </div>
         <Button
@@ -221,15 +210,7 @@ function IncidentsContent({ initialIncidents, projects, monitors }: IncidentsCon
       <Card>
         <CardContent className="p-0">
           {filteredIncidents.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-8 text-center">
-              <RiAlarmWarningLine className="size-8 text-muted-foreground/50 mb-2" />
-              <p className="text-sm font-medium">No incidents found</p>
-              <p className="text-xs text-muted-foreground pt-0.5">
-                {searchQuery || statusFilter !== 'all' || projectFilter !== 'all'
-                  ? 'Try clearing active filters to see all fleet incidents.'
-                  : 'All fleet monitors are operating normally.'}
-              </p>
-            </div>
+            <EmptyState message="No incidents found" className="p-8" />
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -294,7 +275,7 @@ function IncidentsContent({ initialIncidents, projects, monitors }: IncidentsCon
                           {formatDate(incident.startedAt)}
                         </TableCell>
                         <TableCell className="text-muted-foreground whitespace-nowrap font-mono">
-                          {formatDurationSeconds(incident.durationSeconds)}
+                          {formatIncidentDuration(incident.durationSeconds)}
                         </TableCell>
                         <TableCell>
                           <Link

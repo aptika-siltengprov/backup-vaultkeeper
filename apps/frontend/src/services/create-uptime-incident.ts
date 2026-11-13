@@ -18,10 +18,8 @@ export async function createUptimeIncident(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        monitor_id: input.monitorId,
         monitorId: input.monitorId,
         title: input.title || input.cause || 'Manual Incident',
-        cause: input.cause || input.title || 'Manual Incident',
         severity: input.severity || 'down',
         ...(input.message ? { message: input.message } : {}),
       }),

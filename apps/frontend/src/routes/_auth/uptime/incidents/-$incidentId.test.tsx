@@ -207,7 +207,7 @@ describe('Incident Detail Route (/uptime/incidents/$incidentId)', () => {
     fireEvent.click(confirmResolveButton)
 
     await waitFor(() => {
-      expect(resolveSpy).toHaveBeenCalledWith(42, expect.anything())
+      expect(resolveSpy).toHaveBeenCalledWith(42)
     })
   })
 
