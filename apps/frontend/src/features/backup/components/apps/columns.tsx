@@ -73,7 +73,7 @@ export const getColumns = (
         : `https://api.dicebear.com/10.x/voxel-bot/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf,d9f2d9&seed=${encodeURIComponent(appName)}`
 
       return (
-        <div className="flex h-8 w-8 items-center justify-center border bg-card overflow-hidden">
+        <div className="flex h-8 w-8 items-center justify-center rounded-md border bg-muted/40 overflow-hidden">
           <img src={logoUrl} alt={appName} className="h-full w-full object-cover" />
         </div>
       )

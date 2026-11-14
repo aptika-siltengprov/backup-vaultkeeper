@@ -162,12 +162,9 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
                 No verification history recorded for this backup.
               </p>
             ) : (
-              <div className="max-h-[150px] overflow-y-auto border rounded-md divide-y bg-background/50">
+              <div className="max-h-[150px] overflow-y-auto border rounded-xl divide-y bg-background/50">
                 {verifications.map((ver) => (
-                  <div
-                    key={ver.id}
-                    className="p-2.5 flex items-start justify-between gap-3 text-xs"
-                  >
+                  <div key={ver.id} className="p-3 flex items-start justify-between gap-3 text-xs">
                     <div className="space-y-1">
                       <div className="flex items-center gap-1.5 font-medium">
                         {ver.status === 'success' ? (

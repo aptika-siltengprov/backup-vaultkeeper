@@ -190,7 +190,10 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
       className="space-y-4"
     >
       {serverError && Object.keys(serverFieldErrors).length === 0 ? (
-        <div role="alert" className="text-xs font-normal text-destructive bg-destructive/10 p-2.5">
+        <div
+          role="alert"
+          className="text-xs font-normal text-destructive bg-destructive/10 rounded-md p-2.5"
+        >
           {serverError}
         </div>
       ) : null}
@@ -399,7 +402,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
         invalid={!!fileError}
       >
         <div className="flex items-center gap-3">
-          <div className="h-12 w-12 shrink-0 overflow-hidden border bg-card">
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-muted/40">
             <img src={previewSrc} alt="Logo preview" className="h-full w-full object-cover" />
           </div>
           <Input

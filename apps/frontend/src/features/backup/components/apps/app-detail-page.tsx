@@ -26,23 +26,23 @@ export interface AppDetailPageProps {
 export function AppDetailLoadingState() {
   return (
     <div className="space-y-6 pt-4">
-      <Skeleton className="h-8 w-48 rounded-none" />
-      <div className="rounded-md border p-6 space-y-4">
+      <Skeleton className="h-8 w-48 rounded-md" />
+      <div className="rounded-xl border bg-card p-6 space-y-4">
         <div className="flex items-center gap-4">
-          <Skeleton className="h-12 w-12 rounded-none" />
+          <Skeleton className="h-12 w-12 rounded-lg" />
           <div className="space-y-2">
-            <Skeleton className="h-5 w-40 rounded-none" />
-            <Skeleton className="h-4 w-60 rounded-none" />
+            <Skeleton className="h-5 w-40 rounded-md" />
+            <Skeleton className="h-4 w-60 rounded-md" />
           </div>
         </div>
-        <Skeleton className="h-4 w-full rounded-none" />
-        <Skeleton className="h-4 w-3/4 rounded-none" />
+        <Skeleton className="h-4 w-full rounded-md" />
+        <Skeleton className="h-4 w-3/4 rounded-md" />
       </div>
-      <Skeleton className="h-10 w-28 rounded-none" />
-      <div className="rounded-md border">
+      <Skeleton className="h-10 w-28 rounded-md" />
+      <div className="rounded-xl border overflow-hidden">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="border-b p-4 last:border-b-0">
-            <Skeleton className="h-4 w-full rounded-none" />
+            <Skeleton className="h-4 w-full rounded-md" />
           </div>
         ))}
       </div>
@@ -133,7 +133,7 @@ export function AppDetailPage({
                   {(keys) => {
                     const appKeys = keys as AppKeyMetadata[]
                     return appKeys.length === 0 ? (
-                      <EmptyState message="No keys yet" className="rounded-md" />
+                      <EmptyState message="No keys yet" className="rounded-xl" />
                     ) : (
                       <DataTable
                         columns={getBaseKeyColumns<AppKeyMetadata>((key) => {
@@ -150,7 +150,7 @@ export function AppDetailPage({
               {/* Backups Section */}
               <div className="space-y-4 border-t pt-6">
                 <h2 className="text-lg font-semibold tracking-tight">Backups</h2>
-                <div className="flex items-center justify-between border p-6 bg-card">
+                <div className="flex items-center justify-between rounded-xl border p-6 bg-card">
                   <div className="space-y-1">
                     <p className="text-sm font-medium">Trigger Backup</p>
                     <p className="text-xs text-muted-foreground">
@@ -178,7 +178,7 @@ export function AppDetailPage({
                   {(jobs) => {
                     const backupJobs = jobs as BackupJob[]
                     return backupJobs.length === 0 ? (
-                      <EmptyState message="No backup history yet." className="rounded-md" />
+                      <EmptyState message="No backup history yet." className="rounded-xl" />
                     ) : (
                       <DataTable
                         columns={getBackupColumns(appId, () => router.invalidate())}

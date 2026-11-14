@@ -16,9 +16,9 @@ export function AppInfoSection({ app }: { app: App }) {
     : `https://api.dicebear.com/10.x/voxel-bot/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf,d9f2d9&seed=${encodeURIComponent(app.name)}`
 
   return (
-    <div className="rounded-md border p-6 space-y-4">
+    <div className="rounded-xl border bg-card p-6 space-y-4">
       <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center border bg-card overflow-hidden">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border bg-muted/40 overflow-hidden">
           <img src={logoUrl} alt={app.name} className="h-full w-full object-cover" />
         </div>
         <div className="flex-1 min-w-0">
