@@ -175,7 +175,7 @@ function RevealBody({ rawKey }: RevealBodyProps) {
     <div className="space-y-4">
       <div
         role="alert"
-        className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-900 p-2.5"
+        className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-900 rounded-md p-2.5"
       >
         Copy this key now. You won't be able to see it again.
       </div>
