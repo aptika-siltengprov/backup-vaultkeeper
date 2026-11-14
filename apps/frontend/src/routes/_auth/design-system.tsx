@@ -79,7 +79,7 @@ export function DesignSystemPage() {
   }
 
   return (
-    <div className="space-y-6 pb-20 transition-all">
+    <div className="space-y-6 pt-4 pb-20 transition-all">
       {/* Header bar */}
       <div className="border rounded-xl bg-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

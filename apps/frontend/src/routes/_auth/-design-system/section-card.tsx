@@ -20,11 +20,11 @@ export function SectionCard({
   children,
 }: SectionCardProps) {
   return (
-    <section id={id} className={cn('scroll-mt-20 border bg-card text-card-foreground', className)}>
-      <div className="border-b px-4 py-3 sm:px-6">
+    <section id={id} className={cn('scroll-mt-20 space-y-4', className)}>
+      <div className="border-b pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5">
-            <h3 className="font-heading text-sm font-semibold tracking-tight">{title}</h3>
+            <h3 className="font-heading text-base font-semibold tracking-tight">{title}</h3>
             {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
           </div>
           {badge ? (
@@ -34,7 +34,7 @@ export function SectionCard({
           ) : null}
         </div>
       </div>
-      <div className="p-4 sm:p-6">{children}</div>
+      <div>{children}</div>
     </section>
   )
 }
