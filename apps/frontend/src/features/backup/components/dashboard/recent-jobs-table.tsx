@@ -46,7 +46,7 @@ export function RecentJobsTable({ jobs }: RecentJobsTableProps) {
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-semibold tracking-tight">Recent Backup Jobs</h2>
-      <div className="rounded-none border bg-card overflow-x-auto">
+      <div className="rounded-xl border bg-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>

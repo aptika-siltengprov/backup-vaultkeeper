@@ -61,7 +61,7 @@ export function ResponseTrendChart({ sslWarnings, responseTimeTrends }: Response
             <div className="space-y-3 pt-2">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {responseTimeTrends.slice(-8).map((point, idx) => (
-                  <div key={idx} className="border p-2 text-center rounded-none bg-muted/20">
+                  <div key={idx} className="border p-2 text-center rounded-md bg-muted/20">
                     <div className="text-[10px] text-muted-foreground truncate">
                       {new Date(point.hourBucket).toLocaleTimeString([], {
                         hour: '2-digit',

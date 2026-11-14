@@ -26,7 +26,7 @@ export function MonitorsBulkToolbar({
   if (selectedCount === 0) return null
 
   return (
-    <div className="flex items-center justify-between p-2 rounded bg-muted/40 border text-xs">
+    <div className="flex items-center justify-between p-2 rounded-md bg-muted/40 border text-xs">
       <span className="font-medium text-foreground">
         {selectedCount} {selectedCount === 1 ? 'monitor' : 'monitors'} selected
       </span>

@@ -31,7 +31,7 @@ export function HttpFields({ form, serverFieldErrors }: HttpFieldsProps) {
                     e.target.value as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD',
                   )
                 }
-                className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
               >
                 <option value="GET">GET</option>
                 <option value="POST">POST</option>
@@ -156,7 +156,7 @@ export function HttpFields({ form, serverFieldErrors }: HttpFieldsProps) {
                       onChange={(e) =>
                         field.handleChange(e.target.value as 'none' | 'json' | 'raw')
                       }
-                      className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                      className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                     >
                       <option value="none">None</option>
                       <option value="json">JSON</option>

@@ -41,7 +41,7 @@ export function DnsFields({ form, serverFieldErrors }: DnsFieldsProps) {
                   id={field.name}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.target.value as DnsRecordType)}
-                  className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                  className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                 >
                   <option value="A">A</option>
                   <option value="AAAA">AAAA</option>

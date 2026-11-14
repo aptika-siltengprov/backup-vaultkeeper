@@ -200,7 +200,7 @@ export function MonitorModal({
                         form.setFieldValue('serviceId', nextProj.services[0].id)
                       }
                     }}
-                    className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs disabled:opacity-50"
+                    className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs disabled:opacity-50"
                   >
                     {projects.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -224,7 +224,7 @@ export function MonitorModal({
                     id={field.name}
                     value={String(field.state.value)}
                     onChange={(e) => field.handleChange(Number(e.target.value))}
-                    className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                    className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                   >
                     {projectServices.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -255,7 +255,7 @@ export function MonitorModal({
                       field.handleChange(nextType)
                       setSelectedType(nextType)
                     }}
-                    className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs disabled:opacity-50"
+                    className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs disabled:opacity-50"
                   >
                     <option value="http">HTTP / API</option>
                     <option value="tcp">TCP Reachability</option>
@@ -341,7 +341,7 @@ export function MonitorModal({
                         field.handleChange(Number(val))
                       }
                     }}
-                    className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                    className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                   >
                     <option value={30}>30s (Frequent)</option>
                     <option value={60}>60s / 1m (Default)</option>

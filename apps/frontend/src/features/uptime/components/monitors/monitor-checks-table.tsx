@@ -107,7 +107,7 @@ export function MonitorChecksTable({ rawChecks }: MonitorChecksTableProps) {
                               <div className="text-xs font-semibold text-muted-foreground">
                                 Evaluated Assertions ({assertions.length}):
                               </div>
-                              <div className="divide-y divide-border/40 rounded border bg-card text-xs">
+                              <div className="divide-y divide-border/40 rounded-md border bg-card text-xs">
                                 {assertions.map(
                                   (
                                     a: { passed: boolean; type?: string; message?: string },

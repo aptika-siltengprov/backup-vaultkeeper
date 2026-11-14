@@ -68,7 +68,7 @@ export function MonitorsFilterToolbar({
           aria-label="Filter by State"
           value={stateFilter}
           onChange={(e) => onStateFilterChange(e.target.value)}
-          className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
         >
           <option value="ALL">All States</option>
           <option value="UP">UP</option>
@@ -82,7 +82,7 @@ export function MonitorsFilterToolbar({
           aria-label="Filter by Type"
           value={typeFilter}
           onChange={(e) => onTypeFilterChange(e.target.value)}
-          className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
         >
           <option value="ALL">All Types</option>
           <option value="http">HTTP</option>
@@ -98,7 +98,7 @@ export function MonitorsFilterToolbar({
             onProjectFilterChange(e.target.value)
             onServiceFilterChange('ALL')
           }}
-          className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs max-w-[140px]"
+          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs max-w-[140px]"
         >
           <option value="ALL">All Projects</option>
           {projects.map((p) => (
@@ -113,7 +113,7 @@ export function MonitorsFilterToolbar({
             aria-label="Filter by Service"
             value={serviceFilter}
             onChange={(e) => onServiceFilterChange(e.target.value)}
-            className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs max-w-[140px]"
+            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs max-w-[140px]"
           >
             <option value="ALL">All Services</option>
             {servicesList.map((s) => (
@@ -129,7 +129,7 @@ export function MonitorsFilterToolbar({
             aria-label="Filter by Environment"
             value={envFilter}
             onChange={(e) => onEnvFilterChange(e.target.value)}
-            className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
           >
             <option value="ALL">All Envs</option>
             {environments.map((env) => (
@@ -145,7 +145,7 @@ export function MonitorsFilterToolbar({
             aria-label="Filter by Tag"
             value={tagFilter}
             onChange={(e) => onTagFilterChange(e.target.value)}
-            className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
           >
             <option value="ALL">All Tags</option>
             {availableTags.map((tag) => (

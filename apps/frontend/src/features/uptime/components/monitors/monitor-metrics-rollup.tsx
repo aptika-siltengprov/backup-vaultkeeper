@@ -148,7 +148,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
                         </span>
                         <span className="font-semibold">{formatLatency(check.responseTimeMs)}</span>
                       </div>
-                      <div className="flex h-2.5 w-full overflow-hidden rounded bg-secondary/50">
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-secondary/50">
                         {dnsPct > 0 && (
                           <div
                             style={{ width: `${dnsPct}%` }}

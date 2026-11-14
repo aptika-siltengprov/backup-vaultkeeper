@@ -64,7 +64,7 @@ export function BackupDashboardPage({
         {([stats, apps, storageTargets]) => {
           if (stats.appsCount === 0) {
             return (
-              <Empty className="py-12 border border-dashed rounded-none bg-card">
+              <Empty className="py-12 border border-dashed rounded-xl bg-card">
                 <EmptyHeader>
                   <div className="flex justify-center text-muted-foreground mb-1">
                     <RiInbox2Line className="size-12 stroke-[1.5]" />

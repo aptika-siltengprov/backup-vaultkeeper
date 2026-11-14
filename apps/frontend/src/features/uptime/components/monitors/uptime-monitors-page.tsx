@@ -270,7 +270,7 @@ function UptimeMonitorsContent({
 
   return (
     <div className="space-y-4">
-      <div className="p-3 border rounded bg-card/60 space-y-3">
+      <div className="p-3 border rounded-xl bg-card/60 space-y-3">
         <MonitorsFilterToolbar
           search={search}
           onSearchChange={setSearch}
@@ -307,7 +307,7 @@ function UptimeMonitorsContent({
         <EmptyState message="No monitors match the current filters." />
       ) : viewMode === 'table' ? (
         <div className="space-y-4">
-          <div className="border rounded">
+          <div className="border rounded-xl overflow-hidden">
             <Table>
               <TableHeader>
                 {table.getHeaderGroups().map((headerGroup) => (

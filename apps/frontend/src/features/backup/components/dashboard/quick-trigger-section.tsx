@@ -15,7 +15,7 @@ export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProp
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-semibold tracking-tight">Quick Trigger</h2>
-      <Card className="rounded-none bg-card">
+      <Card className="rounded-xl bg-card">
         <CardContent className="p-0">
           {appsWithDefault.length === 0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
@@ -36,7 +36,7 @@ export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProp
                     className="flex items-center justify-between p-4 hover:bg-muted/5 transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center border bg-card overflow-hidden">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-muted/40 overflow-hidden">
                         <img src={logoUrl} alt={app.name} className="h-full w-full object-cover" />
                       </div>
                       <div className="min-w-0">

@@ -44,7 +44,7 @@ export function IncidentsFilterToolbar({
           aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
         >
           <option value="all">All Statuses</option>
           <option value="open">Active / Open</option>
@@ -58,7 +58,7 @@ export function IncidentsFilterToolbar({
             onProjectFilterChange(e.target.value)
             onMonitorFilterChange('all')
           }}
-          className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
         >
           <option value="all">All Projects</option>
           {projects.map((p) => (
@@ -72,7 +72,7 @@ export function IncidentsFilterToolbar({
           aria-label="Filter by monitor"
           value={monitorFilter}
           onChange={(e) => onMonitorFilterChange(e.target.value)}
-          className="flex h-8 rounded border border-input bg-background px-2 py-1 text-xs"
+          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
         >
           <option value="all">All Monitors</option>
           {selectableMonitors.map((m) => (

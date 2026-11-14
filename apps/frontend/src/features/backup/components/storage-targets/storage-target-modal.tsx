@@ -207,7 +207,10 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
       className="space-y-4"
     >
       {serverError && Object.keys(serverFieldErrors).length === 0 ? (
-        <div role="alert" className="text-xs font-normal text-destructive bg-destructive/10 p-2.5">
+        <div
+          role="alert"
+          className="text-xs font-normal text-destructive bg-destructive/10 rounded-md p-2.5"
+        >
           {serverError}
         </div>
       ) : null}

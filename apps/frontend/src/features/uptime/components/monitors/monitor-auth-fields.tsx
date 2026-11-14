@@ -21,7 +21,7 @@ export function MonitorAuthFields({
   initialAuthType,
 }: MonitorAuthFieldsProps) {
   return (
-    <div className="p-2.5 border rounded bg-muted/20 space-y-2">
+    <div className="p-2.5 border rounded-md bg-muted/20 space-y-2">
       <form.Field name="auth_type">
         {(field: any) => (
           <FieldWrapper
@@ -36,7 +36,7 @@ export function MonitorAuthFields({
               onChange={(e) =>
                 field.handleChange(e.target.value as 'none' | 'bearer' | 'api_key' | 'basic')
               }
-              className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs font-semibold"
+              className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs font-semibold"
             >
               <option value="none">None</option>
               <option value="bearer">Bearer Token</option>
@@ -149,7 +149,7 @@ export function MonitorAuthFields({
                         id={field.name}
                         value={field.state.value}
                         onChange={(e) => field.handleChange(e.target.value as 'header' | 'query')}
-                        className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                        className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                       >
                         <option value="header">Header</option>
                         <option value="query">Query Param</option>

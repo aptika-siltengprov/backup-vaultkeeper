@@ -54,7 +54,7 @@ export function AssertionBuilder({ assertions, onChange }: AssertionBuilderProps
       ) : (
         <div className="space-y-2.5">
           {assertions.map((assertion, idx) => (
-            <div key={idx} className="p-2.5 border rounded bg-muted/20 space-y-2 text-xs">
+            <div key={idx} className="p-2.5 border rounded-md bg-muted/20 space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-muted-foreground">Assertion {idx + 1}</span>
                 <Button
@@ -97,7 +97,7 @@ export function AssertionBuilder({ assertions, onChange }: AssertionBuilderProps
                         updateAssertion(idx, { type: nextType, value: '' })
                       }
                     }}
-                    className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                    className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                   >
                     <option value="status_code">Status Code</option>
                     <option value="keyword_present">Keyword Present</option>
@@ -134,7 +134,7 @@ export function AssertionBuilder({ assertions, onChange }: AssertionBuilderProps
                         onChange={(e) =>
                           updateAssertion(idx, { ...assertion, operator: e.target.value })
                         }
-                        className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                        className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                       >
                         <option value="equals">Equals</option>
                         <option value="contains">Contains</option>
@@ -183,7 +183,7 @@ export function AssertionBuilder({ assertions, onChange }: AssertionBuilderProps
                         onChange={(e) =>
                           updateAssertion(idx, { ...assertion, operator: e.target.value })
                         }
-                        className="flex h-8 w-full rounded border border-input bg-background px-2 py-1 text-xs"
+                        className="flex h-8 w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
                       >
                         <option value="eq">Equals (==)</option>
                         <option value="neq">Not Equals (!=)</option>
