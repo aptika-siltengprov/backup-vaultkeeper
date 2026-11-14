@@ -361,7 +361,7 @@ export function FormsSection() {
                 </p>
               </div>
 
-              <div className="border p-4 bg-muted/20 space-y-2">
+              <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
                 <h5 className="font-heading text-xs font-semibold">
                   FieldGroup & FieldSet Demonstration
                 </h5>

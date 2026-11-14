@@ -1,5 +1,6 @@
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Empty,
   EmptyContent,
@@ -124,30 +125,36 @@ export function FeedbackSection() {
           tags={['Skeleton', 'TableSkeleton', 'animate-pulse']}
         >
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="border p-4 space-y-3">
-              <span className="font-mono text-xs text-muted-foreground">
-                Custom Component Skeleton:
-              </span>
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-10 rounded-full" />
-                <div className="space-y-1.5 flex-1">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
+            <Card>
+              <CardContent className="space-y-3">
+                <span className="font-mono text-xs text-muted-foreground">
+                  Custom Component Skeleton:
+                </span>
+                <div className="flex items-center gap-3">
+                  <Skeleton className="size-10 rounded-full" />
+                  <div className="space-y-1.5 flex-1">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
                 </div>
-              </div>
-              <div className="space-y-2 pt-2">
-                <Skeleton className="h-20 w-full" />
-                <div className="flex gap-2 justify-end">
-                  <Skeleton className="h-7 w-20" />
-                  <Skeleton className="h-7 w-24" />
+                <div className="space-y-2 pt-2">
+                  <Skeleton className="h-20 w-full" />
+                  <div className="flex gap-2 justify-end">
+                    <Skeleton className="h-7 w-20" />
+                    <Skeleton className="h-7 w-24" />
+                  </div>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
-            <div className="border p-4 space-y-2">
-              <span className="font-mono text-xs text-muted-foreground">Shared TableSkeleton:</span>
-              <TableSkeleton rowCount={3} columnWidths={['w-16', 'w-32', 'w-24', 'w-20']} />
-            </div>
+            <Card>
+              <CardContent className="space-y-2">
+                <span className="font-mono text-xs text-muted-foreground">
+                  Shared TableSkeleton:
+                </span>
+                <TableSkeleton rowCount={3} columnWidths={['w-16', 'w-32', 'w-24', 'w-20']} />
+              </CardContent>
+            </Card>
           </div>
         </ComponentShowcase>
 
@@ -156,24 +163,26 @@ export function FeedbackSection() {
           description="Spinning indicator icons for inline actions and loading buttons"
           tags={['RiLoaderLine', 'RiLoader2Line', 'animate-spin']}
         >
-          <div className="flex flex-wrap items-center gap-6 border p-4">
-            <div className="flex items-center gap-2">
-              <RiLoaderLine className="size-5 animate-spin text-muted-foreground" />
-              <span className="text-xs font-mono">RiLoaderLine (size-5)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <RiLoader2Line className="size-5 animate-spin text-primary" />
-              <span className="text-xs font-mono">RiLoader2Line (size-5)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <RiRefreshLine className="size-5 animate-spin text-emerald-500" />
-              <span className="text-xs font-mono">RiRefreshLine (Spin)</span>
-            </div>
-            <Button size="sm" disabled>
-              <RiLoader2Line className="animate-spin" />
-              Button Loading State
-            </Button>
-          </div>
+          <Card>
+            <CardContent className="flex flex-wrap items-center gap-6">
+              <div className="flex items-center gap-2">
+                <RiLoaderLine className="size-5 animate-spin text-muted-foreground" />
+                <span className="text-xs font-mono">RiLoaderLine (size-5)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <RiLoader2Line className="size-5 animate-spin text-primary" />
+                <span className="text-xs font-mono">RiLoader2Line (size-5)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <RiRefreshLine className="size-5 animate-spin text-emerald-500" />
+                <span className="text-xs font-mono">RiRefreshLine (Spin)</span>
+              </div>
+              <Button size="sm" disabled>
+                <RiLoader2Line className="animate-spin" />
+                Button Loading State
+              </Button>
+            </CardContent>
+          </Card>
         </ComponentShowcase>
 
         <ComponentShowcase
@@ -182,37 +191,47 @@ export function FeedbackSection() {
           tags={['Empty', 'EmptyState', 'ErrorState']}
         >
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div className="border p-4 space-y-3">
-              <span className="font-mono text-xs text-muted-foreground">Empty Primitive:</span>
-              <Empty className="border border-dashed py-8">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <RiInbox2Line />
-                  </EmptyMedia>
-                  <EmptyTitle>No Backup Jobs Found</EmptyTitle>
-                  <EmptyDescription>
-                    Get started by creating your first scheduled backup or trigger one manually.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <EmptyContent>
-                  <Button size="sm">
-                    <RiAddLine />
-                    Create Backup Job
-                  </Button>
-                </EmptyContent>
-              </Empty>
-            </div>
+            <Card>
+              <CardContent className="space-y-3">
+                <span className="font-mono text-xs text-muted-foreground">Empty Primitive:</span>
+                <Empty className="border border-dashed py-8">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <RiInbox2Line />
+                    </EmptyMedia>
+                    <EmptyTitle>No Backup Jobs Found</EmptyTitle>
+                    <EmptyDescription>
+                      Get started by creating your first scheduled backup or trigger one manually.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                  <EmptyContent>
+                    <Button size="sm">
+                      <RiAddLine />
+                      Create Backup Job
+                    </Button>
+                  </EmptyContent>
+                </Empty>
+              </CardContent>
+            </Card>
 
             <div className="space-y-4">
-              <div className="border p-4 space-y-2">
-                <span className="font-mono text-xs text-muted-foreground">Shared EmptyState:</span>
-                <EmptyState message="No storage targets configured yet" />
-              </div>
+              <Card>
+                <CardContent className="space-y-2">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    Shared EmptyState:
+                  </span>
+                  <EmptyState message="No storage targets configured yet" />
+                </CardContent>
+              </Card>
 
-              <div className="border p-4 space-y-2">
-                <span className="font-mono text-xs text-muted-foreground">Shared ErrorState:</span>
-                <ErrorState message="Failed to connect to backend API" />
-              </div>
+              <Card>
+                <CardContent className="space-y-2">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    Shared ErrorState:
+                  </span>
+                  <ErrorState message="Failed to connect to backend API" />
+                </CardContent>
+              </Card>
             </div>
           </div>
         </ComponentShowcase>

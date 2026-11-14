@@ -118,17 +118,17 @@ export function BadgesSection() {
           tags={['Domain Component', 'TriggerBadge']}
         >
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 border p-2">
+            <div className="flex items-center gap-2 rounded-lg border bg-card p-2">
               <span className="font-mono text-xs text-muted-foreground">triggeredBy="manual":</span>
               <TriggerBadge triggeredBy="manual" />
             </div>
-            <div className="flex items-center gap-2 border p-2">
+            <div className="flex items-center gap-2 rounded-lg border bg-card p-2">
               <span className="font-mono text-xs text-muted-foreground">
                 triggeredBy="scheduled":
               </span>
               <TriggerBadge triggeredBy="scheduled" />
             </div>
-            <div className="flex items-center gap-2 border p-2">
+            <div className="flex items-center gap-2 rounded-lg border bg-card p-2">
               <span className="font-mono text-xs text-muted-foreground">triggeredBy="self":</span>
               <TriggerBadge triggeredBy="self" />
             </div>
@@ -144,16 +144,16 @@ export function BadgesSection() {
             <div>
               <p className="text-xs font-semibold mb-2">With Label (showLabel=true):</p>
               <div className="flex flex-wrap items-center gap-4">
-                <div className="border p-2">
+                <div className="rounded-lg border bg-card p-2">
                   <TaskPriorityIndicator priority="high" showLabel />
                 </div>
-                <div className="border p-2">
+                <div className="rounded-lg border bg-card p-2">
                   <TaskPriorityIndicator priority="medium" showLabel />
                 </div>
-                <div className="border p-2">
+                <div className="rounded-lg border bg-card p-2">
                   <TaskPriorityIndicator priority="low" showLabel />
                 </div>
-                <div className="border p-2">
+                <div className="rounded-lg border bg-card p-2">
                   <TaskPriorityIndicator priority="none" showLabel />
                 </div>
               </div>
@@ -164,19 +164,19 @@ export function BadgesSection() {
                 Icon Only (showLabel=false, for tight table cells):
               </p>
               <div className="flex flex-wrap items-center gap-4">
-                <div className="border p-2 flex items-center gap-2">
+                <div className="rounded-lg border bg-card p-2 flex items-center gap-2">
                   <TaskPriorityIndicator priority="high" />
                   <span className="font-mono text-[10px] text-muted-foreground">High</span>
                 </div>
-                <div className="border p-2 flex items-center gap-2">
+                <div className="rounded-lg border bg-card p-2 flex items-center gap-2">
                   <TaskPriorityIndicator priority="medium" />
                   <span className="font-mono text-[10px] text-muted-foreground">Medium</span>
                 </div>
-                <div className="border p-2 flex items-center gap-2">
+                <div className="rounded-lg border bg-card p-2 flex items-center gap-2">
                   <TaskPriorityIndicator priority="low" />
                   <span className="font-mono text-[10px] text-muted-foreground">Low</span>
                 </div>
-                <div className="border p-2 flex items-center gap-2">
+                <div className="rounded-lg border bg-card p-2 flex items-center gap-2">
                   <TaskPriorityIndicator priority="none" />
                   <span className="font-mono text-[10px] text-muted-foreground">None</span>
                 </div>

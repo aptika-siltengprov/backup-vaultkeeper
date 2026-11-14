@@ -16,7 +16,7 @@ export function TableSkeleton({
 }: TableSkeletonProps) {
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      <div className="border">
+      <div className="rounded-xl border overflow-hidden">
         <div className="border-b p-4">
           <div className="flex gap-4">
             {columnWidths.map((width, idx) => (

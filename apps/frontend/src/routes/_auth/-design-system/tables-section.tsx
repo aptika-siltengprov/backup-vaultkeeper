@@ -226,7 +226,7 @@ export function TablesSection() {
           description="Native table markup using Table, TableHeader, TableRow, TableHead, and TableCell"
           tags={['Table', 'Primitives', 'Selected Row']}
         >
-          <div className="border">
+          <div className="border rounded-xl bg-card overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -233,10 +233,10 @@ export function TokensSection() {
               {CORE_COLOR_TOKENS.map((token) => (
                 <div
                   key={token.name}
-                  className="group flex flex-col border border-border/80 bg-card p-2 text-xs"
+                  className="group flex flex-col rounded-lg border border-border/80 bg-card p-2 text-xs"
                 >
                   <div
-                    className={`h-12 w-full border border-border/40 ${token.bgClass} flex items-center justify-center font-mono text-[10px] font-semibold ${token.textClass || 'text-foreground'}`}
+                    className={`h-12 w-full rounded-md border border-border/40 ${token.bgClass} flex items-center justify-center font-mono text-[10px] font-semibold ${token.textClass || 'text-foreground'}`}
                   >
                     Aa
                   </div>
@@ -258,10 +258,10 @@ export function TokensSection() {
               {SIDEBAR_TOKENS.map((token) => (
                 <div
                   key={token.name}
-                  className="flex flex-col border border-border/80 bg-card p-2 text-xs"
+                  className="flex flex-col rounded-lg border border-border/80 bg-card p-2 text-xs"
                 >
                   <div
-                    className={`h-10 w-full border border-border/40 ${token.bgClass} flex items-center justify-center font-mono text-[10px] font-semibold ${token.textClass || 'text-sidebar-foreground'}`}
+                    className={`h-10 w-full rounded-md border border-border/40 ${token.bgClass} flex items-center justify-center font-mono text-[10px] font-semibold ${token.textClass || 'text-sidebar-foreground'}`}
                   >
                     Nav
                   </div>
@@ -281,8 +281,13 @@ export function TokensSection() {
           >
             <div className="grid grid-cols-5 gap-2">
               {CHART_TOKENS.map((chart) => (
-                <div key={chart.name} className="flex flex-col border p-2 text-center text-xs">
-                  <div className={`h-8 w-full border border-border/50 ${chart.bgClass}`} />
+                <div
+                  key={chart.name}
+                  className="flex flex-col rounded-lg border p-2 text-center text-xs"
+                >
+                  <div
+                    className={`h-8 w-full rounded-sm border border-border/50 ${chart.bgClass}`}
+                  />
                   <span className="mt-1 font-mono text-[11px] font-medium">{chart.name}</span>
                   <span className="font-mono text-[10px] text-muted-foreground">
                     {chart.cssVar}
@@ -299,13 +304,13 @@ export function TokensSection() {
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {STATUS_ACCENTS.map((item) => (
-                <div key={item.label} className="border p-3 space-y-2">
+                <div key={item.label} className="rounded-lg border bg-card p-3 space-y-2">
                   <div className="flex items-center gap-2">
                     <span className={`size-2.5 shrink-0 ${item.dotClass}`} />
                     <span className="text-xs font-semibold">{item.label}</span>
                   </div>
                   <div
-                    className={`inline-flex items-center border px-2 py-0.5 text-xs font-medium ${item.badgeClass}`}
+                    className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium ${item.badgeClass}`}
                   >
                     Sample Badge
                   </div>
@@ -320,7 +325,7 @@ export function TokensSection() {
             description="Comparison of variable definitions declared in src/index.css"
             tags={['Light', 'Dark', 'OKLCH']}
           >
-            <div className="overflow-x-auto border">
+            <div className="overflow-x-auto rounded-xl border bg-card">
               <table className="w-full text-left text-xs">
                 <thead className="border-b bg-muted/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
@@ -363,12 +368,12 @@ export function TokensSection() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {SPACING_SCALE.map((s) => (
-              <div key={s.key} className="flex items-center gap-3 border p-2">
+              <div key={s.key} className="flex items-center gap-3 rounded-lg border bg-card p-2">
                 <div className="w-14 font-mono text-xs font-semibold text-foreground">
                   {s.key} <span className="text-[10px] text-muted-foreground">({s.px})</span>
                 </div>
                 <div className="flex-1">
-                  <div className={`h-4 bg-primary ${s.classW}`} />
+                  <div className={`h-4 rounded-xs bg-primary ${s.classW}`} />
                 </div>
                 <span className="font-mono text-[10px] text-muted-foreground">{s.rem}</span>
               </div>
@@ -380,7 +385,7 @@ export function TokensSection() {
       <SectionCard
         id="section-borders"
         title="Borders & Radii"
-        description="MeeAtWork's brutalist 0rem radius convention and standard border utilities"
+        description="MeeAtWork's soft radius progression (--radius: 0.625rem) and standard border utilities"
         badge="Styling Primitives"
       >
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -390,22 +395,22 @@ export function TokensSection() {
             tags={['Border', 'Utilities']}
           >
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="flex h-16 items-center justify-center border border-border bg-card p-2 text-center text-xs">
+              <div className="flex h-16 items-center justify-center rounded-lg border border-border bg-card p-2 text-center text-xs">
                 border (1px solid)
               </div>
-              <div className="flex h-16 items-center justify-center border-2 border-border bg-card p-2 text-center text-xs">
+              <div className="flex h-16 items-center justify-center rounded-lg border-2 border-border bg-card p-2 text-center text-xs">
                 border-2 (2px)
               </div>
-              <div className="flex h-16 items-center justify-center border-4 border-border bg-card p-2 text-center text-xs">
+              <div className="flex h-16 items-center justify-center rounded-lg border-4 border-border bg-card p-2 text-center text-xs">
                 border-4 (4px)
               </div>
-              <div className="flex h-16 items-center justify-center border border-dashed border-border bg-card p-2 text-center text-xs">
+              <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-border bg-card p-2 text-center text-xs">
                 border-dashed
               </div>
-              <div className="flex h-16 items-center justify-center border border-dotted border-border bg-card p-2 text-center text-xs">
+              <div className="flex h-16 items-center justify-center rounded-lg border border-dotted border-border bg-card p-2 text-center text-xs">
                 border-dotted
               </div>
-              <div className="flex h-16 items-center justify-center border border-destructive bg-card p-2 text-center text-xs text-destructive">
+              <div className="flex h-16 items-center justify-center rounded-lg border border-destructive bg-card p-2 text-center text-xs text-destructive">
                 border-destructive
               </div>
             </div>
@@ -413,27 +418,29 @@ export function TokensSection() {
 
           <ComponentShowcase
             title="Corner Radii Scale & Semantic Tokens"
-            description="Default app convention is rounded-none (--radius: 0rem), dynamically overridable by variant"
+            description="Derived from base radius (--radius: 0.625rem / 10px) with multiplicative scaling"
             tags={['Radii', 'Convention', 'Variants']}
           >
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-none ring-1 ring-primary/20">
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-none">
                   <span className="font-semibold">rounded-none</span>
                   <br />
-                  <span className="text-[10px] text-muted-foreground">(App Default)</span>
+                  <span className="text-[10px] text-muted-foreground">(0px)</span>
                 </div>
                 <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-sm">
-                  rounded-sm
+                  rounded-sm (6px)
                 </div>
                 <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-md">
-                  rounded-md
+                  rounded-md (8px)
                 </div>
-                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-lg">
-                  rounded-lg
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-lg ring-1 ring-primary/20">
+                  <span className="font-semibold">rounded-lg</span>
+                  <br />
+                  <span className="text-[10px] text-muted-foreground">(10px base)</span>
                 </div>
                 <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-xl">
-                  rounded-xl
+                  rounded-xl (14px)
                 </div>
                 <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-full">
                   rounded-full
@@ -451,39 +458,39 @@ export function TokensSection() {
         badge="Elevation"
       >
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-xs">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-xs">
             <span className="font-mono text-xs font-semibold">shadow-xs</span>
             <span className="text-[10px] text-muted-foreground">Minimal</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-sm">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-sm">
             <span className="font-mono text-xs font-semibold">shadow-sm</span>
             <span className="text-[10px] text-muted-foreground">Subtle</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow">
             <span className="font-mono text-xs font-semibold">shadow</span>
             <span className="text-[10px] text-muted-foreground">Default</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-md">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-md">
             <span className="font-mono text-xs font-semibold">shadow-md</span>
             <span className="text-[10px] text-muted-foreground">Cards</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-lg">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-lg">
             <span className="font-mono text-xs font-semibold">shadow-lg</span>
             <span className="text-[10px] text-muted-foreground">Popovers</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-xl">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-xl">
             <span className="font-mono text-xs font-semibold">shadow-xl</span>
             <span className="text-[10px] text-muted-foreground">Modals</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-2xl">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-2xl">
             <span className="font-mono text-xs font-semibold">shadow-2xl</span>
             <span className="text-[10px] text-muted-foreground">High flyout</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-inner">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-inner">
             <span className="font-mono text-xs font-semibold">shadow-inner</span>
             <span className="text-[10px] text-muted-foreground">Inset wells</span>
           </div>
-          <div className="flex h-20 flex-col items-center justify-center border bg-card p-2 text-center shadow-none">
+          <div className="flex h-20 flex-col items-center justify-center rounded-lg border bg-card p-2 text-center shadow-none">
             <span className="font-mono text-xs font-semibold">shadow-none</span>
             <span className="text-[10px] text-muted-foreground">Flat / inset</span>
           </div>

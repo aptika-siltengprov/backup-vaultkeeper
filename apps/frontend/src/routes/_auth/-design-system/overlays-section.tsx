@@ -213,7 +213,7 @@ export function OverlaysSection() {
                 <p>
                   Used extensively for quick task details, side inspector tools, and filter panels.
                 </p>
-                <div className="border p-3 space-y-1 bg-muted/30">
+                <div className="rounded-lg border p-3 space-y-1 bg-muted/30">
                   <span className="font-semibold text-foreground">Drawer Properties:</span>
                   <p>Side: {sheetSide}</p>
                   <p>Esc to close: Enabled</p>
@@ -300,7 +300,7 @@ export function OverlaysSection() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <div className="flex items-center gap-3 border p-2">
+            <div className="flex items-center gap-3 rounded-lg border bg-card p-2">
               <span className="text-xs text-muted-foreground font-mono">Shared ActionMenu:</span>
               <ActionMenu
                 label="Row Actions"

@@ -1,3 +1,4 @@
+import { Card, CardContent } from '@/components/ui/card'
 import { ComponentShowcase, SectionCard } from './section-card'
 
 const TYPE_SCALE = [
@@ -29,47 +30,51 @@ export function TypographySection() {
           tags={['font-mono', 'font-sans', 'font-heading']}
         >
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="border p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-semibold">Geist Mono Variable</span>
-                <span className="font-mono text-[10px] text-primary border px-1">
-                  Default (html)
-                </span>
-              </div>
-              <p className="font-mono text-xs text-muted-foreground">
-                Class: <code className="bg-muted px-1 text-foreground">font-mono</code>
-              </p>
-              <div className="font-mono text-sm border-t pt-2 space-y-1">
-                <p>The quick brown fox jumps over the lazy dog.</p>
-                <p className="text-xs text-muted-foreground">
-                  0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+            <Card>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-semibold">Geist Mono Variable</span>
+                  <span className="font-mono text-[10px] text-primary rounded-sm border px-1">
+                    Default (html)
+                  </span>
+                </div>
+                <p className="font-mono text-xs text-muted-foreground">
+                  Class: <code className="bg-muted px-1 text-foreground rounded-sm">font-mono</code>
                 </p>
-                <p className="text-[11px] text-muted-foreground font-mono">
-                  tok_live_79a2b5e3c8d1044e990fd2841ac
-                </p>
-              </div>
-            </div>
+                <div className="font-mono text-sm border-t pt-2 space-y-1">
+                  <p>The quick brown fox jumps over the lazy dog.</p>
+                  <p className="text-xs text-muted-foreground">
+                    0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+                  </p>
+                  <p className="text-[11px] text-muted-foreground font-mono">
+                    tok_live_79a2b5e3c8d1044e990fd2841ac
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
 
-            <div className="border p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-sans text-xs font-semibold">Inter Variable</span>
-                <span className="font-mono text-[10px] text-muted-foreground border px-1">
-                  Secondary
-                </span>
-              </div>
-              <p className="font-mono text-xs text-muted-foreground">
-                Class: <code className="bg-muted px-1 text-foreground">font-sans</code>
-              </p>
-              <div className="font-sans text-sm border-t pt-2 space-y-1">
-                <p>The quick brown fox jumps over the lazy dog.</p>
-                <p className="text-xs text-muted-foreground">
-                  0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+            <Card>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-sans text-xs font-semibold">Inter Variable</span>
+                  <span className="font-mono text-[10px] text-muted-foreground rounded-sm border px-1">
+                    Secondary
+                  </span>
+                </div>
+                <p className="font-mono text-xs text-muted-foreground">
+                  Class: <code className="bg-muted px-1 text-foreground rounded-sm">font-sans</code>
                 </p>
-                <p className="text-[11px] text-muted-foreground font-sans">
-                  Human-readable marketing copy or extended documentation
-                </p>
-              </div>
-            </div>
+                <div className="font-sans text-sm border-t pt-2 space-y-1">
+                  <p>The quick brown fox jumps over the lazy dog.</p>
+                  <p className="text-xs text-muted-foreground">
+                    0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+                  </p>
+                  <p className="text-[11px] text-muted-foreground font-sans">
+                    Human-readable marketing copy or extended documentation
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </ComponentShowcase>
 
@@ -103,25 +108,25 @@ export function TypographySection() {
           tags={['font-light', 'font-normal', 'font-medium', 'font-semibold', 'font-bold']}
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="border p-3">
+            <div className="rounded-lg border bg-card p-3">
               <span className="font-mono text-[10px] text-muted-foreground">font-light (300)</span>
               <p className="mt-1 text-sm font-light">Light Weight</p>
             </div>
-            <div className="border p-3">
+            <div className="rounded-lg border bg-card p-3">
               <span className="font-mono text-[10px] text-muted-foreground">font-normal (400)</span>
               <p className="mt-1 text-sm font-normal">Normal Weight</p>
             </div>
-            <div className="border p-3">
+            <div className="rounded-lg border bg-card p-3">
               <span className="font-mono text-[10px] text-muted-foreground">font-medium (500)</span>
               <p className="mt-1 text-sm font-medium">Medium Weight</p>
             </div>
-            <div className="border p-3">
+            <div className="rounded-lg border bg-card p-3">
               <span className="font-mono text-[10px] text-muted-foreground">
                 font-semibold (600)
               </span>
               <p className="mt-1 text-sm font-semibold">Semibold Weight</p>
             </div>
-            <div className="border p-3">
+            <div className="rounded-lg border bg-card p-3">
               <span className="font-mono text-[10px] text-muted-foreground">font-bold (700)</span>
               <p className="mt-1 text-sm font-bold">Bold Weight</p>
             </div>
@@ -134,31 +139,31 @@ export function TypographySection() {
           tags={['code', 'kbd', 'muted']}
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="border p-3 space-y-1.5">
+            <div className="rounded-lg border bg-card p-3 space-y-1.5">
               <span className="font-mono text-[10px] text-muted-foreground">Inline Code</span>
               <p className="text-xs">
                 Run{' '}
-                <code className="bg-muted px-1.5 py-0.5 border text-foreground font-mono">
+                <code className="bg-muted px-1.5 py-0.5 rounded-sm border text-foreground font-mono">
                   make check
                 </code>{' '}
                 before commit.
               </p>
             </div>
-            <div className="border p-3 space-y-1.5">
+            <div className="rounded-lg border bg-card p-3 space-y-1.5">
               <span className="font-mono text-[10px] text-muted-foreground">Keyboard Shortcut</span>
               <p className="text-xs flex items-center gap-1">
                 Press{' '}
-                <kbd className="border bg-muted px-1.5 py-0.5 font-mono text-[10px] shadow-xs">
+                <kbd className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-[10px] shadow-xs">
                   Ctrl
                 </kbd>{' '}
                 +{' '}
-                <kbd className="border bg-muted px-1.5 py-0.5 font-mono text-[10px] shadow-xs">
+                <kbd className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-[10px] shadow-xs">
                   K
                 </kbd>{' '}
                 to search.
               </p>
             </div>
-            <div className="border p-3 space-y-1.5">
+            <div className="rounded-lg border bg-card p-3 space-y-1.5">
               <span className="font-mono text-[10px] text-muted-foreground">ID / Token String</span>
               <p className="font-mono text-xs text-muted-foreground break-all">
                 app_982bf03d-88b1-4682

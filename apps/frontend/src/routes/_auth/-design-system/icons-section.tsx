@@ -1,3 +1,4 @@
+import { Card, CardContent } from '@/components/ui/card'
 import { ComponentShowcase, SectionCard } from './section-card'
 import {
   RiAddLine,
@@ -139,34 +140,36 @@ export function IconsSection() {
           description="Standard size utility classes for icons"
           tags={['size-3', 'size-3.5', 'size-4', 'size-5', 'size-6', 'size-8']}
         >
-          <div className="flex flex-wrap items-end gap-6 border p-4">
-            <div className="flex flex-col items-center gap-1">
-              <RiPaletteLine className="size-3 text-muted-foreground" />
-              <span className="font-mono text-[10px] text-muted-foreground">size-3 (12px)</span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <RiPaletteLine className="size-3.5 text-muted-foreground" />
-              <span className="font-mono text-[10px] text-muted-foreground">size-3.5 (14px)</span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <RiPaletteLine className="size-4 text-foreground" />
-              <span className="font-mono text-[10px] font-semibold text-foreground">
-                size-4 (16px, Default)
-              </span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <RiPaletteLine className="size-5 text-foreground" />
-              <span className="font-mono text-[10px] text-muted-foreground">size-5 (20px)</span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <RiPaletteLine className="size-6 text-foreground" />
-              <span className="font-mono text-[10px] text-muted-foreground">size-6 (24px)</span>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <RiPaletteLine className="size-8 text-foreground" />
-              <span className="font-mono text-[10px] text-muted-foreground">size-8 (32px)</span>
-            </div>
-          </div>
+          <Card>
+            <CardContent className="flex flex-wrap items-end gap-6">
+              <div className="flex flex-col items-center gap-1">
+                <RiPaletteLine className="size-3 text-muted-foreground" />
+                <span className="font-mono text-[10px] text-muted-foreground">size-3 (12px)</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <RiPaletteLine className="size-3.5 text-muted-foreground" />
+                <span className="font-mono text-[10px] text-muted-foreground">size-3.5 (14px)</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <RiPaletteLine className="size-4 text-foreground" />
+                <span className="font-mono text-[10px] font-semibold text-foreground">
+                  size-4 (16px, Default)
+                </span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <RiPaletteLine className="size-5 text-foreground" />
+                <span className="font-mono text-[10px] text-muted-foreground">size-5 (20px)</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <RiPaletteLine className="size-6 text-foreground" />
+                <span className="font-mono text-[10px] text-muted-foreground">size-6 (24px)</span>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <RiPaletteLine className="size-8 text-foreground" />
+                <span className="font-mono text-[10px] text-muted-foreground">size-8 (32px)</span>
+              </div>
+            </CardContent>
+          </Card>
         </ComponentShowcase>
 
         {ICON_GROUPS.map((grp) => (
@@ -180,7 +183,7 @@ export function IconsSection() {
               {grp.icons.map(({ name, Icon }) => (
                 <div
                   key={name}
-                  className="flex items-center gap-2 border bg-card p-2 text-xs hover:border-primary/50 transition-colors"
+                  className="flex items-center gap-2 rounded-lg border bg-card p-2 text-xs hover:border-primary/50 transition-colors"
                 >
                   <Icon className="size-4 shrink-0 text-foreground" />
                   <span

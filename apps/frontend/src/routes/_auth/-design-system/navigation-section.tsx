@@ -38,7 +38,7 @@ export function NavigationSection() {
               <TabsTrigger value="schedule">Schedules</TabsTrigger>
               <TabsTrigger value="logs">Execution Logs</TabsTrigger>
             </TabsList>
-            <div className="mt-3 border p-4 bg-muted/10 text-xs">
+            <div className="mt-3 rounded-lg border p-4 bg-muted/10 text-xs">
               <TabsContent value="overview">
                 <div className="space-y-1">
                   <h5 className="font-semibold text-foreground">Target Overview</h5>
@@ -84,7 +84,7 @@ export function NavigationSection() {
           <Collapsible
             open={collapsibleOpen}
             onOpenChange={setCollapsibleOpen}
-            className="w-full border p-3"
+            className="w-full rounded-lg border bg-card p-3"
           >
             <div className="flex items-center justify-between">
               <h5 className="text-xs font-semibold">Advanced S3 Storage Target Settings</h5>
@@ -197,7 +197,7 @@ export function NavigationSection() {
           description="Hierarchical navigation trail using Breadcrumb primitives"
           tags={['Breadcrumb', 'Navigation']}
         >
-          <div className="border p-3">
+          <div className="rounded-lg border bg-card p-3">
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem>

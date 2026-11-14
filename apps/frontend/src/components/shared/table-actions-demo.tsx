@@ -183,7 +183,7 @@ export function TableActionsDemo() {
       </div>
 
       {/* 5-Row Demo Table */}
-      <div className="border bg-background">
+      <div className="border rounded-xl bg-background overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -254,7 +254,7 @@ export function TableActionsDemo() {
       </div>
 
       {/* Interactive feedback panel */}
-      <div className="flex items-center justify-between p-2.5 bg-muted/40 text-xs border font-mono">
+      <div className="flex items-center justify-between p-2.5 bg-muted/40 text-xs border rounded-lg font-mono">
         <span className="text-muted-foreground">Last Interaction:</span>
         <span className="font-semibold text-foreground truncate max-w-xl">{lastEvent}</span>
       </div>

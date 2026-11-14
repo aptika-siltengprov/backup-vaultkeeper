@@ -66,7 +66,7 @@ export function ComponentShowcase({
             {tags.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex items-center border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                className="inline-flex items-center rounded-sm border bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
               >
                 {tag}
               </span>
