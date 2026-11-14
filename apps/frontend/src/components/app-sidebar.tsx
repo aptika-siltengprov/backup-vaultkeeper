@@ -14,8 +14,8 @@ import {
 import { useSession } from '@/lib/auth-client'
 import type { SidebarNavItem } from '@/types/platform'
 import {
-  RiAddLine,
   RiAlarmWarningLine,
+  RiApps2AddFill,
   RiApps2AddLine,
   RiArchiveLine,
   RiBroadcastLine,
@@ -30,6 +30,7 @@ import {
 } from '@remixicon/react'
 import { Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
+import { Button } from './ui/button'
 
 const data: {
   navMain: SidebarNavItem[]
@@ -139,7 +140,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <NavMain items={data.navMain} label="Backups" />
           <NavMain items={data.navUptime} label="Uptime" />
           <SidebarGroup>
-            <SidebarGroupLabel>Tasks &amp; Projects</SidebarGroupLabel>
+            <SidebarGroupLabel className="justify-between items-center">
+              Tasks &amp; Projects
+              <Button variant="secondary" size="sm" onClick={() => setNewProjectOpen(true)}>
+                <RiApps2AddFill />
+              </Button>
+            </SidebarGroupLabel>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="My Focus">
@@ -159,16 +165,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
-              <SidebarMenuItem>
+              {/* <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
                   onClick={() => setNewProjectOpen(true)}
                   tooltip="New project"
                 >
                   <RiAddLine />
-                  <span>+ New project</span>
+                  <span>New project</span>
                 </SidebarMenuButton>
-              </SidebarMenuItem>
+              </SidebarMenuItem> */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Archived">
                   <Link to="/archived">

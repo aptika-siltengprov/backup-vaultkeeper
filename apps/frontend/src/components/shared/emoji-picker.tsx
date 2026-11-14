@@ -80,7 +80,7 @@ export function EmojiPicker({
           size="icon"
           disabled={disabled}
           aria-label={ariaLabel}
-          className={cn('h-9 w-9 text-lg shrink-0', className)}
+          className={cn('shrink-0', className)}
         >
           <span>{value || '📦'}</span>
         </Button>

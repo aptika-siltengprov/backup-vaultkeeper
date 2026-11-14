@@ -120,22 +120,24 @@ export function NewProjectDialog({ open, onOpenChange, onCreated }: NewProjectDi
           ) : null}
 
           <div className="flex items-start gap-3">
-            <form.Field name="emoji">
-              {(field) => (
-                <FieldWrapper
-                  label="Icon"
-                  errors={mergeErrors(field.state.meta.errors, serverFieldErrors.emoji)}
-                >
-                  <EmojiPicker
-                    value={field.state.value}
-                    onChange={(emoji) => field.handleChange(emoji)}
-                    ariaLabel="Project emoji"
-                  />
-                </FieldWrapper>
-              )}
-            </form.Field>
+            <div className="">
+              <form.Field name="emoji">
+                {(field) => (
+                  <FieldWrapper
+                    label="Icon"
+                    errors={mergeErrors(field.state.meta.errors, serverFieldErrors.emoji)}
+                  >
+                    <EmojiPicker
+                      value={field.state.value}
+                      onChange={(emoji) => field.handleChange(emoji)}
+                      ariaLabel="Project emoji"
+                    />
+                  </FieldWrapper>
+                )}
+              </form.Field>
+            </div>
 
-            <div className="flex-1">
+            <div className="grow">
               <form.Field name="name">
                 {(field) => (
                   <FieldWrapper
