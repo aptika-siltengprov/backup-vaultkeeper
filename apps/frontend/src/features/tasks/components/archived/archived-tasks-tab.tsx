@@ -56,7 +56,7 @@ export function ArchivedTasksTab({
       ) : tasks.length === 0 ? (
         <EmptyState message="No archived tasks. Archived tasks appear here and return to their saved status column when restored." />
       ) : (
-        <div className="divide-y rounded-md border bg-card">
+        <div className="divide-y rounded-xl border bg-card overflow-hidden">
           {tasks.map((task) => {
             const isBusy = busyTaskId === task.id
             return (

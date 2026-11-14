@@ -142,7 +142,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarGroup>
             <SidebarGroupLabel className="justify-between items-center">
               Tasks &amp; Projects
-              <Button variant="secondary" size="sm" onClick={() => setNewProjectOpen(true)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="+ New project"
+                onClick={() => setNewProjectOpen(true)}
+              >
                 <RiApps2AddFill />
               </Button>
             </SidebarGroupLabel>

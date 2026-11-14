@@ -103,7 +103,7 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
       {isArchived ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs"
+          className="flex flex-wrap items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs rounded-md"
         >
           <span className="font-medium text-amber-800 dark:text-amber-300">
             This project is archived. Restore it to make changes.

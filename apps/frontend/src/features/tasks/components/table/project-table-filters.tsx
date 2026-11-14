@@ -26,22 +26,22 @@ export function FilterMultiSelect<T extends string>({
           type="button"
           variant={selected.size > 0 ? 'secondary' : 'outline'}
           size="sm"
-          className="h-8 gap-1.5 rounded-none text-xs"
+          className="h-8 gap-1.5 rounded-md text-xs"
         >
           <span>{label}</span>
           {selected.size > 0 && (
-            <Badge variant="outline" className="rounded-none px-1 py-0 text-[10px]">
+            <Badge variant="outline" className="px-1 py-0 text-[10px]">
               {selected.size}
             </Badge>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-52 rounded-none p-2">
+      <PopoverContent align="start" className="w-52 rounded-xl p-2">
         <div className="max-h-60 space-y-1 overflow-y-auto">
           {options.map((opt) => (
             <label
               key={opt.value}
-              className="flex cursor-pointer items-center gap-2 px-1.5 py-1 text-xs hover:bg-muted/60"
+              className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs hover:bg-muted/60"
             >
               <input
                 type="checkbox"

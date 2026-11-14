@@ -90,7 +90,7 @@ export function BoardColumn({
       ref={setNodeRef}
       data-testid={`board-column-${status}`}
       aria-label={label}
-      className="flex min-h-[420px] w-72 shrink-0 flex-col border bg-muted/30 p-2.5 lg:min-w-[230px] lg:flex-1"
+      className="flex min-h-[420px] w-72 shrink-0 flex-col rounded-xl border bg-muted/30 p-2.5 lg:min-w-[230px] lg:flex-1"
     >
       <header className="mb-2.5 flex items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">

@@ -43,7 +43,7 @@ function MyFocusTaskRow({
             to="/projects/$projectId"
             params={{ projectId: String(task.projectId) }}
             search={{ task: task.taskKey }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-none border bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <span aria-hidden="true">{task.project.emoji}</span>
             <span>{task.project.name}</span>
@@ -56,7 +56,7 @@ function MyFocusTaskRow({
               <span
                 key={label.id}
                 className={cn(
-                  'inline-flex items-center border px-1.5 py-0.5 text-[11px] font-medium leading-none',
+                  'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-medium leading-none',
                   TASK_LABEL_COLOR_CLASSES[label.color],
                 )}
               >
@@ -89,7 +89,7 @@ function MyFocusTaskRow({
           disabled={busy}
           onClick={(e) => e.stopPropagation()}
           onChange={(e) => onStatusChange(task, e.target.value as TaskStatus)}
-          className="h-7 rounded-none border bg-background px-2 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-7 rounded-md border bg-background px-2 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         >
           {TASK_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>
@@ -132,15 +132,15 @@ function MyFocusSection({
         >
           {title}
         </h2>
-        <Badge variant="secondary" className="h-5 rounded-none px-1.5 font-mono text-[11px]">
+        <Badge variant="secondary" className="h-5 px-1.5 font-mono text-[11px]">
           {tasks.length}
         </Badge>
       </div>
 
       {tasks.length === 0 ? (
-        <EmptyState message={emptyMessage} className="border py-6" />
+        <EmptyState message={emptyMessage} className="rounded-xl border py-6" />
       ) : (
-        <div className="border bg-card">
+        <div className="rounded-xl border bg-card overflow-hidden">
           {tasks.map((task) => (
             <MyFocusTaskRow
               key={task.id}

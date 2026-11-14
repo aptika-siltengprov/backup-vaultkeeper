@@ -125,7 +125,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
           value={task.status}
           disabled={readOnly}
           onChange={(e) => void patchTask({ status: e.target.value as TaskStatus })}
-          className="h-7 rounded-none border border-transparent bg-transparent px-2 text-xs font-medium hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-7 rounded-md border border-transparent bg-transparent px-2 text-xs font-medium hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         >
           {TASK_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>
@@ -142,7 +142,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
           value={task.priority}
           disabled={readOnly}
           onChange={(e) => void patchTask({ priority: e.target.value as TaskPriority })}
-          className="h-7 rounded-none border border-transparent bg-transparent px-2 text-xs font-medium hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-7 rounded-md border border-transparent bg-transparent px-2 text-xs font-medium hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         >
           {PRIORITIES.map((p) => (
             <option key={p} value={p}>
@@ -159,7 +159,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
           value={task.type}
           disabled={readOnly}
           onChange={(e) => void patchTask({ type: e.target.value as TaskType })}
-          className="h-7 rounded-none border border-transparent bg-transparent px-2 text-xs font-medium hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-7 rounded-md border border-transparent bg-transparent px-2 text-xs font-medium hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         >
           {TYPES.map((t) => (
             <option key={t} value={t}>
@@ -177,7 +177,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
           value={task.dueDate ?? ''}
           disabled={readOnly}
           onChange={(e) => void patchTask({ dueDate: e.target.value ? e.target.value : null })}
-          className="h-7 rounded-none border border-transparent bg-transparent px-2 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+          className="h-7 rounded-md border border-transparent bg-transparent px-2 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
         />
         {task.dueDate && !readOnly ? (
           <Button
@@ -326,7 +326,7 @@ export function TaskProperties({ task, readOnly, onTaskUpdated }: TaskProperties
                   type="button"
                   aria-label={`Copy ${task.link}`}
                   onClick={() => void handleCopyLink()}
-                  className="inline-flex min-w-0 items-center gap-1 border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] hover:bg-muted"
+                  className="inline-flex min-w-0 items-center gap-1 rounded-sm border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] hover:bg-muted"
                 >
                   <span className="truncate">{task.link}</span>
                   <RiFileCopyLine className="size-3 shrink-0" />

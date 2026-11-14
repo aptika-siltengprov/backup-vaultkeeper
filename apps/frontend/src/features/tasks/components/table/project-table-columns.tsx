@@ -66,7 +66,7 @@ function InlineSelectCell<T extends string>({
       disabled={disabled}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => onChange(e.target.value as T)}
-      className="h-7 rounded-none border border-transparent bg-transparent px-1.5 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+      className="h-7 rounded-md border border-transparent bg-transparent px-1.5 text-xs hover:bg-muted/60 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
     >
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
@@ -189,7 +189,7 @@ export function getProjectTableColumns({
           <Badge
             variant="outline"
             className={cn(
-              'rounded-none text-[11px] font-normal',
+              'text-[11px] font-normal',
               milestone.state === 'closed' && 'text-muted-foreground',
             )}
           >
@@ -226,7 +226,7 @@ export function getProjectTableColumns({
                 key={label.id}
                 variant="outline"
                 className={cn(
-                  'rounded-none px-1.5 py-0 text-[10px] font-medium',
+                  'px-1.5 py-0 text-[10px] font-medium',
                   TASK_LABEL_COLOR_CLASSES[label.color],
                 )}
               >

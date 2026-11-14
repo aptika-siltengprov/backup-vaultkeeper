@@ -85,9 +85,9 @@ export function TaskSubtasks({ taskId, subtasks, readOnly, onChanged }: TaskSubt
       </div>
 
       {totalCount > 0 ? (
-        <div className="h-1.5 w-full overflow-hidden bg-muted">
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full bg-primary transition-all"
+            className="h-full rounded-full bg-primary transition-all"
             style={{ width: `${pct}%` }}
             aria-hidden="true"
           />
@@ -141,7 +141,7 @@ export function TaskSubtasks({ taskId, subtasks, readOnly, onChanged }: TaskSubt
                   setEditDraft(subtask.title)
                 }}
                 className={cn(
-                  'min-w-0 flex-1 truncate text-left hover:bg-muted/50',
+                  'min-w-0 flex-1 truncate text-left rounded-sm px-1 hover:bg-muted/50',
                   subtask.isDone && 'text-muted-foreground line-through',
                 )}
               >

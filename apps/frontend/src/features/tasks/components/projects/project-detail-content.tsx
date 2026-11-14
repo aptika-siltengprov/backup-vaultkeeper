@@ -14,12 +14,12 @@ export function ProjectDetailSkeleton() {
   return (
     <div className="space-y-6 pt-4">
       <div className="flex items-center gap-3">
-        <Skeleton className="h-9 w-9 rounded-none" />
-        <Skeleton className="h-7 w-48 rounded-none" />
-        <Skeleton className="h-5 w-14 rounded-none" />
+        <Skeleton className="h-9 w-9 rounded-lg" />
+        <Skeleton className="h-7 w-48 rounded-md" />
+        <Skeleton className="h-5 w-14 rounded-md" />
       </div>
-      <Skeleton className="h-8 w-72 rounded-none" />
-      <Skeleton className="h-64 w-full rounded-none" />
+      <Skeleton className="h-8 w-72 rounded-md" />
+      <Skeleton className="h-64 w-full rounded-xl" />
     </div>
   )
 }

@@ -204,14 +204,14 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
             variant="ghost"
             size="sm"
             onClick={clearFilters}
-            className="h-8 rounded-none text-xs text-muted-foreground"
+            className="h-8 rounded-md text-xs text-muted-foreground"
           >
             Clear filters
           </Button>
         )}
       </div>
 
-      <div className="overflow-x-auto border bg-card">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

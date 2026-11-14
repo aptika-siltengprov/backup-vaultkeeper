@@ -97,9 +97,9 @@ export function TaskDetailSheet({
 
         {loading && !task ? (
           <div className="space-y-4 pt-4">
-            <Skeleton className="h-5 w-20 rounded-none" />
-            <Skeleton className="h-7 w-3/4 rounded-none" />
-            <Skeleton className="h-32 w-full rounded-none" />
+            <Skeleton className="h-5 w-20 rounded-md" />
+            <Skeleton className="h-7 w-3/4 rounded-md" />
+            <Skeleton className="h-32 w-full rounded-xl" />
           </div>
         ) : error ? (
           <ErrorState message={error} className="pt-4" />

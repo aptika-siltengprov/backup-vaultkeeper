@@ -25,7 +25,7 @@ export function ArchivedProjectsTab({
   }
 
   return (
-    <div className="divide-y rounded-md border bg-card">
+    <div className="divide-y rounded-xl border bg-card overflow-hidden">
       {projects.map((project) => {
         const isBusy = busyProjectId === project.id
         return (

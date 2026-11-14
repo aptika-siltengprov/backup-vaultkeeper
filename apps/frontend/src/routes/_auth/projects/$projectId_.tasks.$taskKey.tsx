@@ -30,9 +30,9 @@ export const Route = createFileRoute('/_auth/projects/$projectId_/tasks/$taskKey
 function TaskFullPageSkeleton() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 py-6">
-      <Skeleton className="h-5 w-20 rounded-none" />
-      <Skeleton className="h-8 w-2/3 rounded-none" />
-      <Skeleton className="h-48 w-full rounded-none" />
+      <Skeleton className="h-5 w-20 rounded-md" />
+      <Skeleton className="h-8 w-2/3 rounded-md" />
+      <Skeleton className="h-48 w-full rounded-xl" />
     </div>
   )
 }

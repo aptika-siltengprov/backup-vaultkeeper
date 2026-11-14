@@ -168,7 +168,7 @@ export function TaskLabelsPicker({
               <span
                 key={label.id}
                 className={cn(
-                  'inline-flex items-center border px-1.5 py-0.5 text-[11px] font-medium',
+                  'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-medium',
                   TASK_LABEL_COLOR_CLASSES[label.color],
                 )}
               >
@@ -196,11 +196,11 @@ export function TaskLabelsPicker({
                 <button
                   type="button"
                   onClick={() => void handleToggle(label.id)}
-                  className="flex min-w-0 flex-1 items-center justify-between gap-2 px-1.5 py-1 text-left text-xs hover:bg-muted"
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-sm px-1.5 py-1 text-left text-xs hover:bg-muted"
                 >
                   <span
                     className={cn(
-                      'inline-flex items-center truncate border px-1.5 py-0.5 text-[11px] font-medium',
+                      'inline-flex items-center truncate rounded-sm border px-1.5 py-0.5 text-[11px] font-medium',
                       TASK_LABEL_COLOR_CLASSES[label.color],
                     )}
                   >
@@ -233,7 +233,7 @@ export function TaskLabelsPicker({
               type="button"
               disabled={busy}
               onClick={() => void handleCreateInline()}
-              className="flex w-full items-center gap-1.5 px-1.5 py-1.5 text-left text-xs text-primary hover:bg-muted"
+              className="flex w-full items-center gap-1.5 rounded-sm px-1.5 py-1.5 text-left text-xs text-primary hover:bg-muted"
             >
               <RiAddLine className="size-3.5" />
               <span>Create &quot;{trimmedSearch}&quot;</span>
@@ -270,7 +270,7 @@ export function TaskLabelsPicker({
                   aria-label={`Color ${color}`}
                   onClick={() => void handleRecolor(managedLabel.id, color)}
                   className={cn(
-                    'border px-1.5 py-0.5 text-[10px] capitalize',
+                    'rounded-sm border px-1.5 py-0.5 text-[10px] capitalize',
                     TASK_LABEL_COLOR_CLASSES[color],
                     managedLabel.color === color && 'ring-1 ring-ring',
                   )}

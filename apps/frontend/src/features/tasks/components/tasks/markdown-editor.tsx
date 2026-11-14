@@ -109,7 +109,7 @@ export function MarkdownEditor({
       </TabsContent>
 
       <TabsContent value="preview">
-        <div className="min-h-64 border bg-card p-6 text-sm/relaxed">
+        <div className="min-h-64 rounded-xl border bg-card p-6 text-sm/relaxed">
           {draft.trim() ? (
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
@@ -147,28 +147,34 @@ export function MarkdownEditor({
                   const isBlock = Boolean(className)
                   if (isBlock) {
                     return (
-                      <code className="block overflow-x-auto bg-muted p-3 font-mono text-xs">
+                      <code className="block overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs">
                         {children}
                       </code>
                     )
                   }
-                  return <code className="bg-muted px-1 py-0.5 font-mono text-xs">{children}</code>
+                  return (
+                    <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">
+                      {children}
+                    </code>
+                  )
                 },
                 pre: ({ children }) => <pre className="mb-3 overflow-x-auto">{children}</pre>,
                 blockquote: ({ children }) => (
-                  <blockquote className="mb-3 border-l-2 border-border pl-4 text-muted-foreground italic">
+                  <blockquote className="mb-3 rounded-r-md border-l-2 border-border pl-4 text-muted-foreground italic">
                     {children}
                   </blockquote>
                 ),
                 table: ({ children }) => (
-                  <div className="mb-3 overflow-x-auto">
-                    <table className="w-full border-collapse border text-xs">{children}</table>
+                  <div className="mb-3 overflow-x-auto rounded-md border">
+                    <table className="w-full border-collapse text-xs">{children}</table>
                   </div>
                 ),
                 th: ({ children }) => (
-                  <th className="border bg-muted px-3 py-1.5 text-left font-medium">{children}</th>
+                  <th className="border-b bg-muted px-3 py-1.5 text-left font-medium">
+                    {children}
+                  </th>
                 ),
-                td: ({ children }) => <td className="border px-3 py-1.5">{children}</td>,
+                td: ({ children }) => <td className="border-b px-3 py-1.5">{children}</td>,
               }}
             >
               {draft}

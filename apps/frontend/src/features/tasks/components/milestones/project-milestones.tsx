@@ -154,7 +154,7 @@ export function ProjectMilestones({
           milestones.length === 0 ? (
             <EmptyState message="No milestones yet. Create one to track milestone progress across tasks." />
           ) : (
-            <div className="divide-y rounded-md border bg-card">
+            <div className="divide-y rounded-xl border bg-card overflow-hidden">
               {milestones.map((milestone) => {
                 const doneCount = Math.max(
                   0,

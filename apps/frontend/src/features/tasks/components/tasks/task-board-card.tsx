@@ -68,7 +68,7 @@ export function TaskBoardCard({
       data-testid={`task-card-${task.taskKey}`}
       onClick={() => onClick?.(task)}
       className={cn(
-        'group cursor-pointer border bg-card p-3 text-left transition-colors hover:border-foreground/25 hover:bg-accent/30',
+        'group cursor-pointer rounded-lg border bg-card p-3 text-left transition-colors hover:border-foreground/25 hover:bg-accent/30',
         isDragging && 'opacity-40',
         isOverlay && 'shadow-md ring-1 ring-ring',
       )}
@@ -110,7 +110,7 @@ export function TaskBoardCard({
             <span
               key={label.id}
               className={cn(
-                'inline-flex items-center border px-1.5 py-0.5 text-[11px] leading-none font-medium',
+                'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] leading-none font-medium',
                 TASK_LABEL_COLOR_CLASSES[label.color],
               )}
             >
@@ -156,7 +156,7 @@ export function TaskBoardCard({
               e.stopPropagation()
               onStatusChange?.(task, e.target.value as TaskStatus)
             }}
-            className="h-6 w-full border border-input bg-background px-1.5 text-[11px] text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+            className="h-6 w-full rounded-md border border-input bg-background px-1.5 text-[11px] text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
           >
             {TASK_STATUSES.map((s) => (
               <option key={s.value} value={s.value}>
