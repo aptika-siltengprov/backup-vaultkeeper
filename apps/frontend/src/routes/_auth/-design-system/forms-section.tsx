@@ -54,7 +54,7 @@ export function FormsSection() {
       description="Field primitives, input groups, validation wrappers, and domain scheduling inputs"
       badge="Form System"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Input & Textarea Primitives"
           description="Default, placeholder, disabled, and aria-invalid states"

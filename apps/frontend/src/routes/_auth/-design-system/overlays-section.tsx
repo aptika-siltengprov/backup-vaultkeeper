@@ -98,7 +98,7 @@ export function OverlaysSection() {
       description="Modals, slide-out sheets, popovers, dropdown menus, and tooltips"
       badge="Overlays"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Modals: Standard Dialog & Destructive ConfirmDialog"
           description="Accessible Radix dialogs with backdrop blur and keyboard escape"

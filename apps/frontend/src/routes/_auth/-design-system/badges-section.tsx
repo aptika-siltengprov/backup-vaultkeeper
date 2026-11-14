@@ -36,7 +36,7 @@ export function BadgesSection() {
       description="Status indicators, tags, priority icons, and trigger type chips"
       badge="Primitive & Domain"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Badge Variants (Stock Nova)"
           description="Stock button/tag badges with link/ghost/outline options"

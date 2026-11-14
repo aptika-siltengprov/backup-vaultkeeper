@@ -64,7 +64,7 @@ export function FeedbackSection() {
       description="Sonner toast notifications, skeletons, spinners, and placeholder empty states"
       badge="Feedback"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Toast Notifications (Sonner)"
           description="Interactive buttons to trigger styled toasts with icons and descriptions"

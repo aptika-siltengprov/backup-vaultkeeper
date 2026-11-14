@@ -199,8 +199,12 @@ describe('Design System Page & Sidebar Navigation', { timeout: 15000 }, () => {
     )
   })
 
-  it('allows filtering sections in the catalog index', async () => {
+  it('allows opening quick jump popover and filtering sections in catalog index', async () => {
     renderDesignSystemApp()
+
+    const quickJumpBtn = await screen.findByRole('button', { name: /quick jump to section/i })
+    expect(quickJumpBtn).toBeInTheDocument()
+    fireEvent.click(quickJumpBtn)
 
     const searchInput = await screen.findByPlaceholderText('Filter sections...')
     fireEvent.change(searchInput, { target: { value: 'buttons' } })

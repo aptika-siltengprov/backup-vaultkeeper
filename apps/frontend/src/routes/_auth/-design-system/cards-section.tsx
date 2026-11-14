@@ -28,7 +28,7 @@ export function CardsSection() {
       description="Content containers, dashboard metric cards, and list item cards"
       badge="Container"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Card Sizes: Default vs Small"
           description="Default card (16px spacing) and Small card (12px compact spacing)"

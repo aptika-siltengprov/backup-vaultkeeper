@@ -51,7 +51,7 @@ export function ButtonsSection() {
       description="Interactive button primitives, all variants, sizes, states, and icon configurations"
       badge="Primitive"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Button Variants"
           description="Six core visual variants with default styling"

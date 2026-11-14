@@ -25,7 +25,7 @@ export function NavigationSection() {
       description="Tabs, collapsible panels, avatar badges, separators, and breadcrumbs"
       badge="Navigation & Media"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Tabs"
           description="Radix-powered tab switcher with active indicator and content panels"

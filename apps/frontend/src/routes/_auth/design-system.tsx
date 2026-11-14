@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useTheme } from '@/components/theme-provider'
 import { usePageHeader } from '@/hooks/use-page-header'
 import {
@@ -56,6 +57,7 @@ export function DesignSystemPage() {
   const { theme, setTheme } = useTheme()
   const [searchQuery, setSearchQuery] = React.useState('')
   const [activeSection, setActiveSection] = React.useState('section-colors')
+  const [openNav, setOpenNav] = React.useState(false)
 
   const filteredNav = React.useMemo(() => {
     if (!searchQuery.trim()) return NAV_SECTIONS
@@ -72,6 +74,7 @@ export function DesignSystemPage() {
 
   const scrollTo = (id: string) => {
     setActiveSection(id)
+    setOpenNav(false)
     const el = document.getElementById(id)
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -79,7 +82,7 @@ export function DesignSystemPage() {
   }
 
   return (
-    <div className="space-y-6 pt-4 pb-20 transition-all">
+    <div className="space-y-12 pt-4 pb-20 transition-all">
       {/* Header bar */}
       <div className="border rounded-xl bg-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -155,64 +158,85 @@ export function DesignSystemPage() {
         </div>
       </div>
 
-      {/* Main layout with sticky jump sidebar */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[240px_1fr]">
-        {/* Sticky section index */}
-        <aside className="sticky top-20 hidden lg:block space-y-4 rounded-none border bg-card p-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold">
+      {/* Catalog Content */}
+      <main className="min-w-0 space-y-12">
+        <TokensSection />
+        <TypographySection />
+        <IconsSection />
+        <ButtonsSection />
+        <BadgesSection />
+        <FormsSection />
+        <CardsSection />
+        <TablesSection />
+        <OverlaysSection />
+        <FeedbackSection />
+        <NavigationSection />
+      </main>
+
+      {/* Floating Quick Jump Button */}
+      <div className="fixed right-6 bottom-6 z-40">
+        <Popover open={openNav} onOpenChange={setOpenNav}>
+          <PopoverTrigger asChild>
+            <Button
+              size="lg"
+              className="h-11 rounded-full shadow-lg gap-2 px-4 border bg-primary text-primary-foreground hover:bg-primary/90"
+              aria-label="Quick jump to section"
+            >
               <RiCompass3Line className="size-4" />
-              <span>Catalog Index</span>
-            </div>
-            <div className="relative">
-              <Input
-                placeholder="Filter sections..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-7 text-xs pr-7"
-              />
-              <RiSearchLine className="absolute right-2 top-2 size-3.5 text-muted-foreground pointer-events-none" />
-            </div>
-          </div>
-
-          <nav className="space-y-1 max-h-[calc(100vh-16rem)] overflow-y-auto pr-1">
-            {filteredNav.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollTo(item.id)}
-                className={`flex w-full items-center justify-between px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/60 ${
-                  activeSection === item.id
-                    ? 'border-l-2 border-primary bg-muted font-medium text-foreground'
-                    : 'text-muted-foreground'
-                }`}
-              >
-                <span className="truncate">{item.label}</span>
-                <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/80">
-                  {item.category}
+              <span className="text-xs font-semibold">Quick Jump</span>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="top"
+            align="end"
+            sideOffset={8}
+            className="w-72 space-y-3 p-3 shadow-xl rounded-xl border bg-card"
+          >
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span className="flex items-center gap-1.5">
+                  <RiCompass3Line className="size-4 text-primary" />
+                  Catalog Index
                 </span>
-              </button>
-            ))}
-            {filteredNav.length === 0 ? (
-              <p className="px-2 py-2 text-xs text-muted-foreground">No sections match query.</p>
-            ) : null}
-          </nav>
-        </aside>
+                <span className="font-mono text-[10px] text-muted-foreground">
+                  {filteredNav.length} sections
+                </span>
+              </div>
+              <div className="relative">
+                <Input
+                  placeholder="Filter sections..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-7 text-xs pr-7"
+                />
+                <RiSearchLine className="absolute right-2 top-2 size-3.5 text-muted-foreground pointer-events-none" />
+              </div>
+            </div>
 
-        {/* Catalog Content */}
-        <main className="min-w-0 space-y-10">
-          <TokensSection />
-          <TypographySection />
-          <IconsSection />
-          <ButtonsSection />
-          <BadgesSection />
-          <FormsSection />
-          <CardsSection />
-          <TablesSection />
-          <OverlaysSection />
-          <FeedbackSection />
-          <NavigationSection />
-        </main>
+            <nav className="space-y-1 max-h-72 overflow-y-auto pr-1">
+              {filteredNav.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollTo(item.id)}
+                  className={`flex w-full items-center justify-between px-2.5 py-1.5 text-left text-xs rounded-md transition-colors hover:bg-muted/80 ${
+                    activeSection === item.id
+                      ? 'border-l-2 border-primary bg-muted font-medium text-foreground'
+                      : 'text-muted-foreground'
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  <span className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground/80">
+                    {item.category}
+                  </span>
+                </button>
+              ))}
+              {filteredNav.length === 0 ? (
+                <p className="px-2 py-2 text-xs text-muted-foreground">No sections match query.</p>
+              ) : null}
+            </nav>
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   )

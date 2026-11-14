@@ -220,7 +220,7 @@ export function TablesSection() {
       description="Table primitives, row hover states, and full TanStack DataTable integration"
       badge="Table & DataTable"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Static Table Primitives"
           description="Native table markup using Table, TableHeader, TableRow, TableHead, and TableCell"

@@ -22,7 +22,7 @@ export function TypographySection() {
       description="Font families, sizing hierarchy, font weights, and text elements"
       badge="Geist Mono & Inter"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Font Families"
           description="Default project typography is Geist Mono (monospaced) with Inter available"
@@ -78,12 +78,9 @@ export function TypographySection() {
           description="Every standard sizing tier from text-4xl down to micro text-[9px]"
           tags={['Scale', 'Hierarchy']}
         >
-          <div className="space-y-3 divide-y">
+          <div className="space-y-4">
             {TYPE_SCALE.map((item) => (
-              <div
-                key={item.name}
-                className="flex flex-col sm:flex-row sm:items-baseline gap-2 pt-3 first:pt-0"
-              >
+              <div key={item.name} className="flex flex-col sm:flex-row sm:items-baseline gap-2">
                 <div className="w-28 shrink-0 font-mono text-xs font-medium text-muted-foreground">
                   {item.name}
                   <span className="block text-[10px] text-muted-foreground/70">

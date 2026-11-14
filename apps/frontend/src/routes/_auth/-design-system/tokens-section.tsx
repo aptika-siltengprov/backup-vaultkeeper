@@ -216,14 +216,14 @@ const SPACING_SCALE = [
 
 export function TokensSection() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-12">
       <SectionCard
         id="section-colors"
         title="Colors & Semantic Tokens"
         description="Theme-aware OKLCH color palettes, CSS variables, and light/dark mode mapping"
         badge="Design Tokens"
       >
-        <div className="space-y-6">
+        <div className="space-y-8">
           <ComponentShowcase
             title="Core Semantic Swatches"
             description="Live swatches rendering with current theme variables"

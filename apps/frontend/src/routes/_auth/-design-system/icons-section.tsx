@@ -133,7 +133,7 @@ export function IconsSection() {
       description="RemixIcon (@remixicon/react) is the exclusive icon library for MeeAtWork"
       badge="@remixicon/react"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         <ComponentShowcase
           title="Icon Sizing Scale"
           description="Standard size utility classes for icons"

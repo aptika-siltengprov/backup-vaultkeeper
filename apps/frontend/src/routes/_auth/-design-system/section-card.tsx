@@ -21,7 +21,7 @@ export function SectionCard({
 }: SectionCardProps) {
   return (
     <section id={id} className={cn('scroll-mt-20 space-y-4', className)}>
-      <div className="border-b pb-3">
+      <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5">
             <h3 className="font-heading text-base font-semibold tracking-tight">{title}</h3>
@@ -55,12 +55,7 @@ export function ComponentShowcase({
   className,
 }: ComponentShowcaseProps) {
   return (
-    <div
-      className={cn(
-        'space-y-3 rounded-none border border-border/80 bg-background/50 p-4',
-        className,
-      )}
-    >
+    <div className={cn('space-y-3', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 className="text-xs font-semibold text-foreground">{title}</h4>
@@ -79,7 +74,7 @@ export function ComponentShowcase({
           </div>
         ) : null}
       </div>
-      <div className="pt-1">{children}</div>
+      <div>{children}</div>
     </div>
   )
 }
