@@ -22,7 +22,7 @@ export const usersColumns: ColumnDef<UserResponse>[] = [
       return (
         <Avatar className="rounded-none after:rounded-none">
           <AvatarImage
-            src={`https://api.dicebear.com/10.x/avataaars-neutral/svg?seed=${name}`}
+            src={`https://api.dicebear.com/10.x/critters/svg?seed=${encodeURIComponent(name)}`}
             alt={name}
             className="rounded-none"
           />

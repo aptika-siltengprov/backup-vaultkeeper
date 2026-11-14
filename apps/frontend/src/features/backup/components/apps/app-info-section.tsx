@@ -12,7 +12,7 @@ export function AppInfoSection({ app }: { app: App }) {
     ? app.logoPath.startsWith('http')
       ? app.logoPath
       : `/${app.logoPath}`
-    : `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(app.name)}`
+    : `https://api.dicebear.com/10.x/voxel-bot/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf,d9f2d9&seed=${encodeURIComponent(app.name)}`
 
   return (
     <div className="rounded-md border p-6 space-y-4">

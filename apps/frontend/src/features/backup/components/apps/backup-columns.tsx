@@ -18,7 +18,7 @@ import { formatRelativeTime } from '@/lib/date'
 import { triggerBackup } from '@/services/trigger-backup'
 import { cancelBackupJob } from '@/services/cancel-backup-job'
 import { verifyBackupFile } from '@/services/verify-backup-file'
-import { BackupDetailDialog } from '@/routes/_auth/apps/-components/backup-detail-dialog'
+import { BackupDetailDialog } from './backup-detail-dialog'
 import { toast } from 'sonner'
 import * as React from 'react'
 

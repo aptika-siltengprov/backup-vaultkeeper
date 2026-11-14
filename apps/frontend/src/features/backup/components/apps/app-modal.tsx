@@ -78,7 +78,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
     return storageTargets.filter((t) => t.status === 'active')
   }, [storageTargets])
 
-  const identiconUrl = `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(currentName || '')}`
+  const identiconUrl = `https://api.dicebear.com/10.x/voxel-bot/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf,d9f2d9&seed=${encodeURIComponent(currentName || '')}`
   const previewSrc =
     objectUrl ??
     (mode === 'edit' && app?.logoPath && !logoCleared ? `/${app.logoPath}` : identiconUrl)

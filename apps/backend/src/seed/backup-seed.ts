@@ -5,6 +5,9 @@ import { config } from '../config/index.js'
 import { encrypt } from '../utils/encryption.js'
 import { generateTriggerToken, generateKey, hashKey } from '../utils/crypto.js'
 import { subHours } from './types.js'
+import { APPS_FIXTURES, APP_KEYS_FIXTURES } from './backup-fixtures.js'
+import { BACKUP_JOBS_FIXTURES } from './backup-jobs-fixtures.js'
+import { TARGET_DEFINITIONS, insertTargetRecord } from './backup-target-fixtures.js'
 
 export function seedBackupDomain(now: Date = new Date()): void {
   const nowIso = now.toISOString()
@@ -22,118 +25,18 @@ export function seedBackupDomain(now: Date = new Date()): void {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
-  const targetS3Id = Number(
-    insertTarget.run(
-      'AWS S3 Primary Backups',
-      's3',
-      'active',
-      'Primary production S3 bucket hosted in eu-central-1 Frankfurt',
-      subHours(now, 24 * 60).toISOString(),
-      nowIso,
-      'https://s3.eu-central-1.amazonaws.com',
-      'eu-central-1',
-      'meeatwork-prod-backups',
-      encrypt('AKIAIOSFODNN7EXAMPLE', secretKey),
-      encrypt('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY', secretKey),
-      'databases/',
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ).lastInsertRowid,
-  )
+  const targetS3Id = insertTargetRecord(insertTarget, TARGET_DEFINITIONS.s3, now, secretKey)
+  const targetSftpId = insertTargetRecord(insertTarget, TARGET_DEFINITIONS.sftp, now, secretKey)
+  const targetLocalId = insertTargetRecord(insertTarget, TARGET_DEFINITIONS.local, now, secretKey)
+  const targetR2Id = insertTargetRecord(insertTarget, TARGET_DEFINITIONS.r2, now, secretKey)
+  insertTargetRecord(insertTarget, TARGET_DEFINITIONS.wasabi, now, secretKey)
 
-  const targetSftpId = Number(
-    insertTarget.run(
-      'Offsite Hetzner StorageBox',
-      'sftp',
-      'active',
-      'Offsite disaster recovery SFTP storage box (Hetzner FSN1)',
-      subHours(now, 24 * 45).toISOString(),
-      nowIso,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      'backup.storagebox.hetzner.com',
-      22,
-      'u328190',
-      encrypt('sftp_mock_vault_pass_2026!', secretKey),
-      '/home/backups/archive',
-    ).lastInsertRowid,
-  )
-
-  const targetLocalId = Number(
-    insertTarget.run(
-      'Local NVMe Fast Snapshots',
-      'local',
-      'active',
-      'High-speed local NVMe mount for hourly incremental snapshots',
-      subHours(now, 24 * 30).toISOString(),
-      nowIso,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      '/mnt/storage/meeatwork-snapshots',
-      null,
-      null,
-      null,
-      null,
-      null,
-    ).lastInsertRowid,
-  )
-
-  const targetR2Id = Number(
-    insertTarget.run(
-      'Cloudflare R2 Cold Archive',
-      's3',
-      'active',
-      'Zero-egress object storage for long-term monthly compliance archives',
-      subHours(now, 24 * 20).toISOString(),
-      nowIso,
-      'https://r2-customer-id.r2.cloudflarestorage.com',
-      'auto',
-      'meeatwork-cold-archive',
-      encrypt('R2ACCESSKEYIDEXAMPLE99', secretKey),
-      encrypt('r2SecretKeyExampleWithHighEntropyHashToken', secretKey),
-      'cold-vault/',
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ).lastInsertRowid,
-  )
-
-  insertTarget.run(
-    'Legacy Wasabi Vault (Deprecated)',
-    's3',
-    'inactive',
-    'Decommissioned legacy storage target kept for audit trail',
-    subHours(now, 24 * 120).toISOString(),
-    subHours(now, 24 * 15).toISOString(),
-    'https://s3.wasabisys.com',
-    'eu-central-1',
-    'legacy-meeatwork-vault',
-    encrypt('WASABIACCESSKEYEX', secretKey),
-    encrypt('wasabiSecretKeyWithHighEntropySaltString', secretKey),
-    'legacy-archives/',
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-  )
+  const targetMap: Record<string, number> = {
+    s3: targetS3Id,
+    sftp: targetSftpId,
+    local: targetLocalId,
+    r2: targetR2Id,
+  }
 
   // =========================================================================
   // 2. Tags & Apps (7 Apps, 6 Tags, App Tags, Schedules)
@@ -157,92 +60,8 @@ export function seedBackupDomain(now: Date = new Date()): void {
 
   const insertAppTag = db.prepare('INSERT INTO app_tags (app_id, tag_id) VALUES (?, ?)')
 
-  interface SeedAppDef {
-    name: string
-    url: string
-    description: string
-    status: 'active' | 'inactive'
-    defaultTargetId: number
-    backupSchedule: string
-    verificationSchedule: string
-    tags: string[]
-  }
-
-  const appsToSeed: SeedAppDef[] = [
-    {
-      name: 'PostgreSQL Production Cluster',
-      url: 'https://db.internal.meeatwork.com',
-      description: 'Primary relational database cluster powering all core business services',
-      status: 'active',
-      defaultTargetId: targetS3Id,
-      backupSchedule: '0 2 * * *',
-      verificationSchedule: '0 4 * * 0',
-      tags: ['production', 'database', 'critical'],
-    },
-    {
-      name: 'Nextcloud Workspace',
-      url: 'https://cloud.meeatwork.com',
-      description: 'Internal file sharing, documents sync, and calendar server',
-      status: 'active',
-      defaultTargetId: targetSftpId,
-      backupSchedule: '30 2 * * *',
-      verificationSchedule: '0 5 * * 0',
-      tags: ['self-hosted', 'production'],
-    },
-    {
-      name: 'GitLab CE Enterprise',
-      url: 'https://git.internal.meeatwork.com',
-      description: 'Self-hosted source code repositories, CI/CD runners, and package registry',
-      status: 'active',
-      defaultTargetId: targetS3Id,
-      backupSchedule: '0 1 * * *',
-      verificationSchedule: '0 3 * * 1',
-      tags: ['development', 'critical', 'git'],
-    },
-    {
-      name: 'Gitea Mirror & Packages',
-      url: 'https://gitea.internal.meeatwork.com',
-      description: 'Lightweight internal git mirrors and container registry cache',
-      status: 'active',
-      defaultTargetId: targetLocalId,
-      backupSchedule: '0 3 * * *',
-      verificationSchedule: '0 6 * * 0',
-      tags: ['self-hosted', 'git'],
-    },
-    {
-      name: 'Grafana & Prometheus',
-      url: 'https://metrics.internal.meeatwork.com',
-      description: 'Cluster metrics time-series snapshots and operational dashboards',
-      status: 'active',
-      defaultTargetId: targetR2Id,
-      backupSchedule: '0 4 * * *',
-      verificationSchedule: '0 7 * * 0',
-      tags: ['monitoring', 'production'],
-    },
-    {
-      name: 'Vaultwarden Password Vault',
-      url: 'https://vault.internal.meeatwork.com',
-      description: 'Encrypted organization password manager and security credentials vault',
-      status: 'active',
-      defaultTargetId: targetSftpId,
-      backupSchedule: '0 */6 * * *',
-      verificationSchedule: '0 0 * * *',
-      tags: ['security', 'critical', 'production'],
-    },
-    {
-      name: 'Staging API Microservices',
-      url: 'https://api.staging.meeatwork.com',
-      description: 'Pre-production test environment and ephemeral preview databases',
-      status: 'inactive',
-      defaultTargetId: targetLocalId,
-      backupSchedule: '0 5 * * *',
-      verificationSchedule: '0 6 * * 0',
-      tags: ['database'],
-    },
-  ]
-
   const appIds: number[] = []
-  for (const def of appsToSeed) {
+  for (const def of APPS_FIXTURES) {
     const rawToken = generateTriggerToken()
     const tokenHash = hashKey(rawToken)
     const tokenEncrypted = encrypt(rawToken, secretKey)
@@ -256,7 +75,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
         null,
         tokenHash,
         tokenEncrypted,
-        def.defaultTargetId,
+        targetMap[def.targetKey],
         def.backupSchedule,
         def.verificationSchedule,
         subHours(now, 24 * 30).toISOString(),
@@ -282,58 +101,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `)
 
-  const keysToSeed = [
-    {
-      appIndex: 0,
-      label: 'Production DB Backup Daemon',
-      lastUsedHours: 2,
-      revoked: false,
-    },
-    {
-      appIndex: 0,
-      label: 'CI/CD Schema Test Runner',
-      lastUsedHours: 48,
-      revoked: false,
-    },
-    {
-      appIndex: 1,
-      label: 'Nextcloud Nightly Cron Agent',
-      lastUsedHours: 3,
-      revoked: false,
-    },
-    {
-      appIndex: 2,
-      label: 'GitLab Kubernetes Agent Key',
-      lastUsedHours: 1,
-      revoked: false,
-    },
-    {
-      appIndex: 2,
-      label: 'Deprecated Runner Token v1',
-      lastUsedHours: 24 * 20,
-      revoked: true,
-    },
-    {
-      appIndex: 3,
-      label: 'Gitea Mirror Webhook Key',
-      lastUsedHours: 8,
-      revoked: false,
-    },
-    {
-      appIndex: 4,
-      label: 'Prometheus Snapshot Push Token',
-      lastUsedHours: 4,
-      revoked: false,
-    },
-    {
-      appIndex: 5,
-      label: 'Vaultwarden Security Audit Worker',
-      lastUsedHours: 24 * 10,
-      revoked: true,
-    },
-  ]
-
-  for (const k of keysToSeed) {
+  for (const k of APP_KEYS_FIXTURES) {
     const raw = generateKey()
     const prefix = raw.slice(0, 8)
     const h = hashKey(raw)
@@ -352,7 +120,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
   }
 
   // =========================================================================
-  // 4. Backup Jobs (28 jobs) & Backup File Verifications (12 verifications)
+  // 4. Backup Jobs & File Verifications
   // =========================================================================
   logger.info('Seeding backup jobs and verifications...')
   const insertJob = db.prepare(`
@@ -369,302 +137,9 @@ export function seedBackupDomain(now: Date = new Date()): void {
     ) VALUES (?, ?, ?, ?, ?, ?)
   `)
 
-  interface SeedJobDef {
-    appIdx: number
-    targetId: number
-    triggeredBy: 'scheduled' | 'manual' | 'self'
-    status: 'success' | 'failed' | 'in_progress' | 'rejected'
-    hoursAgo: number
-    durationSec: number
-    bytes: number
-    error?: string
-    fileName?: string
-  }
-
-  const jobsToSeed: SeedJobDef[] = [
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'manual',
-      status: 'in_progress',
-      hoursAgo: 0.1,
-      durationSec: 120,
-      bytes: 1024 * 1024 * 850,
-    },
-    {
-      appIdx: 2,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'in_progress',
-      hoursAgo: 0.2,
-      durationSec: 340,
-      bytes: 1024 * 1024 * 2300,
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 2,
-      durationSec: 312,
-      bytes: 4_294_967_296,
-      fileName: 'prod-postgres-cluster-20261113-020000.sql.gz',
-    },
-    {
-      appIdx: 1,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 2.5,
-      durationSec: 840,
-      bytes: 12_884_901_888,
-      fileName: 'nextcloud-data-20261113-023000.tar.zst',
-    },
-    {
-      appIdx: 2,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 5,
-      durationSec: 420,
-      bytes: 6_442_450_944,
-      fileName: 'gitlab-backup-20261113-010000_gitlab_backup.tar',
-    },
-    {
-      appIdx: 3,
-      targetId: targetLocalId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 6,
-      durationSec: 95,
-      bytes: 1_073_741_824,
-      fileName: 'gitea-repositories-20261113-030000.zip',
-    },
-    {
-      appIdx: 4,
-      targetId: targetR2Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 7,
-      durationSec: 62,
-      bytes: 524_288_000,
-      fileName: 'grafana-metrics-snapshot-20261113-040000.tar.gz',
-    },
-    {
-      appIdx: 5,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 8,
-      durationSec: 18,
-      bytes: 67_108_864,
-      fileName: 'vaultwarden-db-20261113-000000.sqlite3',
-    },
-    {
-      appIdx: 1,
-      targetId: targetSftpId,
-      triggeredBy: 'manual',
-      status: 'failed',
-      hoursAgo: 14,
-      durationSec: 45,
-      bytes: 0,
-      error: 'SFTP connection reset by peer during upload of chunk 14',
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'self',
-      status: 'rejected',
-      hoursAgo: 18,
-      durationSec: 0,
-      bytes: 0,
-      error: 'Trigger rejected: concurrent maintenance window active on database',
-    },
-    {
-      appIdx: 6,
-      targetId: targetLocalId,
-      triggeredBy: 'manual',
-      status: 'failed',
-      hoursAgo: 22,
-      durationSec: 12,
-      bytes: 0,
-      error: 'Local disk space check warning: threshold exceeded on staging volume',
-    },
-    {
-      appIdx: 3,
-      targetId: targetLocalId,
-      triggeredBy: 'self',
-      status: 'rejected',
-      hoursAgo: 26,
-      durationSec: 0,
-      bytes: 0,
-      error: 'Self-backup skipped: another backup job was already queued',
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 26,
-      durationSec: 305,
-      bytes: 4_200_000_000,
-      fileName: 'prod-postgres-cluster-20261112-020000.sql.gz',
-    },
-    {
-      appIdx: 1,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 27,
-      durationSec: 810,
-      bytes: 12_700_000_000,
-      fileName: 'nextcloud-data-20261112-023000.tar.zst',
-    },
-    {
-      appIdx: 2,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 29,
-      durationSec: 415,
-      bytes: 6_350_000_000,
-      fileName: 'gitlab-backup-20261112-010000_gitlab_backup.tar',
-    },
-    {
-      appIdx: 5,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 32,
-      durationSec: 19,
-      bytes: 66_500_000,
-      fileName: 'vaultwarden-db-20261112-180000.sqlite3',
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 50,
-      durationSec: 298,
-      bytes: 4_150_000_000,
-      fileName: 'prod-postgres-cluster-20261111-020000.sql.gz',
-    },
-    {
-      appIdx: 1,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 51,
-      durationSec: 825,
-      bytes: 12_500_000_000,
-      fileName: 'nextcloud-data-20261111-023000.tar.zst',
-    },
-    {
-      appIdx: 2,
-      targetId: targetS3Id,
-      triggeredBy: 'manual',
-      status: 'success',
-      hoursAgo: 60,
-      durationSec: 430,
-      bytes: 6_300_000_000,
-      fileName: 'gitlab-backup-20261110-150000_manual.tar',
-    },
-    {
-      appIdx: 3,
-      targetId: targetLocalId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 74,
-      durationSec: 90,
-      bytes: 1_050_000_000,
-      fileName: 'gitea-repositories-20261110-030000.zip',
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 98,
-      durationSec: 310,
-      bytes: 4_100_000_000,
-      fileName: 'prod-postgres-cluster-20261109-020000.sql.gz',
-    },
-    {
-      appIdx: 4,
-      targetId: targetR2Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 103,
-      durationSec: 58,
-      bytes: 510_000_000,
-      fileName: 'grafana-metrics-snapshot-20261109-040000.tar.gz',
-    },
-    {
-      appIdx: 5,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 120,
-      durationSec: 21,
-      bytes: 65_800_000,
-      fileName: 'vaultwarden-db-20261108-000000.sqlite3',
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 146,
-      durationSec: 300,
-      bytes: 4_050_000_000,
-      fileName: 'prod-postgres-cluster-20261107-020000.sql.gz',
-    },
-    {
-      appIdx: 1,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 170,
-      durationSec: 790,
-      bytes: 12_200_000_000,
-      fileName: 'nextcloud-data-20261106-023000.tar.zst',
-    },
-    {
-      appIdx: 2,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 218,
-      durationSec: 405,
-      bytes: 6_200_000_000,
-      fileName: 'gitlab-backup-20261104-010000_gitlab_backup.tar',
-    },
-    {
-      appIdx: 0,
-      targetId: targetS3Id,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 266,
-      durationSec: 295,
-      bytes: 3_980_000_000,
-      fileName: 'prod-postgres-cluster-20261102-020000.sql.gz',
-    },
-    {
-      appIdx: 5,
-      targetId: targetSftpId,
-      triggeredBy: 'scheduled',
-      status: 'success',
-      hoursAgo: 314,
-      durationSec: 20,
-      bytes: 64_000_000,
-      fileName: 'vaultwarden-db-20261031-000000.sqlite3',
-    },
-  ]
-
   const successfulJobIds: { id: string; bytes: number; hoursAgo: number }[] = []
 
-  for (const job of jobsToSeed) {
+  for (const job of BACKUP_JOBS_FIXTURES) {
     const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`
     const trigDate = subHours(now, job.hoursAgo)
     const startDate = job.status !== 'rejected' ? new Date(trigDate.getTime() + 2000) : null
@@ -678,7 +153,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
     insertJob.run(
       jobId,
       appIds[job.appIdx],
-      job.targetId,
+      targetMap[job.targetKey],
       job.triggeredBy,
       job.status,
       trigDate.toISOString(),

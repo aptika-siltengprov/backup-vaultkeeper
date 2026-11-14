@@ -126,7 +126,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     email: session?.user?.email || '...',
     avatar:
       session?.user?.image ||
-      `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(session?.user?.email || 'default')}`,
+      `https://api.dicebear.com/10.x/critters/svg?seed=${encodeURIComponent(session?.user?.email || 'default')}`,
   }
 
   return (

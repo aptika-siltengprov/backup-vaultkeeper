@@ -69,7 +69,7 @@ export const getColumns = (
         ? logoPath.startsWith('http')
           ? logoPath
           : `/${logoPath}`
-        : `https://api.dicebear.com/10.x/identicon/svg?backgroundColor=ffffff&seed=${encodeURIComponent(appName)}`
+        : `https://api.dicebear.com/10.x/voxel-bot/svg?backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf,d9f2d9&seed=${encodeURIComponent(appName)}`
 
       return (
         <div className="flex h-8 w-8 items-center justify-center border bg-card overflow-hidden">

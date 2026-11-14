@@ -13,7 +13,7 @@ vi.mock('@/services/cancel-backup-job', () => ({
 vi.mock('@/services/verify-backup-file', () => ({
   verifyBackupFile: vi.fn(),
 }))
-vi.mock('@/routes/_auth/apps/-components/backup-detail-dialog', () => ({
+vi.mock('./backup-detail-dialog', () => ({
   BackupDetailDialog: () => <div data-testid="backup-detail-dialog" />,
 }))
 
