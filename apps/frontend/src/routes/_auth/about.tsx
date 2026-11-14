@@ -1,5 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
+import { Input } from '@/components/ui/input'
 import { usePageHeader } from '@/hooks/use-page-header'
 
 export const Route = createFileRoute('/_auth/about')({
@@ -18,7 +22,7 @@ export function AboutPage() {
   })
 
   return (
-    <div className="flex flex-col items-center gap-8 py-12">
+    <div className="flex flex-col items-center gap-8 py-8 transition-all">
       <section className="max-w-3xl text-center">
         <h2 className="text-4xl font-bold tracking-tight mb-4">About MeeAtWork</h2>
         <p className="text-lg text-muted-foreground">
@@ -28,10 +32,24 @@ export function AboutPage() {
         </p>
       </section>
 
+      {/* Interactive controls sample to inspect corner radii */}
+      <section className="flex w-full max-w-4xl flex-wrap items-center justify-center gap-3 border border-dashed border-border p-4 bg-card">
+        <Input placeholder="Sample input field..." className="max-w-xs" />
+        <Button variant="default">Primary Action</Button>
+        <Button variant="secondary">Secondary</Button>
+        <Button variant="outline">Outline</Button>
+        <Badge variant="default">Badge Default</Badge>
+        <Badge variant="outline">Badge Outline</Badge>
+        <StatusBadge status="success">Active</StatusBadge>
+      </section>
+
       <section className="grid w-full max-w-4xl gap-6 sm:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Backend Stack</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Backend Stack</CardTitle>
+              <Badge variant="secondary">API</Badge>
+            </div>
             <CardDescription>Express + TypeScript</CardDescription>
           </CardHeader>
           <CardContent>
@@ -60,7 +78,10 @@ export function AboutPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Frontend Stack</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Frontend Stack</CardTitle>
+              <Badge variant="default">SPA</Badge>
+            </div>
             <CardDescription>React + Vite + TypeScript</CardDescription>
           </CardHeader>
           <CardContent>

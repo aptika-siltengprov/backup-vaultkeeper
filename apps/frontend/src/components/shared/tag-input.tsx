@@ -89,7 +89,7 @@ function TagInput({
         onClick={() => inputRef.current?.focus()}
       >
         {value.map((tag) => (
-          <Badge key={tag} variant="secondary" size="sm">
+          <Badge key={tag} variant="secondary">
             {tag}
             <button
               type="button"

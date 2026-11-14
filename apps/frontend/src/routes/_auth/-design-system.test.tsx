@@ -112,8 +112,8 @@ describe('Design System Page & Sidebar Navigation', { timeout: 15000 }, () => {
 
     // Metric summaries
     expect(screen.getByText('11 Categories')).toBeInTheDocument()
-    expect(screen.getByText('0rem (rounded-none)')).toBeInTheDocument()
-    expect(screen.getAllByText('Geist Mono Variable').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('0.625rem (10px)')).toBeInTheDocument()
+    expect(screen.getAllByText('Figtree Variable').length).toBeGreaterThanOrEqual(1)
   })
 
   it('renders all foundation sections: colors, spacing, borders, shadows, typography, and icons', async () => {

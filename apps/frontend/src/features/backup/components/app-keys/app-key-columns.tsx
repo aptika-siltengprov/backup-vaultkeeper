@@ -1,5 +1,5 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { TableActions } from '@/components/shared/table-actions'
 import { formatDate, formatRelativeTime } from '@/lib/date'
 import type { AppKeyMetadata } from '@/types'
@@ -30,9 +30,9 @@ export function getBaseKeyColumns<T extends AppKeyMetadata>(
       cell: ({ row }) => {
         const isRevoked = row.original.revokedAt !== null
         return (
-          <Badge variant={isRevoked ? 'muted' : 'success'}>
+          <StatusBadge status={isRevoked ? 'muted' : 'success'}>
             {isRevoked ? 'Revoked' : 'Active'}
-          </Badge>
+          </StatusBadge>
         )
       },
     },

@@ -12,7 +12,11 @@
     "lint": "make lint",
     "format": "make format",
     "format:check": "make format-check",
-    "check": "make check"
+    "check": "make check",
+    "prepare": "husky"
   },
-  "packageManager": "pnpm@12.15.0"
+  "packageManager": "pnpm@12.15.0",
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
 }

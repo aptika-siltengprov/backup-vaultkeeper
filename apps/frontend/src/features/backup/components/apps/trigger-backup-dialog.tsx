@@ -11,7 +11,7 @@ import {
   DialogClose,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import {
   Select,
   SelectContent,
@@ -201,12 +201,12 @@ export function TriggerBackupDialog({
                       <SelectItem key={target.id} value={String(target.id)}>
                         <span className="flex items-center gap-2">
                           <span>{target.name}</span>
-                          <Badge
-                            variant={target.status === 'active' ? 'success' : 'muted'}
+                          <StatusBadge
+                            status={target.status === 'active' ? 'success' : 'muted'}
                             size="sm"
                           >
                             {target.status === 'active' ? 'Active' : 'Inactive'}
-                          </Badge>
+                          </StatusBadge>
                         </span>
                       </SelectItem>
                     ))}

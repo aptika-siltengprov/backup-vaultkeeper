@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -217,19 +217,19 @@ export function TableActionsDemo() {
                   {row.target}
                 </TableCell>
                 <TableCell>
-                  <Badge
-                    variant={
+                  <StatusBadge
+                    status={
                       row.status === 'active'
                         ? 'success'
                         : row.status === 'syncing'
-                          ? 'default'
+                          ? 'info'
                           : row.status === 'degraded'
                             ? 'destructive'
                             : 'muted'
                     }
                   >
                     {row.status}
-                  </Badge>
+                  </StatusBadge>
                 </TableCell>
                 <TableCell className="text-right font-mono text-xs">{row.size}</TableCell>
                 <TableCell className="text-right text-xs text-muted-foreground">

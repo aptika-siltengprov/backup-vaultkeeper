@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Table,
@@ -54,20 +54,20 @@ export function MonitorIncidentsTable({ incidents }: MonitorIncidentsTableProps)
               {incidents.map((incident) => (
                 <TableRow key={incident.id} className="text-xs">
                   <TableCell>
-                    <Badge
-                      variant={incident.status === 'resolved' ? 'success' : 'destructive'}
+                    <StatusBadge
+                      status={incident.status === 'resolved' ? 'success' : 'destructive'}
                       size="sm"
                     >
                       {incident.status}
-                    </Badge>
+                    </StatusBadge>
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={incident.severity === 'degraded' ? 'warning' : 'destructive'}
+                    <StatusBadge
+                      status={incident.severity === 'degraded' ? 'warning' : 'destructive'}
                       className="text-xs uppercase font-mono"
                     >
                       {incident.severity || 'down'}
-                    </Badge>
+                    </StatusBadge>
                   </TableCell>
                   <TableCell className="font-medium">{incident.title || incident.cause}</TableCell>
                   <TableCell className="text-muted-foreground whitespace-nowrap">

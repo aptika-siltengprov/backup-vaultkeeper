@@ -15,6 +15,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { PageHeaderProvider } from '@/components/shared/page-header-provider'
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { usePageHeaderValue } from '@/hooks/use-page-header'
+import { useTheme } from '@/components/theme-provider'
 import { authClient } from '@/lib/auth-client'
 import { RiAlertFill, RiFireLine, RiNotification3Fill } from '@remixicon/react'
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
@@ -140,6 +141,8 @@ export function NavbarPageAction() {
 }
 
 export function RootLayout({ children }: { children?: React.ReactNode } = {}) {
+  const { theme } = useTheme()
+
   return (
     <TooltipProvider>
       <PageHeaderProvider>
@@ -164,6 +167,7 @@ export function RootLayout({ children }: { children?: React.ReactNode } = {}) {
         </SidebarProvider>
       </PageHeaderProvider>
       <Toaster
+        theme={theme}
         icons={{
           error: <RiAlertFill className="size-4.5" />,
           success: <RiNotification3Fill className="size-4.5" />,

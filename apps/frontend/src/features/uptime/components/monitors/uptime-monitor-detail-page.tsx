@@ -3,6 +3,7 @@ import { HealthBadge } from '@/components/shared/health-badge'
 import { TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDate } from '@/lib/date'
@@ -224,14 +225,14 @@ function MonitorDetailContent({
               </div>
             </div>
             {monitor.sslDaysRemaining !== null && (
-              <Badge
-                variant={
-                  monitor.sslDaysRemaining <= (monitor.sslWarnDays ?? 14) ? 'warning' : 'outline'
+              <StatusBadge
+                status={
+                  monitor.sslDaysRemaining <= (monitor.sslWarnDays ?? 14) ? 'warning' : 'muted'
                 }
                 className="text-xs"
               >
                 {monitor.sslDaysRemaining} days remaining
-              </Badge>
+              </StatusBadge>
             )}
           </CardHeader>
         </Card>

@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import {
   Table,
   TableBody,
@@ -17,22 +17,22 @@ import type { BackupJob } from '../../types'
 function renderStatusBadge(status: string) {
   switch (status) {
     case 'triggered':
-      return <Badge variant="info">Triggered</Badge>
+      return <StatusBadge status="info">Triggered</StatusBadge>
     case 'in_progress':
       return (
-        <Badge variant="info">
+        <StatusBadge status="info">
           <RiLoaderLine className="h-3 w-3 animate-spin mr-1 inline" />
           In Progress
-        </Badge>
+        </StatusBadge>
       )
     case 'success':
-      return <Badge variant="success">Success</Badge>
+      return <StatusBadge status="success">Success</StatusBadge>
     case 'failed':
-      return <Badge variant="destructive">Failed</Badge>
+      return <StatusBadge status="destructive">Failed</StatusBadge>
     case 'rejected':
-      return <Badge variant="warning">Rejected</Badge>
+      return <StatusBadge status="warning">Rejected</StatusBadge>
     default:
-      return <Badge variant="muted">{status}</Badge>
+      return <StatusBadge status="muted">{status}</StatusBadge>
   }
 }
 

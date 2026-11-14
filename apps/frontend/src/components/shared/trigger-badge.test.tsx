@@ -8,7 +8,8 @@ describe('TriggerBadge', () => {
 
     const badge = screen.getByText('Manual')
     expect(badge).toBeInTheDocument()
-    expect(badge).toHaveAttribute('data-variant', 'secondary')
+    expect(badge).toHaveAttribute('data-slot', 'status-badge')
+    expect(badge.className).toContain('bg-muted')
   })
 
   it('renders "Scheduled" badge for scheduled trigger', () => {
@@ -16,7 +17,8 @@ describe('TriggerBadge', () => {
 
     const badge = screen.getByText('Scheduled')
     expect(badge).toBeInTheDocument()
-    expect(badge).toHaveAttribute('data-variant', 'info')
+    expect(badge).toHaveAttribute('data-slot', 'status-badge')
+    expect(badge.className).toContain('bg-info/15')
   })
 
   it('renders "Self" badge for self trigger', () => {
@@ -24,6 +26,7 @@ describe('TriggerBadge', () => {
 
     const badge = screen.getByText('Self')
     expect(badge).toBeInTheDocument()
-    expect(badge).toHaveAttribute('data-variant', 'outline')
+    expect(badge).toHaveAttribute('data-slot', 'status-badge')
+    expect(badge.className).toContain('bg-success/15')
   })
 })

@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 
 interface TriggerBadgeProps {
   triggeredBy: 'manual' | 'self' | 'scheduled'
@@ -6,19 +6,19 @@ interface TriggerBadgeProps {
 
 function mapTriggeredBy(triggeredBy: TriggerBadgeProps['triggeredBy']): {
   label: string
-  variant: 'secondary' | 'info' | 'outline'
+  status: 'muted' | 'info' | 'success'
 } {
   switch (triggeredBy) {
     case 'manual':
-      return { label: 'Manual', variant: 'secondary' }
+      return { label: 'Manual', status: 'muted' }
     case 'scheduled':
-      return { label: 'Scheduled', variant: 'info' }
+      return { label: 'Scheduled', status: 'info' }
     case 'self':
-      return { label: 'Self', variant: 'outline' }
+      return { label: 'Self', status: 'success' }
   }
 }
 
 export function TriggerBadge({ triggeredBy }: TriggerBadgeProps) {
-  const { label, variant } = mapTriggeredBy(triggeredBy)
-  return <Badge variant={variant}>{label}</Badge>
+  const { label, status } = mapTriggeredBy(triggeredBy)
+  return <StatusBadge status={status}>{label}</StatusBadge>
 }

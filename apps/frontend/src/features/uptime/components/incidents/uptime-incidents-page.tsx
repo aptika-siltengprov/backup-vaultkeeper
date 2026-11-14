@@ -1,6 +1,6 @@
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
@@ -153,20 +153,20 @@ function IncidentsContent({
                   return (
                     <TableRow key={incident.id} className="text-xs">
                       <TableCell>
-                        <Badge
-                          variant={incident.status === 'resolved' ? 'success' : 'destructive'}
+                        <StatusBadge
+                          status={incident.status === 'resolved' ? 'success' : 'destructive'}
                           size="sm"
                         >
                           {incident.status}
-                        </Badge>
+                        </StatusBadge>
                       </TableCell>
                       <TableCell>
-                        <Badge
-                          variant={incident.severity === 'degraded' ? 'warning' : 'destructive'}
+                        <StatusBadge
+                          status={incident.severity === 'degraded' ? 'warning' : 'destructive'}
                           className="text-xs uppercase font-mono"
                         >
                           {incident.severity}
-                        </Badge>
+                        </StatusBadge>
                       </TableCell>
                       <TableCell className="font-medium">
                         <Link

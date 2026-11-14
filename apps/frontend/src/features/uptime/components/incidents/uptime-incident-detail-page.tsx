@@ -2,6 +2,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDate, formatRelativeTime } from '@/lib/date'
 import { formatIncidentDuration } from '@/lib/formatters'
@@ -100,15 +101,18 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={isOpen ? 'destructive' : 'success'} className="text-xs uppercase font-mono">
+        <StatusBadge
+          status={isOpen ? 'destructive' : 'success'}
+          className="text-xs uppercase font-mono"
+        >
           {incident.status}
-        </Badge>
-        <Badge
-          variant={incident.severity === 'degraded' ? 'warning' : 'destructive'}
+        </StatusBadge>
+        <StatusBadge
+          status={incident.severity === 'degraded' ? 'warning' : 'destructive'}
           className="text-xs uppercase font-mono"
         >
           {incident.severity || 'down'}
-        </Badge>
+        </StatusBadge>
         <Badge variant="outline" className="text-xs">
           Source: {incident.source || 'auto'}
         </Badge>

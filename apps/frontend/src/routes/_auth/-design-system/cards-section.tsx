@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -104,9 +105,9 @@ export function CardsSection() {
               <CardContent>
                 <div className="text-2xl font-bold font-mono">5</div>
                 <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-                  <Badge variant="success" size="sm">
+                  <StatusBadge status="success" size="sm">
                     All Healthy
-                  </Badge>
+                  </StatusBadge>
                 </div>
               </CardContent>
             </Card>
@@ -178,7 +179,7 @@ export function CardsSection() {
                 <CardTitle>Task Detail Card</CardTitle>
                 <CardDescription>TASK-104 &bull; Backup encryption validation</CardDescription>
                 <CardAction>
-                  <Badge variant="warning">In Progress</Badge>
+                  <StatusBadge status="warning">In Progress</StatusBadge>
                 </CardAction>
               </CardHeader>
               <CardContent>

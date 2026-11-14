@@ -1,10 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import type { Incident, IncidentStatus } from '../../types/index.js'
 import { RiCheckLine } from '@remixicon/react'
 
-function getIncidentBadgeVariant(status: IncidentStatus) {
+function getIncidentStatus(status: IncidentStatus) {
   switch (status) {
     case 'resolved':
       return 'success' as const
@@ -15,7 +15,7 @@ function getIncidentBadgeVariant(status: IncidentStatus) {
     case 'monitoring':
       return 'warning' as const
     default:
-      return 'secondary' as const
+      return 'muted' as const
   }
 }
 
@@ -59,9 +59,9 @@ export function ActiveIncidentsCard({
                       <span className="font-semibold">
                         {inc.monitorName || `Monitor #${inc.monitorId}`}
                       </span>
-                      <Badge variant={getIncidentBadgeVariant(inc.status)} size="sm">
+                      <StatusBadge status={getIncidentStatus(inc.status)} size="sm">
                         {inc.status}
-                      </Badge>
+                      </StatusBadge>
                     </div>
                     <p className="text-muted-foreground mt-0.5">{inc.cause}</p>
                   </div>
@@ -102,9 +102,9 @@ export function ActiveIncidentsCard({
                       <span className="font-semibold">
                         {inc.monitorName || `Monitor #${inc.monitorId}`}
                       </span>
-                      <Badge variant="success" size="sm">
+                      <StatusBadge status="success" size="sm">
                         {inc.status}
-                      </Badge>
+                      </StatusBadge>
                     </div>
                     <p className="text-muted-foreground mt-0.5">{inc.cause}</p>
                   </div>

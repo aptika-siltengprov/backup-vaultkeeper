@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { TriggerBadge } from '@/components/shared/trigger-badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -86,17 +86,17 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
   const statusBadge = () => {
     switch (job.status) {
       case 'triggered':
-        return <Badge variant="info">Triggered</Badge>
+        return <StatusBadge status="info">Triggered</StatusBadge>
       case 'in_progress':
-        return <Badge variant="info">In Progress</Badge>
+        return <StatusBadge status="info">In Progress</StatusBadge>
       case 'success':
-        return <Badge variant="success">Success</Badge>
+        return <StatusBadge status="success">Success</StatusBadge>
       case 'failed':
-        return <Badge variant="destructive">Failed</Badge>
+        return <StatusBadge status="destructive">Failed</StatusBadge>
       case 'rejected':
-        return <Badge variant="warning">Rejected</Badge>
+        return <StatusBadge status="warning">Rejected</StatusBadge>
       default:
-        return <Badge variant="muted">{job.status}</Badge>
+        return <StatusBadge status="muted">{job.status}</StatusBadge>
     }
   }
 

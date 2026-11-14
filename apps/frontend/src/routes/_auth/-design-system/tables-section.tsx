@@ -3,6 +3,7 @@ import { TableActions } from '@/components/shared/table-actions'
 import { DataTable } from '@/components/shared/data-table'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { TriggerBadge } from '@/components/shared/trigger-badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -149,10 +150,10 @@ export function TablesSection() {
         cell: ({ row }) => {
           const status = row.original.status
           if (status === 'completed') {
-            return <Badge variant="success">Completed</Badge>
+            return <StatusBadge status="success">Completed</StatusBadge>
           }
           if (status === 'failed') {
-            return <Badge variant="destructive">Failed</Badge>
+            return <StatusBadge status="destructive">Failed</StatusBadge>
           }
           return <Badge variant="secondary">In Progress</Badge>
         },
@@ -242,7 +243,7 @@ export function TablesSection() {
                   <TableCell className="font-medium">Primary S3 Bucket</TableCell>
                   <TableCell className="text-muted-foreground">AWS SDK S3</TableCell>
                   <TableCell>
-                    <Badge variant="success">Connected</Badge>
+                    <StatusBadge status="success">Connected</StatusBadge>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs">1.84 TB</TableCell>
                 </TableRow>
@@ -251,7 +252,7 @@ export function TablesSection() {
                   <TableCell className="font-medium">Secondary SFTP Mirror (Selected)</TableCell>
                   <TableCell className="text-muted-foreground">ssh2 / SFTP</TableCell>
                   <TableCell>
-                    <Badge variant="success">Connected</Badge>
+                    <StatusBadge status="success">Connected</StatusBadge>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs">480.2 GB</TableCell>
                 </TableRow>
@@ -260,7 +261,7 @@ export function TablesSection() {
                   <TableCell className="font-medium">Local Disk Vault</TableCell>
                   <TableCell className="text-muted-foreground">Local FS</TableCell>
                   <TableCell>
-                    <Badge variant="muted">Offline</Badge>
+                    <StatusBadge status="muted">Offline</StatusBadge>
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs">12.5 GB</TableCell>
                 </TableRow>

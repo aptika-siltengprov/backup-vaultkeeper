@@ -54,10 +54,21 @@ pnpm --filter meeatwork-frontend exec vitest run <path> # single test
   - **Icons**: Exclusively `@remixicon/react` (`RiAddLine`, `RiDeleteBinLine`, etc.). NEVER import `lucide-react` or write inline SVGs.
   - **Placeholders**: Use `@/components/shared/placeholder-states` (`TableSkeleton`, `EmptyState`, `ErrorState`).
   - **Dialogs**: Use `ConfirmDialog` (`@/components/shared/confirm-dialog`) for destructive confirmations.
-- **Styling**: Tailwind utility classes. Theme colors defined as CSS variables in `src/index.css` under `@theme`. Dark mode toggled via `.dark` class on `<html>`.
-- **shadcn/ui**: Located in `src/components/ui/`. Add via `pnpm dlx shadcn@latest add <component>` (run inside `apps/frontend`) or implement manually with `cva` + `cn()`.
+- **Styling**: Tailwind utility classes. Theme colors and radius tokens are defined as CSS variables in `src/index.css` under `:root`, `.dark`, and `@theme inline`. Dark mode toggled via `.dark` class on `<html>`.
+- **shadcn/ui (`src/components/ui/`)**: Read-only primitives. Never edit files in `src/components/ui/` for theme or feature adjustments, and never run `pnpm dlx shadcn@latest add --overwrite`. Put customizations, variants, and spacing defaults in fork components under `src/components/shared/` or `src/features/<domain>/components/`. Enforced by `.husky/pre-commit` (staged diffs under `ui/` require `ALLOW_UI_EDIT=1`).
 - **React 19 components**: Plain function components only. Do not use `forwardRef`; React 19 passes `ref` as a normal prop.
 - **Feedback**: Display toasts via Sonner.
+
+## UI & Styling Rules (Nova Medium Theme)
+
+Flow: **Tokens (`src/index.css`) → Primitives (`src/components/ui/`, read-only) → Forks (`src/components/shared/`, `src/features/<domain>/components/`) → Routes (`src/routes/`)**.
+
+- **Preset & theme**: `radix-nova` (`mauve` base, `yellow` accent, `figtree` font-sans).
+- **Radius**: Derived from `--radius: 0.625rem` (10px base) in `src/index.css` via multiplicative scaling (`rounded-sm: 6px`, `rounded-md: 8px`, `rounded-lg: 10px`, `rounded-xl: 14px`, `rounded-4xl: 26px`, `rounded-full: 9999px`). Never hardcode arbitrary radii (e.g. `rounded-[14px]`). Table cells and rows stay square.
+- **Spacing & padding**: Use only Tailwind's 4px scale steps (`1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`); no arbitrary spacing values (e.g. `p-[18px]`). Stock Nova Cards and Dialogs default to `p-4` (`16px >= 14px`). Maintain **space inside a group < space between groups**.
+- **Colors**: Use semantic tokens only (`bg-card`, `text-muted-foreground`, `bg-destructive/10`, `text-success`, `bg-warning/15`, etc.). Do not introduce raw Tailwind palette classes (`emerald-*`, `amber-*`, `red-*`, `blue-*`) in new or updated components.
+- **`className` discipline**: Pass classes at call sites only for layout (`flex`, `grid`, `gap-*`, `space-y-*`) or an intentional one-off visual override. Never restate a primitive's default classes. If a non-trivial class string or variant pattern is repeated 3+ times, extract a fork in `src/components/shared/` (or `src/features/<domain>/components/` if domain-specific).
+- **Shared forks**: Standardize pages around shared forks — `DataTable` (`@/components/shared/data-table`), `DataRow` (`@/components/shared/data-row` with `--row-bg` integration for `TableActions`), `StatusBadge` (`@/components/shared/status-badge`), `FieldWrapper` (`@/components/shared/field-wrapper`), `ConfirmDialog` (`@/components/shared/confirm-dialog`), and `usePageHeader` (`@/hooks/use-page-header`).
 
 ## Testing
 

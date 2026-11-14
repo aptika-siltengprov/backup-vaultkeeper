@@ -79,9 +79,9 @@ export function DesignSystemPage() {
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="space-y-6 pb-20 transition-all">
       {/* Header bar */}
-      <div className="border bg-card p-4 sm:p-6">
+      <div className="border rounded-xl bg-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
@@ -98,7 +98,7 @@ export function DesignSystemPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center border bg-muted/40 p-1">
+            <div className="flex items-center border rounded-lg bg-muted/40 p-1">
               <span className="px-2 font-mono text-[11px] text-muted-foreground">Theme:</span>
               <Button
                 size="xs"
@@ -136,19 +136,19 @@ export function DesignSystemPage() {
 
         {/* Quick stat summary banner */}
         <div className="mt-4 grid grid-cols-2 gap-2 border-t pt-4 sm:grid-cols-4 font-mono text-xs">
-          <div className="border p-2">
+          <div className="border rounded-lg p-2">
             <span className="text-[10px] text-muted-foreground block">Component Groups</span>
             <span className="font-semibold text-foreground">11 Categories</span>
           </div>
-          <div className="border p-2">
+          <div className="border rounded-lg p-2">
             <span className="text-[10px] text-muted-foreground block">Corner Radius Standard</span>
-            <span className="font-semibold text-foreground">0rem (rounded-none)</span>
+            <span className="font-semibold text-foreground">0.625rem (10px)</span>
           </div>
-          <div className="border p-2">
+          <div className="border rounded-lg p-2">
             <span className="text-[10px] text-muted-foreground block">Primary Typography</span>
-            <span className="font-semibold text-foreground">Geist Mono Variable</span>
+            <span className="font-semibold text-foreground">Figtree Variable</span>
           </div>
-          <div className="border p-2">
+          <div className="border rounded-lg p-2">
             <span className="text-[10px] text-muted-foreground block">Icon Library</span>
             <span className="font-semibold text-foreground">@remixicon/react</span>
           </div>

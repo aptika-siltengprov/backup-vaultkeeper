@@ -1,17 +1,17 @@
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import type { MonitorState } from '@/features/uptime/types'
 
 export function HealthBadge({ state }: { state?: MonitorState | null }) {
   const s = state ?? 'UNKNOWN'
-  let variant: 'success' | 'warning' | 'destructive' | 'secondary' | 'outline' = 'secondary'
-  if (s === 'UP') variant = 'success'
-  else if (s === 'DEGRADED') variant = 'warning'
-  else if (s === 'DOWN') variant = 'destructive'
-  else if (s === 'PAUSED') variant = 'outline'
+  let status: 'success' | 'warning' | 'destructive' | 'muted' = 'muted'
+  if (s === 'UP') status = 'success'
+  else if (s === 'DEGRADED') status = 'warning'
+  else if (s === 'DOWN') status = 'destructive'
+  else if (s === 'PAUSED') status = 'muted'
 
   return (
-    <Badge variant={variant} data-testid={`health-badge-${s.toLowerCase()}`}>
+    <StatusBadge status={status} data-testid={`health-badge-${s.toLowerCase()}`}>
       {s}
-    </Badge>
+    </StatusBadge>
   )
 }

@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { TaskPriorityIndicator } from '@/components/shared/task-priority-indicator'
 import { TriggerBadge } from '@/components/shared/trigger-badge'
 import { ComponentShowcase, SectionCard } from './section-card'
@@ -15,10 +16,16 @@ const BADGE_VARIANTS = [
   { variant: 'secondary' as const, label: 'Secondary' },
   { variant: 'destructive' as const, label: 'Destructive' },
   { variant: 'outline' as const, label: 'Outline' },
-  { variant: 'success' as const, label: 'Success' },
-  { variant: 'muted' as const, label: 'Muted' },
-  { variant: 'warning' as const, label: 'Warning' },
-  { variant: 'info' as const, label: 'Info' },
+  { variant: 'ghost' as const, label: 'Ghost' },
+  { variant: 'link' as const, label: 'Link' },
+]
+
+const STATUS_VARIANTS = [
+  { status: 'success' as const, label: 'Success' },
+  { status: 'warning' as const, label: 'Warning' },
+  { status: 'info' as const, label: 'Info' },
+  { status: 'destructive' as const, label: 'Destructive' },
+  { status: 'muted' as const, label: 'Muted' },
 ]
 
 export function BadgesSection() {
@@ -31,18 +38,9 @@ export function BadgesSection() {
     >
       <div className="space-y-6">
         <ComponentShowcase
-          title="Badge Variants"
-          description="Semantic color coding for operational status and tag labels"
-          tags={[
-            'default',
-            'secondary',
-            'destructive',
-            'outline',
-            'success',
-            'muted',
-            'warning',
-            'info',
-          ]}
+          title="Badge Variants (Stock Nova)"
+          description="Stock button/tag badges with link/ghost/outline options"
+          tags={['default', 'secondary', 'destructive', 'outline', 'ghost', 'link']}
         >
           <div className="flex flex-wrap items-center gap-2">
             {BADGE_VARIANTS.map(({ variant, label }) => (
@@ -54,45 +52,59 @@ export function BadgesSection() {
         </ComponentShowcase>
 
         <ComponentShowcase
-          title="Badge Sizing Scale"
-          description="Compact height tiers: sm (h-4), default (h-5), and lg (h-6)"
-          tags={['sm', 'default', 'lg']}
+          title="StatusBadge (Semantic Tinted Pills)"
+          description="Domain status indicators using semantic CSS tokens"
+          tags={['success', 'warning', 'info', 'destructive', 'muted']}
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <Badge size="sm" variant="secondary">
-              Small (sm, 16px)
-            </Badge>
-            <Badge size="default" variant="secondary">
-              Default (20px)
-            </Badge>
-            <Badge size="lg" variant="secondary">
-              Large (lg, 24px)
-            </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            {STATUS_VARIANTS.map(({ status, label }) => (
+              <StatusBadge key={status} status={status}>
+                {label}
+              </StatusBadge>
+            ))}
           </div>
         </ComponentShowcase>
 
         <ComponentShowcase
-          title="Badges with Status Icons"
-          description="Combining badges with RemixIcon glyphs for high-recognition status signals"
+          title="StatusBadge Sizing Scale"
+          description="Compact height tiers: sm (h-4), default (h-5), and lg (h-6)"
+          tags={['sm', 'default', 'lg']}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge size="sm" status="info">
+              Small (sm, 16px)
+            </StatusBadge>
+            <StatusBadge size="default" status="info">
+              Default (20px)
+            </StatusBadge>
+            <StatusBadge size="lg" status="info">
+              Large (lg, 24px)
+            </StatusBadge>
+          </div>
+        </ComponentShowcase>
+
+        <ComponentShowcase
+          title="StatusBadges with Icons"
+          description="Combining StatusBadge with RemixIcon glyphs for high-recognition status signals"
           tags={['Icons', 'Status']}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="success">
+            <StatusBadge status="success">
               <RiCheckboxCircleLine className="size-3" />
               Verified Target
-            </Badge>
-            <Badge variant="warning">
+            </StatusBadge>
+            <StatusBadge status="warning">
               <RiErrorWarningLine className="size-3" />
               Expiring Key
-            </Badge>
-            <Badge variant="destructive">
+            </StatusBadge>
+            <StatusBadge status="destructive">
               <RiCloseCircleLine className="size-3" />
               Connection Failed
-            </Badge>
-            <Badge variant="info">
+            </StatusBadge>
+            <StatusBadge status="info">
               <RiInformationLine className="size-3" />
               Cron Active
-            </Badge>
+            </StatusBadge>
             <Badge variant="outline">
               <RiTimeLine className="size-3" />
               2h Ago

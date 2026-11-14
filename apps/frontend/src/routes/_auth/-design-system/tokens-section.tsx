@@ -412,30 +412,32 @@ export function TokensSection() {
           </ComponentShowcase>
 
           <ComponentShowcase
-            title="Corner Radii Scale"
-            description="Notice: Default app convention is rounded-none (--radius: 0rem)"
-            tags={['Radii', 'Convention']}
+            title="Corner Radii Scale & Semantic Tokens"
+            description="Default app convention is rounded-none (--radius: 0rem), dynamically overridable by variant"
+            tags={['Radii', 'Convention', 'Variants']}
           >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-none ring-1 ring-primary/20">
-                <span className="font-semibold">rounded-none</span>
-                <br />
-                <span className="text-[10px] text-muted-foreground">(App Default)</span>
-              </div>
-              <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-sm">
-                rounded-sm
-              </div>
-              <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-md">
-                rounded-md
-              </div>
-              <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-lg">
-                rounded-lg
-              </div>
-              <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-xl">
-                rounded-xl
-              </div>
-              <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-full">
-                rounded-full
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-none ring-1 ring-primary/20">
+                  <span className="font-semibold">rounded-none</span>
+                  <br />
+                  <span className="text-[10px] text-muted-foreground">(App Default)</span>
+                </div>
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-sm">
+                  rounded-sm
+                </div>
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-md">
+                  rounded-md
+                </div>
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-lg">
+                  rounded-lg
+                </div>
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-xl">
+                  rounded-xl
+                </div>
+                <div className="flex h-16 items-center justify-center border bg-card p-2 text-center text-xs rounded-full">
+                  rounded-full
+                </div>
               </div>
             </div>
           </ComponentShowcase>

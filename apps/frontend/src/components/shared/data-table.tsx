@@ -1,11 +1,5 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableHead, TableHeader } from '@/components/ui/table'
+import { DataRow } from '@/components/shared/data-row'
 import { Input } from '@/components/ui/input'
 import type { ColumnDef, RowData, SortingState } from '@tanstack/react-table'
 import {
@@ -96,11 +90,11 @@ export function DataTable<TData, TValue>({
           />
         </div>
       )}
-      <div className="border">
+      <div className="border rounded-xl overflow-hidden">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
+              <DataRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta
                   const isActions = header.column.id === 'actions'
@@ -112,13 +106,13 @@ export function DataTable<TData, TValue>({
                     </TableHead>
                   )
                 })}
-              </TableRow>
+              </DataRow>
             ))}
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+                <DataRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
                   {row.getVisibleCells().map((cell) => {
                     const meta = cell.column.columnDef.meta
                     const isActions = cell.column.id === 'actions'
@@ -128,10 +122,10 @@ export function DataTable<TData, TValue>({
                       </TableCell>
                     )
                   })}
-                </TableRow>
+                </DataRow>
               ))
             ) : (
-              <TableRow>
+              <DataRow>
                 <TableCell colSpan={columns.length} className="p-0">
                   <Empty className="border-0 py-12 rounded-none">
                     <EmptyHeader>
@@ -142,7 +136,7 @@ export function DataTable<TData, TValue>({
                     </EmptyHeader>
                   </Empty>
                 </TableCell>
-              </TableRow>
+              </DataRow>
             )}
           </TableBody>
         </Table>

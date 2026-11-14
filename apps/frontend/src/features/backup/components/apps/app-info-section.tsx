@@ -1,4 +1,5 @@
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { usePageHeader } from '@/hooks/use-page-header'
 import type { App } from '../../types'
 
@@ -23,7 +24,9 @@ export function AppInfoSection({ app }: { app: App }) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-bold tracking-tight truncate">{app.name}</h2>
-            <Badge variant={app.status === 'active' ? 'success' : 'muted'}>{app.status}</Badge>
+            <StatusBadge status={app.status === 'active' ? 'success' : 'muted'}>
+              {app.status}
+            </StatusBadge>
           </div>
           <a
             href={app.url}
@@ -40,15 +43,15 @@ export function AppInfoSection({ app }: { app: App }) {
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span className="font-medium text-foreground">Default Storage Target:</span>
           <span>{app.defaultStorageTarget.name}</span>
-          <Badge variant={app.defaultStorageTarget.status === 'active' ? 'success' : 'muted'}>
+          <StatusBadge status={app.defaultStorageTarget.status === 'active' ? 'success' : 'muted'}>
             {app.defaultStorageTarget.status === 'active' ? 'Active' : 'Inactive'}
-          </Badge>
+          </StatusBadge>
         </div>
       )}
       {app.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {app.tags.map((tag) => (
-            <Badge key={tag} variant="secondary" size="sm">
+            <Badge key={tag} variant="secondary">
               {tag}
             </Badge>
           ))}

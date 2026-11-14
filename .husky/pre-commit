@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+
+# Guard apps/frontend/src/components/ui/ primitives from accidental modification.
+# Allow intentional shadcn updates with ALLOW_UI_EDIT=1 git commit ...
+if [ -z "$ALLOW_UI_EDIT" ]; then
+  changed_ui=$(git diff --cached --name-only | grep '^apps/frontend/src/components/ui/' || true)
+  if [ -n "$changed_ui" ]; then
+    echo "Error: staged changes detected in protected shadcn primitives (apps/frontend/src/components/ui/):"
+    echo "$changed_ui"
+    echo "Primitives are read-only. Use fork components in src/components/shared/ or bypass with ALLOW_UI_EDIT=1."
+    exit 1
+  fi
+fi

@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -130,12 +131,12 @@ export function MonitorChecksTable({ rawChecks }: MonitorChecksTableProps) {
                                             (a.passed ? 'Assertion passed' : 'Assertion failed')}
                                         </span>
                                       </div>
-                                      <Badge
-                                        variant={a.passed ? 'success' : 'destructive'}
+                                      <StatusBadge
+                                        status={a.passed ? 'success' : 'destructive'}
                                         size="sm"
                                       >
                                         {a.passed ? 'PASSED' : 'FAILED'}
-                                      </Badge>
+                                      </StatusBadge>
                                     </div>
                                   ),
                                 )}

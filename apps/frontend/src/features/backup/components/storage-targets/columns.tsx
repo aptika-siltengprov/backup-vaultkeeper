@@ -1,4 +1,5 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { TableActions } from '@/components/shared/table-actions'
 import { Badge } from '@/components/ui/badge'
 import type { StorageTarget } from '@/types'
@@ -78,7 +79,9 @@ export const getColumns = (
       const status = row.original.status
       const isActive = status === 'active'
       return (
-        <Badge variant={isActive ? 'success' : 'muted'}>{isActive ? 'Active' : 'Inactive'}</Badge>
+        <StatusBadge status={isActive ? 'success' : 'muted'}>
+          {isActive ? 'Active' : 'Inactive'}
+        </StatusBadge>
       )
     },
   },

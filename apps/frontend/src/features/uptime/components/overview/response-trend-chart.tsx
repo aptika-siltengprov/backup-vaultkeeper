@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/shared/status-badge'
 import type { SslExpiryWarning, ResponseTimeTrendPoint } from '../../types/index.js'
 import { RiShieldCheckLine, RiTimeLine } from '@remixicon/react'
 
@@ -36,9 +36,9 @@ export function ResponseTrendChart({ sslWarnings, responseTimeTrends }: Response
                       {warning.targetPort ? `:${warning.targetPort}` : ''}
                     </p>
                   </div>
-                  <Badge variant={warning.sslDaysRemaining <= 7 ? 'destructive' : 'warning'}>
+                  <StatusBadge status={warning.sslDaysRemaining <= 7 ? 'destructive' : 'warning'}>
                     {warning.sslDaysRemaining}d remaining
-                  </Badge>
+                  </StatusBadge>
                 </div>
               ))}
             </div>

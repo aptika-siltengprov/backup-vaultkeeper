@@ -1,4 +1,5 @@
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
+import { StatusBadge } from '@/components/shared/status-badge'
 import { TableActions } from '@/components/shared/table-actions'
 import { Badge } from '@/components/ui/badge'
 import type { App } from '@/types'
@@ -116,7 +117,7 @@ export const getColumns = (
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) => {
       const status = row.original.status
-      return <Badge variant={status === 'active' ? 'success' : 'muted'}>{status}</Badge>
+      return <StatusBadge status={status === 'active' ? 'success' : 'muted'}>{status}</StatusBadge>
     },
   },
   {
@@ -143,7 +144,7 @@ export const getColumns = (
       return (
         <div className="flex flex-wrap gap-1">
           {tags.map((tag) => (
-            <Badge key={tag} variant="secondary" size="sm">
+            <Badge key={tag} variant="secondary">
               {tag}
             </Badge>
           ))}
