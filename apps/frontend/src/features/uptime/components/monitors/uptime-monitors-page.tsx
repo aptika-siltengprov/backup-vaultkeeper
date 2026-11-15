@@ -1,25 +1,9 @@
 // modular-architecture exception: Interactive monitors fleet page with multi-facet filters, bulk operations, and dual table/card views.
 import * as React from 'react'
 import { Await, useRouter } from '@tanstack/react-router'
-import {
-  useReactTable,
-  getCoreRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  flexRender,
-  type SortingState,
-  type RowSelectionState,
-} from '@tanstack/react-table'
+import type { SortingState, RowSelectionState } from '@tanstack/react-table'
 import { toast } from 'sonner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { DataTablePagination } from '@/components/shared/data-table-pagination'
+import { DataTable } from '@/components/shared/data-table'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
@@ -190,21 +174,6 @@ function UptimeMonitorsContent({
     [],
   )
 
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
-    data: filteredMonitors,
-    columns,
-    getRowId: (row) => String(row.id),
-    state: { sorting, rowSelection },
-    enableRowSelection: true,
-    onSortingChange: setSorting,
-    onRowSelectionChange: setRowSelection,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: 15 } },
-  })
-
   const selectedMonitors = React.useMemo(() => {
     return initialMonitors.filter((m) => Boolean(rowSelection[String(m.id)]))
   }, [initialMonitors, rowSelection])
@@ -307,40 +276,18 @@ function UptimeMonitorsContent({
       {filteredMonitors.length === 0 ? (
         <EmptyState message="No monitors match the current filters." />
       ) : viewMode === 'table' ? (
-        <div className="space-y-4">
-          <div className="border rounded-xl overflow-hidden">
-            <Table actionMode="sticky">
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead
-                        key={header.id}
-                        className={header.column.columnDef.meta?.className}
-                      >
-                        {header.isPlaceholder
-                          ? null
-                          : flexRender(header.column.columnDef.header, header.getContext())}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <DataTablePagination table={table} />
-        </div>
+        <DataTable
+          columns={columns}
+          data={filteredMonitors}
+          actionMode="sticky"
+          getRowId={(row) => String(row.id)}
+          enableRowSelection
+          sorting={sorting}
+          onSortingChange={setSorting}
+          rowSelection={rowSelection}
+          onRowSelectionChange={setRowSelection}
+          pageSize={15}
+        />
       ) : (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
