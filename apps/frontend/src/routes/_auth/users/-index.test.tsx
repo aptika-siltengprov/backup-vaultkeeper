@@ -248,7 +248,9 @@ describe('Users Route', () => {
     expect(await screen.findByText('John Doe')).toBeInTheDocument()
     expect(screen.getByText('Jane Smith')).toBeInTheDocument()
 
-    // Query search input
+    // Query search input (open search pill popover)
+    const searchPill = screen.getByRole('combobox', { name: /search/i })
+    fireEvent.click(searchPill)
     const searchInput = screen.getByPlaceholderText(/search by name, username/i)
 
     // 1. Search by Name

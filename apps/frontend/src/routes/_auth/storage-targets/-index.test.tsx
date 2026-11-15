@@ -265,6 +265,9 @@ describe('Storage Targets Table and Columns', () => {
     expect(screen.getByText('Local Backup Storage')).toBeInTheDocument()
     expect(screen.getByText('Offsite SFTP')).toBeInTheDocument()
 
+    // Open search filter pill popover
+    const searchPill = screen.getByRole('combobox', { name: /search/i })
+    fireEvent.click(searchPill)
     const searchInput = screen.getByPlaceholderText(/search/i)
 
     act(() => {

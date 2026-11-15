@@ -308,6 +308,9 @@ describe('Apps Route', () => {
     expect(await screen.findByText('App One')).toBeInTheDocument()
     expect(screen.getByText('App Two')).toBeInTheDocument()
 
+    // Open search filter pill popover
+    const searchPill = screen.getByRole('combobox', { name: /search/i })
+    fireEvent.click(searchPill)
     const searchInput = screen.getByPlaceholderText(/search by name, description, tags/i)
 
     // Filter by name

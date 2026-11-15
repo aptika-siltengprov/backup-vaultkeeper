@@ -35,7 +35,7 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   searchableColumns,
-  searchVariant = 'input',
+  searchVariant = 'pill',
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = React.useState('')

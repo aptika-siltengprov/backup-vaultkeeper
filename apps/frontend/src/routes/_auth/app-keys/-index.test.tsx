@@ -253,6 +253,9 @@ describe('App Keys Route', () => {
     expect(screen.getByText('Staging Key')).toBeInTheDocument()
     expect(screen.getByText('Development Key')).toBeInTheDocument()
 
+    // Open search filter pill popover
+    const searchPill = screen.getByRole('combobox', { name: /search/i })
+    fireEvent.click(searchPill)
     const searchInput = screen.getByPlaceholderText(/search/i)
 
     fireEvent.change(searchInput, { target: { value: 'Production' } })
