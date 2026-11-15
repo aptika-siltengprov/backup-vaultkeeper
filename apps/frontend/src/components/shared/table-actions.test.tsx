@@ -67,7 +67,7 @@ describe('TableActions Component', () => {
     expect(srOnlyEdit).toHaveTextContent('Edit Item')
   })
 
-  it('renders fixed mode (Gmail-style) with gradient background and visibility classes', () => {
+  it('renders sticky mode (Gmail-style) with gradient background and visibility classes', () => {
     const actions: TableAction<TestRow>[] = [
       {
         key: 'play',
@@ -78,20 +78,20 @@ describe('TableActions Component', () => {
     ]
 
     render(
-      <table>
-        <tbody>
+      <Table actionMode="sticky">
+        <TableBody>
           <TableRow>
             <TableCell>
-              <TableActions row={mockRow} actions={actions} mode="fixed" />
+              <TableActions row={mockRow} actions={actions} />
             </TableCell>
           </TableRow>
-        </tbody>
-      </table>,
+        </TableBody>
+      </Table>,
     )
 
     const container = document.querySelector('[data-slot="table-actions"]')
     expect(container).toBeInTheDocument()
-    expect(container).toHaveAttribute('data-mode', 'fixed')
+    expect(container).toHaveAttribute('data-mode', 'sticky')
 
     // Check fixed positioning, transition, and hover classes
     expect(container).toHaveClass('absolute')
@@ -195,7 +195,7 @@ describe('TableActions Component', () => {
       { key: '2', label: 'Two', icon: RiEditLine, onClick: vi.fn() },
     ]
 
-    render(<TableActions row={mockRow} actions={actions} mode="fixed" maxVisible={1} />)
+    render(<TableActions row={mockRow} actions={actions} mode="sticky" maxVisible={1} />)
 
     const container = document.querySelector('[data-slot="table-actions"]')
     expect(container).toHaveClass('opacity-0')

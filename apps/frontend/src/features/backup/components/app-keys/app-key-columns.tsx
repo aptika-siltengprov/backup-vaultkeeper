@@ -81,7 +81,6 @@ export function getBaseKeyColumns<T extends AppKeyMetadata>(
               },
             ]}
             row={key}
-            mode="normal"
           />
         )
       },

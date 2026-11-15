@@ -7,10 +7,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { useTableActionMode, type TableActionMode } from '@/components/ui/table'
 import { RiMoreFill } from '@remixicon/react'
 import * as React from 'react'
 
-export type TableActionMode = 'normal' | 'fixed'
+export type { TableActionMode }
 export type TableActionVariant = 'default' | 'danger'
 
 export interface TableAction<T> {
@@ -45,12 +46,14 @@ export interface TableActionsProps<T> {
  */
 export function TableActions<T>({
   actions,
-  mode = 'normal',
+  mode: modeProp,
   row,
   maxVisible = 3,
   className,
   moreLabel = 'More actions',
 }: TableActionsProps<T>) {
+  const contextMode = useTableActionMode()
+  const mode = modeProp ?? contextMode
   const [dropdownOpen, setDropdownOpen] = React.useState(false)
 
   // Filter out hidden actions (supports boolean or predicate function)
@@ -74,27 +77,27 @@ export function TableActions<T>({
     return null
   }
 
-  const isFixed = mode === 'fixed'
+  const isSticky = mode === 'sticky'
 
-  // Fixed mode styling:
-  // - Absolute positioning overlaying the right edge of the relative table row
+  // Sticky mode styling:
+  // - Absolute positioning overlaying the right edge of the sticky table cell
   // - Left padding (pl-10 = 40px) to provide runway for the fade gradient
   // - Smooth 200ms opacity transition + slight 4px horizontal slide-in
   // - Kept visible when dropdown is open, row is hovered, or focus is within
-  const fixedClasses = cn(
+  const stickyClasses = cn(
     'absolute right-0 inset-y-0 z-20 flex items-center justify-end pl-10 pr-2',
     'transition-[opacity,transform] duration-200 ease-in-out',
     dropdownOpen
       ? 'opacity-100 pointer-events-auto translate-x-0'
       : 'opacity-0 pointer-events-none translate-x-1 group-hover:opacity-100 group-hover:pointer-events-auto group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-x-0',
-    'table-actions-fixed',
+    'table-actions-sticky',
   )
 
   const normalClasses = 'relative inline-flex items-center justify-end gap-1'
 
   // Soft horizontal gradient from transparent (left) to the row background color (right).
   // var(--row-bg) is set dynamically on <tr> to match normal, hover, selected, and striped states.
-  const gradientStyle: React.CSSProperties = isFixed
+  const gradientStyle: React.CSSProperties = isSticky
     ? {
         background:
           'linear-gradient(to right, transparent 0%, var(--row-bg) 40%, var(--row-bg) 100%)',
@@ -107,7 +110,7 @@ export function TableActions<T>({
         data-slot="table-actions"
         data-mode={mode}
         data-dropdown-open={dropdownOpen ? 'true' : undefined}
-        className={cn(isFixed ? fixedClasses : normalClasses, className)}
+        className={cn(isSticky ? stickyClasses : normalClasses, className)}
         style={gradientStyle}
         onClick={(e) => e.stopPropagation()}
       >

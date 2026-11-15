@@ -309,7 +309,7 @@ function UptimeMonitorsContent({
       ) : viewMode === 'table' ? (
         <div className="space-y-4">
           <div className="border rounded-xl overflow-hidden">
-            <Table>
+            <Table actionMode="sticky">
               <TableHeader>
                 {table.getHeaderGroups().map((headerGroup) => (
                   <TableRow key={headerGroup.id}>

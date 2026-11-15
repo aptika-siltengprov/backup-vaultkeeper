@@ -1,5 +1,12 @@
-import { Table, TableBody, TableCell, TableHead, TableHeader } from '@/components/ui/table'
-import { DataRow } from '@/components/shared/data-row'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  type TableActionMode,
+} from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import type { ColumnDef, RowData, SortingState } from '@tanstack/react-table'
@@ -29,6 +36,7 @@ interface DataTableProps<TData, TValue> {
   data: TData[]
   searchableColumns?: string[]
   searchVariant?: 'input' | 'pill'
+  actionMode?: TableActionMode
 }
 
 export function DataTable<TData, TValue>({
@@ -36,6 +44,7 @@ export function DataTable<TData, TValue>({
   data,
   searchableColumns,
   searchVariant = 'pill',
+  actionMode = 'normal',
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = React.useState('')
@@ -104,41 +113,61 @@ export function DataTable<TData, TValue>({
           </div>
         ))}
       <div className="border rounded-xl overflow-hidden">
-        <Table>
+        <Table actionMode={actionMode}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <DataRow key={headerGroup.id}>
+              <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   const meta = header.column.columnDef.meta
                   const isActions = header.column.id === 'actions'
+                  const isStickyActions = isActions && actionMode === 'sticky'
                   return (
-                    <TableHead key={header.id} className={cn(meta?.className, isActions && 'w-1')}>
-                      {header.isPlaceholder
+                    <TableHead
+                      key={header.id}
+                      className={cn(
+                        meta?.className,
+                        isActions &&
+                          (isStickyActions
+                            ? 'w-0 p-0 border-0'
+                            : 'w-1 text-right whitespace-nowrap'),
+                      )}
+                    >
+                      {header.isPlaceholder || isStickyActions
                         ? null
                         : flexRender(header.column.columnDef.header, header.getContext())}
                     </TableHead>
                   )
                 })}
-              </DataRow>
+              </TableRow>
             ))}
           </TableHeader>
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <DataRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+                <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
                   {row.getVisibleCells().map((cell) => {
                     const meta = cell.column.columnDef.meta
                     const isActions = cell.column.id === 'actions'
+                    const isStickyActions = isActions && actionMode === 'sticky'
                     return (
-                      <TableCell key={cell.id} className={cn(meta?.className, isActions && 'w-1')}>
+                      <TableCell
+                        key={cell.id}
+                        className={cn(
+                          meta?.className,
+                          isActions &&
+                            (isStickyActions
+                              ? 'sticky right-0 z-20 w-0 p-0 border-0 overflow-visible'
+                              : 'w-1 text-right whitespace-nowrap'),
+                        )}
+                      >
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     )
                   })}
-                </DataRow>
+                </TableRow>
               ))
             ) : (
-              <DataRow>
+              <TableRow>
                 <TableCell colSpan={columns.length} className="p-0">
                   <Empty className="border-0 py-12 rounded-none">
                     <EmptyHeader>
@@ -149,7 +178,7 @@ export function DataTable<TData, TValue>({
                     </EmptyHeader>
                   </Empty>
                 </TableCell>
-              </DataRow>
+              </TableRow>
             )}
           </TableBody>
         </Table>

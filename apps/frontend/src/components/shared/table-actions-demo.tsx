@@ -75,7 +75,7 @@ const DEMO_ROWS: DemoResource[] = [
 ]
 
 export function TableActionsDemo() {
-  const [mode, setMode] = React.useState<TableActionMode>('fixed')
+  const [mode, setMode] = React.useState<TableActionMode>('sticky')
   const [lastEvent, setLastEvent] = React.useState<string>(
     'Hover or click actions to inspect behavior. Row click vs Action click propagation is isolated.',
   )
@@ -164,13 +164,13 @@ export function TableActionsDemo() {
             <Button
               type="button"
               size="xs"
-              variant={mode === 'fixed' ? 'default' : 'ghost'}
+              variant={mode === 'sticky' ? 'default' : 'ghost'}
               className="rounded-none gap-1.5"
-              onClick={() => setMode('fixed')}
-              aria-pressed={mode === 'fixed'}
+              onClick={() => setMode('sticky')}
+              aria-pressed={mode === 'sticky'}
             >
               <RiSparklingLine className="size-3.5" />
-              Fixed (Gmail-Style Hover)
+              Sticky (Gmail-Style Hover)
             </Button>
           </div>
         </div>
@@ -178,13 +178,13 @@ export function TableActionsDemo() {
         <div className="text-xs text-muted-foreground font-mono">
           {mode === 'normal'
             ? 'Normal: Actions occupy dedicated column space (always visible).'
-            : 'Fixed: Zero layout shift; actions overlay right cells on hover with --row-bg gradient.'}
+            : 'Sticky: Zero layout shift; actions pin right and overlay on hover with --row-bg gradient.'}
         </div>
       </div>
 
       {/* 5-Row Demo Table */}
       <div className="border rounded-xl bg-background overflow-hidden">
-        <Table>
+        <Table actionMode={mode}>
           <TableHeader>
             <TableRow>
               <TableHead className="w-16">ID</TableHead>
@@ -237,14 +237,14 @@ export function TableActionsDemo() {
                 </TableCell>
 
                 {/* In Normal mode: dedicated cell.
-                    In Fixed mode: 0-width cell holding the absolute gradient overlay */}
+                    In Sticky mode: TableCell auto-pins right when containing sticky TableActions */}
                 {mode === 'normal' ? (
                   <TableCell className="text-right">
-                    <TableActions row={row} actions={actions} mode="normal" maxVisible={3} />
+                    <TableActions row={row} actions={actions} maxVisible={3} />
                   </TableCell>
                 ) : (
-                  <TableCell className="w-0 p-0 border-0 overflow-visible relative">
-                    <TableActions row={row} actions={actions} mode="fixed" maxVisible={3} />
+                  <TableCell>
+                    <TableActions row={row} actions={actions} maxVisible={3} />
                   </TableCell>
                 )}
               </TableRow>

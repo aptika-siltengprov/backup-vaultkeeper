@@ -214,7 +214,7 @@ export function getColumns({
             onClick: () => onDelete(monitor),
           },
         ]
-        return <TableActions row={monitor} actions={actions} mode="fixed" />
+        return <TableActions row={monitor} actions={actions} />
       },
     },
   ]

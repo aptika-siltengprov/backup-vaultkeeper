@@ -184,6 +184,7 @@ export function AppDetailPage({
                       <DataTable
                         columns={getBackupColumns(appId, () => router.invalidate())}
                         data={backupJobs}
+                        actionMode="sticky"
                       />
                     )
                   }}

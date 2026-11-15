@@ -215,10 +215,10 @@ tr.group.striped:nth-child(even):hover {
   --row-bg: color-mix(in oklch, var(--muted) 65%, var(--background));
 }
 
-/* Touch devices (no hover capability): always keep fixed actions visible */
+/* Touch devices (no hover capability): always keep sticky actions visible */
 @media (hover: none) {
-  .table-actions-fixed,
-  [data-slot='table-actions'][data-mode='fixed'] {
+  .table-actions-sticky,
+  [data-slot='table-actions'][data-mode='sticky'] {
     opacity: 1 !important;
     pointer-events: auto !important;
     transform: none !important;

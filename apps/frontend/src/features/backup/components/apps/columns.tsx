@@ -20,7 +20,6 @@ function RowActions({
   return (
     <TableActions
       row={app}
-      mode="normal"
       actions={[
         {
           key: 'manage-keys',

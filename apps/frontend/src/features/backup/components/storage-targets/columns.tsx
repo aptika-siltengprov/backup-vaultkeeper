@@ -23,7 +23,6 @@ function RowActions({
   return (
     <TableActions
       row={target}
-      mode="normal"
       actions={[
         {
           key: 'test-connection',

@@ -1,77 +1,99 @@
-# DataTable Examples
+# DataTable & Table Actions Examples
 
-## Full Route (current pattern — users route)
+## 1. Feature Page with Filters, Sorting, and Sticky Actions
+
+Wide tables (such as Backup History) pass `actionMode="sticky"`, `filterableColumns`, `defaultSorting`, and `toolbarAction` to `<DataTable>`:
 
 ```tsx
-// routes/_auth/users/index.tsx
+// features/backup/components/apps/app-detail-page.tsx (excerpt)
 import { DataTable } from '@/components/shared/data-table'
-import { TableSkeleton, EmptyState, ErrorState } from '@/components/shared/placeholder-states'
-import { columns } from '@/routes/_auth/users/-components/columns'
-import type { UserResponse } from '@/types'
-import { Await, createFileRoute } from '@tanstack/react-router'
+import { Button } from '@/components/ui/button'
+import { RiPlayLine } from '@remixicon/react'
+import { getBackupColumns } from './backup-columns'
 
-export const Route = createFileRoute('/_auth/users/')({
-  staticData: { breadcrumb: 'Manage User' },
-  loader: async () => {
-    // Kick off fetch but don't await — deferred data loading pattern
-    const usersPromise = fetch('/api/users').then((res) => {
-      if (!res.ok) throw new Error('Failed to fetch users')
-      return res.json() as Promise<UserResponse[]>
-    })
-    return { usersPromise }
-  },
-  component: UsersPage,
-  errorComponent: () => <ErrorState message="Failed to load users. Please try again." />,
-})
-
-function UsersPage() {
-  const { usersPromise } = Route.useLoaderData()
-
-  return (
-    <div className="space-y-6 pt-4">
-      <h1 className="text-xl font-bold tracking-tight">Manage User</h1>
-      <Await promise={usersPromise} fallback={<TableSkeleton columnWidths={['w-24', 'w-32']} />}>
-        {(users) =>
-          users.length === 0 ? (
-            <EmptyState message="No users found" />
-          ) : (
-            <DataTable columns={columns} data={users} searchableColumns={['name', 'username']} />
-          )
-        }
-      </Await>
-    </div>
-  )
-}
+<DataTable
+  columns={getBackupColumns(
+    (job) => setSelectedJobForLogs(job),
+    (job) => handleDownload(job),
+    (job) => setJobToDelete(job),
+    downloadingId,
+  )}
+  data={backups}
+  actionMode="sticky"
+  searchableColumns={['triggerType', 'status', 'storageTargetName']}
+  filterableColumns={[
+    {
+      id: 'status',
+      title: 'Status',
+      options: [
+        { label: 'Succeeded', value: 'succeeded' },
+        { label: 'Failed', value: 'failed' },
+        { label: 'Running', value: 'running' },
+        { label: 'Pending', value: 'pending' },
+      ],
+    },
+    {
+      id: 'triggerType',
+      title: 'Trigger',
+      options: [
+        { label: 'Scheduled', value: 'scheduled' },
+        { label: 'Manual', value: 'manual' },
+        { label: 'API', value: 'api' },
+      ],
+    },
+  ]}
+  defaultSorting={[{ id: 'startedAt', desc: true }]}
+  toolbarAction={
+    <Button size="sm" onClick={() => setTriggerOpen(true)}>
+      <RiPlayLine />
+      Trigger Backup
+    </Button>
+  }
+/>
 ```
 
-## Columns with All Patterns
+## 2. Columns with `TableActions` (`columns.tsx`)
+
+Column definitions never specify `mode` or sticky cell `meta` on the `actions` column — `<DataTable>` and `<Table>` own `actionMode` via context:
 
 ```tsx
-// routes/_auth/apps/-components/columns.tsx
+// features/backup/components/apps/columns.tsx
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
-import { ActionMenu } from '@/components/shared/action-menu'
+import { TableActions } from '@/components/shared/table-actions'
 import { Badge } from '@/components/ui/badge'
-import type { App } from '@/types'
-import { RiDeleteBin5Line, RiEdit2Line, RiKey2Line } from '@remixicon/react'
+import type { App } from '../../types/app'
+import { RiDeleteBinLine, RiEditLine, RiKey2Line } from '@remixicon/react'
+import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 
-// Row action component using ActionMenu
-function RowActions({ app, onEdit, onDelete }: {
+function RowActions({
+  app,
+  onEdit,
+  onDelete,
+}: {
   app: App
   onEdit: (app: App) => void
   onDelete: (app: App) => void
 }) {
   return (
-    <ActionMenu
+    <TableActions
       items={[
         // Navigation item — renders as <Link>
-        { label: 'Manage Keys', icon: RiKey2Line,
-          to: '/apps/$appId', params: { appId: String(app.id) } },
+        {
+          label: 'Manage Keys',
+          icon: RiKey2Line,
+          to: '/apps/$appId',
+          params: { appId: String(app.id) },
+        },
         // Click handler item
-        { label: 'Edit', icon: RiEdit2Line, onClick: () => onEdit(app) },
-        // Destructive item (red styling)
-        { label: 'Delete', icon: RiDeleteBin5Line,
-          onClick: () => onDelete(app), variant: 'destructive' },
+        { label: 'Edit', icon: RiEditLine, onClick: () => onEdit(app) },
+        // Destructive item (separated automatically in overflow menu)
+        {
+          label: 'Delete',
+          icon: RiDeleteBinLine,
+          onClick: () => onDelete(app),
+          variant: 'destructive',
+        },
       ]}
     />
   )
@@ -81,57 +103,19 @@ export const getColumns = (
   onEdit: (app: App) => void,
   onDelete: (app: App) => void,
 ): ColumnDef<App>[] => [
-  // Fixed-width image column via meta.className
   {
-    accessorKey: 'logoPath',
-    header: 'Logo',
-    enableSorting: false,
-    meta: { className: 'w-16' },
-    cell: ({ row }) => {
-      const { name, logoPath } = row.original
-      const src = logoPath ?? `https://api.dicebear.com/10.x/identicon/svg?seed=${encodeURIComponent(name)}`
-      return (
-        <div className="flex h-8 w-8 items-center justify-center border bg-card overflow-hidden">
-          <img src={src} alt={name} className="h-full w-full object-cover" />
-        </div>
-      )
-    },
-  },
-  // Sortable text
-  { accessorKey: 'name',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Name" /> },
-  // Link cell
-  {
-    accessorKey: 'url',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="URL" />,
+    accessorKey: 'name',
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
     cell: ({ row }) => (
-      <a href={row.original.url} target="_blank" rel="noopener noreferrer"
-        className="text-primary hover:underline font-medium">
-        {row.original.url}
-      </a>
+      <Link
+        to="/apps/$appId"
+        params={{ appId: String(row.original.id) }}
+        className="font-medium text-foreground hover:underline"
+      >
+        {row.original.name}
+      </Link>
     ),
   },
-  // Badge cell
-  {
-    accessorKey: 'status',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
-    cell: ({ row }) => {
-      const status = row.original.status
-      return <Badge variant={status === 'active' ? 'success' : 'muted'}>{status}</Badge>
-    },
-  },
-  // Nullable text, truncated
-  {
-    accessorKey: 'description',
-    header: 'Description',
-    enableSorting: false,
-    cell: ({ row }) => {
-      const d = row.original.description
-      if (!d) return <span className="text-muted-foreground">-</span>
-      return <span className="line-clamp-2 max-w-[300px]" title={d}>{d}</span>
-    },
-  },
-  // Tag array as badges
   {
     accessorKey: 'tags',
     header: 'Tags',
@@ -141,12 +125,16 @@ export const getColumns = (
       if (!tags?.length) return <span className="text-muted-foreground">-</span>
       return (
         <div className="flex flex-wrap gap-1">
-          {tags.map((tag) => <Badge key={tag} variant="secondary" size="sm">{tag}</Badge>)}
+          {tags.map((tag) => (
+            <Badge key={tag} variant="secondary">
+              {tag}
+            </Badge>
+          ))}
         </div>
       )
     },
   },
-  // Actions column — id must be 'actions'; DataTable applies w-1 automatically
+  // Actions column — id MUST be 'actions'
   {
     id: 'actions',
     enableSorting: false,
@@ -155,67 +143,98 @@ export const getColumns = (
 ]
 ```
 
-## Shared key columns (reusable via getBaseKeyColumns)
+## 3. Raw `<Table>` with `actionMode="sticky"`
+
+When building a custom table directly with `@/components/ui/table` (outside `<DataTable>`), pass `actionMode="sticky"` on `<Table>` and `className="w-0 p-0"` on the actions `<TableHead>`. `<TableRow>` and `<TableCell>` handle `--row-bg`, `group`, and sticky cell positioning automatically:
 
 ```tsx
-// components/shared/app-key-columns.tsx
-import { getBaseKeyColumns } from '@/components/shared/app-key-columns'
+import { TableActions } from '@/components/shared/table-actions'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { RiDeleteBinLine, RiEditLine } from '@remixicon/react'
 
-// Extend base columns by spreading
-export const getColumns = (onRevoke?: (key: GlobalAppKey) => void): ColumnDef<GlobalAppKey>[] => [
-  {
-    accessorKey: 'appName',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="App" />,
-    cell: ({ row }) => (
-      <Link to="/apps/$appId" params={{ appId: String(row.original.appId) }}
-        className="font-medium text-primary hover:underline">
-        {row.original.appName}
-      </Link>
-    ),
-  },
-  ...getBaseKeyColumns<GlobalAppKey>(onRevoke),
-]
+<div className="overflow-hidden rounded-lg border bg-card">
+  <Table actionMode="sticky">
+    <TableHeader>
+      <TableRow>
+        <TableHead>Monitor</TableHead>
+        <TableHead>Status</TableHead>
+        <TableHead className="w-0 p-0" />
+      </TableRow>
+    </TableHeader>
+    <TableBody>
+      {monitors.map((monitor) => (
+        <TableRow key={monitor.id}>
+          <TableCell>{monitor.name}</TableCell>
+          <TableCell>{monitor.status}</TableCell>
+          <TableCell>
+            <TableActions
+              items={[
+                { label: 'Edit', icon: RiEditLine, onClick: () => onEdit(monitor) },
+                {
+                  label: 'Delete',
+                  icon: RiDeleteBinLine,
+                  onClick: () => onDelete(monitor),
+                  variant: 'destructive',
+                },
+              ]}
+            />
+          </TableCell>
+        </TableRow>
+      ))}
+    </TableBody>
+  </Table>
+</div>
 ```
 
-## Test Setup Pattern
+## 4. Route Test Pattern
 
-```ts
-// Required polyfills for jsdom (add at top of test file)
-if (typeof window !== 'undefined' && !window.PointerEvent) {
-  class MockPointerEvent extends Event {
-    button: number; ctrlKey: boolean
-    constructor(type: string, props: Record<string, unknown> = {}) {
-      super(type, props)
-      this.button = (props.button as number) || 0
-      this.ctrlKey = (props.ctrlKey as boolean) || false
-    }
-  }
-  window.PointerEvent = MockPointerEvent as unknown as typeof PointerEvent
-}
-if (typeof window !== 'undefined' && !Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = vi.fn()
-}
-```
+Browser polyfills (`PointerEvent`, `scrollIntoView`, `matchMedia`, `scrollTo`) are registered globally in `src/test/setup.ts` — do not repeat them in test files.
 
-### Auth mock
+```tsx
+// routes/_auth/my-resource/-index.test.tsx
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Route as myResourceRoute } from '.'
+import { Route as authLayoutRoute, RootLayout } from '../../_auth'
 
-```ts
 const mockGetSession = vi.fn()
-vi.mock('@/lib/auth-client', () => ({
-  authClient: { getSession: () => mockGetSession(), signOut: () => Promise.resolve() },
-  useSession: () => ({ data: null, isPending: false }),
-}))
-```
 
-### Route render helper
+vi.mock(
+  import('@/lib/auth-client'),
+  () =>
+    ({
+      authClient: {
+        getSession: () => mockGetSession(),
+        signOut: () => Promise.resolve(),
+      },
+      useSession: () => ({ data: null, isPending: false }),
+    }) as unknown as Partial<typeof import('@/lib/auth-client')>,
+)
 
-```ts
 function renderRoute({ data = mockData, delay = 0 } = {}) {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     if (typeof input === 'string' && input === '/api/my-resource') {
       return new Promise((resolve) =>
-        setTimeout(() =>
-          resolve({ ok: true, json: () => Promise.resolve(data) } as Response), delay))
+        setTimeout(
+          () => resolve({ ok: true, json: () => Promise.resolve(data) } as Response),
+          delay,
+        ),
+      )
     }
     return Promise.reject(new Error(`Unexpected fetch: ${input}`))
   })
@@ -226,71 +245,42 @@ function renderRoute({ data = mockData, delay = 0 } = {}) {
 
   const rootRoute = createRootRoute({ component: Outlet })
   const authRoute = createRoute({
-    getParentRoute: () => rootRoute, id: 'auth',
+    getParentRoute: () => rootRoute,
+    id: 'auth',
     beforeLoad: authLayoutRoute.options.beforeLoad,
     pendingComponent: authLayoutRoute.options.pendingComponent,
     component: RootLayout,
   })
-  const routeLoader = Route.options.loader as () => Promise<{ dataPromise: Promise<MyResource[]> }>
-  const RouteComponent = Route.options.component as any
   const testRoute = createRoute({
-    getParentRoute: () => authRoute, path: '/my-resource',
-    loader: routeLoader, component: RouteComponent,
-  })
-  const loginRoute = createRoute({
-    getParentRoute: () => rootRoute, path: '/login',
-    component: () => <div>Login</div>,
+    getParentRoute: () => authRoute,
+    path: '/my-resource',
+    loader: myResourceRoute.options.loader as never,
+    component: myResourceRoute.options.component as never,
   })
   const router = createRouter({
-    routeTree: rootRoute.addChildren([authRoute.addChildren([testRoute]), loginRoute]),
+    routeTree: rootRoute.addChildren([authRoute.addChildren([testRoute])]),
     history: createMemoryHistory({ initialEntries: ['/my-resource'] }),
   })
   return render(<RouterProvider router={router} />)
 }
-```
 
-### Core test cases
-
-```ts
 describe('My Resource Route', () => {
-  beforeEach(() => { vi.clearAllMocks(); vi.restoreAllMocks() })
-
-  it('renders loading state while fetching', async () => {
-    renderRoute({ delay: 1000 })
-    await screen.findByRole('heading', { name: 'My Resource' })
-    expect(document.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
-  it('renders table with data after loading', async () => {
+  it('renders table rows and triggers inline / overflow row actions', async () => {
     renderRoute()
-    expect(await screen.findByText('Expected Value')).toBeInTheDocument()
-  })
+    expect(await screen.findByText('Expected Name')).toBeInTheDocument()
 
-  it('renders empty state when no data', async () => {
-    renderRoute({ data: [] })
-    expect(await screen.findByText(/no .* found/i)).toBeInTheDocument()
-  })
+    // With <= 2 items in TableActions, buttons render directly with aria-label:
+    // fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
 
-  it('renders error state when fetch fails', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network error'))
-    mockGetSession.mockResolvedValue({ data: { session: {}, user: {} } })
-    // ... set up router with errorComponent ...
-    expect(await screen.findByText(/failed to load/i)).toBeInTheDocument()
-  })
-
-  it('renders pagination controls', async () => {
-    renderRoute()
-    await screen.findByText('Expected Value')
-    expect(screen.getByText('Rows per page')).toBeInTheDocument()
-    expect(screen.getByText(/Page 1 of/)).toBeInTheDocument()
-  })
-
-  it('searches by searchable columns', async () => {
-    renderRoute()
-    await screen.findByText('Item A')
-    fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: 'specific' } })
-    expect(screen.queryByText('Item A')).not.toBeInTheDocument()
-    expect(screen.getByText('Matching Item')).toBeInTheDocument()
+    // With >= 3 items in TableActions, the first item is inline and the rest are in "More actions":
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions' })[0])
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
   })
 })
 ```
+

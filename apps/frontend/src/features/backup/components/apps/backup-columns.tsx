@@ -141,7 +141,7 @@ export function BackupRowActions({ job, appId, onSuccess }: BackupRowActionsProp
 
   return (
     <>
-      <TableActions actions={actions} row={job} mode="fixed" maxVisible={3} />
+      <TableActions actions={actions} row={job} maxVisible={3} />
       <ConfirmDialog
         open={cancelConfirmOpen}
         onOpenChange={setCancelConfirmOpen}
@@ -247,9 +247,6 @@ export const getBackupColumns = (appId: number, onSuccess?: () => void): ColumnD
     id: 'actions',
     header: '',
     enableSorting: false,
-    meta: {
-      className: 'w-0 p-0 border-none overflow-visible',
-    },
     cell: ({ row }) => <BackupRowActions job={row.original} appId={appId} onSuccess={onSuccess} />,
   },
 ]
