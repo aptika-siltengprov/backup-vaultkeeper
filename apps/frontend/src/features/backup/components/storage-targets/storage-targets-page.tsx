@@ -106,7 +106,14 @@ export function StorageTargetsPage({ targetsPromise }: StorageTargetsPageProps) 
               <EmptyState message="No Storage Targets found. Add your first storage target to get started." />
             )
           }
-          return <DataTable columns={columns} data={list} searchableColumns={['name']} />
+          return (
+            <DataTable
+              actionMode="sticky"
+              columns={columns}
+              data={list}
+              searchableColumns={['name']}
+            />
+          )
         }}
       </Await>
 

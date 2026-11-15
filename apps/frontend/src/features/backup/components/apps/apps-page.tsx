@@ -76,6 +76,7 @@ export function AppsPage({ appsPromise }: AppsPageProps) {
             <EmptyState message="No apps found" />
           ) : (
             <DataTable
+              actionMode="sticky"
               columns={getColumns(handleEdit, handleDelete)}
               data={apps}
               searchableColumns={['name', 'description', 'tags']}

@@ -60,7 +60,6 @@ export function getBaseKeyColumns<T extends AppKeyMetadata>(
     },
     {
       id: 'actions',
-      header: 'Actions',
       enableSorting: false,
       meta: {
         className: 'w-1 text-right',
