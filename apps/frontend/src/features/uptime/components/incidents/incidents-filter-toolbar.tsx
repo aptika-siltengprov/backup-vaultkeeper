@@ -1,5 +1,5 @@
-import { Input } from '@/components/ui/input'
-import { RiSearchLine } from '@remixicon/react'
+import { FilterPill } from '@/components/shared/filter-pill'
+import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import type { UptimeMonitor, UptimeProject } from '../../types/index.js'
 
 export interface IncidentsFilterToolbarProps {
@@ -15,6 +15,11 @@ export interface IncidentsFilterToolbarProps {
   selectableMonitors: UptimeMonitor[]
 }
 
+const STATUS_OPTIONS = [
+  { value: 'open', label: 'Active / Open' },
+  { value: 'resolved', label: 'Resolved' },
+]
+
 export function IncidentsFilterToolbar({
   searchQuery,
   onSearchQueryChange,
@@ -27,60 +32,52 @@ export function IncidentsFilterToolbar({
   projects,
   selectableMonitors,
 }: IncidentsFilterToolbarProps) {
+  const projectOptions = projects.map((p) => ({
+    value: String(p.id),
+    label: p.name,
+  }))
+
+  const monitorOptions = selectableMonitors.map((m) => ({
+    value: String(m.id),
+    label: m.name,
+  }))
+
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-2.5">
       <div className="flex flex-1 flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
-          <RiSearchLine className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-          <Input
-            placeholder="Search incidents by title..."
-            value={searchQuery}
-            onChange={(e) => onSearchQueryChange(e.target.value)}
-            className="pl-8 h-8 text-xs"
-          />
-        </div>
+        <SearchFilterPill
+          value={searchQuery}
+          onChange={onSearchQueryChange}
+          placeholder="Search incidents by title..."
+          title="Search incidents"
+        />
 
-        <select
-          aria-label="Filter by status"
-          value={statusFilter}
-          onChange={(e) => onStatusFilterChange(e.target.value)}
-          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-        >
-          <option value="all">All Statuses</option>
-          <option value="open">Active / Open</option>
-          <option value="resolved">Resolved</option>
-        </select>
+        <FilterPill
+          title="Filter by status"
+          mode="single"
+          options={STATUS_OPTIONS}
+          value={statusFilter === 'all' ? '' : statusFilter}
+          onChange={(val) => onStatusFilterChange(val || 'all')}
+        />
 
-        <select
-          aria-label="Filter by project"
-          value={projectFilter}
-          onChange={(e) => {
-            onProjectFilterChange(e.target.value)
+        <FilterPill
+          title="Filter by project"
+          mode="single"
+          options={projectOptions}
+          value={projectFilter === 'all' ? '' : projectFilter}
+          onChange={(val) => {
+            onProjectFilterChange(val || 'all')
             onMonitorFilterChange('all')
           }}
-          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-        >
-          <option value="all">All Projects</option>
-          {projects.map((p) => (
-            <option key={p.id} value={String(p.id)}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        />
 
-        <select
-          aria-label="Filter by monitor"
-          value={monitorFilter}
-          onChange={(e) => onMonitorFilterChange(e.target.value)}
-          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-        >
-          <option value="all">All Monitors</option>
-          {selectableMonitors.map((m) => (
-            <option key={m.id} value={String(m.id)}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        <FilterPill
+          title="Filter by monitor"
+          mode="single"
+          options={monitorOptions}
+          value={monitorFilter === 'all' ? '' : monitorFilter}
+          onChange={(val) => onMonitorFilterChange(val || 'all')}
+        />
       </div>
     </div>
   )

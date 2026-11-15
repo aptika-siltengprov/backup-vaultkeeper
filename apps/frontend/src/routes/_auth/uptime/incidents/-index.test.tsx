@@ -214,8 +214,11 @@ describe('Incidents List Route (/uptime/incidents)', () => {
     })
 
     // Filter to Active only
-    const statusSelect = screen.getByRole('combobox', { name: /filter by status/i })
-    fireEvent.change(statusSelect, { target: { value: 'open' } })
+    const statusTrigger = screen.getByRole('combobox', { name: /filter by status/i })
+    fireEvent.click(statusTrigger)
+
+    const activeOption = screen.getByRole('option', { name: /Active \/ Open/i })
+    fireEvent.click(activeOption)
 
     expect(screen.getByText('HTTP 503 Outage')).toBeInTheDocument()
     expect(screen.getByText('Manual Maintenance Test')).toBeInTheDocument()
@@ -230,8 +233,11 @@ describe('Incidents List Route (/uptime/incidents)', () => {
     })
 
     // Filter to Staging project only
-    const projectSelect = screen.getByRole('combobox', { name: /filter by project/i })
-    fireEvent.change(projectSelect, { target: { value: '2' } })
+    const projectTrigger = screen.getByRole('combobox', { name: /filter by project/i })
+    fireEvent.click(projectTrigger)
+
+    const stagingOption = screen.getByRole('option', { name: 'Staging' })
+    fireEvent.click(stagingOption)
 
     expect(screen.getByText('Manual Maintenance Test')).toBeInTheDocument()
     expect(screen.queryByText('HTTP 503 Outage')).not.toBeInTheDocument()
@@ -243,6 +249,10 @@ describe('Incidents List Route (/uptime/incidents)', () => {
     await waitFor(() => {
       expect(screen.getByText('HTTP 503 Outage')).toBeInTheDocument()
     })
+
+    // Open search popover
+    const searchTrigger = screen.getByRole('combobox', { name: /search incidents/i })
+    fireEvent.click(searchTrigger)
 
     const searchInput = screen.getByPlaceholderText(/search incidents/i)
     fireEvent.change(searchInput, { target: { value: 'degraded' } })
