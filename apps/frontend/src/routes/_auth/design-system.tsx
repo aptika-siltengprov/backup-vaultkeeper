@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { useTheme } from '@/components/theme-provider'
 import { usePageHeader } from '@/hooks/use-page-header'
 import {
@@ -82,7 +83,7 @@ export function DesignSystemPage() {
   }
 
   return (
-    <div className="space-y-12 pt-4 pb-20 transition-all">
+    <PageWrapper className="space-y-12 pb-20 transition-all">
       {/* Header bar */}
       <div className="border rounded-xl bg-card p-4 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -238,6 +239,6 @@ export function DesignSystemPage() {
           </PopoverContent>
         </Popover>
       </div>
-    </div>
+    </PageWrapper>
   )
 }

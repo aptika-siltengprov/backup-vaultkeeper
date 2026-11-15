@@ -1,6 +1,7 @@
 import { getBaseKeyColumns } from '@/components/shared/app-key-columns'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -25,7 +26,7 @@ export interface AppDetailPageProps {
 
 export function AppDetailLoadingState() {
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Skeleton className="h-8 w-48 rounded-md" />
       <div className="rounded-xl border bg-card p-6 space-y-4">
         <div className="flex items-center gap-4">
@@ -46,7 +47,7 @@ export function AppDetailLoadingState() {
           </div>
         ))}
       </div>
-    </div>
+    </PageWrapper>
   )
 }
 
@@ -95,7 +96,7 @@ export function AppDetailPage({
   }, [storageTargets])
 
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await promise={appPromise} fallback={<AppDetailLoadingState />}>
         {(app) => {
           const isTriggerDisabled = !app.defaultStorageTargetId && activeTargets.length === 0
@@ -192,6 +193,6 @@ export function AppDetailPage({
           )
         }}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }

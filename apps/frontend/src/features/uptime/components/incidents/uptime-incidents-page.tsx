@@ -1,3 +1,4 @@
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
@@ -31,7 +32,7 @@ export function UptimeIncidentsPage({
   monitorsPromise,
 }: UptimeIncidentsPageProps) {
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await
         promise={Promise.all([incidentsPromise, projectsPromise, monitorsPromise])}
         fallback={
@@ -42,7 +43,7 @@ export function UptimeIncidentsPage({
           <IncidentsContent initialIncidents={incidents} projects={projects} monitors={monitors} />
         )}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }
 

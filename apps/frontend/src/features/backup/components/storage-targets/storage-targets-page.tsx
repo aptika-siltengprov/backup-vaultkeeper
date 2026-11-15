@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import {
@@ -93,21 +94,16 @@ export function StorageTargetsPage({ targetsPromise }: StorageTargetsPageProps) 
   )
 
   return (
-    <div className="space-y-4 pt-4">
+    <PageWrapper>
       <Await
         promise={targetsPromise}
-        fallback={
-          <TableSkeleton columnWidths={['w-24', 'w-32', 'w-20', 'w-48', 'w-16']} className="pt-4" />
-        }
+        fallback={<TableSkeleton columnWidths={['w-24', 'w-32', 'w-20', 'w-48', 'w-16']} />}
       >
         {(targets) => {
           const list = targets as StorageTarget[]
           if (list.length === 0) {
             return (
-              <EmptyState
-                message="No Storage Targets found. Add your first storage target to get started."
-                className="pt-4"
-              />
+              <EmptyState message="No Storage Targets found. Add your first storage target to get started." />
             )
           }
           return <DataTable columns={columns} data={list} searchableColumns={['name']} />
@@ -131,6 +127,6 @@ export function StorageTargetsPage({ targetsPromise }: StorageTargetsPageProps) 
         onConfirm={handleDeleteConfirm}
         error={deleteError}
       />
-    </div>
+    </PageWrapper>
   )
 }

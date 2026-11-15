@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Input } from '@/components/ui/input'
 import { usePageHeader } from '@/hooks/use-page-header'
@@ -22,7 +23,7 @@ export function AboutPage() {
   })
 
   return (
-    <div className="flex flex-col items-center gap-8 py-8 transition-all">
+    <PageWrapper className="flex flex-col items-center gap-8 py-4 transition-all">
       <section className="max-w-3xl text-center">
         <h2 className="text-4xl font-bold tracking-tight mb-4">About MeeAtWork</h2>
         <p className="text-lg text-muted-foreground">
@@ -108,6 +109,6 @@ export function AboutPage() {
           </CardContent>
         </Card>
       </section>
-    </div>
+    </PageWrapper>
   )
 }

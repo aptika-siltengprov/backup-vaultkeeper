@@ -1,3 +1,4 @@
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { TaskPriorityIndicator } from '@/components/shared/task-priority-indicator'
 import { Badge } from '@/components/ui/badge'
@@ -179,7 +180,7 @@ function MyFocusContent({ data }: { data: MyFocusResponse }) {
   })
 
   return (
-    <div className="space-y-6 py-4">
+    <PageWrapper>
       <div className="space-y-6">
         <MyFocusSection
           title="Overdue"
@@ -212,7 +213,7 @@ function MyFocusContent({ data }: { data: MyFocusResponse }) {
           onStatusChange={handleStatusChange}
         />
       </div>
-    </div>
+    </PageWrapper>
   )
 }
 

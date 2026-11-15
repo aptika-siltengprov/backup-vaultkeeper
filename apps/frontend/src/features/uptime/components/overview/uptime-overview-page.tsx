@@ -1,6 +1,7 @@
 import { Await, Link } from '@tanstack/react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { HealthBadge } from '../shared/health-badge.js'
 import { usePageHeader } from '@/hooks/use-page-header'
 import type { UptimeOverview } from '../../types/index.js'
@@ -10,7 +11,7 @@ import { ResponseTrendChart } from './response-trend-chart.js'
 
 export function UptimeOverviewSkeleton() {
   return (
-    <div data-testid="uptime-overview-skeleton" className="space-y-6 pt-4">
+    <PageWrapper data-testid="uptime-overview-skeleton">
       <Skeleton className="h-8 w-48" />
       <Skeleton className="h-12 w-full" />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
@@ -22,7 +23,7 @@ export function UptimeOverviewSkeleton() {
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-64 w-full" />
       </div>
-    </div>
+    </PageWrapper>
   )
 }
 
@@ -37,11 +38,11 @@ export function UptimeOverviewPage({ overviewPromise }: UptimeOverviewPageProps)
   })
 
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await promise={overviewPromise} fallback={<UptimeOverviewSkeleton />}>
         {(overview) => <UptimeOverviewContent overview={overview} />}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }
 

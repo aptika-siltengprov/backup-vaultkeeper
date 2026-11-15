@@ -1,4 +1,5 @@
 import { DataTable } from '@/components/shared/data-table'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { TableSkeleton, EmptyState } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import type { UserResponse } from '@/types/platform'
@@ -16,7 +17,7 @@ export function UsersView({ usersPromise }: UsersViewProps) {
   })
 
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await promise={usersPromise} fallback={<TableSkeleton columnWidths={['w-24', 'w-32']} />}>
         {(users) =>
           users.length === 0 ? (
@@ -30,6 +31,6 @@ export function UsersView({ usersPromise }: UsersViewProps) {
           )
         }
       </Await>
-    </div>
+    </PageWrapper>
   )
 }

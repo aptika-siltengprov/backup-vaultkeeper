@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/table'
 import { DataTablePagination } from '@/components/shared/data-table-pagination'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { RiAddLine } from '@remixicon/react'
@@ -50,7 +51,7 @@ export interface UptimeMonitorsPageProps {
 
 export function UptimeMonitorsPage({ dataPromise }: UptimeMonitorsPageProps) {
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await
         promise={dataPromise}
         fallback={<TableSkeleton rowCount={6} columnWidths={['w-36', 'w-20', 'w-48', 'w-24']} />}
@@ -63,7 +64,7 @@ export function UptimeMonitorsPage({ dataPromise }: UptimeMonitorsPageProps) {
           />
         )}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }
 

@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { Button } from '@/components/ui/button'
@@ -25,14 +26,14 @@ export interface UptimeProjectsPageProps {
 
 export function UptimeProjectsPage({ projectsPromise }: UptimeProjectsPageProps) {
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await
         promise={projectsPromise}
         fallback={<TableSkeleton rowCount={4} columnWidths={['w-36', 'w-24', 'w-48']} />}
       >
         {(projects) => <UptimeProjectsContent projects={projects} />}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }
 

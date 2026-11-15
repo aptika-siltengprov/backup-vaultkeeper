@@ -66,9 +66,16 @@ Flow: **Tokens (`src/index.css`) → Primitives (`src/components/ui/`, read-only
 - **Preset & theme**: `radix-nova` (`mauve` base, `yellow` accent, `figtree` font-sans).
 - **Radius**: Derived from `--radius: 0.625rem` (10px base) in `src/index.css` via multiplicative scaling (`rounded-sm: 6px`, `rounded-md: 8px`, `rounded-lg: 10px`, `rounded-xl: 14px`, `rounded-4xl: 26px`, `rounded-full: 9999px`). Never hardcode arbitrary radii (e.g. `rounded-[14px]`). Table cells and rows stay square.
 - **Spacing & padding**: Use only Tailwind's 4px scale steps (`1`, `2`, `3`, `4`, `5`, `6`, `8`, `10`); no arbitrary spacing values (e.g. `p-[18px]`). Stock Nova Cards and Dialogs default to `p-4` (`16px >= 14px`). Maintain **space inside a group < space between groups**.
+- **Spacing Rules**: Four levels, from smallest to largest. Never skip to a bigger level inside a smaller one.
+  - **Micro** (`gap-1`..`gap-3`): inside a single component (icon + label, label + input, toolbar controls).
+  - **Group** (`gap-4` / `space-y-4`): between related blocks (form fields, card contents, stat items).
+  - **Container** (`p-5`): padding of cards and panels.
+  - **Section** (`gap-6` / `space-y-6`): between page sections and between cards in a grid.
+  - Page content padding: `p-6` (or `p-5` in layout canvas).
+  - No arbitrary values (`p-[18px]`) and no steps outside this scale.
 - **Colors**: Use semantic tokens only (`bg-card`, `text-muted-foreground`, `bg-destructive/10`, `text-success`, `bg-warning/15`, etc.). Do not introduce raw Tailwind palette classes (`emerald-*`, `amber-*`, `red-*`, `blue-*`) in new or updated components.
 - **`className` discipline**: Pass classes at call sites only for layout (`flex`, `grid`, `gap-*`, `space-y-*`) or an intentional one-off visual override. Never restate a primitive's default classes. If a non-trivial class string or variant pattern is repeated 3+ times, extract a fork in `src/components/shared/` (or `src/features/<domain>/components/` if domain-specific).
-- **Shared forks**: Standardize pages around shared forks — `DataTable` (`@/components/shared/data-table`), `DataRow` (`@/components/shared/data-row` with `--row-bg` integration for `TableActions`), `StatusBadge` (`@/components/shared/status-badge`), `FieldWrapper` (`@/components/shared/field-wrapper`), `ConfirmDialog` (`@/components/shared/confirm-dialog`), and `usePageHeader` (`@/hooks/use-page-header`).
+- **Shared forks**: Standardize pages around shared forks — `PageWrapper` (`@/components/shared/page-wrapper` for page root with `space-y-6` and no padding), `DataTable` (`@/components/shared/data-table`), `DataRow` (`@/components/shared/data-row` with `--row-bg` integration for `TableActions`), `StatusBadge` (`@/components/shared/status-badge`), `FieldWrapper` (`@/components/shared/field-wrapper`), `ConfirmDialog` (`@/components/shared/confirm-dialog`), and `usePageHeader` (`@/hooks/use-page-header`).
 
 ## Testing
 

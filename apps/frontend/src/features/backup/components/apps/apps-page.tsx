@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { deleteApp } from '../../api/apps-api'
@@ -68,7 +69,7 @@ export function AppsPage({ appsPromise }: AppsPageProps) {
   })
 
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await promise={appsPromise} fallback={<TableSkeleton columnWidths={['w-24', 'w-32']} />}>
         {(apps) =>
           apps.length === 0 ? (
@@ -93,6 +94,6 @@ export function AppsPage({ appsPromise }: AppsPageProps) {
         onConfirm={handleDeleteConfirm}
         error={deleteError}
       />
-    </div>
+    </PageWrapper>
   )
 }

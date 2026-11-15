@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
@@ -20,14 +21,14 @@ export interface UptimeIncidentDetailPageProps {
 
 export function UptimeIncidentDetailPage({ incidentPromise }: UptimeIncidentDetailPageProps) {
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await
         promise={incidentPromise}
         fallback={<TableSkeleton rowCount={5} columnWidths={['w-48', 'w-32', 'w-24', 'w-24']} />}
       >
         {(incident) => <IncidentDetailContent incident={incident} />}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }
 

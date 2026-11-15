@@ -1,3 +1,4 @@
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TaskDetailView } from '@/features/tasks'
@@ -29,11 +30,11 @@ export const Route = createFileRoute('/_auth/projects/$projectId_/tasks/$taskKey
 
 function TaskFullPageSkeleton() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6 py-6">
+    <PageWrapper className="mx-auto max-w-3xl">
       <Skeleton className="h-5 w-20 rounded-md" />
       <Skeleton className="h-8 w-2/3 rounded-md" />
       <Skeleton className="h-48 w-full rounded-xl" />
-    </div>
+    </PageWrapper>
   )
 }
 
@@ -52,7 +53,7 @@ function TaskFullPage() {
   const navigate = useNavigate()
 
   return (
-    <div className="mx-auto max-w-3xl py-6">
+    <PageWrapper className="mx-auto max-w-3xl">
       <Await promise={taskPromise} fallback={<TaskFullPageSkeleton />}>
         {(task) => {
           if (String(task.projectId) !== projectId) {
@@ -86,6 +87,6 @@ function TaskFullPage() {
           )
         }}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }

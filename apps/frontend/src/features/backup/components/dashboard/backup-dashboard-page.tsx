@@ -7,6 +7,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { RiInbox2Line } from '@remixicon/react'
@@ -26,7 +27,7 @@ export interface BackupDashboardPageProps {
 
 export function DashboardLoadingSkeleton() {
   return (
-    <div className="space-y-6">
+    <PageWrapper>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
@@ -36,7 +37,7 @@ export function DashboardLoadingSkeleton() {
         ))}
       </div>
       <TableSkeleton columnWidths={['w-24', 'w-32', 'w-24', 'w-32']} />
-    </div>
+    </PageWrapper>
   )
 }
 
@@ -59,7 +60,7 @@ export function BackupDashboardPage({
   })
 
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await promise={combinedPromise} fallback={<DashboardLoadingSkeleton />}>
         {([stats, apps, storageTargets]) => {
           if (stats.appsCount === 0) {
@@ -116,6 +117,6 @@ export function BackupDashboardPage({
           )
         }}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }

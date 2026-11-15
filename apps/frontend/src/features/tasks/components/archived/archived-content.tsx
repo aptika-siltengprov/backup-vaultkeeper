@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRouter } from '@tanstack/react-router'
 import * as React from 'react'
@@ -118,7 +119,7 @@ export function ArchivedContent({ projects, initialArchivedTasks }: ArchivedCont
   }
 
   return (
-    <div className="space-y-6 py-4">
+    <PageWrapper>
       <Tabs
         value={activeTab}
         onValueChange={(val) => {
@@ -193,6 +194,6 @@ export function ArchivedContent({ projects, initialArchivedTasks }: ArchivedCont
         error={deleteTaskError}
         loading={deletingTask}
       />
-    </div>
+    </PageWrapper>
   )
 }

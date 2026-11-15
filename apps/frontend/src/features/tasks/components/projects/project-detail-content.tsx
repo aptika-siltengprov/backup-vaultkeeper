@@ -1,3 +1,4 @@
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { usePageHeader } from '@/hooks/use-page-header'
@@ -12,7 +13,7 @@ import { ProjectHeader } from './project-header'
 
 export function ProjectDetailSkeleton() {
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <div className="flex items-center gap-3">
         <Skeleton className="h-9 w-9 rounded-lg" />
         <Skeleton className="h-7 w-48 rounded-md" />
@@ -20,7 +21,7 @@ export function ProjectDetailSkeleton() {
       </div>
       <Skeleton className="h-8 w-72 rounded-md" />
       <Skeleton className="h-64 w-full rounded-xl" />
-    </div>
+    </PageWrapper>
   )
 }
 
@@ -66,7 +67,7 @@ export function ProjectDetailContent({
   }
 
   return (
-    <div className="min-w-0 space-y-6 py-4">
+    <PageWrapper className="min-w-0">
       <ProjectHeader project={project} />
 
       <Tabs value={activeTab} onValueChange={onTabChange} className="space-y-4">
@@ -109,6 +110,6 @@ export function ProjectDetailContent({
           />
         </TabsContent>
       </Tabs>
-    </div>
+    </PageWrapper>
   )
 }

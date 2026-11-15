@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { TableSkeleton, EmptyState } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { useRevokeKey } from '../../hooks/use-revoke-key'
@@ -31,15 +32,15 @@ export function GlobalAppKeysPage({ keysPromise }: GlobalAppKeysPageProps) {
   })
 
   return (
-    <div className="space-y-6 pt-4">
+    <PageWrapper>
       <Await
         promise={keysPromise}
-        fallback={<TableSkeleton columnWidths={['w-24', 'w-32', 'w-20']} className="pt-4" />}
+        fallback={<TableSkeleton columnWidths={['w-24', 'w-32', 'w-20']} />}
       >
         {(keys) => {
           const appKeys = keys as GlobalAppKey[]
           return appKeys.length === 0 ? (
-            <EmptyState message="No App Keys found" className="pt-4" />
+            <EmptyState message="No App Keys found" />
           ) : (
             <>
               <DataTable
@@ -63,6 +64,6 @@ export function GlobalAppKeysPage({ keysPromise }: GlobalAppKeysPageProps) {
           )
         }}
       </Await>
-    </div>
+    </PageWrapper>
   )
 }
