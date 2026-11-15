@@ -130,7 +130,7 @@ function MonitorDetailContent({
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -159,9 +159,9 @@ function MonitorDetailContent({
                 {monitor.targetPort ? `:${monitor.targetPort}` : ''}
               </span>
             )}
-            <span>• Interval: {monitor.intervalSeconds}s</span>
-            <span>• Timeout: {monitor.timeoutMs}ms</span>
-            <span>• Threshold: {monitor.failureThreshold} failed checks</span>
+            <span>Interval: {monitor.intervalSeconds}s</span>
+            <span>Timeout: {monitor.timeoutMs}ms</span>
+            <span>Threshold: {monitor.failureThreshold} failed checks</span>
           </div>
         </div>
 
@@ -175,12 +175,12 @@ function MonitorDetailContent({
           >
             {isPaused ? (
               <>
-                <RiPlayCircleLine className="size-4 mr-1 text-emerald-500" />
+                <RiPlayCircleLine className="text-emerald-500" />
                 Resume
               </>
             ) : (
               <>
-                <RiPauseCircleLine className="size-4 mr-1 text-amber-500" />
+                <RiPauseCircleLine className="text-amber-500" />
                 Pause
               </>
             )}
@@ -191,24 +191,24 @@ function MonitorDetailContent({
             onClick={() => setIsEditOpen(true)}
             aria-label="Edit monitor"
           >
-            <RiEditLine className="size-4 mr-1" />
+            <RiEditLine />
             Edit
           </Button>
           <Button
-            variant="ghost"
-            size="sm"
+            variant="destructive"
+            size="icon-sm"
             onClick={() => setIsDeleteOpen(true)}
             className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
             aria-label="Delete monitor"
           >
-            <RiDeleteBinLine className="size-4" />
+            <RiDeleteBinLine />
           </Button>
         </div>
       </div>
 
       {(monitor.sslDaysRemaining !== null || monitor.type === 'ssl') && (
         <Card className="border-border/60">
-          <CardHeader className="py-3 px-4 flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               {monitor.sslDaysRemaining !== null &&
               monitor.sslDaysRemaining <= (monitor.sslWarnDays ?? 14) ? (

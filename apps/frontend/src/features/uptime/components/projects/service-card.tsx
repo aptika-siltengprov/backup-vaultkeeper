@@ -31,7 +31,7 @@ export function ServiceCard({
 }: ServiceCardProps) {
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="py-3 px-4 bg-muted/20 border-b flex flex-row items-center justify-between space-y-0">
+      <CardHeader className="border-b flex flex-row items-center justify-between space-y-0">
         <div
           className="flex items-center gap-3 flex-1 cursor-pointer select-none"
           onClick={onToggle}
@@ -47,7 +47,7 @@ export function ServiceCard({
               <RiArrowDownSLine className="size-5" />
             )}
           </button>
-          <RiServerLine className="size-4 text-muted-foreground" />
+          <RiServerLine className="size-7 text-muted-foreground" />
           <div>
             <div className="flex items-center gap-2">
               <span className="font-semibold text-sm">{service.name}</span>
@@ -60,7 +60,7 @@ export function ServiceCard({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             {monitors.length} {monitors.length === 1 ? 'monitor' : 'monitors'}
           </span>
           <div className="flex items-center gap-1">

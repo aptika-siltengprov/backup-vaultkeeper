@@ -21,7 +21,7 @@ export interface MonitorIncidentsTableProps {
 export function MonitorIncidentsTable({ incidents }: MonitorIncidentsTableProps) {
   return (
     <Card>
-      <CardHeader className="pb-3 flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle className="text-sm font-semibold">Incident History</CardTitle>
           <CardDescription className="text-xs">

@@ -27,7 +27,7 @@ export function MonitorChecksTable({ rawChecks }: MonitorChecksTableProps) {
 
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader>
         <CardTitle className="text-sm font-semibold">Recent Check Cycles</CardTitle>
         <CardDescription className="text-xs">
           Individual check cycle executions and assertion evaluation outcomes

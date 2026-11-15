@@ -9,10 +9,10 @@ export interface MonitorMetricsRollupProps {
 
 export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Availability 24h</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatPercentage(metrics.availability.uptime24h)}
@@ -20,7 +20,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Availability 7d</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatPercentage(metrics.availability.uptime7d)}
@@ -28,7 +28,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Availability 30d</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatPercentage(metrics.availability.uptime30d)}
@@ -36,7 +36,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Availability 1y</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatPercentage(metrics.availability.uptime1y)}
@@ -45,9 +45,9 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
         </Card>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Current Latency</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatLatency(metrics.latency.current)}
@@ -55,7 +55,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Average Latency</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatLatency(metrics.latency.avg)}
@@ -63,7 +63,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Min Latency</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatLatency(metrics.latency.min)}
@@ -71,7 +71,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Max Latency</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatLatency(metrics.latency.max)}
@@ -79,7 +79,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
           </CardHeader>
         </Card>
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">P95 Latency</CardDescription>
             <CardTitle className="text-lg font-bold">
               {formatLatency(metrics.latency.p95)}
@@ -89,7 +89,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
       </div>
 
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader>
           <CardTitle className="text-sm font-semibold">
             Response Time Trend & Phase Breakdown
           </CardTitle>
@@ -122,7 +122,7 @@ export function MonitorMetricsRollup({ metrics }: MonitorMetricsRollupProps) {
                 </span>
               </div>
 
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-48 overflow-y-auto no-scrollbar">
                 {metrics.rawChecks.slice(0, 10).map((check) => {
                   const total = Math.max(check.responseTimeMs, 1)
                   const dnsMs = check.dnsTimeMs ?? 0

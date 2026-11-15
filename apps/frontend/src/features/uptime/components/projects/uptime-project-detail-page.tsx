@@ -5,7 +5,7 @@ import { usePageHeader } from '@/hooks/use-page-header'
 import { Button } from '@/components/ui/button'
 import { deleteUptimeService } from '../../api/uptime-projects-api.js'
 import type { UptimeMonitor, UptimeProject, UptimeService } from '../../types/index.js'
-import { RiAddLine, RiEditLine, RiFolderLine } from '@remixicon/react'
+import { RiAddLine, RiEditLine, RiFolder5Fill, RiFolderLine } from '@remixicon/react'
 import { Await, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -110,14 +110,11 @@ function ProjectDetailContent({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <RiFolderLine className="size-5 text-muted-foreground" />
-          <span className="text-xs font-mono text-muted-foreground">{project.slug}</span>
+          <RiFolder5Fill className="size-5 text-muted-foreground" />
+          <span className="text-sm font-mono text-muted-foreground">{project.slug}</span>
           <HealthBadge state={project.healthState} />
-        </div>
-
-        <div className="flex items-center gap-2">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => setProjectModalOpen(true)}
             className="gap-1.5"
@@ -126,6 +123,8 @@ function ProjectDetailContent({
             Edit Project
           </Button>
         </div>
+
+        <div className="flex items-center gap-2"></div>
       </div>
 
       {services.length === 0 ? (
