@@ -2,9 +2,16 @@ import { TableActionsDemo } from '@/components/shared/table-actions-demo'
 import { TableActions } from '@/components/shared/table-actions'
 import { DataTable } from '@/components/shared/data-table'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
+import {
+  SavedPerspectivePills,
+  type PerspectiveViewItem,
+} from '@/components/shared/saved-perspective-pills'
+import { FilterPill, type FilterPillOption } from '@/components/shared/filter-pill'
+import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import { TriggerBadge } from '@/components/shared/trigger-badge'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Table,
   TableBody,
@@ -15,7 +22,19 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ComponentShowcase, SectionCard } from './section-card'
-import { RiDeleteBinLine, RiDownloadLine, RiPlayLine } from '@remixicon/react'
+import {
+  RiCloseCircleLine,
+  RiDatabase2Line,
+  RiDeleteBinLine,
+  RiDownloadLine,
+  RiFilter3Line,
+  RiFlashlightLine,
+  RiHardDrive2Line,
+  RiLayoutGridLine,
+  RiPlayLine,
+  RiRefreshLine,
+  RiServerLine,
+} from '@remixicon/react'
 import type { ColumnDef } from '@tanstack/react-table'
 import * as React from 'react'
 
@@ -213,6 +232,212 @@ export function TablesSection() {
     [],
   )
 
+  const [perspectiveViews, setPerspectiveViews] = React.useState<PerspectiveViewItem[]>([
+    {
+      id: 'all',
+      name: 'All Backups',
+      icon: RiLayoutGridLine,
+      badge: SAMPLE_DATA.length,
+      badgeVariant: 'secondary',
+      isFavorite: true,
+      description: 'Showing all backup snapshots across all connected targets and apps',
+    },
+    {
+      id: 'failed',
+      name: 'Failed Backups',
+      icon: RiCloseCircleLine,
+      badge: `${SAMPLE_DATA.filter((d) => d.status === 'failed').length} Critical`,
+      badgeVariant: 'destructive',
+      isFavorite: true,
+      description: 'Backups in failed state requiring operator inspection or manual retry',
+    },
+    {
+      id: 's3-vault',
+      name: 'AWS S3 Target',
+      icon: RiDatabase2Line,
+      badge: SAMPLE_DATA.filter((d) => d.target.includes('S3')).length,
+      badgeVariant: 'outline',
+      isFavorite: true,
+      description: 'Snapshots uploaded directly to Amazon AWS S3 bucket storage',
+    },
+    {
+      id: 'manual',
+      name: 'Manual Triggers',
+      icon: RiFlashlightLine,
+      badge: SAMPLE_DATA.filter((d) => d.triggeredBy === 'manual').length,
+      badgeVariant: 'outline',
+      isFavorite: false,
+      description: 'Backups triggered manually by operators via CLI or UI console',
+    },
+    {
+      id: 'large',
+      name: 'Heavy (> 1 GB)',
+      icon: RiServerLine,
+      badge: SAMPLE_DATA.filter((d) => d.size.includes('GB')).length,
+      badgeVariant: 'outline',
+      isFavorite: false,
+      description: 'High-volume production database dumps and large archive files',
+    },
+  ])
+
+  const [activePerspectiveId, setActivePerspectiveId] = React.useState<string>('all')
+
+  // Filter Pill criteria states (Trigger Mode set as default: 'scheduled')
+  const [searchQuery, setSearchQuery] = React.useState<string>('')
+  const [selectedStatuses, setSelectedStatuses] = React.useState<string[]>([])
+  const [selectedTrigger, setSelectedTrigger] = React.useState<string>('scheduled')
+  const [selectedTargets, setSelectedTargets] = React.useState<string[]>([])
+
+  const statusOptions: FilterPillOption[] = [
+    {
+      value: 'completed',
+      label: 'Completed',
+      badge: SAMPLE_DATA.filter((d) => d.status === 'completed').length,
+    },
+    {
+      value: 'failed',
+      label: 'Failed',
+      icon: RiCloseCircleLine,
+      badge: SAMPLE_DATA.filter((d) => d.status === 'failed').length,
+      description: 'Requires attention',
+    },
+    {
+      value: 'in_progress',
+      label: 'In Progress',
+      badge: SAMPLE_DATA.filter((d) => d.status === 'in_progress').length,
+    },
+  ]
+
+  const triggerOptions: FilterPillOption[] = [
+    { value: 'scheduled', label: 'Cron / Scheduled', icon: RiRefreshLine },
+    { value: 'manual', label: 'Manual Trigger', icon: RiFlashlightLine },
+    { value: 'self', label: 'System Self', icon: RiServerLine },
+  ]
+
+  const targetOptions: FilterPillOption[] = [
+    {
+      value: 'AWS S3 (us-east-1)',
+      label: 'AWS S3 (us-east-1)',
+      icon: RiDatabase2Line,
+      badge: 'S3',
+    },
+    {
+      value: 'SFTP Primary Server',
+      label: 'SFTP Primary Server',
+      icon: RiServerLine,
+      badge: 'SFTP',
+    },
+    {
+      value: 'Cloudflare R2 Bucket',
+      label: 'Cloudflare R2 Bucket',
+      icon: RiDatabase2Line,
+      badge: 'R2',
+    },
+    {
+      value: 'Local Vault /var/backups',
+      label: 'Local Vault /var/backups',
+      icon: RiHardDrive2Line,
+      badge: 'Local',
+    },
+    {
+      value: 'SFTP Offsite Storage',
+      label: 'SFTP Offsite Storage',
+      icon: RiServerLine,
+      badge: 'SFTP',
+    },
+    {
+      value: 'AWS S3 (eu-central-1)',
+      label: 'AWS S3 (eu-central-1)',
+      icon: RiDatabase2Line,
+      badge: 'S3',
+    },
+  ]
+
+  const filteredData = React.useMemo(() => {
+    let result = SAMPLE_DATA
+
+    // 1. Perspective filter
+    switch (activePerspectiveId) {
+      case 'failed':
+        result = result.filter((d) => d.status === 'failed')
+        break
+      case 's3-vault':
+        result = result.filter((d) => d.target.includes('S3'))
+        break
+      case 'manual':
+        result = result.filter((d) => d.triggeredBy === 'manual')
+        break
+      case 'large':
+        result = result.filter((d) => d.size.includes('GB'))
+        break
+      case 'all':
+      default:
+        break
+    }
+
+    // 2. Multiple-select status filter
+    if (selectedStatuses.length > 0) {
+      result = result.filter((d) => selectedStatuses.includes(d.status))
+    }
+
+    // 3. Single-select trigger filter
+    if (selectedTrigger) {
+      result = result.filter((d) => d.triggeredBy === selectedTrigger)
+    }
+
+    // 4. Multiple-select searchable target filter
+    if (selectedTargets.length > 0) {
+      result = result.filter((d) => selectedTargets.includes(d.target))
+    }
+
+    // 5. Global search pill query
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim()
+      result = result.filter(
+        (d) =>
+          d.appName.toLowerCase().includes(q) ||
+          d.jobKey.toLowerCase().includes(q) ||
+          d.target.toLowerCase().includes(q),
+      )
+    }
+
+    return result
+  }, [activePerspectiveId, selectedStatuses, selectedTrigger, selectedTargets, searchQuery])
+
+  const hasActiveCriteria =
+    selectedStatuses.length > 0 ||
+    !!selectedTrigger ||
+    selectedTargets.length > 0 ||
+    !!searchQuery.trim()
+
+  const handleResetCriteria = () => {
+    setSearchQuery('')
+    setSelectedStatuses([])
+    setSelectedTrigger('')
+    setSelectedTargets([])
+  }
+
+  const handleToggleFavorite = (viewId: string) => {
+    setPerspectiveViews((prev) =>
+      prev.map((v) => (v.id === viewId ? { ...v, isFavorite: !v.isFavorite } : v)),
+    )
+  }
+
+  const handleSavePerspective = (name: string) => {
+    setPerspectiveViews((prev) => [
+      ...prev,
+      {
+        id: `custom-${Date.now()}`,
+        name,
+        icon: RiLayoutGridLine,
+        badge: 'custom',
+        badgeVariant: 'outline',
+        isFavorite: false,
+        description: `Custom saved operator view: ${name}`,
+      },
+    ])
+  }
+
   return (
     <SectionCard
       id="section-tables"
@@ -277,16 +502,88 @@ export function TablesSection() {
         </ComponentShowcase>
 
         <ComponentShowcase
-          title="Interactive TanStack DataTable"
-          description="Complete DataTable with column sorting, live search filter, and pagination"
-          tags={['@tanstack/react-table', 'DataTable', 'Sorting', 'Filter']}
+          title="Interactive TanStack DataTable with Saved Perspective & Criteria Filter Pills"
+          description="Integrated DataTable driven by Popover + Command Filter Pills with single/multi-select, live search, and icons paired with Saved Perspective Pills."
+          tags={[
+            'FilterPill',
+            'SavedPerspectivePills',
+            'Popover & Command',
+            'Multi-Select',
+            'DataTable',
+          ]}
         >
-          <div className="space-y-2">
-            <DataTable
-              columns={columns}
-              data={SAMPLE_DATA}
-              searchableColumns={['appName', 'jobKey', 'target']}
+          <div className="space-y-4">
+            {/* Perspective Picker ribbon */}
+            <SavedPerspectivePills
+              views={perspectiveViews}
+              activeViewId={activePerspectiveId}
+              onSelectView={setActivePerspectiveId}
+              onToggleFavorite={handleToggleFavorite}
+              onSaveView={handleSavePerspective}
+              variant="ribbon"
+              showScopeDescriptor={false}
             />
+
+            {/* Filter Pills row: Popover + Command criteria */}
+            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/40">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium shrink-0 mr-1">
+                <RiFilter3Line className="size-3.5" />
+                <span>Filters:</span>
+              </div>
+
+              {/* 1. Search Bar Filter Pill (default pill state, input inside popover) */}
+              <SearchFilterPill
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search job key, app, target..."
+                title="Search"
+              />
+
+              {/* 2. Multiple-select with icons & badges */}
+              <FilterPill
+                title="Status"
+                options={statusOptions}
+                mode="multiple"
+                value={selectedStatuses}
+                onChange={setSelectedStatuses}
+                searchable={false}
+              />
+
+              {/* 3. Single-select with icons */}
+              <FilterPill
+                title="Trigger Mode"
+                options={triggerOptions}
+                mode="single"
+                value={selectedTrigger}
+                onChange={setSelectedTrigger}
+                searchable={false}
+              />
+
+              {/* 4. Multiple-select with search and tags */}
+              <FilterPill
+                title="Storage Target"
+                options={targetOptions}
+                mode="multiple"
+                value={selectedTargets}
+                onChange={setSelectedTargets}
+                searchable={true}
+                searchPlaceholder="Search storage targets..."
+              />
+
+              {/* Reset button when active */}
+              {hasActiveCriteria && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetCriteria}
+                  className="h-7.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Reset all
+                </Button>
+              )}
+            </div>
+
+            <DataTable columns={columns} data={filteredData} />
           </div>
         </ComponentShowcase>
 

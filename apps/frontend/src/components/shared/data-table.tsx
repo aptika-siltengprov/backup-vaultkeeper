@@ -1,6 +1,7 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader } from '@/components/ui/table'
 import { DataRow } from '@/components/shared/data-row'
 import { Input } from '@/components/ui/input'
+import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import type { ColumnDef, RowData, SortingState } from '@tanstack/react-table'
 import {
   flexRender,
@@ -27,12 +28,14 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
   searchableColumns?: string[]
+  searchVariant?: 'input' | 'pill'
 }
 
 export function DataTable<TData, TValue>({
   columns,
   data,
   searchableColumns,
+  searchVariant = 'input',
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = React.useState('')
@@ -77,19 +80,29 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className="flex flex-col gap-4">
-      {searchableColumns && searchableColumns.length > 0 && (
-        <div className="relative max-w-sm">
-          <RiSearchLine className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            type="text"
-            placeholder={`Search by ${searchableColumns.join(', ')}...`}
-            value={globalFilter ?? ''}
-            onChange={(event) => setGlobalFilter(event.target.value)}
-            className="pl-8"
-            aria-label="Search"
-          />
-        </div>
-      )}
+      {searchableColumns &&
+        searchableColumns.length > 0 &&
+        (searchVariant === 'pill' ? (
+          <div className="flex items-center">
+            <SearchFilterPill
+              value={globalFilter ?? ''}
+              onChange={setGlobalFilter}
+              placeholder={`Search by ${searchableColumns.join(', ')}...`}
+            />
+          </div>
+        ) : (
+          <div className="relative max-w-sm">
+            <RiSearchLine className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              type="text"
+              placeholder={`Search by ${searchableColumns.join(', ')}...`}
+              value={globalFilter ?? ''}
+              onChange={(event) => setGlobalFilter(event.target.value)}
+              className="pl-8"
+              aria-label="Search"
+            />
+          </div>
+        ))}
       <div className="border rounded-xl overflow-hidden">
         <Table>
           <TableHeader>
