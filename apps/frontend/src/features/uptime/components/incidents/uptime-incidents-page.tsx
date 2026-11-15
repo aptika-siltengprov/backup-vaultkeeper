@@ -1,22 +1,16 @@
+import { DataTable } from '@/components/shared/data-table'
+import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { PageWrapper } from '@/components/shared/page-wrapper'
-import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
-import { usePageHeader } from '@/hooks/use-page-header'
+import { TableSkeleton } from '@/components/shared/placeholder-states'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { Card, CardContent } from '@/components/ui/card'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { formatDate } from '@/lib/date'
 import { formatIncidentDuration } from '@/lib/formatters'
-import type { Incident, UptimeMonitor, UptimeProject } from '../../types/index.js'
 import { RiAddLine } from '@remixicon/react'
 import { Await, Link, useRouter } from '@tanstack/react-router'
+import type { ColumnDef } from '@tanstack/react-table'
 import * as React from 'react'
+import type { Incident, UptimeMonitor, UptimeProject } from '../../types/index.js'
 import { CreateIncidentModal } from './create-incident-modal.js'
 import { IncidentsFilterToolbar } from './incidents-filter-toolbar.js'
 
@@ -63,6 +57,12 @@ function IncidentsContent({
   const [monitorFilter, setMonitorFilter] = React.useState<string>('all')
   const [searchQuery, setSearchQuery] = React.useState<string>('')
 
+  const monitorMap = React.useMemo(() => {
+    const map = new Map<number, UptimeMonitor>()
+    for (const m of monitors) map.set(m.id, m)
+    return map
+  }, [monitors])
+
   const selectableMonitors = React.useMemo(() => {
     if (projectFilter === 'all') return monitors
     const projId = Number(projectFilter)
@@ -83,7 +83,7 @@ function IncidentsContent({
           return false
         }
         if (inc.projectId === undefined) {
-          const mon = monitors.find((m) => m.id === inc.monitorId)
+          const mon = monitorMap.get(inc.monitorId)
           if (mon && mon.projectId !== projId) return false
         }
       }
@@ -102,7 +102,91 @@ function IncidentsContent({
 
       return true
     })
-  }, [initialIncidents, statusFilter, projectFilter, monitorFilter, searchQuery, monitors])
+  }, [initialIncidents, statusFilter, projectFilter, monitorFilter, searchQuery, monitorMap])
+
+  const columns = React.useMemo<ColumnDef<Incident>[]>(
+    () => [
+      {
+        accessorKey: 'status',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+        meta: { className: 'w-24' },
+        cell: ({ row }) => (
+          <StatusBadge status={row.original.status === 'resolved' ? 'success' : 'destructive'}>
+            {row.original.status}
+          </StatusBadge>
+        ),
+      },
+      {
+        accessorKey: 'severity',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Severity" />,
+        meta: { className: 'w-24' },
+        cell: ({ row }) => (
+          <StatusBadge
+            status={row.original.severity === 'degraded' ? 'warning' : 'destructive'}
+            className="text-xs uppercase font-mono"
+          >
+            {row.original.severity || 'down'}
+          </StatusBadge>
+        ),
+      },
+      {
+        id: 'title',
+        accessorFn: (row) => row.title || row.cause,
+        header: 'Title / Cause',
+        cell: ({ row }) => (
+          <span className="text-xs font-medium">{row.original.title || row.original.cause}</span>
+        ),
+      },
+      {
+        id: 'monitor',
+        header: 'Monitor',
+        cell: ({ row }) => {
+          const mon = monitorMap.get(row.original.monitorId)
+          return (
+            <Link
+              to="/uptime/monitors/$monitorId"
+              params={{ monitorId: String(row.original.monitorId) }}
+              className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+            >
+              {row.original.monitorName || mon?.name || `#${row.original.monitorId}`}
+            </Link>
+          )
+        },
+      },
+      {
+        accessorKey: 'startedAt',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Started" />,
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            {formatDate(row.original.startedAt)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'durationSeconds',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Duration" />,
+        cell: ({ row }) => (
+          <span className="font-mono text-xs text-muted-foreground">
+            {formatIncidentDuration(row.original.durationSeconds, '—')}
+          </span>
+        ),
+      },
+      {
+        id: 'actions',
+        header: () => null,
+        cell: ({ row }) => (
+          <Link
+            to="/uptime/incidents/$incidentId"
+            params={{ incidentId: String(row.original.id) }}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            View
+          </Link>
+        ),
+      },
+    ],
+    [monitorMap],
+  )
 
   usePageHeader({
     title: 'Incidents',
@@ -118,92 +202,26 @@ function IncidentsContent({
 
   return (
     <div className="space-y-4">
-      <IncidentsFilterToolbar
-        searchQuery={searchQuery}
-        onSearchQueryChange={setSearchQuery}
-        statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
-        projectFilter={projectFilter}
-        onProjectFilterChange={setProjectFilter}
-        monitorFilter={monitorFilter}
-        onMonitorFilterChange={setMonitorFilter}
-        projects={projects}
-        selectableMonitors={selectableMonitors}
+      <DataTable
+        columns={columns}
+        data={filteredIncidents}
+        getRowId={(row) => String(row.id)}
+        emptyMessage="No incidents found."
+        toolbar={() => (
+          <IncidentsFilterToolbar
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            projectFilter={projectFilter}
+            onProjectFilterChange={setProjectFilter}
+            monitorFilter={monitorFilter}
+            onMonitorFilterChange={setMonitorFilter}
+            projects={projects}
+            selectableMonitors={selectableMonitors}
+          />
+        )}
       />
-
-      <Card>
-        <CardContent className="p-0">
-          {filteredIncidents.length === 0 ? (
-            <EmptyState message="No incidents found." className="py-8" />
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="text-xs">
-                  <TableHead className="w-24">Status</TableHead>
-                  <TableHead className="w-24">Severity</TableHead>
-                  <TableHead>Title / Cause</TableHead>
-                  <TableHead>Monitor</TableHead>
-                  <TableHead>Started</TableHead>
-                  <TableHead>Duration</TableHead>
-                  <TableHead className="w-20 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredIncidents.map((incident) => {
-                  const mon = monitors.find((m) => m.id === incident.monitorId)
-                  return (
-                    <TableRow key={incident.id} className="text-xs">
-                      <TableCell>
-                        <StatusBadge
-                          status={incident.status === 'resolved' ? 'success' : 'destructive'}
-                          size="sm"
-                        >
-                          {incident.status}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          status={incident.severity === 'degraded' ? 'warning' : 'destructive'}
-                          className="text-xs uppercase font-mono"
-                        >
-                          {incident.severity}
-                        </StatusBadge>
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <Link
-                          to="/uptime/incidents/$incidentId"
-                          params={{ incidentId: String(incident.id) }}
-                          className="hover:underline text-foreground"
-                        >
-                          {incident.title || incident.cause}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {mon?.name ?? `Monitor #${incident.monitorId}`}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground whitespace-nowrap">
-                        {formatDate(incident.startedAt)}
-                      </TableCell>
-                      <TableCell className="font-mono text-muted-foreground">
-                        {formatIncidentDuration(incident.durationSeconds, 'Active')}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Link
-                          to="/uptime/incidents/$incidentId"
-                          params={{ incidentId: String(incident.id) }}
-                          className="text-xs font-medium text-primary hover:underline"
-                        >
-                          Details
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
 
       <CreateIncidentModal
         open={isModalOpen}

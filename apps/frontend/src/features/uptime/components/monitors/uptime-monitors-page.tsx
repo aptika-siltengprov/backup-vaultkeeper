@@ -240,7 +240,7 @@ function UptimeMonitorsContent({
 
   return (
     <div className="space-y-4">
-      <div className="p-3 border rounded-xl bg-card/60 space-y-3">
+      <div className="space-y-3">
         <MonitorsFilterToolbar
           search={search}
           onSearchChange={setSearch}

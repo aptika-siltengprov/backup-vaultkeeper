@@ -2,7 +2,6 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
-import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatDate, formatRelativeTime } from '@/lib/date'
@@ -100,7 +99,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
   })
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge
           status={isOpen ? 'destructive' : 'success'}
@@ -114,14 +113,14 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
         >
           {incident.severity || 'down'}
         </StatusBadge>
-        <Badge variant="outline" className="text-xs">
+        <span className="text-xs text-muted-foreground font-mono">
           Source: {incident.source || 'auto'}
-        </Badge>
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Affected Monitor</CardDescription>
             <CardTitle className="text-sm font-semibold truncate">
               <Link
@@ -141,7 +140,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
         </Card>
 
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Started</CardDescription>
             <CardTitle className="text-sm font-semibold">
               {formatDate(incident.startedAt)}
@@ -153,7 +152,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
         </Card>
 
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Resolved</CardDescription>
             <CardTitle className="text-sm font-semibold">
               {incident.resolvedAt ? formatDate(incident.resolvedAt) : 'Ongoing'}
@@ -165,7 +164,7 @@ function IncidentDetailContent({ incident }: { incident: Incident }) {
         </Card>
 
         <Card>
-          <CardHeader className="p-3 pb-1">
+          <CardHeader>
             <CardDescription className="text-xs">Total Duration</CardDescription>
             <CardTitle className="text-sm font-semibold font-mono">
               {formatIncidentDuration(incident.durationSeconds)}

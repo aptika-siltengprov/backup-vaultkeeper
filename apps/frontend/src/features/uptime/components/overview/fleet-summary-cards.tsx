@@ -30,7 +30,7 @@ export function FleetSummaryCards({
       {/* 1. Self-Monitoring Status Strip */}
       <div
         data-testid="self-monitoring-strip"
-        className="flex flex-wrap items-center justify-between gap-4 border bg-muted/40 px-4 py-2 text-xs"
+        className="flex flex-wrap items-center justify-between gap-4 text-sm"
       >
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-1.5">
@@ -75,7 +75,7 @@ export function FleetSummaryCards({
       {/* 2. KPI Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-7">
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription>Total Monitors</CardDescription>
             <CardTitle className="text-2xl font-bold">{fleetCounts.total}</CardTitle>
           </CardHeader>
@@ -85,7 +85,7 @@ export function FleetSummaryCards({
         </Card>
 
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription>Fleet Uptime</CardDescription>
             <CardTitle className="text-2xl font-bold">
               {fleetUptimePct != null ? `${fleetUptimePct.toFixed(2)}%` : 'N/A'}
@@ -97,7 +97,7 @@ export function FleetSummaryCards({
         </Card>
 
         <Card className="border-emerald-500/30">
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription className="text-emerald-600 dark:text-emerald-400">UP</CardDescription>
             <CardTitle className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
               {fleetCounts.up}
@@ -109,7 +109,7 @@ export function FleetSummaryCards({
         </Card>
 
         <Card className="border-amber-500/30">
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription className="text-amber-600 dark:text-amber-400">
               DEGRADED
             </CardDescription>
@@ -123,7 +123,7 @@ export function FleetSummaryCards({
         </Card>
 
         <Card className="border-destructive/30">
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription className="text-destructive">DOWN</CardDescription>
             <CardTitle className="text-2xl font-bold text-destructive">
               {fleetCounts.down}
@@ -135,7 +135,7 @@ export function FleetSummaryCards({
         </Card>
 
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription>UNKNOWN</CardDescription>
             <CardTitle className="text-2xl font-bold text-muted-foreground">
               {fleetCounts.unknown}
@@ -147,7 +147,7 @@ export function FleetSummaryCards({
         </Card>
 
         <Card>
-          <CardHeader className="pb-1">
+          <CardHeader>
             <CardDescription>PAUSED</CardDescription>
             <CardTitle className="text-2xl font-bold text-muted-foreground">
               {fleetCounts.paused}

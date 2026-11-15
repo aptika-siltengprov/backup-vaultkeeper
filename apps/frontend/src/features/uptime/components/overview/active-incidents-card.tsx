@@ -29,9 +29,9 @@ export function ActiveIncidentsCard({
   recentRecoveries,
 }: ActiveIncidentsCardProps) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-row items-center justify-between ">
           <div>
             <CardTitle className="text-sm font-semibold">Active Incidents</CardTitle>
             <CardDescription>Ongoing outages and disruptions</CardDescription>
@@ -76,7 +76,7 @@ export function ActiveIncidentsCard({
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-row items-center justify-between ">
           <div>
             <CardTitle className="text-sm font-semibold">Recent Recoveries</CardTitle>
             <CardDescription>Resolved incidents in the last 24h</CardDescription>

@@ -21,6 +21,7 @@ import type {
 import {
   flexRender,
   getCoreRowModel,
+  getExpandedRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   getFilteredRowModel,
@@ -56,6 +57,8 @@ interface DataTableProps<TData, TValue> {
   pagination?: boolean
   onRowClick?: (row: TData) => void
   emptyMessage?: string
+  getRowCanExpand?: (row: Row<TData>) => boolean
+  renderSubRow?: (row: Row<TData>) => React.ReactNode
 }
 
 export function DataTable<TData, TValue>({
@@ -75,6 +78,8 @@ export function DataTable<TData, TValue>({
   pagination = true,
   onRowClick,
   emptyMessage = 'No results found.',
+  getRowCanExpand,
+  renderSubRow,
 }: DataTableProps<TData, TValue>) {
   const [internalSorting, setInternalSorting] = React.useState<SortingState>([])
   const [internalRowSelection, setInternalRowSelection] = React.useState<RowSelectionState>({})
@@ -93,6 +98,7 @@ export function DataTable<TData, TValue>({
     getRowId,
     enableRowSelection,
     getCoreRowModel: getCoreRowModel(),
+    ...(renderSubRow ? { getExpandedRowModel: getExpandedRowModel(), getRowCanExpand } : {}),
     ...(pagination ? { getPaginationRowModel: getPaginationRowModel() } : {}),
     onSortingChange,
     onRowSelectionChange,
@@ -190,32 +196,40 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() && 'selected'}
-                  className={onRowClick ? 'cursor-pointer hover:bg-muted/50' : undefined}
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const meta = cell.column.columnDef.meta
-                    const isActions = cell.column.id === 'actions'
-                    const isStickyActions = isActions && actionMode === 'sticky'
-                    return (
-                      <TableCell
-                        key={cell.id}
-                        className={cn(
-                          meta?.className,
-                          isActions &&
-                            (isStickyActions
-                              ? 'sticky right-0 z-20 w-0 p-0 border-0 overflow-visible'
-                              : 'w-1 text-right whitespace-nowrap'),
-                        )}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                <React.Fragment key={row.id}>
+                  <TableRow
+                    data-state={row.getIsSelected() && 'selected'}
+                    className={onRowClick ? 'cursor-pointer hover:bg-muted/50' : undefined}
+                    onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  >
+                    {row.getVisibleCells().map((cell) => {
+                      const meta = cell.column.columnDef.meta
+                      const isActions = cell.column.id === 'actions'
+                      const isStickyActions = isActions && actionMode === 'sticky'
+                      return (
+                        <TableCell
+                          key={cell.id}
+                          className={cn(
+                            meta?.className,
+                            isActions &&
+                              (isStickyActions
+                                ? 'sticky right-0 z-20 w-0 p-0 border-0 overflow-visible'
+                                : 'w-1 text-right whitespace-nowrap'),
+                          )}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      )
+                    })}
+                  </TableRow>
+                  {renderSubRow && row.getIsExpanded() && (
+                    <TableRow className="bg-muted/20 hover:bg-muted/20">
+                      <TableCell colSpan={columns.length} className="py-2.5 px-6">
+                        {renderSubRow(row)}
                       </TableCell>
-                    )
-                  })}
-                </TableRow>
+                    </TableRow>
+                  )}
+                </React.Fragment>
               ))
             ) : (
               <TableRow>

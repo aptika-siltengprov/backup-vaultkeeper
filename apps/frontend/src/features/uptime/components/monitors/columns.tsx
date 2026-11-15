@@ -60,7 +60,7 @@ export function getColumns({
               <Link
                 to="/uptime/monitors/$monitorId"
                 params={{ monitorId: String(monitor.id) }}
-                className="hover:underline text-primary"
+                className="hover:underline"
               >
                 {monitor.name}
               </Link>
@@ -125,9 +125,9 @@ export function getColumns({
         const tags = row.original.tags || []
         if (tags.length === 0) return <span className="text-xs text-muted-foreground">—</span>
         return (
-          <div className="flex flex-wrap gap-1 max-w-[200px]">
+          <div className="flex gap-1">
             {tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="px-1.5 py-0 text-[11px]">
+              <Badge key={tag} variant="secondary">
                 {tag}
               </Badge>
             ))}

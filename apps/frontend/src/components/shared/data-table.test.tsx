@@ -108,4 +108,39 @@ describe('DataTable', () => {
     expect(rows[2]).toHaveAttribute('data-state', 'selected')
     expect(rows[1]).not.toHaveAttribute('data-state', 'selected')
   })
+
+  it('supports expandable sub-rows via getRowCanExpand and renderSubRow', () => {
+    const expandableColumns: ColumnDef<TestItem>[] = [
+      {
+        id: 'expand',
+        header: '',
+        cell: ({ row }) =>
+          row.getCanExpand() ? (
+            <button type="button" onClick={row.getToggleExpandedHandler()}>
+              Toggle {row.original.name}
+            </button>
+          ) : null,
+      },
+      ...columns,
+    ]
+
+    render(
+      <DataTable
+        columns={expandableColumns}
+        data={sampleData.slice(0, 2)}
+        getRowCanExpand={(row) => row.original.id === 1}
+        renderSubRow={(row) => <div>Details for {row.original.name}</div>}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Toggle Item 01' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Toggle Item 02' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Details for Item 01')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Item 01' }))
+    expect(screen.getByText('Details for Item 01')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Item 01' }))
+    expect(screen.queryByText('Details for Item 01')).not.toBeInTheDocument()
+  })
 })

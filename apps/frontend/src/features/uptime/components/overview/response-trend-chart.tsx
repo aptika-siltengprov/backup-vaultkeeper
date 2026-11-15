@@ -10,9 +10,9 @@ interface ResponseTrendChartProps {
 
 export function ResponseTrendChart({ sslWarnings, responseTimeTrends }: ResponseTrendChartProps) {
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader>
           <CardTitle className="text-sm font-semibold">SSL Certificate Expiration</CardTitle>
           <CardDescription>Certificates expiring within 30 days</CardDescription>
         </CardHeader>
@@ -47,7 +47,7 @@ export function ResponseTrendChart({ sslWarnings, responseTimeTrends }: Response
       </Card>
 
       <Card data-testid="response-time-trends">
-        <CardHeader className="pb-2">
+        <CardHeader>
           <CardTitle className="text-sm font-semibold">Response Time Trends</CardTitle>
           <CardDescription>Fleet hourly average response time (ms)</CardDescription>
         </CardHeader>

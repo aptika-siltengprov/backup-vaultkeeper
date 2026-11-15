@@ -59,7 +59,7 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
   } = overview
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <FleetSummaryCards
         fleetCounts={fleetCounts}
         fleetUptimePct={fleetUptimePct}
@@ -67,7 +67,7 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
       />
 
       {/* Projects Health Summary Grid */}
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold tracking-tight">Project Health</h2>
           <Link to={'/uptime/projects' as never} className="text-xs text-primary hover:underline">
@@ -82,13 +82,13 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {projectSummaries.map((project) => (
-              <Card key={project.id}>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <Card key={project.id} className="justify-between">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0">
                   <CardTitle className="text-sm font-medium">{project.name}</CardTitle>
                   <HealthBadge state={project.healthState} />
                 </CardHeader>
                 <CardContent className="flex items-center justify-between pt-2">
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     {project.totalMonitors} {project.totalMonitors === 1 ? 'monitor' : 'monitors'}
                   </span>
                   <Link
