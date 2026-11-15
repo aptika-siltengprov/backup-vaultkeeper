@@ -96,7 +96,7 @@ export function MonitorsFilterToolbar({
         />
 
         <FilterPill
-          title="Filter by State"
+          title="State"
           mode="single"
           options={STATE_OPTIONS}
           value={stateFilter === 'ALL' ? '' : stateFilter}
@@ -104,7 +104,7 @@ export function MonitorsFilterToolbar({
         />
 
         <FilterPill
-          title="Filter by Type"
+          title="Type"
           mode="single"
           options={TYPE_OPTIONS}
           value={typeFilter === 'ALL' ? '' : typeFilter}
@@ -112,7 +112,7 @@ export function MonitorsFilterToolbar({
         />
 
         <FilterPill
-          title="Filter by Project"
+          title="Project"
           mode="single"
           options={projectOptions}
           value={projectFilter === 'ALL' ? '' : projectFilter}
@@ -124,7 +124,7 @@ export function MonitorsFilterToolbar({
 
         {projectFilter !== 'ALL' && serviceOptions.length > 0 && (
           <FilterPill
-            title="Filter by Service"
+            title="Service"
             mode="single"
             options={serviceOptions}
             value={serviceFilter === 'ALL' ? '' : serviceFilter}
@@ -134,7 +134,7 @@ export function MonitorsFilterToolbar({
 
         {envOptions.length > 0 && (
           <FilterPill
-            title="Filter by Environment"
+            title="Environment"
             mode="single"
             options={envOptions}
             value={envFilter === 'ALL' ? '' : envFilter}
@@ -144,7 +144,7 @@ export function MonitorsFilterToolbar({
 
         {tagOptions.length > 0 && (
           <FilterPill
-            title="Filter by Tag"
+            title="Tag"
             mode="single"
             options={tagOptions}
             value={tagFilter === 'ALL' ? '' : tagFilter}

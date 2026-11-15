@@ -53,7 +53,7 @@ export function IncidentsFilterToolbar({
         />
 
         <FilterPill
-          title="Filter by status"
+          title="Status"
           mode="single"
           options={STATUS_OPTIONS}
           value={statusFilter === 'all' ? '' : statusFilter}
@@ -61,7 +61,7 @@ export function IncidentsFilterToolbar({
         />
 
         <FilterPill
-          title="Filter by project"
+          title="Project"
           mode="single"
           options={projectOptions}
           value={projectFilter === 'all' ? '' : projectFilter}
@@ -72,7 +72,7 @@ export function IncidentsFilterToolbar({
         />
 
         <FilterPill
-          title="Filter by monitor"
+          title="Monitor"
           mode="single"
           options={monitorOptions}
           value={monitorFilter === 'all' ? '' : monitorFilter}

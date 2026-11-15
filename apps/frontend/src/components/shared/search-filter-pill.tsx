@@ -69,8 +69,8 @@ export function SearchFilterPill({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            'h-7.5 border-dashed px-2.5 text-xs font-medium gap-1.5 transition-colors select-none',
-            hasValue && 'border-solid border-primary/50 bg-primary/5 text-foreground',
+            'h-7.5 !border-dashed px-2.5 text-xs font-medium gap-1.5 transition-colors select-none',
+            hasValue && '!border-solid border-primary/50 bg-primary/5 text-foreground',
             className,
           )}
         >

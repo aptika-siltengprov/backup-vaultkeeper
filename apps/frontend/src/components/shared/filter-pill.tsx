@@ -92,8 +92,8 @@ export function FilterPill(props: FilterPillProps) {
 
   // Normalize selected values as Set for easy lookup
   const selectedValues = React.useMemo(() => {
-    if (value === undefined || value === null) return new Set<string>()
-    if (Array.isArray(value)) return new Set(value)
+    if (value === undefined || value === null || value === '') return new Set<string>()
+    if (Array.isArray(value)) return new Set(value.filter((v) => v !== ''))
     return new Set([value])
   }, [value])
 
@@ -140,8 +140,8 @@ export function FilterPill(props: FilterPillProps) {
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            'h-7.5 border-dashed px-2.5 text-xs font-medium gap-1.5 transition-colors select-none',
-            hasSelections && 'border-solid border-primary/50 bg-primary/5 text-foreground',
+            'h-7.5 !border-dashed px-2.5 text-xs font-medium gap-1.5 transition-colors select-none',
+            hasSelections && '!border-solid border-primary/50 bg-primary/5 text-foreground',
             className,
           )}
         >
@@ -213,7 +213,7 @@ export function FilterPill(props: FilterPillProps) {
                     key={option.value}
                     value={option.label}
                     onSelect={() => handleSelect(option.value)}
-                    className="flex w-full items-center justify-between gap-2 text-xs py-1.5 cursor-pointer"
+                    className="flex w-full items-center justify-between gap-2 text-xs py-1.5 cursor-pointer [&>svg:last-child]:hidden"
                   >
                     {/* Left side: Optional Icon + Label/Description (does not truncate with arbitrary limit, wraps/truncates safely without horizontal scroll) */}
                     <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -230,7 +230,7 @@ export function FilterPill(props: FilterPillProps) {
                         </span>
                         {option.description && (
                           <span
-                            className="text-[10px] text-muted-foreground truncate"
+                            className="text-xs text-muted-foreground truncate"
                             title={option.description}
                           >
                             {option.description}
@@ -242,7 +242,7 @@ export function FilterPill(props: FilterPillProps) {
                     {/* Right side: Optional Badge + Radio/Check indicator (justified to the most right) */}
                     <div className="flex items-center gap-2 shrink-0 ml-2">
                       {option.badge !== undefined && (
-                        <span className="font-mono text-[10px] text-muted-foreground">
+                        <span className="font-mono text-[11px] text-muted-foreground">
                           {option.badge}
                         </span>
                       )}
@@ -275,7 +275,7 @@ export function FilterPill(props: FilterPillProps) {
                 <CommandGroup>
                   <CommandItem
                     onSelect={() => handleClear()}
-                    className="justify-center text-xs text-muted-foreground py-1.5 font-medium hover:text-foreground cursor-pointer"
+                    className="justify-center text-xs text-muted-foreground py-1.5 font-medium hover:text-foreground cursor-pointer [&>svg:last-child]:hidden"
                   >
                     Clear filters
                   </CommandItem>
