@@ -9,7 +9,15 @@ import {
 } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { SearchFilterPill } from '@/components/shared/search-filter-pill'
-import type { ColumnDef, RowData, SortingState } from '@tanstack/react-table'
+import type {
+  ColumnDef,
+  OnChangeFn,
+  Row,
+  RowData,
+  RowSelectionState,
+  SortingState,
+  Table as TanStackTable,
+} from '@tanstack/react-table'
 import {
   flexRender,
   getCoreRowModel,
@@ -37,6 +45,17 @@ interface DataTableProps<TData, TValue> {
   searchableColumns?: string[]
   searchVariant?: 'input' | 'pill'
   actionMode?: TableActionMode
+  toolbar?: (table: TanStackTable<TData>) => React.ReactNode
+  sorting?: SortingState
+  onSortingChange?: OnChangeFn<SortingState>
+  rowSelection?: RowSelectionState
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>
+  getRowId?: (originalRow: TData, index: number, parent?: Row<TData>) => string
+  enableRowSelection?: boolean | ((row: Row<TData>) => boolean)
+  pageSize?: number
+  pagination?: boolean
+  onRowClick?: (row: TData) => void
+  emptyMessage?: string
 }
 
 export function DataTable<TData, TValue>({
@@ -45,18 +64,38 @@ export function DataTable<TData, TValue>({
   searchableColumns,
   searchVariant = 'pill',
   actionMode = 'normal',
+  toolbar,
+  sorting: controlledSorting,
+  onSortingChange: controlledOnSortingChange,
+  rowSelection: controlledRowSelection,
+  onRowSelectionChange: controlledOnRowSelectionChange,
+  getRowId,
+  enableRowSelection,
+  pageSize = 15,
+  pagination = true,
+  onRowClick,
+  emptyMessage = 'No results found.',
 }: DataTableProps<TData, TValue>) {
-  const [sorting, setSorting] = React.useState<SortingState>([])
+  const [internalSorting, setInternalSorting] = React.useState<SortingState>([])
+  const [internalRowSelection, setInternalRowSelection] = React.useState<RowSelectionState>({})
   const [globalFilter, setGlobalFilter] = React.useState('')
   const deferredGlobalFilter = React.useDeferredValue(globalFilter)
+
+  const sorting = controlledSorting ?? internalSorting
+  const onSortingChange = controlledOnSortingChange ?? setInternalSorting
+  const rowSelection = controlledRowSelection ?? internalRowSelection
+  const onRowSelectionChange = controlledOnRowSelectionChange ?? setInternalRowSelection
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data,
     columns,
+    getRowId,
+    enableRowSelection,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    onSortingChange: setSorting,
+    ...(pagination ? { getPaginationRowModel: getPaginationRowModel() } : {}),
+    onSortingChange,
+    onRowSelectionChange,
     getSortedRowModel: getSortedRowModel(),
     onGlobalFilterChange: setGlobalFilter,
     getFilteredRowModel: getFilteredRowModel(),
@@ -78,40 +117,47 @@ export function DataTable<TData, TValue>({
     },
     state: {
       sorting,
+      rowSelection,
       globalFilter: deferredGlobalFilter,
     },
-    initialState: {
-      pagination: {
-        pageSize: 15,
-      },
-    },
+    ...(pagination
+      ? {
+          initialState: {
+            pagination: {
+              pageSize,
+            },
+          },
+        }
+      : {}),
   })
 
   return (
     <div className="flex flex-col gap-4">
-      {searchableColumns &&
-        searchableColumns.length > 0 &&
-        (searchVariant === 'pill' ? (
-          <div className="flex items-center">
-            <SearchFilterPill
-              value={globalFilter ?? ''}
-              onChange={setGlobalFilter}
-              placeholder={`Search by ${searchableColumns.join(', ')}...`}
-            />
-          </div>
-        ) : (
-          <div className="relative max-w-sm">
-            <RiSearchLine className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-            <Input
-              type="text"
-              placeholder={`Search by ${searchableColumns.join(', ')}...`}
-              value={globalFilter ?? ''}
-              onChange={(event) => setGlobalFilter(event.target.value)}
-              className="pl-8"
-              aria-label="Search"
-            />
-          </div>
-        ))}
+      {toolbar
+        ? toolbar(table)
+        : searchableColumns &&
+          searchableColumns.length > 0 &&
+          (searchVariant === 'pill' ? (
+            <div className="flex items-center">
+              <SearchFilterPill
+                value={globalFilter ?? ''}
+                onChange={setGlobalFilter}
+                placeholder={`Search by ${searchableColumns.join(', ')}...`}
+              />
+            </div>
+          ) : (
+            <div className="relative max-w-sm">
+              <RiSearchLine className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                type="text"
+                placeholder={`Search by ${searchableColumns.join(', ')}...`}
+                value={globalFilter ?? ''}
+                onChange={(event) => setGlobalFilter(event.target.value)}
+                className="pl-8"
+                aria-label="Search"
+              />
+            </div>
+          ))}
       <div className="border rounded-xl overflow-hidden">
         <Table actionMode={actionMode}>
           <TableHeader>
@@ -144,7 +190,12 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {table.getRowModel().rows?.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() && 'selected'}
+                  className={onRowClick ? 'cursor-pointer hover:bg-muted/50' : undefined}
+                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                >
                   {row.getVisibleCells().map((cell) => {
                     const meta = cell.column.columnDef.meta
                     const isActions = cell.column.id === 'actions'
@@ -174,7 +225,7 @@ export function DataTable<TData, TValue>({
                       <div className="flex justify-center text-muted-foreground mb-1">
                         <RiInbox2Line className="size-8 stroke-[1.5]" />
                       </div>
-                      <EmptyDescription>No results found.</EmptyDescription>
+                      <EmptyDescription>{emptyMessage}</EmptyDescription>
                     </EmptyHeader>
                   </Empty>
                 </TableCell>
@@ -183,7 +234,7 @@ export function DataTable<TData, TValue>({
           </TableBody>
         </Table>
       </div>
-      <DataTablePagination table={table} />
+      {pagination && <DataTablePagination table={table} />}
     </div>
   )
 }
