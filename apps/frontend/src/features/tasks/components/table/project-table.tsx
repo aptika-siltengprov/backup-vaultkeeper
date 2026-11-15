@@ -2,25 +2,12 @@ import { FilterPill } from '@/components/shared/filter-pill'
 import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import { EmptyState } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { DataTable } from '@/components/shared/data-table'
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_TYPE_LABELS } from '@/lib/task-constants'
 import { updateTask } from '../../api/tasks-api'
 import type { TaskPriority, TaskRecord, TaskStatus, TaskType } from '../../types/task'
 import { RiFilter3Line } from '@remixicon/react'
-import {
-  flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type SortingState,
-} from '@tanstack/react-table'
+import type { SortingState } from '@tanstack/react-table'
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useMemo, useState, useCallback } from 'react'
@@ -157,16 +144,6 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
     [handleInlineUpdate, isArchived, priorityOptions, statusOptions],
   )
 
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
-    data: filteredTasks,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-  })
-
   if (tasks.length === 0) {
     return <EmptyState message="No tasks in this project yet." />
   }
@@ -227,49 +204,15 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
-                  <TableHead key={header.id}>
-                    {header.isPlaceholder
-                      ? null
-                      : flexRender(header.column.columnDef.header, header.getContext())}
-                  </TableHead>
-                ))}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center text-xs text-muted-foreground"
-                >
-                  No tasks match the active filters.
-                </TableCell>
-              </TableRow>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  className="cursor-pointer hover:bg-muted/50"
-                  onClick={() => onSelectTask(row.original)}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      <DataTable
+        columns={columns}
+        data={filteredTasks}
+        sorting={sorting}
+        onSortingChange={setSorting}
+        pagination={false}
+        onRowClick={onSelectTask}
+        emptyMessage="No tasks match the active filters."
+      />
     </div>
   )
 }
