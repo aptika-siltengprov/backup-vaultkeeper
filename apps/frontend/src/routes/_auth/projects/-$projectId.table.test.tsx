@@ -309,37 +309,37 @@ describe('Project Table View', () => {
     expect(getTableBodyRowKeys()).toEqual(['APP-10', 'APP-5', 'APP-2', 'APP-1'])
 
     // Click ID header: currently desc -> clicking toggles to asc: APP-1, APP-2, APP-5, APP-10 (numeric, APP-2 before APP-10)
-    fireEvent.click(within(table).getByRole('button', { name: /^ID$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by ID/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-1', 'APP-2', 'APP-5', 'APP-10'])
 
     // Sort by Status (asc: Backlog -> To do -> In progress -> Testing -> Done)
-    fireEvent.click(within(table).getByRole('button', { name: /^Status$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Status/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-10', 'APP-1', 'APP-5', 'APP-2'])
 
     // Sort by Priority (asc: None -> Low -> Medium -> High)
-    fireEvent.click(within(table).getByRole('button', { name: /^Priority$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Priority/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-1', 'APP-2', 'APP-5', 'APP-10'])
 
     // Sort by Priority desc (High -> Medium -> Low -> None)
-    fireEvent.click(within(table).getByRole('button', { name: /^Priority$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Priority/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-10', 'APP-5', 'APP-2', 'APP-1'])
 
     // Sort by Due date: nulls always last in both asc and desc
-    fireEvent.click(within(table).getByRole('button', { name: /^Due date$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Due date/i }))
     expect(getTableBodyRowKeys().slice(0, 2)).toEqual(['APP-10', 'APP-2'])
-    fireEvent.click(within(table).getByRole('button', { name: /^Due date$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Due date/i }))
     expect(getTableBodyRowKeys().slice(0, 2)).toEqual(['APP-2', 'APP-10'])
 
     // Sort by Milestone: nulls always last in both asc and desc
-    fireEvent.click(within(table).getByRole('button', { name: /^Milestone$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Milestone/i }))
     expect(getTableBodyRowKeys().slice(0, 2)).toEqual(['APP-10', 'APP-2'])
-    fireEvent.click(within(table).getByRole('button', { name: /^Milestone$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Milestone/i }))
     expect(getTableBodyRowKeys().slice(0, 2)).toEqual(['APP-2', 'APP-10'])
 
     // Sort by Labels: empty labels always last in both asc and desc
-    fireEvent.click(within(table).getByRole('button', { name: /^Labels$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Labels/i }))
     expect(getTableBodyRowKeys()[3]).toBe('APP-1')
-    fireEvent.click(within(table).getByRole('button', { name: /^Labels$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Labels/i }))
     expect(getTableBodyRowKeys()[3]).toBe('APP-1')
   }, 15000)
 
@@ -444,7 +444,7 @@ describe('Project Table View', () => {
     const filtersRegion = screen.getByRole('region', { name: 'Task filters' })
 
     // Sort by Priority asc (None -> Low -> Medium -> High)
-    fireEvent.click(within(table).getByRole('button', { name: /^Priority$/i }))
+    fireEvent.click(within(table).getByRole('button', { name: /Sort by Priority/i }))
     // Filter by Label: frontend -> APP-2 (low), APP-5 (medium)
     fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^label/i }))
     fireEvent.click(screen.getByRole('option', { name: /frontend/i }))

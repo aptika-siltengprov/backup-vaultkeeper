@@ -290,7 +290,7 @@ describe('Storage Targets Table and Columns', () => {
 
     await screen.findByText('Production S3')
 
-    const typeHeader = screen.getByRole('button', { name: 'Type' })
+    const typeHeader = screen.getByRole('button', { name: /Sort by Type/i })
     fireEvent.click(typeHeader)
 
     const rows = container.querySelectorAll('tbody tr')
@@ -304,7 +304,7 @@ describe('Storage Targets Table and Columns', () => {
 
     await screen.findByText('Production S3')
 
-    const statusHeader = screen.getByRole('button', { name: 'Status' })
+    const statusHeader = screen.getByRole('button', { name: /Sort by Status/i })
     fireEvent.click(statusHeader)
 
     const rows = container.querySelectorAll('tbody tr')

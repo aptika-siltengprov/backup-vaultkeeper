@@ -1,5 +1,5 @@
 import type { Column } from '@tanstack/react-table'
-import { RiArrowDownSLine, RiArrowUpSLine, RiArrowUpDownLine } from '@remixicon/react'
+import { RiArrowDownSFill, RiArrowUpSFill, RiExpandUpDownFill } from '@remixicon/react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -18,20 +18,21 @@ export function DataTableColumnHeader<TData, TValue>({
   }
 
   return (
-    <div className={cn('flex items-center space-x-2', className)}>
+    <div className={cn('flex items-center space-x-1', className)}>
+      <span>{title}</span>
       <Button
         variant="ghost"
-        size="sm"
-        className="-ml-3 h-8 data-[state=open]:bg-accent"
+        size="icon-xs"
+        className="h-6 w-6 text-muted-foreground hover:text-foreground"
         onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
+        aria-label={`Sort by ${title}`}
       >
-        <span>{title}</span>
         {column.getIsSorted() === 'desc' ? (
-          <RiArrowDownSLine className="ml-2 h-4 w-4" />
+          <RiArrowDownSFill className="h-3.5 w-3.5" />
         ) : column.getIsSorted() === 'asc' ? (
-          <RiArrowUpSLine className="ml-2 h-4 w-4" />
+          <RiArrowUpSFill className="h-3.5 w-3.5" />
         ) : (
-          <RiArrowUpDownLine className="ml-2 h-4 w-4" />
+          <RiExpandUpDownFill className="h-3.5 w-3.5" />
         )}
       </Button>
     </div>
