@@ -37,6 +37,9 @@
   --chart-4: oklch(0.554 0.135 66.442);
   --chart-5: oklch(0.476 0.114 61.907);
   --radius: 0.625rem;
+  --table-cell-padding-x: 0.625rem;
+  --table-cell-padding-y: 0.625rem;
+  --table-cell-edge-padding-x: 0.75rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0.008 326);
   --sidebar-primary: oklch(0.681 0.162 75.834);

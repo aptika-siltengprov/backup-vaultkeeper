@@ -149,11 +149,11 @@ export function RootLayout({ children }: { children?: React.ReactNode } = {}) {
         <SidebarProvider>
           <AppSidebar />
           <SidebarInset>
-            <header className="sticky top-0 z-30 rounded-t-xl flex min-h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-4 py-2.5 backdrop-blur supports-backdrop-filter:bg-background/60">
+            <header className="sticky top-0 z-30 rounded-t-xl flex min-h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-5 py-2.5 backdrop-blur supports-backdrop-filter:bg-background/60">
               <div className="flex min-w-0 items-center">
-                <SidebarTrigger className="size-16 -ml-4 -my-2.5 rounded-none rounded-tl-xl shrink-0" />
+                <SidebarTrigger className="size-16 -ml-5 -my-2.5 rounded-none rounded-tl-xl shrink-0" />
                 <Separator orientation="vertical" className="h-16 -my-2.5 self-center" />
-                <div className="flex min-w-0 flex-col gap-0.5 pl-4">
+                <div className="flex min-w-0 flex-col gap-0.5 pl-5">
                   <LayoutBreadcrumbs />
                   <NavbarPageInfo />
                 </div>

@@ -239,7 +239,7 @@ export function TableActionsDemo() {
                 {/* In Normal mode: dedicated cell.
                     In Fixed mode: 0-width cell holding the absolute gradient overlay */}
                 {mode === 'normal' ? (
-                  <TableCell className="text-right p-2">
+                  <TableCell className="text-right">
                     <TableActions row={row} actions={actions} mode="normal" maxVisible={3} />
                   </TableCell>
                 ) : (
