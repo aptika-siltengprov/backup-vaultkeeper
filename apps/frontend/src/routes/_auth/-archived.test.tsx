@@ -217,9 +217,11 @@ describe('/archived page', () => {
     expect(screen.getByText('Old migration task')).toBeInTheDocument()
 
     // Filter by project
-    const projectFilter = screen.getByLabelText(/filter by project/i)
+    const projectFilter = screen.getByRole('combobox', { name: /^project/i })
     vi.mocked(fetchArchivedTasks).mockResolvedValueOnce([archivedTask1])
-    fireEvent.change(projectFilter, { target: { value: '1' } })
+    fireEvent.click(projectFilter)
+    const projectOption = await screen.findByRole('option', { name: /App Core/i })
+    fireEvent.click(projectOption)
 
     await waitFor(() => {
       expect(fetchArchivedTasks).toHaveBeenCalledWith(1)

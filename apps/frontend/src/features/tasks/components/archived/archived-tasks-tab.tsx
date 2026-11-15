@@ -1,10 +1,12 @@
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { FilterPill, type FilterPillOption } from '@/components/shared/filter-pill'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { formatRelativeTime } from '@/lib/date'
 import { TASK_STATUSES } from '@/lib/task-constants'
 import type { Project, TaskWithProjectRecord } from '../../types'
 import { RiDeleteBinLine, RiRestartLine } from '@remixicon/react'
+import * as React from 'react'
 
 interface ArchivedTasksTabProps {
   projects: Project[]
@@ -27,27 +29,26 @@ export function ArchivedTasksTab({
   onRestore,
   onRequestDelete,
 }: ArchivedTasksTabProps) {
+  const projectOptions: FilterPillOption[] = React.useMemo(
+    () =>
+      projects.map((p) => ({
+        value: String(p.id),
+        label: `${p.emoji} ${p.name}`,
+      })),
+    [projects],
+  )
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <label htmlFor="archived-tasks-project-filter" className="text-xs font-medium">
-            Filter by project
-          </label>
-          <select
-            id="archived-tasks-project-filter"
-            aria-label="Filter by project"
-            value={selectedProjectId}
-            onChange={(e) => onFilterChange(e.target.value)}
-            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="all">All projects</option>
-            {projects.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.emoji} {p.name}
-              </option>
-            ))}
-          </select>
+          <FilterPill
+            mode="single"
+            title="Project"
+            options={projectOptions}
+            value={selectedProjectId === 'all' ? '' : selectedProjectId}
+            onChange={(val) => onFilterChange(val || 'all')}
+          />
         </div>
       </div>
 
