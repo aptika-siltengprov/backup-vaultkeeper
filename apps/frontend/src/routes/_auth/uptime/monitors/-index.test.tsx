@@ -301,6 +301,9 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
 
     // Filter by search text
+    const searchTrigger = screen.getByRole('combobox', { name: /Search monitors/i })
+    fireEvent.click(searchTrigger)
+
     const searchInput = screen.getByPlaceholderText(/Search monitors/i)
     fireEvent.change(searchInput, { target: { value: 'Postgres' } })
 
@@ -312,9 +315,15 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     fireEvent.change(searchInput, { target: { value: '' } })
     expect(screen.getByText('Auth API Gateway')).toBeInTheDocument()
 
+    // Close search popover
+    fireEvent.click(searchTrigger)
+
     // Filter by state
-    const stateFilter = screen.getByLabelText(/Filter by State/i)
-    fireEvent.change(stateFilter, { target: { value: 'DOWN' } })
+    const stateTrigger = screen.getByRole('combobox', { name: /Filter by State/i })
+    fireEvent.click(stateTrigger)
+
+    const downOption = screen.getByRole('option', { name: 'DOWN' })
+    fireEvent.click(downOption)
 
     expect(screen.getByText('Postgres TCP Reachability')).toBeInTheDocument()
     expect(screen.queryByText('Auth API Gateway')).not.toBeInTheDocument()
@@ -326,8 +335,11 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
 
     // Filter by type
-    const typeFilter = screen.getByLabelText(/Filter by Type/i)
-    fireEvent.change(typeFilter, { target: { value: 'dns' } })
+    const typeTrigger = screen.getByRole('combobox', { name: /Filter by Type/i })
+    fireEvent.click(typeTrigger)
+
+    const dnsOption = screen.getByRole('option', { name: 'DNS' })
+    fireEvent.click(dnsOption)
 
     expect(screen.getByText('DNS Query Test')).toBeInTheDocument()
     expect(screen.queryByText('Auth API Gateway')).not.toBeInTheDocument()

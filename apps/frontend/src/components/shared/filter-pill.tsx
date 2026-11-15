@@ -136,6 +136,7 @@ export function FilterPill(props: FilterPillProps) {
           variant="outline"
           size="sm"
           role="combobox"
+          aria-label={title}
           aria-expanded={open}
           disabled={disabled}
           className={cn(

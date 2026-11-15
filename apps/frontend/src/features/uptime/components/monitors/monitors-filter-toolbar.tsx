@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { RiLayoutGridLine, RiSearchLine, RiTableLine } from '@remixicon/react'
+import { FilterPill } from '@/components/shared/filter-pill'
+import { SearchFilterPill } from '@/components/shared/search-filter-pill'
+import { RiLayoutGridLine, RiTableLine } from '@remixicon/react'
 import type { UptimeProject } from '../../types/index.js'
 
 export interface MonitorsFilterToolbarProps {
@@ -24,6 +25,21 @@ export interface MonitorsFilterToolbarProps {
   environments: string[]
   availableTags: string[]
 }
+
+const STATE_OPTIONS = [
+  { value: 'UP', label: 'UP' },
+  { value: 'DEGRADED', label: 'DEGRADED' },
+  { value: 'DOWN', label: 'DOWN' },
+  { value: 'UNKNOWN', label: 'UNKNOWN' },
+  { value: 'PAUSED', label: 'PAUSED' },
+]
+
+const TYPE_OPTIONS = [
+  { value: 'http', label: 'HTTP' },
+  { value: 'tcp', label: 'TCP' },
+  { value: 'dns', label: 'DNS' },
+  { value: 'ssl', label: 'SSL' },
+]
 
 export function MonitorsFilterToolbar({
   search,
@@ -49,135 +65,115 @@ export function MonitorsFilterToolbar({
   const selectedProject = projects.find((p) => String(p.id) === projectFilter)
   const servicesList = selectedProject?.services || []
 
+  const projectOptions = projects.map((p) => ({
+    value: String(p.id),
+    label: p.name,
+  }))
+
+  const serviceOptions = servicesList.map((s) => ({
+    value: String(s.id),
+    label: s.name,
+  }))
+
+  const envOptions = environments.map((env) => ({
+    value: env,
+    label: env,
+  }))
+
+  const tagOptions = availableTags.map((tag) => ({
+    value: tag,
+    label: tag,
+  }))
+
   return (
-    <div className="flex flex-col sm:flex-row gap-2.5">
-      <div className="relative flex-1">
-        <RiSearchLine className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
-        <Input
-          type="text"
-          placeholder="Search monitors by name or target..."
+    <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-wrap items-center gap-2 flex-1">
+        <SearchFilterPill
           value={search}
-          onChange={(e) => onSearchChange(e.target.value)}
-          className="pl-8 h-8 text-xs"
-          aria-label="Search monitors"
+          onChange={onSearchChange}
+          placeholder="Search monitors by name or target..."
+          title="Search monitors"
         />
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Filter by State"
-          value={stateFilter}
-          onChange={(e) => onStateFilterChange(e.target.value)}
-          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-        >
-          <option value="ALL">All States</option>
-          <option value="UP">UP</option>
-          <option value="DEGRADED">DEGRADED</option>
-          <option value="DOWN">DOWN</option>
-          <option value="UNKNOWN">UNKNOWN</option>
-          <option value="PAUSED">PAUSED</option>
-        </select>
+        <FilterPill
+          title="Filter by State"
+          mode="single"
+          options={STATE_OPTIONS}
+          value={stateFilter === 'ALL' ? '' : stateFilter}
+          onChange={(val) => onStateFilterChange(val || 'ALL')}
+        />
 
-        <select
-          aria-label="Filter by Type"
-          value={typeFilter}
-          onChange={(e) => onTypeFilterChange(e.target.value)}
-          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-        >
-          <option value="ALL">All Types</option>
-          <option value="http">HTTP</option>
-          <option value="tcp">TCP</option>
-          <option value="dns">DNS</option>
-          <option value="ssl">SSL</option>
-        </select>
+        <FilterPill
+          title="Filter by Type"
+          mode="single"
+          options={TYPE_OPTIONS}
+          value={typeFilter === 'ALL' ? '' : typeFilter}
+          onChange={(val) => onTypeFilterChange(val || 'ALL')}
+        />
 
-        <select
-          aria-label="Filter by Project"
-          value={projectFilter}
-          onChange={(e) => {
-            onProjectFilterChange(e.target.value)
+        <FilterPill
+          title="Filter by Project"
+          mode="single"
+          options={projectOptions}
+          value={projectFilter === 'ALL' ? '' : projectFilter}
+          onChange={(val) => {
+            onProjectFilterChange(val || 'ALL')
             onServiceFilterChange('ALL')
           }}
-          className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs max-w-[140px]"
+        />
+
+        {projectFilter !== 'ALL' && serviceOptions.length > 0 && (
+          <FilterPill
+            title="Filter by Service"
+            mode="single"
+            options={serviceOptions}
+            value={serviceFilter === 'ALL' ? '' : serviceFilter}
+            onChange={(val) => onServiceFilterChange(val || 'ALL')}
+          />
+        )}
+
+        {envOptions.length > 0 && (
+          <FilterPill
+            title="Filter by Environment"
+            mode="single"
+            options={envOptions}
+            value={envFilter === 'ALL' ? '' : envFilter}
+            onChange={(val) => onEnvFilterChange(val || 'ALL')}
+          />
+        )}
+
+        {tagOptions.length > 0 && (
+          <FilterPill
+            title="Filter by Tag"
+            mode="single"
+            options={tagOptions}
+            value={tagFilter === 'ALL' ? '' : tagFilter}
+            onChange={(val) => onTagFilterChange(val || 'ALL')}
+          />
+        )}
+      </div>
+
+      <div className="inline-flex rounded-md border p-0.5 bg-muted/40 shrink-0">
+        <Button
+          type="button"
+          variant={viewMode === 'table' ? 'secondary' : 'ghost'}
+          size="icon-sm"
+          aria-label="Table view"
+          onClick={() => onViewModeChange('table')}
+          className="h-7 w-7"
         >
-          <option value="ALL">All Projects</option>
-          {projects.map((p) => (
-            <option key={p.id} value={String(p.id)}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-
-        {projectFilter !== 'ALL' && servicesList.length > 0 && (
-          <select
-            aria-label="Filter by Service"
-            value={serviceFilter}
-            onChange={(e) => onServiceFilterChange(e.target.value)}
-            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs max-w-[140px]"
-          >
-            <option value="ALL">All Services</option>
-            {servicesList.map((s) => (
-              <option key={s.id} value={String(s.id)}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {environments.length > 0 && (
-          <select
-            aria-label="Filter by Environment"
-            value={envFilter}
-            onChange={(e) => onEnvFilterChange(e.target.value)}
-            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-          >
-            <option value="ALL">All Envs</option>
-            {environments.map((env) => (
-              <option key={env} value={env}>
-                {env}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {availableTags.length > 0 && (
-          <select
-            aria-label="Filter by Tag"
-            value={tagFilter}
-            onChange={(e) => onTagFilterChange(e.target.value)}
-            className="flex h-8 rounded-md border border-input bg-background px-2 py-1 text-xs"
-          >
-            <option value="ALL">All Tags</option>
-            {availableTags.map((tag) => (
-              <option key={tag} value={tag}>
-                {tag}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <div className="inline-flex rounded-md border p-0.5 bg-muted/40 ml-auto">
-          <Button
-            type="button"
-            variant={viewMode === 'table' ? 'secondary' : 'ghost'}
-            size="icon-sm"
-            aria-label="Table view"
-            onClick={() => onViewModeChange('table')}
-            className="h-7 w-7"
-          >
-            <RiTableLine className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant={viewMode === 'card' ? 'secondary' : 'ghost'}
-            size="icon-sm"
-            aria-label="Card view"
-            onClick={() => onViewModeChange('card')}
-            className="h-7 w-7"
-          >
-            <RiLayoutGridLine className="size-4" />
-          </Button>
-        </div>
+          <RiTableLine className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant={viewMode === 'card' ? 'secondary' : 'ghost'}
+          size="icon-sm"
+          aria-label="Card view"
+          onClick={() => onViewModeChange('card')}
+          className="h-7 w-7"
+        >
+          <RiLayoutGridLine className="size-4" />
+        </Button>
       </div>
     </div>
   )
