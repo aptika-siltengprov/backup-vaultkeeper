@@ -355,14 +355,16 @@ describe('Project Table View', () => {
     const filtersRegion = screen.getByRole('region', { name: 'Task filters' })
 
     // Filter Status: Backlog OR In progress -> APP-10, APP-1
-    fireEvent.click(within(filtersRegion).getByRole('button', { name: /^status/i }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Backlog' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'In progress' }))
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^status/i }))
+    const statusPopover = screen.getByRole('listbox')
+    fireEvent.click(within(statusPopover).getByRole('option', { name: /Backlog/i }))
+    fireEvent.click(within(statusPopover).getByRole('option', { name: /In progress/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-10', 'APP-1'])
 
     // AND Priority: High -> only APP-10
-    fireEvent.click(within(filtersRegion).getByRole('button', { name: /^priority/i }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'High' }))
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^priority/i }))
+    const priorityPopover = screen.getByRole('listbox')
+    fireEvent.click(within(priorityPopover).getByRole('option', { name: /High/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-10'])
 
     // Clear filters -> all 4 back
@@ -370,24 +372,37 @@ describe('Project Table View', () => {
     expect(getTableBodyRowKeys()).toEqual(['APP-10', 'APP-5', 'APP-2', 'APP-1'])
 
     // Filter Label: Unlabeled -> APP-1; OR frontend -> APP-5, APP-2, APP-1
-    fireEvent.click(within(filtersRegion).getByRole('button', { name: /^label/i }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Unlabeled' }))
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^label/i }))
+    const labelPopover = screen.getByRole('listbox')
+    fireEvent.click(within(labelPopover).getByRole('option', { name: /Unlabeled/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-1'])
-    fireEvent.click(screen.getByRole('checkbox', { name: 'frontend' }))
+    fireEvent.click(within(labelPopover).getByRole('option', { name: /frontend/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-5', 'APP-2', 'APP-1'])
 
     // AND Type: Bug -> only APP-2
-    fireEvent.click(within(filtersRegion).getByRole('button', { name: /^type/i }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Bug' }))
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^type/i }))
+    const typePopover = screen.getByRole('listbox')
+    fireEvent.click(within(typePopover).getByRole('option', { name: /Bug/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-2'])
 
     // Clear filters -> test Milestone: No milestone OR Beta -> APP-5, APP-2, APP-1
     fireEvent.click(within(filtersRegion).getByRole('button', { name: /clear filters/i }))
-    fireEvent.click(within(filtersRegion).getByRole('button', { name: /^milestone/i }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'No milestone' }))
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^milestone/i }))
+    const milestonePopover = screen.getByRole('listbox')
+    fireEvent.click(within(milestonePopover).getByRole('option', { name: /No milestone/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-5', 'APP-1'])
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Beta' }))
+    fireEvent.click(within(milestonePopover).getByRole('option', { name: /Beta/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-5', 'APP-2', 'APP-1'])
+
+    // Clear filters -> test Search tasks by title or taskKey
+    fireEvent.click(within(filtersRegion).getByRole('button', { name: /clear filters/i }))
+    expect(getTableBodyRowKeys()).toEqual(['APP-10', 'APP-5', 'APP-2', 'APP-1'])
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^Search tasks/i }))
+    const searchInput = screen.getByPlaceholderText('Search by title or key...')
+    fireEvent.change(searchInput, { target: { value: 'Gamma' } })
+    expect(getTableBodyRowKeys()).toEqual(['APP-1'])
+    fireEvent.change(searchInput, { target: { value: 'APP-10' } })
+    expect(getTableBodyRowKeys()).toEqual(['APP-10'])
   }, 15000)
 
   it('allows inline Status and Priority edits without opening the side panel and immediately persists updates', async () => {
@@ -431,8 +446,8 @@ describe('Project Table View', () => {
     // Sort by Priority asc (None -> Low -> Medium -> High)
     fireEvent.click(within(table).getByRole('button', { name: /^Priority$/i }))
     // Filter by Label: frontend -> APP-2 (low), APP-5 (medium)
-    fireEvent.click(within(filtersRegion).getByRole('button', { name: /^label/i }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'frontend' }))
+    fireEvent.click(within(filtersRegion).getByRole('combobox', { name: /^label/i }))
+    fireEvent.click(screen.getByRole('option', { name: /frontend/i }))
     expect(getTableBodyRowKeys()).toEqual(['APP-2', 'APP-5'])
 
     // Click row for APP-5

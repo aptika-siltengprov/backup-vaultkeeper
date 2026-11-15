@@ -1,3 +1,5 @@
+import { FilterPill } from '@/components/shared/filter-pill'
+import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import { EmptyState } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,12 +24,7 @@ import {
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useMemo, useState, useCallback } from 'react'
-import {
-  buildEntityFilterOptions,
-  FilterMultiSelect,
-  toggleSetValue,
-  type FilterOption,
-} from './project-table-filters'
+import { buildEntityFilterOptions, type FilterOption } from './project-table-filters'
 import { getProjectTableColumns } from './project-table-columns'
 
 interface ProjectTableProps {
@@ -39,11 +36,12 @@ interface ProjectTableProps {
 export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTableProps) {
   const router = useRouter()
   const [sorting, setSorting] = useState<SortingState>([{ id: 'taskNumber', desc: true }])
-  const [statusFilter, setStatusFilter] = useState<Set<TaskStatus>>(() => new Set())
-  const [typeFilter, setTypeFilter] = useState<Set<TaskType>>(() => new Set())
-  const [priorityFilter, setPriorityFilter] = useState<Set<TaskPriority>>(() => new Set())
-  const [labelFilter, setLabelFilter] = useState<Set<string>>(() => new Set())
-  const [milestoneFilter, setMilestoneFilter] = useState<Set<string>>(() => new Set())
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string[]>([])
+  const [typeFilter, setTypeFilter] = useState<string[]>([])
+  const [priorityFilter, setPriorityFilter] = useState<string[]>([])
+  const [labelFilter, setLabelFilter] = useState<string[]>([])
+  const [milestoneFilter, setMilestoneFilter] = useState<string[]>([])
 
   const labelOptions = useMemo<FilterOption[]>(
     () =>
@@ -87,41 +85,53 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
   )
 
   const hasActiveFilters =
-    statusFilter.size > 0 ||
-    typeFilter.size > 0 ||
-    priorityFilter.size > 0 ||
-    labelFilter.size > 0 ||
-    milestoneFilter.size > 0
+    Boolean(search.trim()) ||
+    statusFilter.length > 0 ||
+    typeFilter.length > 0 ||
+    priorityFilter.length > 0 ||
+    labelFilter.length > 0 ||
+    milestoneFilter.length > 0
 
   const clearFilters = () => {
-    setStatusFilter(new Set())
-    setTypeFilter(new Set())
-    setPriorityFilter(new Set())
-    setLabelFilter(new Set())
-    setMilestoneFilter(new Set())
+    setSearch('')
+    setStatusFilter([])
+    setTypeFilter([])
+    setPriorityFilter([])
+    setLabelFilter([])
+    setMilestoneFilter([])
   }
 
-  const filteredTasks = useMemo(
-    () =>
-      tasks.filter((task) => {
-        if (statusFilter.size > 0 && !statusFilter.has(task.status)) return false
-        if (typeFilter.size > 0 && !typeFilter.has(task.type)) return false
-        if (priorityFilter.size > 0 && !priorityFilter.has(task.priority)) return false
-        if (labelFilter.size > 0) {
-          const matchesUnlabeled = labelFilter.has('unlabeled') && task.labels.length === 0
-          const matchesLabel = task.labels.some((l) => labelFilter.has(String(l.id)))
-          if (!matchesUnlabeled && !matchesLabel) return false
-        }
-        if (milestoneFilter.size > 0) {
-          const matchesNone = milestoneFilter.has('none') && task.milestone === null
-          const matchesMilestone =
-            task.milestone !== null && milestoneFilter.has(String(task.milestone.id))
-          if (!matchesNone && !matchesMilestone) return false
-        }
-        return true
-      }),
-    [tasks, statusFilter, typeFilter, priorityFilter, labelFilter, milestoneFilter],
-  )
+  const statusSet = useMemo(() => new Set(statusFilter), [statusFilter])
+  const typeSet = useMemo(() => new Set(typeFilter), [typeFilter])
+  const prioritySet = useMemo(() => new Set(priorityFilter), [priorityFilter])
+  const labelSet = useMemo(() => new Set(labelFilter), [labelFilter])
+  const milestoneSet = useMemo(() => new Set(milestoneFilter), [milestoneFilter])
+
+  const filteredTasks = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return tasks.filter((task) => {
+      if (q) {
+        const matchesKey = task.taskKey.toLowerCase().includes(q)
+        const matchesTitle = task.title.toLowerCase().includes(q)
+        if (!matchesKey && !matchesTitle) return false
+      }
+      if (statusSet.size > 0 && !statusSet.has(task.status)) return false
+      if (typeSet.size > 0 && !typeSet.has(task.type)) return false
+      if (prioritySet.size > 0 && !prioritySet.has(task.priority)) return false
+      if (labelSet.size > 0) {
+        const matchesUnlabeled = labelSet.has('unlabeled') && task.labels.length === 0
+        const matchesLabel = task.labels.some((l) => labelSet.has(String(l.id)))
+        if (!matchesUnlabeled && !matchesLabel) return false
+      }
+      if (milestoneSet.size > 0) {
+        const matchesNone = milestoneSet.has('none') && task.milestone === null
+        const matchesMilestone =
+          task.milestone !== null && milestoneSet.has(String(task.milestone.id))
+        if (!matchesNone && !matchesMilestone) return false
+      }
+      return true
+    })
+  }, [tasks, search, statusSet, typeSet, prioritySet, labelSet, milestoneSet])
 
   const handleInlineUpdate = useCallback(
     async (taskId: number, patch: { status?: TaskStatus; priority?: TaskPriority }) => {
@@ -168,35 +178,41 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
           <RiFilter3Line className="size-3.5" aria-hidden="true" />
           <span>Filter</span>
         </span>
-        <FilterMultiSelect
-          label="Status"
+        <SearchFilterPill
+          title="Search tasks"
+          placeholder="Search by title or key..."
+          value={search}
+          onChange={setSearch}
+        />
+        <FilterPill
+          title="Status"
           options={statusOptions}
-          selected={statusFilter}
-          onToggle={(v) => setStatusFilter((prev) => toggleSetValue(prev, v))}
+          value={statusFilter}
+          onChange={setStatusFilter}
         />
-        <FilterMultiSelect
-          label="Type"
+        <FilterPill
+          title="Type"
           options={typeOptions}
-          selected={typeFilter}
-          onToggle={(v) => setTypeFilter((prev) => toggleSetValue(prev, v))}
+          value={typeFilter}
+          onChange={setTypeFilter}
         />
-        <FilterMultiSelect
-          label="Priority"
+        <FilterPill
+          title="Priority"
           options={priorityOptions}
-          selected={priorityFilter}
-          onToggle={(v) => setPriorityFilter((prev) => toggleSetValue(prev, v))}
+          value={priorityFilter}
+          onChange={setPriorityFilter}
         />
-        <FilterMultiSelect
-          label="Label"
+        <FilterPill
+          title="Label"
           options={labelOptions}
-          selected={labelFilter}
-          onToggle={(v) => setLabelFilter((prev) => toggleSetValue(prev, v))}
+          value={labelFilter}
+          onChange={setLabelFilter}
         />
-        <FilterMultiSelect
-          label="Milestone"
+        <FilterPill
+          title="Milestone"
           options={milestoneOptions}
-          selected={milestoneFilter}
-          onToggle={(v) => setMilestoneFilter((prev) => toggleSetValue(prev, v))}
+          value={milestoneFilter}
+          onChange={setMilestoneFilter}
         />
         {hasActiveFilters && (
           <Button

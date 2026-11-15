@@ -322,6 +322,8 @@ describe('Uptime Monitors Bulk Operations', () => {
     fireEvent.click(selectRow1)
     expect(screen.getByText(/1 monitor selected/i)).toBeInTheDocument()
 
+    const searchCombobox = screen.getByRole('combobox', { name: /search monitors/i })
+    fireEvent.click(searchCombobox)
     const searchInput = screen.getByPlaceholderText(/search monitors/i)
     fireEvent.change(searchInput, { target: { value: 'DNS' } })
     expect(screen.getByText('DNS Query Test')).toBeInTheDocument()
