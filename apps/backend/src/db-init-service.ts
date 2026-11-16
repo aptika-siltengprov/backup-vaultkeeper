@@ -314,11 +314,41 @@ export function initDatabase(): void {
         name TEXT NOT NULL,
         key TEXT NOT NULL UNIQUE,
         emoji TEXT NOT NULL DEFAULT '📦',
+        description TEXT,
         overview_markdown TEXT NOT NULL DEFAULT '',
+        logo_path TEXT,
+        url TEXT,
+        trigger_token_hash TEXT,
+        trigger_token_encrypted TEXT,
+        default_storage_target_id INTEGER REFERENCES storage_targets(id),
+        backup_schedule TEXT,
+        verification_schedule TEXT,
         task_seq INTEGER NOT NULL DEFAULT 0,
         archived_at TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_name_nocase ON projects(name COLLATE NOCASE);
+
+      CREATE TABLE IF NOT EXISTS project_tags (
+        project_id INTEGER NOT NULL,
+        tag_id INTEGER NOT NULL,
+        PRIMARY KEY (project_id, tag_id),
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS backup_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        key_hash TEXT UNIQUE NOT NULL,
+        key_prefix TEXT NOT NULL,
+        last_used_at TEXT,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
       );
 
       CREATE TABLE IF NOT EXISTS milestones (

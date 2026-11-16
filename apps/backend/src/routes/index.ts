@@ -7,8 +7,8 @@ import {
   backupJobsRouter,
   backupDashboardRouter,
 } from '../modules/backup/index.js'
+import { projectsRouter } from '../modules/projects/index.js'
 import {
-  projectsRouter,
   milestonesRouter,
   tasksRouter,
   subtasksRouter,
