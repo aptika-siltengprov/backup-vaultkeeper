@@ -42,10 +42,13 @@ describe('ProjectModal', () => {
   it('auto-suggests uppercase Project Key in create mode and submits without backup URL', async () => {
     const onSuccess = vi.fn()
     mockCreateProject.mockResolvedValueOnce({
-      ...SAMPLE_PROJECT,
-      id: 11,
-      name: 'Mee At Work',
-      key: 'MAW',
+      success: true,
+      data: {
+        ...SAMPLE_PROJECT,
+        id: 11,
+        name: 'Mee At Work',
+        key: 'MAW',
+      },
     })
 
     render(<ProjectModal open onOpenChange={vi.fn()} onSuccess={onSuccess} />)
@@ -53,7 +56,7 @@ describe('ProjectModal', () => {
     const nameInput = screen.getByLabelText(/name/i)
     fireEvent.change(nameInput, { target: { value: 'Mee At Work' } })
 
-    const keyInput = screen.getByLabelText(/project key/i) as HTMLInputElement
+    const keyInput = screen.getByLabelText(/^key/i) as HTMLInputElement
     expect(keyInput.value).toMatch(/^[A-Z][A-Z0-9]{1,5}$/)
     expect(keyInput).not.toBeDisabled()
 
@@ -72,16 +75,19 @@ describe('ProjectModal', () => {
 
   it('locks Project Key in edit mode and supports clearing logo', async () => {
     const onSuccess = vi.fn()
-    mockUpdateProject.mockResolvedValueOnce({ ...SAMPLE_PROJECT, logoPath: null })
+    mockUpdateProject.mockResolvedValueOnce({
+      success: true,
+      data: { ...SAMPLE_PROJECT, logoPath: null },
+    })
 
     render(
       <ProjectModal open onOpenChange={vi.fn()} project={SAMPLE_PROJECT} onSuccess={onSuccess} />,
     )
 
-    const keyInput = screen.getByLabelText(/project key/i)
+    const keyInput = screen.getByLabelText(/^key/i)
     expect(keyInput).toBeDisabled()
 
-    fireEvent.click(screen.getByRole('button', { name: /clear logo/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^remove$/i }))
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
     await waitFor(() => {

@@ -1,9 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockApiFetch = vi.fn()
-vi.mock('@/lib/http-client', () => ({
-  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
-}))
+vi.mock('@/lib/http-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/http-client')>()
+  return {
+    ...actual,
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+  }
+})
 
 const {
   listProjects,
@@ -47,7 +51,9 @@ describe('projects-api', () => {
 
     const result = await listProjects(true)
 
-    expect(mockApiFetch).toHaveBeenCalledWith('/api/projects?includeArchived=true')
+    expect(mockApiFetch).toHaveBeenCalledWith('/api/projects?includeArchived=true', {
+      signal: undefined,
+    })
     expect(result).toEqual([
       {
         id: 1,
@@ -96,7 +102,7 @@ describe('projects-api', () => {
 
     const result = await getProject(2)
 
-    expect(mockApiFetch).toHaveBeenCalledWith('/api/projects/2')
+    expect(mockApiFetch).toHaveBeenCalledWith('/api/projects/2', { signal: undefined })
     expect(result.activeTaskCount).toBe(3)
     expect(result.archivedTaskCount).toBe(1)
   })
@@ -135,7 +141,10 @@ describe('projects-api', () => {
       method: 'POST',
       body: expect.any(FormData),
     })
-    expect(result.key).toBe('GAM')
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.key).toBe('GAM')
+    }
   })
 
   it('updates, archives, restores, deletes, lists tags, and regenerates trigger token', async () => {
@@ -186,12 +195,21 @@ describe('projects-api', () => {
 
     mockApiFetch.mockResolvedValueOnce({ tags: ['prod', 'web'] })
     expect(await listProjectTags()).toEqual(['prod', 'web'])
-    expect(mockApiFetch).toHaveBeenLastCalledWith('/api/projects/tags')
+    expect(mockApiFetch).toHaveBeenLastCalledWith('/api/projects/tags', { signal: undefined })
 
     mockApiFetch.mockResolvedValueOnce({ triggerToken: 'tok_123' })
-    expect(await regenerateTriggerToken(1)).toEqual({ triggerToken: 'tok_123' })
+    expect(await regenerateTriggerToken(1)).toEqual({
+      success: true,
+      data: { triggerToken: 'tok_123' },
+    })
     expect(mockApiFetch).toHaveBeenLastCalledWith('/api/projects/1/trigger-token/regenerate', {
       method: 'POST',
+    })
+
+    mockApiFetch.mockRejectedValueOnce(new Error('Network error'))
+    expect(await deleteProject(1)).toEqual({
+      success: false,
+      error: 'Network error',
     })
   })
 })

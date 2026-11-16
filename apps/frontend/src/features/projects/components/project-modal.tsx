@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useForm } from '@tanstack/react-form'
+import { z } from 'zod'
 import { toast } from 'sonner'
-import { RiUpload2Line, RiCloseLine } from '@remixicon/react'
 import {
   Dialog,
   DialogContent,
@@ -11,244 +12,246 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { TagInput } from '@/components/shared/tag-input'
+import { mergeErrors } from '@/components/shared/field-errors'
 import { createProject, updateProject } from '../api/projects-api'
 import type { Project } from '../types/project'
-import { ProjectAvatar } from './project-avatar'
+import { ProjectLogoField } from './project-logo-field'
 
-export interface ProjectModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  project?: Project | null
-  onSuccess?: (project: Project) => void
-}
-
-function suggestProjectKey(name: string): string {
+function suggestKey(name: string): string {
   const words = name
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9\s]/g, '')
     .split(/\s+/)
     .filter(Boolean)
-
-  if (words.length === 0) return ''
-  let candidate =
-    words.length >= 2
-      ? words
-          .map((w) => w[0])
-          .join('')
-          .slice(0, 6)
-      : words[0].slice(0, 4)
-
-  if (!/^[A-Z]/.test(candidate)) {
-    candidate = `P${candidate}`
+  if (words.length >= 2) {
+    return words
+      .slice(0, 6)
+      .map((w) => w[0])
+      .join('')
+      .slice(0, 6)
   }
-  return candidate.slice(0, 6)
+  return (words[0] ?? '').slice(0, 4)
+}
+
+const projectFormSchema = z.object({
+  name: z.string().trim().min(1, 'Project name is required'),
+  key: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(
+      /^[A-Z][A-Z0-9]{1,5}$/,
+      'Key must be 2–6 uppercase letters or digits starting with a letter',
+    ),
+  description: z.string(),
+  tags: z.array(z.string()),
+})
+
+interface ProjectModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  project?: Project | null
+  onSuccess: (project: Project) => void
 }
 
 export function ProjectModal({ open, onOpenChange, project, onSuccess }: ProjectModalProps) {
   const isEdit = Boolean(project)
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const [name, setName] = useState('')
-  const [key, setKey] = useState('')
-  const [keyTouched, setKeyTouched] = useState(false)
-  const [description, setDescription] = useState('')
-  const [tags, setTags] = useState<string[]>([])
+  const [keyManuallyEdited, setKeyManuallyEdited] = useState(false)
   const [logoFile, setLogoFile] = useState<File | null>(null)
-  const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [clearLogo, setClearLogo] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const form = useForm({
+    defaultValues: {
+      name: project?.name ?? '',
+      key: project?.key ?? '',
+      description: project?.description ?? '',
+      tags: project?.tags ?? [],
+    },
+    validators: { onSubmit: projectFormSchema },
+    onSubmit: async ({ value }) => {
+      setServerErrors({})
+      setFormError(null)
+      const result =
+        isEdit && project
+          ? await updateProject(project.id, {
+              name: value.name.trim(),
+              description: value.description.trim() || null,
+              tags: value.tags,
+              ...(logoFile ? { logo: logoFile } : clearLogo ? { clearLogo: true } : {}),
+            })
+          : await createProject({
+              name: value.name.trim(),
+              key: value.key.trim().toUpperCase(),
+              description: value.description.trim() || null,
+              tags: value.tags,
+              ...(logoFile ? { logo: logoFile } : {}),
+            })
+
+      if (!result.success) {
+        if (result.fieldErrors) setServerErrors(result.fieldErrors)
+        setFormError(result.error)
+        return
+      }
+      toast.success(isEdit ? 'Project updated' : 'Project created')
+      onSuccess(result.data)
+      onOpenChange(false)
+    },
+  })
 
   useEffect(() => {
     if (!open) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setName(project?.name ?? '')
-    setKey(project?.key ?? '')
-    setKeyTouched(Boolean(project))
-    setDescription(project?.description ?? '')
-    setTags(project?.tags ?? [])
-    setLogoFile(null)
-    setLogoPreviewUrl(null)
-    setClearLogo(false)
-    setError(null)
-  }, [open, project])
+    form.reset({
+      name: project?.name ?? '',
+      key: project?.key ?? '',
+      description: project?.description ?? '',
+      tags: project?.tags ?? [],
+    })
+  }, [open, project, form])
 
-  useEffect(() => {
-    return () => {
-      if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl)
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setKeyManuallyEdited(false)
+      setLogoFile(null)
+      setLogoPreview(null)
+      setClearLogo(false)
+      setServerErrors({})
+      setFormError(null)
     }
-  }, [logoPreviewUrl])
-
-  function handleNameChange(value: string) {
-    setName(value)
-    if (!isEdit && !keyTouched) {
-      setKey(suggestProjectKey(value))
-    }
+    onOpenChange(nextOpen)
   }
 
-  function handleLogoSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl)
-    setLogoFile(file)
-    setLogoPreviewUrl(URL.createObjectURL(file))
-    setClearLogo(false)
-  }
+  useEffect(
+    () => () => {
+      if (logoPreview) URL.revokeObjectURL(logoPreview)
+    },
+    [logoPreview],
+  )
 
-  function handleClearLogo() {
-    if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl)
-    setLogoFile(null)
-    setLogoPreviewUrl(null)
-    setClearLogo(true)
-    if (fileInputRef.current) fileInputRef.current.value = ''
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!name.trim()) {
-      setError('Project name is required')
-      return
-    }
-    if (!isEdit && !/^[A-Z][A-Z0-9]{1,5}$/.test(key)) {
-      setError('Project key must be 2–6 uppercase alphanumeric characters starting with a letter')
-      return
-    }
-
-    setSubmitting(true)
-    setError(null)
-    try {
-      const saved =
-        isEdit && project
-          ? await updateProject(project.id, {
-              name: name.trim(),
-              description: description.trim() || null,
-              tags,
-              ...(clearLogo ? { clearLogo: true } : {}),
-              ...(logoFile ? { logo: logoFile } : {}),
-            })
-          : await createProject({
-              name: name.trim(),
-              key,
-              description: description.trim() || null,
-              tags,
-              ...(logoFile ? { logo: logoFile } : {}),
-            })
-
-      toast.success(isEdit ? 'Project updated' : 'Project created')
-      onOpenChange(false)
-      onSuccess?.(saved)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save project'
-      setError(message)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const effectiveLogoPath = clearLogo ? null : (logoPreviewUrl ?? project?.logoPath ?? null)
+  const currentName = form.state.values.name
+  const previewLogoPath = logoPreview ?? (clearLogo ? null : (project?.logoPath ?? null))
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px]">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Project' : 'New Project'}</DialogTitle>
           <DialogDescription>
             {isEdit
-              ? 'Update project identity, logo, and tags.'
-              : 'Create a unified project for tasks, backups, and uptime.'}
+              ? 'Update project details, logo, and tags.'
+              : 'Create a project for tasks and backups.'}
           </DialogDescription>
         </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex items-center gap-4">
-            <ProjectAvatar name={name || 'Project'} logoPath={effectiveLogoPath} size="lg" />
-            <div className="flex items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleLogoSelect}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void form.handleSubmit()
+          }}
+          className="space-y-4"
+        >
+          <ProjectLogoField
+            name={currentName}
+            previewLogoPath={previewLogoPath}
+            hasLogo={Boolean(logoPreview || (project?.logoPath && !clearLogo))}
+            onFileChange={(file) => {
+              if (logoPreview) URL.revokeObjectURL(logoPreview)
+              setLogoFile(file)
+              setLogoPreview(URL.createObjectURL(file))
+              setClearLogo(false)
+            }}
+            onClear={() => {
+              if (logoPreview) URL.revokeObjectURL(logoPreview)
+              setLogoFile(null)
+              setLogoPreview(null)
+              setClearLogo(true)
+            }}
+          />
+          <form.Field name="name">
+            {(field) => (
+              <FieldWrapper
+                label="Name"
+                htmlFor="project-name"
+                errors={mergeErrors(
+                  field.state.meta.errors,
+                  serverErrors.name ? [serverErrors.name] : undefined,
+                )}
               >
-                <RiUpload2Line className="mr-1.5 h-3.5 w-3.5" />
-                Upload Logo
-              </Button>
-              {effectiveLogoPath && (
-                <Button type="button" variant="ghost" size="sm" onClick={handleClearLogo}>
-                  <RiCloseLine className="mr-1 h-3.5 w-3.5" />
-                  Clear Logo
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2 space-y-1.5">
-              <Label htmlFor="project-name">Project Name</Label>
-              <Input
-                id="project-name"
-                value={name}
-                onChange={(e) => handleNameChange(e.target.value)}
-                placeholder="MeeAtWork"
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="project-key">Project Key</Label>
-              <Input
-                id="project-key"
-                value={key}
-                disabled={isEdit}
-                maxLength={6}
-                onChange={(e) => {
-                  setKeyTouched(true)
-                  setKey(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
-                }}
-                placeholder="MAW"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="project-description">Description</Label>
-            <Textarea
-              id="project-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional project description"
-              rows={2}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>Tags</Label>
-            <TagInput
-              value={tags}
-              onChange={setTags}
-              suggestionsUrl="/api/projects/tags"
-              placeholder="Add tag..."
-            />
-          </div>
-
-          {error && <p className="text-sm text-destructive">{error}</p>}
-
+                <Input
+                  id="project-name"
+                  value={field.state.value}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    field.handleChange(next)
+                    if (!isEdit && !keyManuallyEdited) form.setFieldValue('key', suggestKey(next))
+                  }}
+                  placeholder="e.g. MeeAtWork"
+                  autoFocus
+                />
+              </FieldWrapper>
+            )}
+          </form.Field>
+          <form.Field name="key">
+            {(field) => (
+              <FieldWrapper
+                label="Key"
+                htmlFor="project-key"
+                errors={mergeErrors(
+                  field.state.meta.errors,
+                  serverErrors.key ? [serverErrors.key] : undefined,
+                )}
+              >
+                <Input
+                  id="project-key"
+                  value={field.state.value}
+                  disabled={isEdit}
+                  onChange={(e) => {
+                    setKeyManuallyEdited(true)
+                    field.handleChange(e.target.value.toUpperCase())
+                  }}
+                  placeholder="e.g. MAW"
+                  maxLength={6}
+                />
+              </FieldWrapper>
+            )}
+          </form.Field>
+          <form.Field name="description">
+            {(field) => (
+              <FieldWrapper label="Description" htmlFor="project-description">
+                <Textarea
+                  id="project-description"
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  placeholder="Short description..."
+                  rows={2}
+                />
+              </FieldWrapper>
+            )}
+          </form.Field>
+          <form.Field name="tags">
+            {(field) => (
+              <FieldWrapper label="Tags">
+                <TagInput
+                  value={field.state.value}
+                  onChange={field.handleChange}
+                  suggestionsUrl="/api/projects/tags"
+                  placeholder="Add tag..."
+                />
+              </FieldWrapper>
+            )}
+          </form.Field>
+          {formError && <p className="text-xs text-destructive">{formError}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
-              {isEdit ? 'Save Changes' : 'Create Project'}
+            <Button type="submit" disabled={form.state.isSubmitting}>
+              {form.state.isSubmitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Project'}
             </Button>
           </DialogFooter>
         </form>
