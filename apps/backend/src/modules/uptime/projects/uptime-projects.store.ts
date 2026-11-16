@@ -264,3 +264,9 @@ export function deleteService(serviceId: number): void {
 
   db.prepare('DELETE FROM uptime_services WHERE id = ?').run(serviceId)
 }
+
+export function clearPendingQueueForProject(projectId: number): void {
+  db.prepare(
+    `DELETE FROM uptime_check_queue WHERE status = 'pending' AND monitor_id IN (SELECT id FROM uptime_monitors WHERE project_id = ?)`,
+  ).run(projectId)
+}

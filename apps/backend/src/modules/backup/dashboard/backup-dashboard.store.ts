@@ -20,9 +20,9 @@ export function getDashboardStats(): DashboardStatsResponse {
       `
       SELECT COUNT(*) as count
       FROM backup_jobs bj
-      LEFT JOIN projects a ON bj.app_id = a.id
+      LEFT JOIN projects pa ON bj.app_id = pa.id
       LEFT JOIN projects p ON bj.project_id = p.id
-      WHERE (p.id IS NOT NULL OR a.archived_at IS NULL) AND bj.status IN ('triggered', 'in_progress')
+      WHERE (p.id IS NOT NULL OR pa.archived_at IS NULL) AND bj.status IN ('triggered', 'in_progress')
     `,
     )
     .get() as { count: number }
@@ -31,12 +31,12 @@ export function getDashboardStats(): DashboardStatsResponse {
   const recent_jobs = db
     .prepare(
       `
-      SELECT bj.*, COALESCE(p.name, a.name) as project_name, a.name as app_name, COALESCE(st.name, 'Unknown Target') as storage_target_name
+      SELECT bj.*, COALESCE(p.name, pa.name) as project_name, pa.name as app_name, COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
-      LEFT JOIN projects a ON bj.app_id = a.id
+      LEFT JOIN projects pa ON bj.app_id = pa.id
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
-      WHERE p.id IS NOT NULL OR a.archived_at IS NULL
+      WHERE p.id IS NOT NULL OR pa.archived_at IS NULL
       ORDER BY bj.triggered_at DESC
       LIMIT 10
     `,
@@ -50,8 +50,8 @@ export function getDashboardStats(): DashboardStatsResponse {
       SELECT bj.status, COUNT(*) as count
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
-      LEFT JOIN projects a ON bj.app_id = a.id
-      WHERE (p.id IS NOT NULL OR a.archived_at IS NULL) AND bj.triggered_at >= ?
+      LEFT JOIN projects pa ON bj.app_id = pa.id
+      WHERE (p.id IS NOT NULL OR pa.archived_at IS NULL) AND bj.triggered_at >= ?
       GROUP BY bj.status
     `,
     )

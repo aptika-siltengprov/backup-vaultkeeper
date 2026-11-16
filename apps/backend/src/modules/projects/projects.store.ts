@@ -1,5 +1,6 @@
 import { db } from '../../db.js'
 import { rejectInFlightJobsForProject } from '../backup/index.js'
+import { clearPendingQueueForProject } from '../uptime/index.js'
 import { AppError } from '../../utils/app-error.js'
 import {
   createEncryptedTriggerToken,
@@ -263,9 +264,7 @@ export function updateProject(
 
     if (isArchiving) {
       rejectInFlightJobsForProject(projectId)
-      db.prepare(
-        `DELETE FROM uptime_check_queue WHERE status = 'pending' AND monitor_id IN (SELECT id FROM uptime_monitors WHERE project_id = ?)`,
-      ).run(projectId)
+      clearPendingQueueForProject(projectId)
     }
 
     if (input.tags !== undefined) {

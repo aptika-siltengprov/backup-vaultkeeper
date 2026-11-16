@@ -31,7 +31,6 @@ function clearExistingData(): void {
     'backup_jobs',
     'backup_keys',
     'tags',
-    'apps',
     'storage_targets',
   ]
 
