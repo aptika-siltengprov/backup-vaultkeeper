@@ -51,8 +51,9 @@ router.get(
 router.post(
   '/',
   uploadLogo,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const input = parseOrThrow(createProjectSchema, req.body)
+    await assertValidBackupUrl(input.url)
     const logoPath = req.file ? `/uploads/logos/${req.file.filename}` : undefined
     const project = createProject({ ...input, logoPath })
     res.status(201).json(project)
@@ -78,31 +79,17 @@ async function assertValidBackupUrl(url: string | null | undefined): Promise<voi
   }
 }
 
-router.patch(
-  '/:projectId',
-  uploadLogo,
-  wrap(async (req, res) => {
-    const projectId = parseId(req.params.projectId, 'Project ID')
-    const input = parseOrThrow(updateProjectSchema, req.body)
-    await assertValidBackupUrl(input.url)
-    const logoPath = req.file ? `/uploads/logos/${req.file.filename}` : undefined
-    const project = updateProject(projectId, { ...input, logoPath })
-    res.json(project)
-  }),
-)
+const handleUpdateProject = wrap(async (req, res) => {
+  const projectId = parseId(req.params.projectId, 'Project ID')
+  const input = parseOrThrow(updateProjectSchema, req.body)
+  await assertValidBackupUrl(input.url)
+  const logoPath = req.file ? `/uploads/logos/${req.file.filename}` : undefined
+  const project = updateProject(projectId, { ...input, logoPath })
+  res.json(project)
+})
 
-router.put(
-  '/:projectId',
-  uploadLogo,
-  wrap(async (req, res) => {
-    const projectId = parseId(req.params.projectId, 'Project ID')
-    const input = parseOrThrow(updateProjectSchema, req.body)
-    await assertValidBackupUrl(input.url)
-    const logoPath = req.file ? `/uploads/logos/${req.file.filename}` : undefined
-    const project = updateProject(projectId, { ...input, logoPath })
-    res.json(project)
-  }),
-)
+router.patch('/:projectId', uploadLogo, handleUpdateProject)
+router.put('/:projectId', uploadLogo, handleUpdateProject)
 
 router.post(
   '/:projectId/trigger-token/regenerate',

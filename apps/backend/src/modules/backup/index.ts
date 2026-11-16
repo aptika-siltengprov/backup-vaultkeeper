@@ -22,6 +22,7 @@ export {
   regenerateTriggerToken,
 } from './apps/apps.store.js'
 export { validateAppInput } from './apps/apps.domain.js'
+export { getLogoUploadDir } from './apps/logo-store.js'
 export {
   createAppKey,
   listKeysByApp,

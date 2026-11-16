@@ -1,17 +1,20 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import { db } from '../../db.js'
-import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
-import { generateTriggerToken, hashKey } from '../../utils/crypto.js'
-import { encrypt } from '../../utils/encryption.js'
-import { getLogoUploadDir } from '../backup/apps/logo-store.js'
+import {
+  createEncryptedTriggerToken,
+  deleteLogoFile,
+  getTagsForProject,
+  listAllProjectTags,
+  syncProjectTags,
+} from './projects.helpers.js'
 import type {
   CreateProjectInput,
   UpdateProjectInput,
   ProjectRecord,
   ProjectDetails,
 } from './projects.schemas.js'
+
+export { listAllProjectTags }
 
 interface ProjectRow {
   id: number
@@ -31,41 +34,6 @@ interface ProjectRow {
   archived_at: string | null
   created_at: string
   updated_at: string
-}
-
-function getTagsForProject(projectId: number): string[] {
-  const rows = db
-    .prepare(
-      `
-      SELECT t.name
-      FROM tags t
-      INNER JOIN project_tags pt ON pt.tag_id = t.id
-      WHERE pt.project_id = ?
-      ORDER BY t.name ASC
-    `,
-    )
-    .all(projectId) as { name: string }[]
-  return rows.map((r) => r.name)
-}
-
-function syncProjectTags(projectId: number, tags: string[]): void {
-  const uniqueTags = [...new Set(tags.map((t) => t.trim()).filter(Boolean))]
-  db.prepare('DELETE FROM project_tags WHERE project_id = ?').run(projectId)
-
-  const insertTag = db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)')
-  const getTagId = db.prepare('SELECT id FROM tags WHERE name = ?')
-  const insertJoin = db.prepare('INSERT INTO project_tags (project_id, tag_id) VALUES (?, ?)')
-
-  for (const tagName of uniqueTags) {
-    insertTag.run(tagName)
-    const tagRow = getTagId.get(tagName) as { id: number }
-    insertJoin.run(projectId, tagRow.id)
-  }
-}
-
-export function listAllProjectTags(): string[] {
-  const rows = db.prepare('SELECT name FROM tags ORDER BY name ASC').all() as { name: string }[]
-  return rows.map((r) => r.name)
 }
 
 function mapRow(row: ProjectRow): ProjectRecord {
@@ -127,14 +95,6 @@ export function getProjectById(projectId: number): ProjectDetails {
   }
 }
 
-function removeLogoFile(logoPath: string | null): void {
-  if (!logoPath) return
-  const fullPath = path.join(getLogoUploadDir(), path.basename(logoPath))
-  if (fs.existsSync(fullPath)) {
-    fs.unlinkSync(fullPath)
-  }
-}
-
 export function createProject(
   input: CreateProjectInput & { logoPath?: string | null },
 ): ProjectRecord {
@@ -157,8 +117,12 @@ export function createProject(
 
   const created = db.transaction(() => {
     const stmt = db.prepare(`
-      INSERT INTO projects (name, key, emoji, description, overview_markdown, logo_path, task_seq, archived_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+      INSERT INTO projects (
+        name, key, emoji, description, overview_markdown, logo_path,
+        url, default_storage_target_id, backup_schedule, verification_schedule,
+        task_seq, archived_at, created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
     `)
     const info = stmt.run(
       input.name,
@@ -167,6 +131,10 @@ export function createProject(
       description,
       overviewMarkdown,
       input.logoPath ?? null,
+      input.url ?? null,
+      input.defaultStorageTargetId ?? null,
+      input.backupSchedule ?? null,
+      input.verificationSchedule ?? null,
       now,
       now,
     )
@@ -233,11 +201,11 @@ export function updateProject(
   const nextOverview = input.overviewMarkdown ?? current.overview_markdown
   let nextLogoPath = current.logo_path
   if (input.clearLogo) {
-    removeLogoFile(current.logo_path)
+    deleteLogoFile(current.logo_path)
     nextLogoPath = null
   } else if (input.logoPath !== undefined) {
     if (current.logo_path && current.logo_path !== input.logoPath) {
-      removeLogoFile(current.logo_path)
+      deleteLogoFile(current.logo_path)
     }
     nextLogoPath = input.logoPath
   }
@@ -259,9 +227,10 @@ export function updateProject(
   let generatedPlainToken: string | undefined
 
   if (nextUrl && !current.trigger_token_hash) {
-    generatedPlainToken = generateTriggerToken()
-    nextTriggerTokenHash = hashKey(generatedPlainToken)
-    nextTriggerTokenEncrypted = encrypt(generatedPlainToken, config.betterAuthSecret)
+    const token = createEncryptedTriggerToken()
+    generatedPlainToken = token.plainToken
+    nextTriggerTokenHash = token.hash
+    nextTriggerTokenEncrypted = token.encrypted
   }
 
   const updated = db.transaction(() => {
@@ -312,9 +281,7 @@ export function regenerateProjectTriggerToken(projectId: number): { trigger_toke
     throw new AppError('Cannot modify an archived project until it is restored', 400)
   }
 
-  const plainToken = generateTriggerToken()
-  const hash = hashKey(plainToken)
-  const encrypted = encrypt(plainToken, config.betterAuthSecret)
+  const { plainToken, hash, encrypted } = createEncryptedTriggerToken()
   const now = new Date().toISOString()
 
   db.prepare(
@@ -334,6 +301,6 @@ export function deleteProject(projectId: number): void {
   if (!row) {
     throw new AppError('Project not found', 404)
   }
-  removeLogoFile(row.logo_path)
+  deleteLogoFile(row.logo_path)
   db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
 }

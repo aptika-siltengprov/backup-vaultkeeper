@@ -436,5 +436,51 @@ describe('Projects API Endpoints', () => {
       expect(typeof regenRes.body.trigger_token).toBe('string')
       expect(regenRes.body.trigger_token).not.toBe(firstToken)
     })
+
+    it('cascades deletion to tasks, subtasks, and milestones on DELETE /:projectId', async () => {
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Cascade Project', key: 'CASC' })
+      expect(createRes.status).toBe(201)
+      const projectId = createRes.body.id
+
+      const milestoneRes = await request(app)
+        .post(`/api/projects/${projectId}/milestones`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'M1' })
+      expect(milestoneRes.status).toBe(201)
+
+      const taskRes = await request(app)
+        .post(`/api/projects/${projectId}/tasks`)
+        .set('Cookie', sessionCookie)
+        .send({ title: 'T1', milestoneId: milestoneRes.body.id })
+      expect(taskRes.status).toBe(201)
+
+      const subtaskRes = await request(app)
+        .post(`/api/tasks/${taskRes.body.id}/subtasks`)
+        .set('Cookie', sessionCookie)
+        .send({ title: 'S1' })
+      expect(subtaskRes.status).toBe(201)
+
+      const delRes = await request(app)
+        .delete(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+      expect(delRes.status).toBe(204)
+
+      const tasksCount = db
+        .prepare('SELECT COUNT(*) as c FROM tasks WHERE project_id = ?')
+        .get(projectId) as { c: number }
+      const subtasksCount = db
+        .prepare('SELECT COUNT(*) as c FROM subtasks WHERE task_id = ?')
+        .get(taskRes.body.id) as { c: number }
+      const milestonesCount = db
+        .prepare('SELECT COUNT(*) as c FROM milestones WHERE project_id = ?')
+        .get(projectId) as { c: number }
+
+      expect(tasksCount.c).toBe(0)
+      expect(subtasksCount.c).toBe(0)
+      expect(milestonesCount.c).toBe(0)
+    })
   })
 })

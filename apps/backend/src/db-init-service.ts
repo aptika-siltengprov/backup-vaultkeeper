@@ -314,15 +314,7 @@ export function initDatabase(): void {
         name TEXT NOT NULL,
         key TEXT NOT NULL UNIQUE,
         emoji TEXT NOT NULL DEFAULT '📦',
-        description TEXT,
         overview_markdown TEXT NOT NULL DEFAULT '',
-        logo_path TEXT,
-        url TEXT,
-        trigger_token_hash TEXT,
-        trigger_token_encrypted TEXT,
-        default_storage_target_id INTEGER REFERENCES storage_targets(id),
-        backup_schedule TEXT,
-        verification_schedule TEXT,
         task_seq INTEGER NOT NULL DEFAULT 0,
         archived_at TEXT,
         created_at TEXT NOT NULL,
@@ -330,6 +322,27 @@ export function initDatabase(): void {
       );
 
       CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_name_nocase ON projects(name COLLATE NOCASE);
+    `)
+
+    const projectCols = db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>
+    const projectColNames = new Set(projectCols.map((c) => c.name))
+    const projectNewCols: Array<[string, string]> = [
+      ['description', 'TEXT'],
+      ['logo_path', 'TEXT'],
+      ['url', 'TEXT'],
+      ['trigger_token_hash', 'TEXT'],
+      ['trigger_token_encrypted', 'TEXT'],
+      ['default_storage_target_id', 'INTEGER REFERENCES storage_targets(id)'],
+      ['backup_schedule', 'TEXT'],
+      ['verification_schedule', 'TEXT'],
+    ]
+    for (const [col, def] of projectNewCols) {
+      if (!projectColNames.has(col)) {
+        db.exec(`ALTER TABLE projects ADD COLUMN ${col} ${def};`)
+      }
+    }
+
+    db.exec(`
 
       CREATE TABLE IF NOT EXISTS project_tags (
         project_id INTEGER NOT NULL,
