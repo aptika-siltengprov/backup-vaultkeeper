@@ -46,14 +46,19 @@ describe('AppSidebar', () => {
 
     expect(await screen.findByText('Backups')).toBeInTheDocument()
     expect(screen.getByText('Dashboard')).toBeInTheDocument()
-    expect(screen.getByText('Apps')).toBeInTheDocument()
+    expect(screen.getByText('Backup Keys')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /backup keys/i })).toHaveAttribute(
+      'href',
+      '/backup-keys',
+    )
+
+    const projectLinks = screen.getAllByRole('link', { name: /projects/i })
+    expect(projectLinks.map((el) => el.getAttribute('href'))).toEqual(
+      expect.arrayContaining(['/backups/projects', '/uptime/projects']),
+    )
 
     expect(screen.getByText('Uptime')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /overview/i })).toHaveAttribute('href', '/uptime')
-    expect(screen.getByRole('link', { name: /projects/i })).toHaveAttribute(
-      'href',
-      '/uptime/projects',
-    )
     expect(screen.getByRole('link', { name: /monitors/i })).toHaveAttribute(
       'href',
       '/uptime/monitors',

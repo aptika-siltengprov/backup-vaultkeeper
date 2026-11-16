@@ -1,3 +1,4 @@
+import { ProjectAvatar } from '@/features/projects'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/shared/placeholder-states'
@@ -36,9 +37,11 @@ export function ArchivedProjectsTab({
           >
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base" aria-hidden="true">
-                  {project.emoji}
-                </span>
+                <ProjectAvatar
+                  name={project.name}
+                  logoPath={(project as { logoPath?: string | null }).logoPath ?? null}
+                  size="sm"
+                />
                 <span className="font-medium text-foreground">{project.name}</span>
                 <Badge variant="outline" className="font-mono text-xs">
                   {project.key}

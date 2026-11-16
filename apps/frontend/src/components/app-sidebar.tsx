@@ -1,6 +1,6 @@
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'
-import { NewProjectDialog, fetchProjects, type Project } from '@/features/tasks'
+import { ProjectAvatar, ProjectModal, listProjects, type Project } from '@/features/projects'
 import {
   Sidebar,
   SidebarContent,
@@ -43,13 +43,13 @@ const data: {
       icon: <RiDashboard2Line />,
     },
     {
-      title: 'Apps',
-      url: '/apps',
+      title: 'Projects',
+      url: '/backups/projects',
       icon: <RiApps2AddLine />,
     },
     {
-      title: 'App Keys',
-      url: '/app-keys',
+      title: 'Backup Keys',
+      url: '/backup-keys',
       icon: <RiKey2Line />,
     },
     {
@@ -93,9 +93,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [projects, setProjects] = React.useState<Project[]>([])
   const [newProjectOpen, setNewProjectOpen] = React.useState(false)
 
-  const loadProjects = React.useCallback((signal?: AbortSignal) => {
+  const loadProjects = React.useCallback(() => {
     if (typeof fetch !== 'function') return
-    fetchProjects(false, signal)
+    listProjects(false)
       .then((list) => {
         setProjects(list)
       })
@@ -105,8 +105,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }, [])
 
   React.useEffect(() => {
-    const controller = new AbortController()
-    loadProjects(controller.signal)
+    loadProjects()
 
     let lastPathname = router.state.location.pathname
     const unsubscribe = router.subscribe('onResolved', () => {
@@ -117,7 +116,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     })
 
     return () => {
-      controller.abort()
       unsubscribe()
     }
   }, [loadProjects, router])
@@ -164,7 +162,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <SidebarMenuItem key={project.id}>
                   <SidebarMenuButton asChild tooltip={project.name}>
                     <Link to="/projects/$projectId" params={{ projectId: String(project.id) }}>
-                      <span aria-hidden="true">{project.emoji}</span>
+                      <ProjectAvatar name={project.name} logoPath={project.logoPath} size="xs" />
                       <span className="truncate">{project.name}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -205,10 +203,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarGroup>
         </SidebarContent>
       </Sidebar>
-      <NewProjectDialog
+      <ProjectModal
         open={newProjectOpen}
         onOpenChange={setNewProjectOpen}
-        onCreated={() => loadProjects()}
+        onSuccess={(created) => {
+          loadProjects()
+          void router.navigate({
+            to: '/projects/$projectId',
+            params: { projectId: String(created.id) },
+          })
+        }}
       />
     </>
   )
