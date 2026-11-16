@@ -48,7 +48,7 @@ const BASE_INCIDENT_SELECT = `
   SELECT i.*, m.name AS monitor_name, m.project_id, p.name AS project_name, m.service_id, s.name AS service_name
   FROM uptime_incidents i
   JOIN uptime_monitors m ON i.monitor_id = m.id
-  JOIN uptime_projects p ON m.project_id = p.id
+  JOIN projects p ON m.project_id = p.id
   JOIN uptime_services s ON m.service_id = s.id
 `
 

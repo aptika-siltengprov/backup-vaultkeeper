@@ -61,9 +61,10 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
   const projectRows = db
     .prepare(
       `
-      SELECT p.id, p.name, p.slug, COUNT(m.id) as total_monitors
-      FROM uptime_projects p
+      SELECT p.id, p.name, p.key, COUNT(m.id) as total_monitors
+      FROM projects p
       LEFT JOIN uptime_monitors m ON p.id = m.project_id
+      WHERE p.archived_at IS NULL
       GROUP BY p.id
       ORDER BY p.name ASC
     `,
@@ -71,7 +72,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
     .all() as Array<{
     id: number
     name: string
-    slug: string
+    key: string
     total_monitors: number
   }>
 
@@ -98,7 +99,7 @@ export function getUptimeOverview(now: Date = new Date()): UptimeOverviewRespons
   const project_summaries: ProjectHealthSummary[] = projectRows.map((p) => ({
     id: p.id,
     name: p.name,
-    slug: p.slug,
+    slug: p.key,
     health_state: computeAggregateHealth(statesByProject.get(p.id) ?? []),
     total_monitors: p.total_monitors,
   }))

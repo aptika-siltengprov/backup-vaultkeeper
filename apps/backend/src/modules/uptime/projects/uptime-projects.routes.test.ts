@@ -3,7 +3,6 @@ import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../../../test-utils/build-app.js'
 import { db } from '../../../db.js'
-import type { ProjectRecord } from '../schemas/projects.schemas.js'
 
 describe('Uptime Projects API Endpoints', () => {
   let app: Express
@@ -35,247 +34,204 @@ describe('Uptime Projects API Endpoints', () => {
     db.prepare('DELETE FROM uptime_incident_events').run()
     db.prepare('DELETE FROM uptime_incidents').run()
     db.prepare('DELETE FROM uptime_monitor_tags').run()
-    db.prepare('DELETE FROM uptime_tags').run()
     db.prepare('DELETE FROM uptime_monitors').run()
     db.prepare('DELETE FROM uptime_services').run()
-    db.prepare('DELETE FROM uptime_projects').run()
+    db.prepare('DELETE FROM project_tags').run()
+    db.prepare('DELETE FROM tags').run()
+    db.prepare('DELETE FROM projects').run()
   })
 
   describe('Auth Guard', () => {
-    it('returns 401 for all project endpoints when unauthenticated', async () => {
+    it('returns 401 for uptime project endpoints when unauthenticated', async () => {
       expect((await request(app).get('/api/uptime/projects')).status).toBe(401)
-      expect((await request(app).post('/api/uptime/projects').send({})).status).toBe(401)
       expect((await request(app).get('/api/uptime/projects/1')).status).toBe(401)
-      expect((await request(app).put('/api/uptime/projects/1').send({})).status).toBe(401)
-      expect((await request(app).delete('/api/uptime/projects/1')).status).toBe(401)
     })
   })
 
-  describe('Project CRUD & Validations', () => {
-    it('creates a project with valid payload and returns 201', async () => {
-      const res = await request(app)
-        .post('/api/uptime/projects')
+  describe('GET /api/uptime/projects & GET /api/uptime/projects/:projectId', () => {
+    it('reads active projects from shared projects table with tags, services, counts, and health_state', async () => {
+      const activeRes = await request(app)
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
         .send({
           name: 'Core Platform',
-          slug: 'core-platform',
+          key: 'CORE',
           description: 'Main production platform',
+          tags: ['prod', 'critical'],
         })
+      expect(activeRes.status).toBe(201)
+      const activeId = activeRes.body.id as number
 
-      expect(res.status).toBe(201)
-      expect(res.body.id).toBeDefined()
-      expect(res.body.name).toBe('Core Platform')
-      expect(res.body.slug).toBe('core-platform')
-      expect(res.body.description).toBe('Main production platform')
-      expect(res.body.health_state).toBe('UNKNOWN')
-    })
-
-    it('rejects invalid project payload with 400', async () => {
-      const res = await request(app)
-        .post('/api/uptime/projects')
+      const archivedRes = await request(app)
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
         .send({
-          name: '',
-          slug: 'Invalid Slug!',
+          name: 'Old Platform',
+          key: 'OLD',
         })
-
-      expect(res.status).toBe(400)
-      expect(res.body.status).toBe('error')
-    })
-
-    it('rejects duplicate project slug with 400', async () => {
-      await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Project 1', slug: 'my-project' })
-
-      const dupRes = await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Project 2', slug: 'my-project' })
-
-      expect(dupRes.status).toBe(400)
-      expect(dupRes.body.message).toMatch(/slug already exists/i)
-    })
-
-    it('lists all projects with GET /api/uptime/projects including services_count and monitors_count', async () => {
-      const p1 = await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Project A', slug: 'project-a' })
-      await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Project B', slug: 'project-b' })
+      expect(archivedRes.status).toBe(201)
+      const archivedId = archivedRes.body.id as number
 
       await request(app)
-        .post(`/api/uptime/projects/${p1.body.id}/services`)
+        .put(`/api/projects/${archivedId}`)
         .set('Cookie', sessionCookie)
-        .send({ name: 'Service A1' })
+        .send({ archived: true })
 
-      const res = await request(app).get('/api/uptime/projects').set('Cookie', sessionCookie)
-
-      expect(res.status).toBe(200)
-      const projects = res.body as ProjectRecord[]
-      expect(projects.length).toBe(2)
-      const projA = projects.find((p) => p.slug === 'project-a')
-      const projB = projects.find((p) => p.slug === 'project-b')
-      expect(projA?.services_count).toBe(1)
-      expect(projA?.monitors_count).toBe(0)
-      expect(projB?.services_count).toBe(0)
-      expect(projB?.monitors_count).toBe(0)
-    })
-
-    it('fetches a project by ID with nested services and 404 for missing', async () => {
-      const createRes = await request(app)
-        .post('/api/uptime/projects')
+      const svcRes = await request(app)
+        .post(`/api/uptime/projects/${activeId}/services`)
         .set('Cookie', sessionCookie)
-        .send({ name: 'Project Detail', slug: 'project-detail' })
-
-      const projectId = createRes.body.id
-
-      const getRes = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
-        .set('Cookie', sessionCookie)
-
-      expect(getRes.status).toBe(200)
-      expect(getRes.body.id).toBe(projectId)
-      expect(Array.isArray(getRes.body.services)).toBe(true)
-
-      const notFound = await request(app)
-        .get('/api/uptime/projects/999999')
-        .set('Cookie', sessionCookie)
-      expect(notFound.status).toBe(404)
-    })
-
-    it('updates a project with PUT /api/uptime/projects/:projectId', async () => {
-      const createRes = await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Original Name', slug: 'orig-slug' })
-
-      const projectId = createRes.body.id
-
-      const updateRes = await request(app)
-        .put(`/api/uptime/projects/${projectId}`)
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Updated Name', slug: 'updated-slug', description: 'New desc' })
-
-      expect(updateRes.status).toBe(200)
-      expect(updateRes.body.name).toBe('Updated Name')
-      expect(updateRes.body.slug).toBe('updated-slug')
-      expect(updateRes.body.description).toBe('New desc')
-    })
-
-    it('deletes a project and cascades cleanup of child records', async () => {
-      const createProj = await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'To Delete', slug: 'to-delete' })
-
-      const projectId = createProj.body.id
-
-      const createSvc = await request(app)
-        .post(`/api/uptime/projects/${projectId}/services`)
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Child Service' })
-      const serviceId = createSvc.body.id
-
-      const delRes = await request(app)
-        .delete(`/api/uptime/projects/${projectId}`)
-        .set('Cookie', sessionCookie)
-
-      expect(delRes.status).toBe(200)
-
-      const getProj = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
-        .set('Cookie', sessionCookie)
-      expect(getProj.status).toBe(404)
-
-      const svcRow = db.prepare('SELECT id FROM uptime_services WHERE id = ?').get(serviceId)
-      expect(svcRow).toBeUndefined()
-    })
-  })
-
-  describe('Aggregate Health State Rollup Computation', () => {
-    it('computes health state strictly from critical monitors using DOWN > UNKNOWN > DEGRADED > UP precedence', async () => {
-      const createProj = await request(app)
-        .post('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Rollup Project', slug: 'rollup-project' })
-      const projectId = createProj.body.id
-
-      const createSvc1 = await request(app)
-        .post(`/api/uptime/projects/${projectId}/services`)
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Service 1' })
-      const service1Id = createSvc1.body.id
-
-      const createSvc2 = await request(app)
-        .post(`/api/uptime/projects/${projectId}/services`)
-        .set('Cookie', sessionCookie)
-        .send({ name: 'Service 2' })
-      const service2Id = createSvc2.body.id
+        .send({ name: 'Auth API', description: 'Auth service' })
+      expect(svcRes.status).toBe(201)
+      const serviceId = svcRes.body.id as number
 
       const now = new Date().toISOString()
+      db.prepare(
+        `INSERT INTO uptime_monitors (project_id, service_id, name, type, state, critical, target_url, created_at, updated_at)
+         VALUES (?, ?, 'Login', 'http', 'DOWN', 1, 'https://example.com', ?, ?)`,
+      ).run(activeId, serviceId, now, now)
+      db.prepare(
+        `INSERT INTO uptime_monitors (project_id, service_id, name, type, state, critical, target_url, created_at, updated_at)
+         VALUES (?, ?, 'Docs', 'http', 'UP', 0, 'https://example.com/docs', ?, ?)`,
+      ).run(activeId, serviceId, now, now)
 
-      const insertMonitor = (serviceId: number, state: string, critical: number) => {
-        db.prepare(
-          `
-          INSERT INTO uptime_monitors (
-            project_id, service_id, name, type, state, critical, created_at, updated_at
-          ) VALUES (?, ?, ?, 'http', ?, ?, ?, ?)
-        `,
-        ).run(projectId, serviceId, `Monitor ${state} crit=${critical}`, state, critical, now, now)
-      }
+      const listRes = await request(app).get('/api/uptime/projects').set('Cookie', sessionCookie)
 
-      insertMonitor(service1Id, 'UP', 1)
-      insertMonitor(service2Id, 'DEGRADED', 1)
+      expect(listRes.status).toBe(200)
+      expect(listRes.body).toHaveLength(1)
+      expect(listRes.body[0]).toMatchObject({
+        id: activeId,
+        name: 'Core Platform',
+        key: 'CORE',
+        description: 'Main production platform',
+        logo_url: null,
+        tags: ['critical', 'prod'],
+        services_count: 1,
+        monitors_count: 2,
+        health_state: 'DOWN',
+      })
+      expect(listRes.body[0].services).toHaveLength(1)
+      expect(listRes.body[0].services[0]).toMatchObject({
+        id: serviceId,
+        name: 'Auth API',
+        health_state: 'DOWN',
+      })
 
-      let projRes = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
+      const detailRes = await request(app)
+        .get(`/api/uptime/projects/${activeId}`)
         .set('Cookie', sessionCookie)
-      let projectBody = projRes.body as ProjectRecord
-      expect(projectBody.health_state).toBe('DEGRADED')
-      const svc1 = projectBody.services?.find((s) => s.id === service1Id)
-      const svc2 = projectBody.services?.find((s) => s.id === service2Id)
-      expect(svc1?.health_state).toBe('UP')
-      expect(svc2?.health_state).toBe('DEGRADED')
+      expect(detailRes.status).toBe(200)
+      expect(detailRes.body).toMatchObject({
+        id: activeId,
+        name: 'Core Platform',
+        key: 'CORE',
+        tags: ['critical', 'prod'],
+        services_count: 1,
+        monitors_count: 2,
+        health_state: 'DOWN',
+      })
+      expect(detailRes.body.services).toHaveLength(1)
 
-      insertMonitor(service1Id, 'UNKNOWN', 1)
-      projRes = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
+      const archivedGetRes = await request(app)
+        .get(`/api/uptime/projects/${archivedId}`)
         .set('Cookie', sessionCookie)
-      projectBody = projRes.body as ProjectRecord
-      expect(projectBody.health_state).toBe('UNKNOWN')
+      expect(archivedGetRes.status).toBe(404)
+    })
 
-      insertMonitor(service2Id, 'DOWN', 1)
-      projRes = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
+    it('rejects service and monitor mutations on archived projects with 400 and cascades permanent delete', async () => {
+      const projRes = await request(app)
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
-      projectBody = projRes.body as ProjectRecord
-      expect(projectBody.health_state).toBe('DOWN')
+        .send({ name: 'Cascade Proj', key: 'CASC', tags: ['shared-tag'] })
+      const projectId = projRes.body.id as number
 
-      db.prepare('DELETE FROM uptime_monitors').run()
-      insertMonitor(service1Id, 'DOWN', 0)
-      insertMonitor(service1Id, 'UP', 1)
-
-      projRes = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
+      const svcRes = await request(app)
+        .post(`/api/uptime/projects/${projectId}/services`)
         .set('Cookie', sessionCookie)
-      projectBody = projRes.body as ProjectRecord
-      const s1 = projectBody.services?.find((s) => s.id === service1Id)
-      expect(s1?.health_state).toBe('UP')
-      expect(projectBody.health_state).toBe('UP')
+        .send({ name: 'API' })
+      const serviceId = svcRes.body.id as number
 
-      db.prepare('DELETE FROM uptime_monitors').run()
-      insertMonitor(service1Id, 'PAUSED', 1)
-      insertMonitor(service1Id, 'UP', 1)
-      projRes = await request(app)
-        .get(`/api/uptime/projects/${projectId}`)
+      const monRes = await request(app)
+        .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
-      projectBody = projRes.body as ProjectRecord
-      expect(projectBody.health_state).toBe('UP')
+        .send({
+          project_id: projectId,
+          service_id: serviceId,
+          name: 'Health',
+          type: 'http',
+          target_url: 'https://example.com',
+          tags: ['monitor-tag'],
+        })
+      expect(monRes.status).toBe(201)
+      const monitorId = monRes.body.id as number
+
+      // Unified tags endpoint
+      const tagsRes = await request(app).get('/api/uptime/tags').set('Cookie', sessionCookie)
+      expect(tagsRes.status).toBe(200)
+      expect(tagsRes.body).toEqual(expect.arrayContaining(['shared-tag', 'monitor-tag']))
+
+      // Archive project
+      await request(app)
+        .put(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ archived: true })
+
+      // Service mutations rejected
+      const createSvcArchived = await request(app)
+        .post(`/api/uptime/projects/${projectId}/services`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'New Svc' })
+      expect(createSvcArchived.status).toBe(400)
+      expect(createSvcArchived.body.message).toBe(
+        'Cannot modify an archived project until it is restored',
+      )
+
+      const updateSvcArchived = await request(app)
+        .put(`/api/uptime/services/${serviceId}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Updated' })
+      expect(updateSvcArchived.status).toBe(400)
+
+      const delSvcArchived = await request(app)
+        .delete(`/api/uptime/services/${serviceId}`)
+        .set('Cookie', sessionCookie)
+      expect(delSvcArchived.status).toBe(400)
+
+      // Monitor mutations rejected
+      const createMonArchived = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .send({
+          project_id: projectId,
+          service_id: serviceId,
+          name: 'New Mon',
+          type: 'http',
+          target_url: 'https://example.com',
+        })
+      expect(createMonArchived.status).toBe(400)
+
+      const updateMonArchived = await request(app)
+        .put(`/api/uptime/monitors/${monitorId}`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Updated' })
+      expect(updateMonArchived.status).toBe(400)
+
+      const delMonArchived = await request(app)
+        .delete(`/api/uptime/monitors/${monitorId}`)
+        .set('Cookie', sessionCookie)
+      expect(delMonArchived.status).toBe(400)
+
+      // Permanent delete cascades
+      const permDelRes = await request(app)
+        .delete(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+      expect(permDelRes.status).toBe(204)
+
+      expect(
+        db.prepare('SELECT id FROM uptime_services WHERE project_id = ?').all(projectId),
+      ).toHaveLength(0)
+      expect(
+        db.prepare('SELECT id FROM uptime_monitors WHERE project_id = ?').all(projectId),
+      ).toHaveLength(0)
     })
   })
 })

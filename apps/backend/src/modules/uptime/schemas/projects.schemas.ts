@@ -93,8 +93,10 @@ export interface ServiceRecord {
 export interface ProjectRecord {
   id: number
   name: string
-  slug: string
+  key: string
   description: string | null
+  logo_url: string | null
+  tags: string[]
   health_state: MonitorState
   services?: ServiceRecord[]
   services_count?: number

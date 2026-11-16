@@ -18,16 +18,18 @@ export function seedUptimeDomain(
 ): void {
   logger.info('Seeding uptime monitoring fleet, checks, and metrics...')
   const insertUpProj = db.prepare(`
-    INSERT INTO uptime_projects (name, slug, description, created_at, updated_at)
+    INSERT OR IGNORE INTO projects (name, key, description, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?)
   `)
+  const getProjByKey = db.prepare('SELECT id FROM projects WHERE key = ?')
 
   const insertUpSvc = db.prepare(`
     INSERT INTO uptime_services (project_id, name, description, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?)
   `)
 
-  const insertUpTag = db.prepare('INSERT INTO uptime_tags (name) VALUES (?)')
+  const insertUpTag = db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)')
+  const getTagByName = db.prepare('SELECT id FROM tags WHERE name = ?')
   const insertUpMonitorTag = db.prepare(
     'INSERT INTO uptime_monitor_tags (monitor_id, tag_id) VALUES (?, ?)',
   )
@@ -35,22 +37,20 @@ export function seedUptimeDomain(
   const upTagNames = ['prod', 'critical', 'eu-west', 'api', 'public', 'internal']
   const upTagMap: Record<string, number> = {}
   for (const tn of upTagNames) {
-    upTagMap[tn] = Number(insertUpTag.run(tn).lastInsertRowid)
+    insertUpTag.run(tn)
+    const row = getTagByName.get(tn) as { id: number }
+    upTagMap[tn] = row.id
   }
 
   const projIds: number[] = []
   for (const p of UPTIME_PROJECTS_FIXTURES) {
-    projIds.push(
-      Number(
-        insertUpProj.run(
-          p.name,
-          p.slug,
-          p.description,
-          subHours(now, p.hoursAgo).toISOString(),
-          nowIso,
-        ).lastInsertRowid,
-      ),
-    )
+    const key = p.slug
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 8)
+    insertUpProj.run(p.name, key, p.description, subHours(now, p.hoursAgo).toISOString(), nowIso)
+    const row = getProjByKey.get(key) as { id: number }
+    projIds.push(row.id)
   }
 
   const svcIds: number[] = []

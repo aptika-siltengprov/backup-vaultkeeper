@@ -6,7 +6,7 @@ import type {
 
 export function getDashboardStats(): DashboardStatsResponse {
   const appsCountRow = db
-    .prepare('SELECT COUNT(*) as count FROM apps WHERE deleted_at IS NULL')
+    .prepare('SELECT COUNT(*) as count FROM projects WHERE archived_at IS NULL')
     .get() as { count: number }
   const apps_count = appsCountRow.count
 
@@ -20,9 +20,9 @@ export function getDashboardStats(): DashboardStatsResponse {
       `
       SELECT COUNT(*) as count
       FROM backup_jobs bj
-      LEFT JOIN apps a ON bj.app_id = a.id
+      LEFT JOIN projects a ON bj.app_id = a.id
       LEFT JOIN projects p ON bj.project_id = p.id
-      WHERE (p.id IS NOT NULL OR a.deleted_at IS NULL) AND bj.status IN ('triggered', 'in_progress')
+      WHERE (p.id IS NOT NULL OR a.archived_at IS NULL) AND bj.status IN ('triggered', 'in_progress')
     `,
     )
     .get() as { count: number }
@@ -34,9 +34,9 @@ export function getDashboardStats(): DashboardStatsResponse {
       SELECT bj.*, COALESCE(p.name, a.name) as project_name, a.name as app_name, COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
-      LEFT JOIN apps a ON bj.app_id = a.id
+      LEFT JOIN projects a ON bj.app_id = a.id
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
-      WHERE p.id IS NOT NULL OR a.deleted_at IS NULL
+      WHERE p.id IS NOT NULL OR a.archived_at IS NULL
       ORDER BY bj.triggered_at DESC
       LIMIT 10
     `,
@@ -50,8 +50,8 @@ export function getDashboardStats(): DashboardStatsResponse {
       SELECT bj.status, COUNT(*) as count
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
-      LEFT JOIN apps a ON bj.app_id = a.id
-      WHERE (p.id IS NOT NULL OR a.deleted_at IS NULL) AND bj.triggered_at >= ?
+      LEFT JOIN projects a ON bj.app_id = a.id
+      WHERE (p.id IS NOT NULL OR a.archived_at IS NULL) AND bj.triggered_at >= ?
       GROUP BY bj.status
     `,
     )

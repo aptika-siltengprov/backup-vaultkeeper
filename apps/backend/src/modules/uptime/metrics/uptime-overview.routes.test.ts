@@ -36,7 +36,7 @@ describe('Uptime Overview API Endpoints', () => {
     db.prepare('DELETE FROM uptime_system_heartbeats').run()
     db.prepare('DELETE FROM uptime_monitors').run()
     db.prepare('DELETE FROM uptime_services').run()
-    db.prepare('DELETE FROM uptime_projects').run()
+    db.prepare('DELETE FROM projects').run()
   })
 
   it('rejects unauthenticated requests with 401', async () => {

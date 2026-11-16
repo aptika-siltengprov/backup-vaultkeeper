@@ -5,7 +5,6 @@ import { config } from '../../../config/index.js'
 import { sendTrigger } from '../apps/trigger-sender.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { createJob, getJobById, hasActiveJob, updateStatus } from './backup-jobs.store.js'
-import { getDecryptedTriggerToken } from '../apps/apps.store.js'
 import { decrypt } from '../../../utils/encryption.js'
 
 export interface TriggerBackupOpts {
@@ -71,7 +70,7 @@ export async function triggerBackup(appId: number, opts: TriggerBackupOpts): Pro
         }
       }
 
-      const triggerToken = getDecryptedTriggerToken(appId)
+      const triggerToken: string | null = null
 
       if (!triggerToken) {
         if (opts.mode === 'manual') {

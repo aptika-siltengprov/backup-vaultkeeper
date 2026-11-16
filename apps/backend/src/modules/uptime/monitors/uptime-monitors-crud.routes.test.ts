@@ -36,15 +36,16 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
     db.prepare('DELETE FROM uptime_incident_events').run()
     db.prepare('DELETE FROM uptime_incidents').run()
     db.prepare('DELETE FROM uptime_monitor_tags').run()
-    db.prepare('DELETE FROM uptime_tags').run()
+    db.prepare('DELETE FROM project_tags').run()
+    db.prepare('DELETE FROM tags').run()
     db.prepare('DELETE FROM uptime_monitors').run()
     db.prepare('DELETE FROM uptime_services').run()
-    db.prepare('DELETE FROM uptime_projects').run()
+    db.prepare('DELETE FROM projects').run()
 
     const now = new Date().toISOString()
     const proj = db
       .prepare(
-        'INSERT INTO uptime_projects (name, slug, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?) RETURNING id',
+        'INSERT INTO projects (name, key, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?) RETURNING id',
       )
       .get('Test Project', 'test-project', 'Desc', now, now) as { id: number }
     testProjectId = proj.id

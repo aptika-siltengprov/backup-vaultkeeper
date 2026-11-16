@@ -34,10 +34,11 @@ describe('Uptime Services API Endpoints', () => {
     db.prepare('DELETE FROM uptime_incident_events').run()
     db.prepare('DELETE FROM uptime_incidents').run()
     db.prepare('DELETE FROM uptime_monitor_tags').run()
-    db.prepare('DELETE FROM uptime_tags').run()
+    db.prepare('DELETE FROM project_tags').run()
+    db.prepare('DELETE FROM tags').run()
     db.prepare('DELETE FROM uptime_monitors').run()
     db.prepare('DELETE FROM uptime_services').run()
-    db.prepare('DELETE FROM uptime_projects').run()
+    db.prepare('DELETE FROM projects').run()
   })
 
   describe('Auth Guard', () => {
@@ -52,9 +53,9 @@ describe('Uptime Services API Endpoints', () => {
   describe('Service CRUD & Validations', () => {
     it('creates a service under a project via POST /api/uptime/projects/:projectId/services', async () => {
       const createProj = await request(app)
-        .post('/api/uptime/projects')
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
-        .send({ name: 'API Project', slug: 'api-proj' })
+        .send({ name: 'API Project', key: 'API' })
 
       const projectId = createProj.body.id
 
@@ -82,9 +83,9 @@ describe('Uptime Services API Endpoints', () => {
 
     it('gets a single service by ID with GET /api/uptime/services/:serviceId', async () => {
       const createProj = await request(app)
-        .post('/api/uptime/projects')
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
-        .send({ name: 'Inspect Project', slug: 'inspect-project' })
+        .send({ name: 'Inspect Project', key: 'INSP' })
 
       const projectId = createProj.body.id
 
@@ -115,9 +116,9 @@ describe('Uptime Services API Endpoints', () => {
 
     it('updates a service with PUT /api/uptime/services/:serviceId', async () => {
       const createProj = await request(app)
-        .post('/api/uptime/projects')
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
-        .send({ name: 'P1', slug: 'p1' })
+        .send({ name: 'P1', key: 'P1' })
 
       const createSvc = await request(app)
         .post(`/api/uptime/projects/${createProj.body.id}/services`)
@@ -138,9 +139,9 @@ describe('Uptime Services API Endpoints', () => {
 
     it('deletes a service with DELETE /api/uptime/services/:serviceId', async () => {
       const createProj = await request(app)
-        .post('/api/uptime/projects')
+        .post('/api/projects')
         .set('Cookie', sessionCookie)
-        .send({ name: 'P2', slug: 'p2' })
+        .send({ name: 'P2', key: 'P2' })
 
       const createSvc = await request(app)
         .post(`/api/uptime/projects/${createProj.body.id}/services`)

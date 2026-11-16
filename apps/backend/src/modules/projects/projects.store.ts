@@ -263,6 +263,9 @@ export function updateProject(
 
     if (isArchiving) {
       rejectInFlightJobsForProject(projectId)
+      db.prepare(
+        `DELETE FROM uptime_check_queue WHERE status = 'pending' AND monitor_id IN (SELECT id FROM uptime_monitors WHERE project_id = ?)`,
+      ).run(projectId)
     }
 
     if (input.tags !== undefined) {

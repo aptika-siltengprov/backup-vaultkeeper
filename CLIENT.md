@@ -8,7 +8,7 @@ Configure your App with credentials from the manager dashboard:
 
 ```ini
 BACKUP_MANAGER_URL=https://manager.example.com
-BACKUP_APP_KEY=mw_...              # Generated App Key (shown once)
+BACKUP_APP_KEY=mw_...              # Generated Backup Key (shown once)
 BACKUP_TRIGGER_TOKEN=tr_...        # Generated Trigger Token (shown once)
 ```
 
