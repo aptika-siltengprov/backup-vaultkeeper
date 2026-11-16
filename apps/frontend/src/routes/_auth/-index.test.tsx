@@ -273,7 +273,7 @@ describe('Dashboard Route', () => {
     })
 
     expect(await screen.findByText('No Apps Configured')).toBeInTheDocument()
-    expect(screen.getByText('Create App')).toBeInTheDocument()
+    expect(screen.getByText('Create Project')).toBeInTheDocument()
   })
 
   it('renders error component on fetch failure', async () => {

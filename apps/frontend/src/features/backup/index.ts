@@ -1,11 +1,13 @@
 export * from './types'
 export * from './api'
+export * from './api/project-backup-api'
 export * from './hooks/use-revoke-key'
 export * from './schemas/app-form-schema'
 export * from './schemas/storage-target-form-schema'
 
 // Components
 export { AppModal } from './components/apps/app-modal'
+export { BackupConfigDialog } from './components/backup-config-dialog'
 export { getColumns as getAppColumns } from './components/apps/columns'
 export { getBackupColumns } from './components/apps/backup-columns'
 export { BackupDetailDialog } from './components/apps/backup-detail-dialog'

@@ -12,7 +12,7 @@ export function DashboardSummaryCards({ stats }: DashboardSummaryCardsProps) {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {/* Apps Card */}
-      <Link to="/apps" className="block transition-transform hover:scale-[1.01]">
+      <Link to="/backups/projects" className="block transition-transform hover:scale-[1.01]">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
             <CardTitle className="text-sm font-medium text-muted-foreground">Apps</CardTitle>
