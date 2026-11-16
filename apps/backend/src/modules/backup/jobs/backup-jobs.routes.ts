@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { requireAuth } from '../../../platform/index.js'
-import { requireAppKey } from '../app-keys/require-app-key.js'
+import { requireBackupKey } from '../backup-keys/require-backup-key.js'
 import { triggerBackup } from './backup-jobs.trigger.js'
 import {
   listBackupJobsForApp,
@@ -73,10 +73,10 @@ router.post(
 // POST /api/backup-jobs/report
 router.post(
   '/report',
-  requireAppKey,
+  requireBackupKey,
   wrap((req, res) => {
     const body = parseOrThrow(selfReportBackupSchema, req.body)
-    const job = selfReport(req.appId!, body)
+    const job = selfReport(req.projectId!, body)
     res.status(201).json(job)
   }),
 )
@@ -84,7 +84,7 @@ router.post(
 // POST /api/backup-jobs/:id/result
 router.post(
   '/:id/result',
-  requireAppKey,
+  requireBackupKey,
   wrap((req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {
@@ -92,7 +92,7 @@ router.post(
     }
     const body = parseOrThrow(resultCallbackSchema, req.body)
 
-    const updatedJob = reportResult(jobId, req.appId!, body)
+    const updatedJob = reportResult(jobId, req.projectId!, body)
 
     res.status(200).json(updatedJob)
   }),

@@ -37,7 +37,8 @@ export type BackupJobResponseSchema = z.infer<typeof backupJobResponseSchema>
 
 export const createBackupJobSchema = z.object({
   id: z.string().trim().min(1).optional(),
-  app_id: z.number().int({ message: 'app_id must be an integer' }),
+  app_id: z.number().int({ message: 'app_id must be an integer' }).optional().nullable(),
+  project_id: z.number().int({ message: 'project_id must be an integer' }).optional().nullable(),
   storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }),
   triggered_by: z.enum(['manual', 'self', 'scheduled'], {
     message: "triggered_by must be one of 'manual', 'self', or 'scheduled'",

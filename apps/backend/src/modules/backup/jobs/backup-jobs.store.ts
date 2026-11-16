@@ -11,18 +11,23 @@ import { parseOrThrow } from '../../../utils/validation.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
 
-export function getJobById(id: string): BackupJob | null {
+export function getJobById(
+  id: string,
+): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
   const row = db
     .prepare(
       `
-      SELECT id, app_id, storage_target_id, triggered_by, status, triggered_at,
-             started_at, completed_at, bytes_uploaded, duration_seconds, error_message,
-             file_name, file_path, callback_url, created_at, updated_at
-      FROM backup_jobs
-      WHERE id = ?
+      SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
+             bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.file_name, bj.file_path, bj.callback_url, bj.created_at, bj.updated_at
+      FROM backup_jobs bj
+      LEFT JOIN projects p ON bj.project_id = p.id
+      WHERE bj.id = ?
     `,
     )
-    .get(id) as BackupJob | undefined
+    .get(id) as
+    (BackupJob & { project_id?: number | null; project_name?: string | null }) | undefined
 
   return row ?? null
 }
@@ -83,9 +88,20 @@ export function hasActiveJob(appId: number): boolean {
 export function createJob(input: Record<string, unknown>): BackupJob {
   const data = parseOrThrow(createBackupJobSchema, input)
 
-  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(data.app_id)
-  if (!app) {
-    throw new AppError('App not found', 404)
+  if (data.project_id) {
+    const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(data.project_id)
+    if (!project) {
+      throw new AppError('Project not found', 404)
+    }
+  } else if (data.app_id) {
+    const app = db
+      .prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL')
+      .get(data.app_id)
+    if (!app) {
+      throw new AppError('App not found', 404)
+    }
+  } else {
+    throw new AppError('project_id or app_id is required', 400)
   }
 
   const target = db
@@ -105,8 +121,9 @@ export function createJob(input: Record<string, unknown>): BackupJob {
   const triggeredAt = data.triggered_at ?? now
 
   if (['triggered', 'in_progress'].includes(data.status)) {
-    if (hasActiveJob(data.app_id)) {
-      throw new AppError('A backup is already in progress for this App', 409)
+    const activeCheckId = data.project_id ?? data.app_id!
+    if (hasActiveJob(activeCheckId)) {
+      throw new AppError('A backup is already in progress for this Project', 409)
     }
   }
 
@@ -115,12 +132,12 @@ export function createJob(input: Record<string, unknown>): BackupJob {
   db.prepare(
     `
     INSERT INTO backup_jobs (
-      id, app_id, storage_target_id, triggered_by, status,
+      id, app_id, project_id, storage_target_id, triggered_by, status,
       triggered_at, started_at, completed_at, bytes_uploaded,
       duration_seconds, error_message, file_name, file_path,
       callback_url, created_at, updated_at
     ) VALUES (
-      ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?
@@ -128,7 +145,8 @@ export function createJob(input: Record<string, unknown>): BackupJob {
   `,
   ).run(
     jobId,
-    data.app_id,
+    data.app_id ?? null,
+    data.project_id ?? null,
     data.storage_target_id,
     data.triggered_by,
     data.status,
@@ -239,7 +257,7 @@ export function cancelJob(jobId: string, appId: number): BackupJob {
   if (!job) {
     throw new AppError('Backup job not found', 404)
   }
-  if (job.app_id !== appId) {
+  if ((job.project_id ?? job.app_id) !== appId) {
     throw new AppError('Forbidden', 403)
   }
   if (job.status !== 'triggered' && job.status !== 'in_progress') {
@@ -258,7 +276,7 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   if (!job) {
     throw new AppError('Referenced backup job not found', 404)
   }
-  if (job.app_id !== appId) {
+  if ((job.project_id ?? job.app_id) !== appId) {
     throw new AppError('Forbidden', 403)
   }
   if (job.storage_target_id !== targetId) {
@@ -292,7 +310,7 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
   if (!job) {
     throw new AppError('Backup job not found', 404)
   }
-  if (job.app_id !== appId) {
+  if ((job.project_id ?? job.app_id) !== appId) {
     throw new AppError('Backup job not found', 404)
   }
   return updateStatus(jobId, data.status, {
@@ -315,7 +333,7 @@ export interface SelfReportData {
   file_path?: string | null
 }
 
-export function selfReport(appId: number, data: SelfReportData): BackupJob {
+export function selfReport(projectId: number, data: SelfReportData): BackupJob {
   const target = db
     .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
     .get(data.storage_target_id) as
@@ -326,7 +344,7 @@ export function selfReport(appId: number, data: SelfReportData): BackupJob {
 
   const now = new Date().toISOString()
   return createJob({
-    app_id: appId,
+    project_id: projectId,
     storage_target_id: data.storage_target_id,
     triggered_by: 'self',
     status: data.status,

@@ -260,6 +260,19 @@ export function updateProject(
       projectId,
     )
 
+    if (isArchiving) {
+      db.prepare(
+        `
+        UPDATE backup_jobs
+        SET status = 'rejected',
+            error_message = 'Project archived',
+            completed_at = ?,
+            updated_at = ?
+        WHERE project_id = ? AND status IN ('triggered', 'in_progress')
+      `,
+      ).run(now, now, projectId)
+    }
+
     if (input.tags !== undefined) {
       syncProjectTags(projectId, input.tags)
     }

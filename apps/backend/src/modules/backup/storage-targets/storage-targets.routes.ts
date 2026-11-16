@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { requireAuth } from '../../../platform/index.js'
-import { requireAppKey } from '../app-keys/require-app-key.js'
+import { requireBackupKey } from '../backup-keys/require-backup-key.js'
 import {
   getStorageTargetById,
   listStorageTargets,
@@ -20,19 +20,19 @@ const router = Router()
 
 router.get(
   '/:id/credentials',
-  requireAppKey,
+  requireBackupKey,
   wrap((req, res) => {
     const id = parseId(req.params.id, 'storage target ID')
 
     const jobId = req.query.job_id
     if (typeof jobId === 'string' && jobId.trim() !== '') {
-      markInProgress(jobId, req.appId!, id)
+      markInProgress(jobId, req.projectId!, id)
     }
 
     const target = getStorageTargetWithSecrets(id)
 
     logger.info('Credential fetch', {
-      appId: req.appId,
+      projectId: req.projectId,
       targetId: id,
       jobId: typeof jobId === 'string' ? jobId : null,
     })

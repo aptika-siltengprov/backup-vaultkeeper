@@ -1,12 +1,28 @@
 // Public facade for backup domain
 export { appsRouter } from './apps/apps.routes.js'
 export { appKeysRouter, globalAppKeysRouter } from './app-keys/app-keys.routes.js'
+export { backupKeysRouter, globalBackupKeysRouter } from './backup-keys/backup-keys.routes.js'
+export {
+  createBackupKey,
+  listBackupKeysByProject,
+  listAllBackupKeys,
+  revokeBackupKey,
+  authenticateBackupKey,
+} from './backup-keys/backup-keys.store.js'
+export { requireBackupKey } from './backup-keys/require-backup-key.js'
+export * from './backup-keys/backup-keys.schemas.js'
 export { storageTargetsRouter } from './storage-targets/storage-targets.routes.js'
 export { backupJobsRouter } from './jobs/backup-jobs.routes.js'
+export { projectTriggerRouter } from './jobs/project-trigger.routes.js'
 export { backupDashboardRouter } from './dashboard/backup-dashboard.routes.js'
 
 export { requireAppKey } from './app-keys/require-app-key.js'
-export { triggerBackup, type TriggerBackupOpts } from './jobs/backup-jobs.trigger.js'
+export {
+  triggerBackup,
+  triggerProjectBackup,
+  type TriggerBackupOpts,
+} from './jobs/backup-jobs.trigger.js'
+export { listSchedulableProjects, type SchedulableProject } from './jobs/backup-scheduler.store.js'
 export { sendTrigger, type TriggerResult } from './apps/trigger-sender.js'
 export { scheduleVerification, verifyBackupFile } from './jobs/backup-verification.service.js'
 export { getBackupFileStream } from './jobs/backup-download.service.js'

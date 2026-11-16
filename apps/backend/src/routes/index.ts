@@ -3,6 +3,9 @@ import { healthRouter, authRouter, usersRouter } from '../platform/index.js'
 import {
   appsRouter,
   globalAppKeysRouter,
+  backupKeysRouter,
+  globalBackupKeysRouter,
+  projectTriggerRouter,
   storageTargetsRouter,
   backupJobsRouter,
   backupDashboardRouter,
@@ -23,6 +26,9 @@ router.use('/auth', authRouter)
 router.use('/users', usersRouter)
 router.use('/apps', appsRouter)
 router.use('/app-keys', globalAppKeysRouter)
+router.use('/projects/:projectId/backup-keys', backupKeysRouter)
+router.use('/projects/:projectId/trigger', projectTriggerRouter)
+router.use('/backup-keys', globalBackupKeysRouter)
 router.use('/storage-targets', storageTargetsRouter)
 router.use('/backup-jobs', backupJobsRouter)
 router.use('/dashboard', backupDashboardRouter)

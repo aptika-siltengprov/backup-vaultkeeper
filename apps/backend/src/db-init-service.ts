@@ -249,7 +249,8 @@ export function initDatabase(): void {
     db.exec(`
       CREATE TABLE IF NOT EXISTS backup_jobs (
         id TEXT PRIMARY KEY,
-        app_id INTEGER NOT NULL,
+        app_id INTEGER,
+        project_id INTEGER,
         storage_target_id INTEGER NOT NULL,
         triggered_by TEXT NOT NULL CHECK(triggered_by IN ('manual', 'self', 'scheduled')),
         status TEXT NOT NULL CHECK(status IN ('triggered', 'in_progress', 'success', 'failed', 'rejected')),
@@ -263,6 +264,7 @@ export function initDatabase(): void {
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
         FOREIGN KEY (storage_target_id) REFERENCES storage_targets(id) ON DELETE CASCADE
       );
     `)
