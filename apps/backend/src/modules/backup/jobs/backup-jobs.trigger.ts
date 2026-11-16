@@ -138,6 +138,34 @@ export async function triggerBackup(appId: number, opts: TriggerBackupOpts): Pro
   return getJobById(ctx.job.id)!
 }
 
+async function dispatchTrigger(ctx: {
+  job: BackupJob
+  targetUrl: string
+  triggerToken: string
+  callbackUrl: string
+  entityLabel: 'App' | 'Project'
+}): Promise<BackupJob> {
+  const result = await sendTrigger(
+    ctx.targetUrl,
+    ctx.triggerToken,
+    ctx.job.id,
+    ctx.callbackUrl,
+    ctx.job.storage_target_id,
+  )
+
+  if (!result.success) {
+    updateStatus(ctx.job.id, 'rejected', {
+      error_message: result.error || `${ctx.entityLabel} returned ${result.status}`,
+    })
+  }
+
+  const updatedJob = getJobById(ctx.job.id)
+  if (!updatedJob) {
+    throw new AppError('Failed to retrieve updated backup job', 500)
+  }
+  return updatedJob
+}
+
 export async function triggerProjectBackup(
   projectId: number,
   opts: TriggerBackupOpts,
@@ -200,7 +228,8 @@ export async function triggerProjectBackup(
       }
 
       const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`
-      const callbackUrl = `${config.betterAuthUrl}/api/backup-jobs/${jobId}/result`
+      const origin = new URL(config.betterAuthUrl).origin
+      const callbackUrl = `${origin}/api/backup-jobs/${jobId}/result`
       const triggerToken = decrypt(project.trigger_token_encrypted, config.betterAuthSecret)
 
       const job = createJob({
@@ -221,23 +250,11 @@ export async function triggerProjectBackup(
     },
   )()
 
-  const result = await sendTrigger(
-    ctx.projectUrl,
-    ctx.triggerToken,
-    ctx.job.id,
-    ctx.callbackUrl,
-    ctx.job.storage_target_id,
-  )
-
-  if (!result.success) {
-    updateStatus(ctx.job.id, 'rejected', {
-      error_message: result.error || `App returned ${result.status}`,
-    })
-  }
-
-  const updatedJob = getJobById(ctx.job.id)
-  if (!updatedJob) {
-    throw new AppError('Failed to retrieve updated backup job', 500)
-  }
-  return updatedJob
+  return dispatchTrigger({
+    job: ctx.job,
+    targetUrl: ctx.projectUrl,
+    triggerToken: ctx.triggerToken,
+    callbackUrl: ctx.callbackUrl,
+    entityLabel: 'Project',
+  })
 }

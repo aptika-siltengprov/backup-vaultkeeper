@@ -1,4 +1,5 @@
 import { db } from '../../db.js'
+import { rejectInFlightJobsForProject } from '../backup/index.js'
 import { AppError } from '../../utils/app-error.js'
 import {
   createEncryptedTriggerToken,
@@ -261,16 +262,7 @@ export function updateProject(
     )
 
     if (isArchiving) {
-      db.prepare(
-        `
-        UPDATE backup_jobs
-        SET status = 'rejected',
-            error_message = 'Project archived',
-            completed_at = ?,
-            updated_at = ?
-        WHERE project_id = ? AND status IN ('triggered', 'in_progress')
-      `,
-      ).run(now, now, projectId)
+      rejectInFlightJobsForProject(projectId)
     }
 
     if (input.tags !== undefined) {

@@ -1,10 +1,17 @@
 import { Router } from 'express'
+import { z } from 'zod'
 import { requireAuth } from '../../../platform/index.js'
-import { parseId } from '../../../utils/validation.js'
+import { parseId, parseOrThrow } from '../../../utils/validation.js'
 import { wrap } from '../../../utils/wrap.js'
 import { triggerProjectBackup } from './backup-jobs.trigger.js'
 
 const router = Router({ mergeParams: true })
+
+const triggerProjectBodySchema = z
+  .object({
+    storage_target_id: z.number().int().positive().optional(),
+  })
+  .optional()
 
 router.use(requireAuth)
 
@@ -12,12 +19,11 @@ router.post(
   '/',
   wrap(async (req, res) => {
     const projectId = parseId(req.params.projectId, 'project ID')
-    const storageTargetId =
-      typeof req.body?.storage_target_id === 'number' ? req.body.storage_target_id : undefined
+    const body = parseOrThrow(triggerProjectBodySchema, req.body)
 
     const job = await triggerProjectBackup(projectId, {
       mode: 'manual',
-      storageTargetId,
+      storageTargetId: body?.storage_target_id,
     })
 
     res.status(201).json(job)

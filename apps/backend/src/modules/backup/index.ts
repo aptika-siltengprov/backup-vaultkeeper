@@ -15,6 +15,7 @@ export { storageTargetsRouter } from './storage-targets/storage-targets.routes.j
 export { backupJobsRouter } from './jobs/backup-jobs.routes.js'
 export { projectTriggerRouter } from './jobs/project-trigger.routes.js'
 export { backupDashboardRouter } from './dashboard/backup-dashboard.routes.js'
+export { rejectInFlightJobsForProject } from './jobs/backup-jobs.store.js'
 
 export { requireAppKey } from './app-keys/require-app-key.js'
 export {

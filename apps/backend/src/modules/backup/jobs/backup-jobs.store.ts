@@ -56,33 +56,45 @@ export function listBackupJobsForApp(
     .all(appId) as (BackupJob & { storage_target_name: string })[]
 }
 
-export function expireStaleTriggeredJobs(appId: number): number {
+export function expireStaleTriggeredJobs(projectOrAppId: number): number {
   const cutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
   const now = new Date().toISOString()
   const result = db
     .prepare(
       `UPDATE backup_jobs
        SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
-       WHERE app_id = ? AND status = 'triggered' AND triggered_at < ?`,
+       WHERE (project_id = ? OR app_id = ?) AND status = 'triggered' AND triggered_at < ?`,
     )
-    .run(now, now, appId, cutoff)
+    .run(now, now, projectOrAppId, projectOrAppId, cutoff)
   return result.changes
 }
 
-export function hasActiveJob(appId: number): boolean {
-  expireStaleTriggeredJobs(appId)
+export function hasActiveJob(projectOrAppId: number): boolean {
+  expireStaleTriggeredJobs(projectOrAppId)
 
   const row = db
     .prepare(
       `
       SELECT id FROM backup_jobs
-      WHERE app_id = ? AND status IN ('triggered', 'in_progress')
+      WHERE (project_id = ? OR app_id = ?) AND status IN ('triggered', 'in_progress')
       LIMIT 1
     `,
     )
-    .get(appId)
+    .get(projectOrAppId, projectOrAppId)
 
   return !!row
+}
+
+export function rejectInFlightJobsForProject(projectId: number): number {
+  const now = new Date().toISOString()
+  const result = db
+    .prepare(
+      `UPDATE backup_jobs
+       SET status = 'rejected', error_message = 'Project archived', completed_at = ?, updated_at = ?
+       WHERE project_id = ? AND status IN ('triggered', 'in_progress')`,
+    )
+    .run(now, now, projectId)
+  return result.changes
 }
 
 export function createJob(input: Record<string, unknown>): BackupJob {
