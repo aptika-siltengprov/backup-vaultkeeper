@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route as appsRouteConfig } from '.'
 import { Route as appDetailRouteConfig } from './$appId'
@@ -258,15 +258,15 @@ describe('Apps Route', () => {
     expect(logo1.src).toContain('seed=App%20One')
   })
 
-  it('renders TableActions in normal mode by default', async () => {
+  it('renders TableActions in sticky mode', async () => {
     renderAppsRoute({ apps: mockAppsRaw })
 
     expect(await screen.findByText('App One')).toBeInTheDocument()
 
-    const normalActions = document.querySelectorAll(
-      '[data-slot="table-actions"][data-mode="normal"]',
+    const stickyActions = document.querySelectorAll(
+      '[data-slot="table-actions"][data-mode="sticky"]',
     )
-    expect(normalActions.length).toBeGreaterThan(0)
+    expect(stickyActions.length).toBeGreaterThan(0)
   })
 
   it('renders empty state when no apps exist', async () => {
@@ -356,7 +356,7 @@ describe('Apps Route', () => {
     expect(screen.getByText('URL is required')).toBeInTheDocument()
 
     // Enter invalid URL
-    const urlInput = screen.getByLabelText(/url/i)
+    const urlInput = within(screen.getByRole('dialog')).getByLabelText(/url/i)
     fireEvent.change(urlInput, { target: { value: 'invalid-url' } })
     fireEvent.click(saveBtn)
 
@@ -383,8 +383,8 @@ describe('Apps Route', () => {
     fireEvent.click(newAppBtn)
 
     // Fill form
-    const nameInput = screen.getByLabelText(/name/i)
-    const urlInput = screen.getByLabelText(/url/i)
+    const nameInput = within(screen.getByRole('dialog')).getByLabelText(/name/i)
+    const urlInput = within(screen.getByRole('dialog')).getByLabelText(/url/i)
     const descInput = screen.getByLabelText(/description/i)
 
     fireEvent.change(nameInput, { target: { value: 'App Three' } })
@@ -471,8 +471,8 @@ describe('Apps Route', () => {
     // Verify modal is open in edit mode with pre-filled details
     expect(screen.getByText('Edit App')).toBeInTheDocument()
 
-    const nameInput = screen.getByLabelText(/name/i) as HTMLInputElement
-    const urlInput = screen.getByLabelText(/url/i) as HTMLInputElement
+    const nameInput = within(screen.getByRole('dialog')).getByLabelText(/name/i) as HTMLInputElement
+    const urlInput = within(screen.getByRole('dialog')).getByLabelText(/url/i) as HTMLInputElement
     const descInput = screen.getByLabelText(/description/i) as HTMLTextAreaElement
 
     expect(nameInput.value).toBe('App One')
@@ -721,8 +721,8 @@ describe('Apps Route', () => {
     fireEvent.click(newAppBtn)
 
     // Fill form
-    const nameInput = screen.getByLabelText(/name/i)
-    const urlInput = screen.getByLabelText(/url/i)
+    const nameInput = within(screen.getByRole('dialog')).getByLabelText(/name/i)
+    const urlInput = within(screen.getByRole('dialog')).getByLabelText(/url/i)
 
     fireEvent.change(nameInput, { target: { value: 'Duplicate App' } })
     fireEvent.change(urlInput, { target: { value: 'https://duplicate.com' } })

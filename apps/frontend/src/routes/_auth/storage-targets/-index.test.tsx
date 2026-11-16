@@ -247,15 +247,15 @@ describe('Storage Targets Table and Columns', () => {
     expect(screen.getByText('sftp.secure.com:2222/var/backups')).toBeInTheDocument()
   })
 
-  it('renders TableActions in normal mode by default', async () => {
+  it('renders TableActions in sticky mode', async () => {
     renderStorageTargetsRoute({ targets: mockTargetsRaw })
 
     expect(await screen.findByText('Production S3')).toBeInTheDocument()
 
-    const normalActions = document.querySelectorAll(
-      '[data-slot="table-actions"][data-mode="normal"]',
+    const stickyActions = document.querySelectorAll(
+      '[data-slot="table-actions"][data-mode="sticky"]',
     )
-    expect(normalActions.length).toBeGreaterThan(0)
+    expect(stickyActions.length).toBeGreaterThan(0)
   })
 
   it('searches targets by name', async () => {

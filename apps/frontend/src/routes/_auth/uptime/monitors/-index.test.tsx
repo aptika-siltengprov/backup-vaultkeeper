@@ -319,7 +319,7 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     fireEvent.click(searchTrigger)
 
     // Filter by state
-    const stateTrigger = screen.getByRole('combobox', { name: /Filter by State/i })
+    const stateTrigger = screen.getByRole('combobox', { name: /^state$/i })
     fireEvent.click(stateTrigger)
 
     const downOption = screen.getByRole('option', { name: 'DOWN' })
@@ -335,7 +335,7 @@ describe('Uptime Monitors Explorer Route (Seam 1)', () => {
     expect(await screen.findByText('Auth API Gateway')).toBeInTheDocument()
 
     // Filter by type
-    const typeTrigger = screen.getByRole('combobox', { name: /Filter by Type/i })
+    const typeTrigger = screen.getByRole('combobox', { name: /^type$/i })
     fireEvent.click(typeTrigger)
 
     const dnsOption = screen.getByRole('option', { name: 'DNS' })

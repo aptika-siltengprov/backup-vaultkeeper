@@ -72,10 +72,18 @@ export function ProjectDetailContent({
 
       <Tabs value={activeTab} onValueChange={onTabChange} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="board">Board</TabsTrigger>
-          <TabsTrigger value="table">Table</TabsTrigger>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="milestones">Milestones</TabsTrigger>
+          <TabsTrigger className="data-active:bg-background!" value="board">
+            Board
+          </TabsTrigger>
+          <TabsTrigger className="data-active:bg-background!" value="table">
+            Table
+          </TabsTrigger>
+          <TabsTrigger className="data-active:bg-background!" value="overview">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger className="data-active:bg-background!" value="milestones">
+            Milestones
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="board">

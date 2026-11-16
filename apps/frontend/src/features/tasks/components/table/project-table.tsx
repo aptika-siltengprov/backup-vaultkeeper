@@ -6,7 +6,6 @@ import { DataTable } from '@/components/shared/data-table'
 import { TASK_PRIORITY_LABELS, TASK_STATUSES, TASK_TYPE_LABELS } from '@/lib/task-constants'
 import { updateTask } from '../../api/tasks-api'
 import type { TaskPriority, TaskRecord, TaskStatus, TaskType } from '../../types/task'
-import { RiFilter3Line } from '@remixicon/react'
 import type { SortingState } from '@tanstack/react-table'
 import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
@@ -151,10 +150,6 @@ export function ProjectTable({ tasks, isArchived, onSelectTask }: ProjectTablePr
   return (
     <div className="space-y-3">
       <div role="region" aria-label="Task filters" className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-          <RiFilter3Line className="size-3.5" aria-hidden="true" />
-          <span>Filter</span>
-        </span>
         <SearchFilterPill
           title="Search tasks"
           placeholder="Search by title or key..."

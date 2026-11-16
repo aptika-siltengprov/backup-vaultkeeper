@@ -6,7 +6,7 @@ import {
   Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as createIncidentModule from '@/features/uptime/api/uptime-incidents-api.js'
 import { Route as incidentsIndexRouteConfig } from './index'
@@ -214,7 +214,7 @@ describe('Incidents List Route (/uptime/incidents)', () => {
     })
 
     // Filter to Active only
-    const statusTrigger = screen.getByRole('combobox', { name: /filter by status/i })
+    const statusTrigger = screen.getByRole('combobox', { name: /^status$/i })
     fireEvent.click(statusTrigger)
 
     const activeOption = screen.getByRole('option', { name: /Active \/ Open/i })
@@ -233,7 +233,7 @@ describe('Incidents List Route (/uptime/incidents)', () => {
     })
 
     // Filter to Staging project only
-    const projectTrigger = screen.getByRole('combobox', { name: /filter by project/i })
+    const projectTrigger = screen.getByRole('combobox', { name: /^project$/i })
     fireEvent.click(projectTrigger)
 
     const stagingOption = screen.getByRole('option', { name: 'Staging' })
@@ -294,12 +294,15 @@ describe('Incidents List Route (/uptime/incidents)', () => {
     })
 
     // Fill form
-    const monitorSelect = screen.getByLabelText('Monitor')
+    const dialog = screen.getByRole('dialog')
+    const monitorSelect = within(dialog).getByLabelText('Monitor')
     fireEvent.change(monitorSelect, { target: { value: '10' } })
-    const titleInput = screen.getByLabelText(/title/i)
+    const titleInput = within(dialog).getByLabelText(/title/i)
     fireEvent.change(titleInput, { target: { value: 'Manual Drill' } })
 
-    const submitButton = screen.getByRole('button', { name: /create incident|open incident/i })
+    const submitButton = within(dialog).getByRole('button', {
+      name: /create incident|open incident/i,
+    })
     fireEvent.click(submitButton)
 
     await waitFor(() => {

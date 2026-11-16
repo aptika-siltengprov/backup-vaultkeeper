@@ -3,7 +3,6 @@ import {
   formatTaskDueDate,
   isTaskOverdue,
   TASK_LABEL_COLOR_CLASSES,
-  TASK_STATUSES,
   TASK_TYPE_LABELS,
 } from '@/lib/task-constants'
 import { cn } from '@/lib/utils'
@@ -44,7 +43,6 @@ export function TaskBoardCard({
   isArchived = false,
   isOverlay = false,
   onClick,
-  onStatusChange,
 }: TaskBoardCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -143,27 +141,6 @@ export function TaskBoardCard({
               {task.subtaskCounts.completed}/{task.subtaskCounts.total}
             </span>
           )}
-        </div>
-      )}
-
-      {!isArchived && !isOverlay && (
-        <div className="mt-2 border-t border-border/50 pt-1.5 md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100">
-          <select
-            aria-label={`Change status for ${task.taskKey}`}
-            value={task.status}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => {
-              e.stopPropagation()
-              onStatusChange?.(task, e.target.value as TaskStatus)
-            }}
-            className="h-6 w-full rounded-md border border-input bg-background px-1.5 text-[11px] text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            {TASK_STATUSES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
         </div>
       )}
     </article>

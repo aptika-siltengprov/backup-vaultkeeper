@@ -375,34 +375,6 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     expect(await screen.findByRole('button', { name: 'Legacy Tool' })).toBeInTheDocument()
   })
 
-  it('archives and permanently deletes a project from the actions menu', async () => {
-    renderProjectApp('/projects/1')
-
-    const actionsBtn = await screen.findByLabelText(/project actions/i)
-    fireEvent.pointerDown(actionsBtn, { button: 0, ctrlKey: false })
-    fireEvent.click(actionsBtn)
-
-    const archiveItem = await screen.findByText(/archive project/i)
-    fireEvent.click(archiveItem)
-
-    await waitFor(() => {
-      expect(
-        screen.getAllByRole('status').some((el) => /archived/i.test(el.textContent ?? '')),
-      ).toBe(true)
-    })
-    expect(projectsStore[0].archivedAt).not.toBeNull()
-
-    fireEvent.pointerDown(actionsBtn, { button: 0, ctrlKey: false })
-    fireEvent.click(actionsBtn)
-
-    const deleteItem = await screen.findByText(/delete project/i)
-    fireEvent.click(deleteItem)
-    const confirmDialog = await screen.findByRole('alertdialog')
-    fireEvent.click(within(confirmDialog).getByRole('button', { name: /delete project/i }))
-
-    expect(await screen.findByText('Home Page')).toBeInTheDocument()
-    expect(projectsStore.some((p) => p.id === 1)).toBe(false)
-  })
   it('commits custom emoji only on Apply/Enter, ignores non-emoji text, and resets state across project navigation', async () => {
     projectsStore[1].archivedAt = null
     renderProjectApp('/projects/1?tab=overview')

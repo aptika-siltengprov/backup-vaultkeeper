@@ -15,7 +15,7 @@ export const getColumns = (onRevoke?: (key: GlobalAppKey) => void): ColumnDef<Gl
         <Link
           to="/apps/$appId"
           params={{ appId: String(appId) }}
-          className="font-medium text-primary hover:underline"
+          className="font-medium hover:underline"
         >
           {appName}
         </Link>

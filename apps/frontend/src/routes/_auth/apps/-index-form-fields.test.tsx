@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAppsRoute, mockAppsRaw } from './-apps-test-utils'
 
@@ -51,8 +51,9 @@ describe('Apps Route - Logo, Target, and Schedules', () => {
       const newAppBtn = screen.getByRole('button', { name: /new app/i })
       fireEvent.click(newAppBtn)
 
-      const nameInput = screen.getByLabelText(/name/i)
-      const urlInput = screen.getByLabelText(/url/i)
+      const dialog = screen.getByRole('dialog')
+      const nameInput = within(dialog).getByLabelText(/name/i)
+      const urlInput = within(dialog).getByLabelText(/url/i)
       fireEvent.change(nameInput, { target: { value: 'Logo App' } })
       fireEvent.change(urlInput, { target: { value: 'https://logoapp.com' } })
 
@@ -135,7 +136,7 @@ describe('Apps Route - Logo, Target, and Schedules', () => {
       const newAppBtn = screen.getByRole('button', { name: /new app/i })
       fireEvent.click(newAppBtn)
 
-      const nameInput = screen.getByLabelText(/name/i)
+      const nameInput = within(screen.getByRole('dialog')).getByLabelText(/name/i)
       fireEvent.change(nameInput, { target: { value: 'MyCustomApp' } })
 
       const previewImg = screen.getByAltText('Logo preview') as HTMLImageElement
@@ -155,8 +156,9 @@ describe('Apps Route - Logo, Target, and Schedules', () => {
 
       expect(screen.getByText('Add App')).toBeInTheDocument()
 
-      const nameInput = screen.getByLabelText(/name/i)
-      const urlInput = screen.getByLabelText(/url/i)
+      const dialog = screen.getByRole('dialog')
+      const nameInput = within(dialog).getByLabelText(/name/i)
+      const urlInput = within(dialog).getByLabelText(/url/i)
       fireEvent.change(nameInput, { target: { value: 'Targeted App' } })
       fireEvent.change(urlInput, { target: { value: 'https://targeted.com' } })
 
@@ -260,8 +262,9 @@ describe('Apps Route - Logo, Target, and Schedules', () => {
       const newAppBtn = screen.getByRole('button', { name: /new app/i })
       fireEvent.click(newAppBtn)
 
-      const nameInput = screen.getByLabelText(/name/i)
-      const urlInput = screen.getByLabelText(/url/i)
+      const dialog = screen.getByRole('dialog')
+      const nameInput = within(dialog).getByLabelText(/name/i)
+      const urlInput = within(dialog).getByLabelText(/url/i)
       fireEvent.change(nameInput, { target: { value: 'Scheduled App' } })
       fireEvent.change(urlInput, { target: { value: 'https://scheduled.com' } })
 
@@ -328,8 +331,9 @@ describe('Apps Route - Logo, Target, and Schedules', () => {
       const newAppBtn = screen.getByRole('button', { name: /new app/i })
       fireEvent.click(newAppBtn)
 
-      const nameInput = screen.getByLabelText(/name/i)
-      const urlInput = screen.getByLabelText(/url/i)
+      const dialog = screen.getByRole('dialog')
+      const nameInput = within(dialog).getByLabelText(/name/i)
+      const urlInput = within(dialog).getByLabelText(/url/i)
       fireEvent.change(nameInput, { target: { value: 'Verification App' } })
       fireEvent.change(urlInput, { target: { value: 'https://verification.com' } })
 

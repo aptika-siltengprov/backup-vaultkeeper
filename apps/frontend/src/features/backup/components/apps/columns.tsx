@@ -141,7 +141,7 @@ export const getColumns = (
       const tags = row.original.tags
       if (!tags || tags.length === 0) return <span className="text-muted-foreground">-</span>
       return (
-        <div className="flex flex-wrap gap-1">
+        <div className="flex gap-1">
           {tags.map((tag) => (
             <Badge key={tag} variant="secondary">
               {tag}

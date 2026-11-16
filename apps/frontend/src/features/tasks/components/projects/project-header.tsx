@@ -2,17 +2,10 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmojiPicker } from '@/components/shared/emoji-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { deleteProject, updateProject } from '../../api/projects-api'
 import type { ProjectDetails } from '../../types/project'
-import { RiArchiveLine, RiDeleteBinLine, RiMoreFill, RiRestartLine } from '@remixicon/react'
+import { RiArchiveLine, RiDeleteBinLine, RiRestartLine } from '@remixicon/react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -172,34 +165,26 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
           </div>
         </div>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" aria-label="Project actions">
-              <RiMoreFill />
+        <div className="flex shrink-0 items-center gap-2">
+          {!isArchived ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => void handleArchive()}>
+              <RiArchiveLine />
+              Archive
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {!isArchived ? (
-              <>
-                <DropdownMenuItem onClick={() => void handleArchive()}>
-                  <RiArchiveLine />
-                  Archive project
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            ) : null}
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => {
-                setDeleteError(null)
-                setDeleteDialogOpen(true)
-              }}
-            >
-              <RiDeleteBinLine />
-              Delete project
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          ) : null}
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              setDeleteError(null)
+              setDeleteDialogOpen(true)
+            }}
+          >
+            <RiDeleteBinLine />
+            Delete
+          </Button>
+        </div>
       </div>
 
       <ConfirmDialog
