@@ -17,6 +17,8 @@ export { taskLabelsRouter } from './task-labels/task-labels.routes.js'
 
 // Tasks & Subtasks
 export * from './tasks/tasks.schemas.js'
+export * from './tasks/calendar.schemas.js'
+export * from './tasks/calendar.store.js'
 export * from './tasks/tasks.domain.js'
 export * from './tasks/tasks.store.js'
 export * from './tasks/subtasks.store.js'

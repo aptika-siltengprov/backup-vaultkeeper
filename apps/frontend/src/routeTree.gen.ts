@@ -15,6 +15,7 @@ import { Route as AuthIndexRouteImport } from './routes/_auth/index'
 import { Route as AuthAboutRouteImport } from './routes/_auth/about'
 import { Route as AuthAppsRouteImport } from './routes/_auth/apps'
 import { Route as AuthArchivedRouteImport } from './routes/_auth/archived'
+import { Route as AuthCalendarRouteImport } from './routes/_auth/calendar'
 import { Route as AuthDesignSystemRouteImport } from './routes/_auth/design-system'
 import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
 import { Route as AuthUptimeRouteImport } from './routes/_auth/uptime'
@@ -63,6 +64,11 @@ const AuthAppsRoute = AuthAppsRouteImport.update({
 const AuthArchivedRoute = AuthArchivedRouteImport.update({
   id: '/archived',
   path: '/archived',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthCalendarRoute = AuthCalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthDesignSystemRoute = AuthDesignSystemRouteImport.update({
@@ -177,6 +183,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AuthAboutRoute
   '/apps': typeof AuthAppsRouteWithChildren
   '/archived': typeof AuthArchivedRoute
+  '/calendar': typeof AuthCalendarRoute
   '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
   '/uptime': typeof AuthUptimeRouteWithChildren
@@ -202,6 +209,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/about': typeof AuthAboutRoute
   '/archived': typeof AuthArchivedRoute
+  '/calendar': typeof AuthCalendarRoute
   '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
   '/': typeof AuthIndexRoute
@@ -227,6 +235,7 @@ export interface FileRoutesById {
   '/_auth/about': typeof AuthAboutRoute
   '/_auth/apps': typeof AuthAppsRouteWithChildren
   '/_auth/archived': typeof AuthArchivedRoute
+  '/_auth/calendar': typeof AuthCalendarRoute
   '/_auth/design-system': typeof AuthDesignSystemRoute
   '/_auth/my-focus': typeof AuthMyFocusRoute
   '/_auth/uptime': typeof AuthUptimeRouteWithChildren
@@ -257,6 +266,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/apps'
     | '/archived'
+    | '/calendar'
     | '/design-system'
     | '/my-focus'
     | '/uptime'
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/about'
     | '/archived'
+    | '/calendar'
     | '/design-system'
     | '/my-focus'
     | '/'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/_auth/about'
     | '/_auth/apps'
     | '/_auth/archived'
+    | '/_auth/calendar'
     | '/_auth/design-system'
     | '/_auth/my-focus'
     | '/_auth/uptime'
@@ -376,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/archived'
       fullPath: '/archived'
       preLoaderRoute: typeof AuthArchivedRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/calendar': {
+      id: '/_auth/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof AuthCalendarRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/design-system': {
@@ -596,6 +615,7 @@ interface AuthRouteChildren {
   AuthAboutRoute: typeof AuthAboutRoute
   AuthAppsRoute: typeof AuthAppsRouteWithChildren
   AuthArchivedRoute: typeof AuthArchivedRoute
+  AuthCalendarRoute: typeof AuthCalendarRoute
   AuthDesignSystemRoute: typeof AuthDesignSystemRoute
   AuthMyFocusRoute: typeof AuthMyFocusRoute
   AuthUptimeRoute: typeof AuthUptimeRouteWithChildren
@@ -611,6 +631,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthAboutRoute: AuthAboutRoute,
   AuthAppsRoute: AuthAppsRouteWithChildren,
   AuthArchivedRoute: AuthArchivedRoute,
+  AuthCalendarRoute: AuthCalendarRoute,
   AuthDesignSystemRoute: AuthDesignSystemRoute,
   AuthMyFocusRoute: AuthMyFocusRoute,
   AuthUptimeRoute: AuthUptimeRouteWithChildren,

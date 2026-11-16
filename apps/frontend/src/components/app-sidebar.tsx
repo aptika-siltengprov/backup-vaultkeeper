@@ -18,6 +18,7 @@ import {
   RiApps2AddFill,
   RiApps2AddLine,
   RiArchiveLine,
+  RiCalendarLine,
   RiBroadcastLine,
   RiDashboard2Line,
   RiFocus3Line,
@@ -157,6 +158,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Link to="/my-focus">
                     <RiFocus3Line />
                     <span>My Focus</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Calendar">
+                  <Link to="/calendar">
+                    <RiCalendarLine />
+                    <span>Calendar</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
