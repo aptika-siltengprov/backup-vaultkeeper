@@ -1,5 +1,7 @@
 # Task Manager Colocation, Domain Independence, and Lifecycle Model
 
+> **Note**: The domain-independence decision separating `projects` from Backup `apps` and `emoji` from `Logo` is superseded by [ADR-0014](./0014-unified-project-entity-across-domains.md), which unifies `Project` and its reversible `Archive` + `Permanent Delete` lifecycle across Tasks, Backup, and Uptime.
+
 The personal Task & Project Manager lives inside `meeatwork-backend` and `meeatwork-frontend` sharing the existing SQLite database and Better Auth session boundary (`requireAuth`), while keeping `Project` decoupled from monitored backup `App` records and using reversible `Archive` (`archived_at`) plus physical `Permanent Delete` instead of Backup Monitoring's irreversible `Soft-delete` (`deleted_at`).
 
 ## Considered Options
