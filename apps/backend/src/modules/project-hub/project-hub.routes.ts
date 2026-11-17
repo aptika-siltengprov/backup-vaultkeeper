@@ -1,7 +1,7 @@
 import { Router, type Response } from 'express'
 import { requireAuth } from '../../platform/index.js'
+import { parseId } from '../../utils/validation.js'
 import { wrap } from '../../utils/wrap.js'
-import { projectIdParamSchema } from './project-hub.schemas.js'
 import { listProjectHubSummaries, pinProject, unpinProject } from './project-hub.store.js'
 
 const router = Router()
@@ -24,7 +24,7 @@ router.get(
 router.put(
   '/pins/:projectId',
   wrap((req, res) => {
-    const { projectId } = projectIdParamSchema.parse(req.params)
+    const projectId = parseId(req.params.projectId, 'projectId')
     pinProject(getUserId(res), projectId)
     res.json({ ok: true })
   }),
@@ -33,7 +33,7 @@ router.put(
 router.delete(
   '/pins/:projectId',
   wrap((req, res) => {
-    const { projectId } = projectIdParamSchema.parse(req.params)
+    const projectId = parseId(req.params.projectId, 'projectId')
     unpinProject(getUserId(res), projectId)
     res.json({ ok: true })
   }),

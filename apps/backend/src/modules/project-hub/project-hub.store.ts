@@ -1,9 +1,8 @@
 import { db } from '../../db.js'
-import { listProjects } from '../projects/index.js'
+import { getProjectById, listProjects } from '../projects/index.js'
 import { getTasksSummariesByProjectIds } from '../tasks/index.js'
 import { getBackupSummariesByProjectIds } from '../backup/index.js'
 import { getUptimeSummariesByProjectIds } from '../uptime/index.js'
-import { AppError } from '../../utils/app-error.js'
 import type { ProjectHubSummaryItem } from './project-hub.schemas.js'
 
 interface PinRow {
@@ -12,11 +11,7 @@ interface PinRow {
 }
 
 export function pinProject(userId: string, projectId: number): void {
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId) as
-    { id: number } | undefined
-  if (!project) {
-    throw new AppError('Project not found', 404)
-  }
+  getProjectById(projectId)
 
   db.prepare(
     `
