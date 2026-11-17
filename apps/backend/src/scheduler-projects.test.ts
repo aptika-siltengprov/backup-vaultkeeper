@@ -50,4 +50,24 @@ describe('Scheduler listSchedulableProjects', () => {
       expect(noUrlEntry.url).toBeNull()
     }
   })
+
+  it('includes active projects with verification_schedule and skips archived ones', () => {
+    const activeVerify = createProject({
+      name: 'Verify Active',
+      key: 'VFA',
+      verificationSchedule: '0 * * * *',
+    })
+    const archivedVerify = createProject({
+      name: 'Verify Archived',
+      key: 'VFAR',
+      verificationSchedule: '0 * * * *',
+    })
+    updateProject(archivedVerify.id, { archived: true })
+
+    const schedulable = listSchedulableProjects()
+    const ids = schedulable.map((p) => p.id)
+
+    expect(ids).toContain(activeVerify.id)
+    expect(ids).not.toContain(archivedVerify.id)
+  })
 })

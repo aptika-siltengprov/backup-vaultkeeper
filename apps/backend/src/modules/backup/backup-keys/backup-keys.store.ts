@@ -7,15 +7,24 @@ import type {
   GlobalBackupKeyResponse,
 } from './backup-keys.schemas.js'
 
-function assertProjectExists(projectId: number): void {
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId)
+function assertProjectExists(projectId: number): { id: number; archived_at: string | null } {
+  const project = db.prepare('SELECT id, archived_at FROM projects WHERE id = ?').get(projectId) as
+    { id: number; archived_at: string | null } | undefined
   if (!project) {
     throw new AppError('Project not found', 404)
+  }
+  return project
+}
+
+function assertProjectModifiable(projectId: number): void {
+  const project = assertProjectExists(projectId)
+  if (project.archived_at !== null) {
+    throw new AppError('Cannot modify an archived project until it is restored', 400)
   }
 }
 
 export function createBackupKey(projectId: number, label: string): CreateBackupKeyResponse {
-  assertProjectExists(projectId)
+  assertProjectModifiable(projectId)
 
   const rawKey = generateKey()
   const keyPrefix = rawKey.slice(0, 8)
@@ -87,7 +96,7 @@ export function listAllBackupKeys(): GlobalBackupKeyResponse[] {
 }
 
 export function revokeBackupKey(keyId: number, projectId: number): void {
-  assertProjectExists(projectId)
+  assertProjectModifiable(projectId)
 
   const key = db
     .prepare('SELECT id FROM backup_keys WHERE id = ? AND project_id = ?')

@@ -1,7 +1,11 @@
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
-import { triggerProjectBackup, listSchedulableProjects } from './modules/backup/index.js'
+import {
+  triggerProjectBackup,
+  listSchedulableProjects,
+  scheduleVerification,
+} from './modules/backup/index.js'
 import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 
 const TICK_INTERVAL_MS = 60_000
@@ -36,6 +40,25 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
       } catch (err) {
         logger.error(
           'Failed to schedule backup for project %s (%d): %s',
+          project.name,
+          project.id,
+          err,
+        )
+      }
+    }
+
+    if (project.verification_schedule && cronMatches(project.verification_schedule, now)) {
+      try {
+        const verifications = await scheduleVerification(project.id)
+        logger.info(
+          'Scheduled verification for project %s (%d): %d files checked',
+          project.name,
+          project.id,
+          verifications.length,
+        )
+      } catch (err) {
+        logger.error(
+          'Failed to schedule verification for project %s (%d): %s',
           project.name,
           project.id,
           err,

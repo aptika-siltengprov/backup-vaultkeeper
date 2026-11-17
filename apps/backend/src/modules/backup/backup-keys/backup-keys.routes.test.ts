@@ -113,4 +113,37 @@ describe('Backup Keys API Endpoints', () => {
       label: 'Active Key',
     })
   })
+
+  it('rejects creating or revoking backup keys on an archived project', async () => {
+    const project = await createProject('Archived Key Project', 'AKP')
+    const createRes = await request(app)
+      .post(`/api/projects/${project.id}/backup-keys`)
+      .set('Cookie', sessionCookie)
+      .send({ label: 'Before Archive' })
+    expect(createRes.status).toBe(201)
+    const keyId = createRes.body.id
+
+    const archiveRes = await request(app)
+      .patch(`/api/projects/${project.id}`)
+      .set('Cookie', sessionCookie)
+      .send({ archived: true })
+    expect(archiveRes.status).toBe(200)
+
+    const createBlocked = await request(app)
+      .post(`/api/projects/${project.id}/backup-keys`)
+      .set('Cookie', sessionCookie)
+      .send({ label: 'While Archived' })
+    expect(createBlocked.status).toBe(400)
+    expect(createBlocked.body.message).toBe(
+      'Cannot modify an archived project until it is restored',
+    )
+
+    const revokeBlocked = await request(app)
+      .delete(`/api/projects/${project.id}/backup-keys/${keyId}`)
+      .set('Cookie', sessionCookie)
+    expect(revokeBlocked.status).toBe(400)
+    expect(revokeBlocked.body.message).toBe(
+      'Cannot modify an archived project until it is restored',
+    )
+  })
 })
