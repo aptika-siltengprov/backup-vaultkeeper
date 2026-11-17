@@ -25,7 +25,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `meeatwork-backend`,
 ├── apps/
 │   ├── backend/                       # meeatwork-backend — Express 5 API + scheduler
 │   │   ├── src/
-│   │   │   ├── modules/<domain>/      # Target vertical domain modules: backup, tasks, uptime (index.ts, *.routes/domain/store/schemas)
+│   │   │   ├── modules/<domain>/      # Target vertical domain modules: backup, projects, project-hub, tasks, uptime (index.ts, *.routes/domain/store/schemas)
 │   │   │   ├── platform/              # Target cross-domain infra (with shared root config/, middlewares/, utils/, db.ts)
 │   │   │   ├── config/                # Typed env config (dotenv)
 │   │   │   ├── middlewares/           # error-handler, not-found, request-logger, signup-guard, upload
@@ -46,7 +46,7 @@ pnpm workspace (`pnpm-workspace.yaml`: `apps/*`). Packages: `meeatwork-backend`,
 │   │   └── tsconfig.json / tsconfig.build.json
 │   └── frontend/                      # meeatwork-frontend — React SPA
 │       ├── src/
-│       │   ├── features/<domain>/     # Target vertical domain features: backup, tasks, uptime (api/, components/, hooks/, schemas/, types/, index.ts)
+│       │   ├── features/<domain>/     # Target vertical domain features: backup, projects, project-hub, tasks, uptime (api/, components/, hooks/, schemas/, types/, index.ts)
 │       │   ├── components/
 │       │   │   ├── ui/                # shadcn/ui primitives
 │       │   │   └── shared/            # Domain-agnostic primitives (DataTable, ConfirmDialog, FieldWrapper …)
@@ -127,7 +127,7 @@ User admin CLI (backend): `pnpm --filter meeatwork-backend run user:create` / `u
 
 Use the `modular-architecture` skill (`.agents/skills/modular-architecture/`) alongside `codebase-design` whenever creating domains/features, splitting oversized files, or designing module boundaries:
 
-- **Vertical domain modules**: Organize new work by bounded context (`backup`, `tasks`, `uptime`) in `apps/backend/src/modules/<domain>/` and `apps/frontend/src/features/<domain>/`; cross-cutting infra lives in `platform/` or shared `components/{ui,shared}`, `lib/`, `hooks/`.
+- **Vertical domain modules**: Organize new work by bounded context (`backup`, `projects`, `project-hub`, `tasks`, `uptime`) in `apps/backend/src/modules/<domain>/` and `apps/frontend/src/features/<domain>/`; cross-cutting infra lives in `platform/` or shared `components/{ui,shared}`, `lib/`, `hooks/`.
 - **Strict domain isolation**: Import another domain only through its public `index.ts` barrel — never its internal stores, domain helpers, or SQL tables. Keep module dependencies strictly acyclic.
 - **Soft LOC ceilings & cohesion seams**: Target `<= 150` LOC for UI components/hooks, `<= 200–250` LOC for backend logic/stores and resource-grouped API clients, `<= 300` LOC for schemas/types, and `<= 350–400` LOC for test suites (split by behavior at the module interface). Split only along genuine responsibility seams — never create shallow pass-through wrappers, and keep a cohesive file together past the soft trigger when splitting would cause prop drilling, leaked internals, or fake seams (see `splitting-rubric.md` exception protocol). Append-only migrations (`db-init-service.ts`) and generated `routeTree.gen.ts` are exempt.
 - **Scoped boy-scout rule**: Build new features in the target structure. Keep localized bugfixes in legacy files surgical (`quick-change`); when adding features to oversized legacy files, extract the touched/new cohesive slice or split a dedicated `refactor` commit first.

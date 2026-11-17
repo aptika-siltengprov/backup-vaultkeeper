@@ -1,5 +1,7 @@
 # Project Hub Composition Module Above Task, Backup, and Uptime
 
+Status: Accepted
+
 A dedicated `project-hub` module (`apps/backend/src/modules/project-hub/` and `apps/frontend/src/features/project-hub/`) owns the unified All Projects view and the unified Project detail page, composing Task, Backup, and Uptime information. It depends on `projects`, `tasks`, `backup`, and `uptime` through their public `index.ts` barrels only; nothing depends on it. This follows ADR-0014, which keeps those four modules mutually independent and acyclic.
 
 ## Considered Options
