@@ -76,7 +76,7 @@ export function BackupProjectsPage() {
       {loading ? (
         <div className="text-sm text-muted-foreground">Loading...</div>
       ) : (
-        <DataTable columns={columns} data={projects} />
+        <DataTable columns={columns} data={projects} actionMode="sticky" />
       )}
 
       <ProjectModal

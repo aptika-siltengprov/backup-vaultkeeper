@@ -150,7 +150,7 @@ export function NavbarPageAction() {
               <RiMoreLine className="size-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className='w-40'>
+          <DropdownMenuContent align="end" className="w-40">
             {menuActions.map((item) => (
               <DropdownMenuItem
                 key={item.label}

@@ -1,8 +1,9 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
+import { RiDeleteBinLine, RiEditLine, RiSettings3Line } from '@remixicon/react'
 import { ProjectAvatar, type Project } from '@/features/projects'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { TableActions } from '@/components/shared/table-actions'
 
 interface BackupProjectColumnsOptions {
   targetNameById: Map<number, string>
@@ -81,21 +82,34 @@ export function getBackupProjectColumns({
     },
     {
       id: 'actions',
-      header: 'Actions',
+      enableSorting: false,
       cell: ({ row }) => {
         const p = row.original
         return (
-          <div className="flex items-center gap-1">
-            <Button size="sm" variant="outline" onClick={() => onConfigure(p)}>
-              Configure
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => onEdit(p)}>
-              Edit
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => onDelete(p)}>
-              Delete
-            </Button>
-          </div>
+          <TableActions
+            row={p}
+            actions={[
+              {
+                key: 'configure',
+                label: 'Configure',
+                icon: RiSettings3Line,
+                onClick: () => onConfigure(p),
+              },
+              {
+                key: 'edit',
+                label: 'Edit',
+                icon: RiEditLine,
+                onClick: () => onEdit(p),
+              },
+              {
+                key: 'delete',
+                label: 'Delete',
+                icon: RiDeleteBinLine,
+                onClick: () => onDelete(p),
+                variant: 'destructive',
+              },
+            ]}
+          />
         )
       },
     },

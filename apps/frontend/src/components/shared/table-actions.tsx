@@ -133,14 +133,11 @@ export function TableActions<T>({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="icon-sm"
                     aria-label={action.label}
                     title={action.label}
                     disabled={isDisabled}
-                    className={cn(
-                      'size-8 rounded-none shrink-0 p-0 transition-colors',
-                      buttonStyle,
-                    )}
+                    className={cn('shrink-0 p-0 transition-colors', buttonStyle)}
                     onClick={(e) => {
                       e.stopPropagation()
                       if (!isDisabled) {
@@ -165,9 +162,9 @@ export function TableActions<T>({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
                       aria-label={moreLabel}
-                      className="size-8 rounded-none shrink-0 p-0 text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring transition-colors"
+                      className=" shrink-0 p-0 text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-ring transition-colors"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <RiMoreFill className="size-4" />
