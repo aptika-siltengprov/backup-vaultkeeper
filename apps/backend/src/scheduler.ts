@@ -1,7 +1,11 @@
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
-import { triggerBackup, scheduleVerification, listSchedulableApps } from './modules/backup/index.js'
+import {
+  triggerProjectBackup,
+  listSchedulableProjects,
+  scheduleVerification,
+} from './modules/backup/index.js'
 import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 
 const TICK_INTERVAL_MS = 60_000
@@ -15,37 +19,50 @@ let uptimeTickInterval: ReturnType<typeof setInterval> | null = null
  * and triggers matching backups and verifications.
  */
 export async function executeTick(now: Date = new Date()): Promise<void> {
-  const apps = listSchedulableApps()
+  const projects = listSchedulableProjects()
 
-  logger.debug('Scheduler tick: evaluating %d apps', apps.length)
-
-  for (const app of apps) {
-    if (app.backup_schedule && cronMatches(app.backup_schedule, now)) {
+  for (const project of projects) {
+    if (
+      project.backup_schedule &&
+      project.url &&
+      project.trigger_token_encrypted &&
+      cronMatches(project.backup_schedule, now)
+    ) {
       try {
-        const job = await triggerBackup(app.id, { mode: 'scheduled' })
+        const job = await triggerProjectBackup(project.id, { mode: 'scheduled' })
         logger.info(
-          'Scheduled backup for app %s (%d): job %s status %s',
-          app.name,
-          app.id,
+          'Scheduled backup for project %s (%d): job %s status %s',
+          project.name,
+          project.id,
           job.id,
           job.status,
         )
       } catch (err) {
-        logger.error('Failed to schedule backup for app %s (%d): %s', app.name, app.id, err)
+        logger.error(
+          'Failed to schedule backup for project %s (%d): %s',
+          project.name,
+          project.id,
+          err,
+        )
       }
     }
 
-    if (app.verification_schedule && cronMatches(app.verification_schedule, now)) {
+    if (project.verification_schedule && cronMatches(project.verification_schedule, now)) {
       try {
-        const results = await scheduleVerification(app.id)
+        const verifications = await scheduleVerification(project.id)
         logger.info(
-          'Scheduled verification for app %s (%d): %d attempts',
-          app.name,
-          app.id,
-          results.length,
+          'Scheduled verification for project %s (%d): %d files checked',
+          project.name,
+          project.id,
+          verifications.length,
         )
       } catch (err) {
-        logger.error('Failed to schedule verification for app %s (%d): %s', app.name, app.id, err)
+        logger.error(
+          'Failed to schedule verification for project %s (%d): %s',
+          project.name,
+          project.id,
+          err,
+        )
       }
     }
   }

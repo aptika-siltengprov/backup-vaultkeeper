@@ -10,3 +10,4 @@ coverage/
 sftp-keys/*
 compose.local.yaml
 docs/.scratch/
+.tanstack/

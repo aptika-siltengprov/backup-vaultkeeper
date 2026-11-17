@@ -77,7 +77,7 @@ export function BackupDashboardPage({
                 </EmptyHeader>
                 <EmptyContent>
                   <Button asChild>
-                    <Link to="/apps">Create App</Link>
+                    <Link to="/backups/projects">Create Project</Link>
                   </Button>
                 </EmptyContent>
               </Empty>

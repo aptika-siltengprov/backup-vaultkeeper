@@ -2,15 +2,18 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ProjectAvatar, ProjectDeleteDialog, ProjectModal } from '@/features/projects'
 import { deleteUptimeService } from '../../api/uptime-projects-api.js'
+import { useUptimeProjectActions } from '../../hooks/use-uptime-project-actions.js'
+import { toSharedProject } from '../../types/project.js'
 import type { UptimeMonitor, UptimeProject, UptimeService } from '../../types/index.js'
-import { RiAddLine, RiEditLine, RiFolder5Fill } from '@remixicon/react'
-import { Await, useRouter } from '@tanstack/react-router'
+import { RiAddLine, RiArchiveLine, RiDeleteBinLine, RiEditLine } from '@remixicon/react'
+import { Await, useNavigate, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
 import { HealthBadge } from '../shared/health-badge.js'
-import { ProjectModal } from './project-modal.js'
 import { ServiceModal } from './service-modal.js'
 import { ServiceCard } from './service-card.js'
 
@@ -43,6 +46,7 @@ function ProjectDetailContent({
   monitors: UptimeMonitor[]
 }) {
   const router = useRouter()
+  const navigate = useNavigate()
   const [collapsedServices, setCollapsedServices] = React.useState<Record<number, boolean>>({})
   const [serviceModalOpen, setServiceModalOpen] = React.useState(false)
   const [editingService, setEditingService] = React.useState<UptimeService | null>(null)
@@ -50,6 +54,15 @@ function ProjectDetailContent({
   const [isDeletingService, setIsDeletingService] = React.useState(false)
   const [deleteServiceError, setDeleteServiceError] = React.useState<string | null>(null)
   const [projectModalOpen, setProjectModalOpen] = React.useState(false)
+  const [deleteProjectOpen, setDeleteProjectOpen] = React.useState(false)
+  const {
+    isDeleting: isDeletingProject,
+    handleArchive: archiveById,
+    handleDelete: deleteById,
+  } = useUptimeProjectActions({
+    onArchived: () => void navigate({ to: '/uptime/projects' }),
+    onDeleted: () => void navigate({ to: '/uptime/projects' }),
+  })
 
   const monitorsByServiceId = React.useMemo(() => {
     const map = new Map<number, UptimeMonitor[]>()
@@ -91,6 +104,15 @@ function ProjectDetailContent({
     }
   }
 
+  async function handleArchiveProject() {
+    await archiveById(project.id)
+  }
+
+  async function handleDeleteProjectConfirm() {
+    const ok = await deleteById(project.id)
+    if (ok) setDeleteProjectOpen(false)
+  }
+
   const services = project.services || []
 
   usePageHeader({
@@ -110,9 +132,16 @@ function ProjectDetailContent({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <RiFolder5Fill className="size-5 text-muted-foreground" />
-          <span className="text-sm font-mono text-muted-foreground">{project.slug}</span>
+          <ProjectAvatar name={project.name} logoPath={project.logoUrl ?? null} size="sm" />
+          <span className="text-sm font-mono text-muted-foreground">
+            {project.key ?? project.slug}
+          </span>
           <HealthBadge state={project.healthState} />
+          {project.tags?.map((tag) => (
+            <Badge key={tag} variant="secondary" className="text-[10px]">
+              {tag}
+            </Badge>
+          ))}
           <Button
             variant="ghost"
             size="sm"
@@ -121,6 +150,19 @@ function ProjectDetailContent({
           >
             <RiEditLine className="size-4" />
             Edit Project
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleArchiveProject} className="gap-1.5">
+            <RiArchiveLine className="size-4" />
+            Archive Project
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setDeleteProjectOpen(true)}
+            className="gap-1.5 text-destructive hover:text-destructive"
+          >
+            <RiDeleteBinLine className="size-4" />
+            Delete Project
           </Button>
         </div>
 
@@ -158,7 +200,20 @@ function ProjectDetailContent({
         service={editingService}
       />
 
-      <ProjectModal open={projectModalOpen} onOpenChange={setProjectModalOpen} project={project} />
+      <ProjectModal
+        open={projectModalOpen}
+        onOpenChange={setProjectModalOpen}
+        project={toSharedProject(project)}
+        onSuccess={() => router.invalidate()}
+      />
+
+      <ProjectDeleteDialog
+        open={deleteProjectOpen}
+        onOpenChange={setDeleteProjectOpen}
+        projectName={project.name}
+        isPending={isDeletingProject}
+        onConfirm={handleDeleteProjectConfirm}
+      />
 
       <ConfirmDialog
         open={Boolean(deletingService)}

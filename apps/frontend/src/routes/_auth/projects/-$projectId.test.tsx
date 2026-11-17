@@ -263,8 +263,8 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     fireEvent.click(trigger)
 
     const dialog = await screen.findByRole('dialog')
-    const nameInput = within(dialog).getByLabelText(/project name/i)
-    const keyInput = within(dialog).getByLabelText(/project key/i) as HTMLInputElement
+    const nameInput = within(dialog).getByLabelText(/^name$/i)
+    const keyInput = within(dialog).getByLabelText(/^key$/i) as HTMLInputElement
 
     // Auto-suggests key from name
     fireEvent.change(nameInput, { target: { value: 'Vault Keeper' } })
@@ -364,7 +364,7 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent(/archived/i)
     expect(screen.getByRole('heading', { name: 'Legacy Tool' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/edit project emoji/i)).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
 
     // Clicking Restore unarchives the project
     fireEvent.click(screen.getByRole('button', { name: /restore/i }))
@@ -375,51 +375,25 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     expect(await screen.findByRole('button', { name: 'Legacy Tool' })).toBeInTheDocument()
   })
 
-  it('commits custom emoji only on Apply/Enter, ignores non-emoji text, and resets state across project navigation', async () => {
+  it('opens shared ProjectModal on Edit and shows cross-domain warning on Delete', async () => {
     projectsStore[1].archivedAt = null
     renderProjectApp('/projects/1?tab=overview')
 
-    // Start inline name edit and switch MarkdownEditor to Preview on project 1
-    fireEvent.click(await screen.findByRole('button', { name: 'Task Manager' }))
-    expect(screen.getByLabelText(/edit project name/i)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: /preview/i }))
+    expect(await screen.findByRole('button', { name: 'Task Manager' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'Task Manager' }).length).toBeGreaterThan(0)
 
-    // Custom emoji input should not fire PATCH on typing non-emoji text
-    const fetchSpy = vi.mocked(globalThis.fetch)
-    const patchCountBefore = fetchSpy.mock.calls.filter(
-      ([, init]) => init?.method === 'PATCH',
-    ).length
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText('Edit Project')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByLabelText(/edit project emoji/i))
-    const customInput = await screen.findByLabelText(/custom emoji/i)
-    fireEvent.change(customInput, { target: { value: 'abc' } })
-    fireEvent.keyDown(customInput, { key: 'Enter' })
-
-    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PATCH').length).toBe(
-      patchCountBefore,
-    )
-
-    // Typing a valid emoji does not PATCH until Apply/Enter
-    fireEvent.change(customInput, { target: { value: '🦄' } })
-    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PATCH').length).toBe(
-      patchCountBefore,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: /^apply$/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => {
-      expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'PATCH').length).toBe(
-        patchCountBefore + 1,
-      )
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(projectsStore[0].emoji).toBe('🦄')
-
-    // Navigate to project 2 via sidebar — inline name edit and Preview mode must reset
-    fireEvent.click(await screen.findByRole('link', { name: /legacy tool/i }))
-    expect(await screen.findByRole('button', { name: 'Legacy Tool' })).toBeInTheDocument()
-    expect(screen.queryByLabelText(/edit project name/i)).not.toBeInTheDocument()
-    const overviewTab = screen.getByRole('tab', { name: /overview/i })
-    fireEvent.mouseDown(overviewTab)
-    fireEvent.click(overviewTab)
-    expect(await screen.findByRole('textbox')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    const deleteDialog = await screen.findByRole('alertdialog')
+    expect(
+      within(deleteDialog).getByText(/backup jobs, backup keys, and uptime services/i),
+    ).toBeInTheDocument()
   })
 })

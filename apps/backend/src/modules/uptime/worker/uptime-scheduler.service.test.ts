@@ -18,17 +18,18 @@ describe('uptime-scheduler-service: executeUptimeSchedulerTick', () => {
     db.prepare('DELETE FROM uptime_incidents').run()
     db.prepare('DELETE FROM uptime_system_heartbeats').run()
     db.prepare('DELETE FROM uptime_monitor_tags').run()
-    db.prepare('DELETE FROM uptime_tags').run()
     db.prepare('DELETE FROM uptime_monitors').run()
     db.prepare('DELETE FROM uptime_services').run()
-    db.prepare('DELETE FROM uptime_projects').run()
+    db.prepare('DELETE FROM project_tags').run()
+    db.prepare('DELETE FROM tags').run()
+    db.prepare('DELETE FROM projects').run()
 
     const now = new Date('2026-11-12T12:00:00.000Z').toISOString()
     const proj = db
       .prepare(
-        'INSERT INTO uptime_projects (name, slug, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
+        'INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
       )
-      .get('Scheduler Proj', 'sched-proj', now, now) as { id: number }
+      .get('Scheduler Proj', 'SCHED', now, now) as { id: number }
     projectId = proj.id
 
     const svc = db
@@ -237,5 +238,32 @@ describe('uptime-scheduler-service: executeUptimeSchedulerTick', () => {
       .prepare('SELECT COUNT(*) as count FROM uptime_check_results WHERE monitor_id = ?')
       .get(monId) as { count: number }
     expect(countAfter24h.count).toBe(0)
+  })
+
+  it('skips enqueueing and stale-state transitions for monitors of archived projects until restored', () => {
+    const monId = createMonitor({
+      state: 'UP',
+      interval_seconds: 60,
+      last_checked_at: '2026-11-12T11:50:00.000Z',
+    })
+
+    db.prepare('UPDATE projects SET archived_at = ? WHERE id = ?').run(
+      '2026-11-12T11:55:00.000Z',
+      projectId,
+    )
+
+    const tickArchived = executeUptimeSchedulerTick(new Date('2026-11-12T12:00:00.000Z'))
+    expect(tickArchived.enqueued).toBe(0)
+    expect(tickArchived.staleToUnknown).toBe(0)
+    const monArchived = db.prepare('SELECT state FROM uptime_monitors WHERE id = ?').get(monId) as {
+      state: string
+    }
+    expect(monArchived.state).toBe('UP')
+
+    // Restore project
+    db.prepare('UPDATE projects SET archived_at = NULL WHERE id = ?').run(projectId)
+    const tickRestored = executeUptimeSchedulerTick(new Date('2026-11-12T12:00:00.000Z'))
+    expect(tickRestored.enqueued).toBe(1)
+    expect(tickRestored.staleToUnknown).toBe(1)
   })
 })

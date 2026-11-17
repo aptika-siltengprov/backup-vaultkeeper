@@ -73,8 +73,8 @@ export function RecentJobsTable({ jobs }: RecentJobsTableProps) {
                   className="cursor-pointer hover:bg-muted/50 transition-colors"
                   onClick={() =>
                     navigate({
-                      to: '/apps/$appId',
-                      params: { appId: String(job.appId) },
+                      to: '/backups/projects/$projectId',
+                      params: { projectId: String(job.appId) },
                     })
                   }
                 >

@@ -47,6 +47,7 @@ export function executeUptimeSchedulerTick(now: Date = new Date()): UptimeSchedu
       WHERE state NOT IN ('PAUSED', 'UNKNOWN')
         AND last_checked_at IS NOT NULL
         AND (strftime('%s', ?) - strftime('%s', last_checked_at)) > (interval_seconds * 3)
+        AND project_id IN (SELECT id FROM projects WHERE archived_at IS NULL)
     `)
     const staleRes = staleStmt.run(nowIso, nowIso)
     staleToUnknown = staleRes.changes
@@ -58,6 +59,7 @@ export function executeUptimeSchedulerTick(now: Date = new Date()): UptimeSchedu
         SELECT id
         FROM uptime_monitors
         WHERE state != 'PAUSED'
+          AND project_id IN (SELECT id FROM projects WHERE archived_at IS NULL)
           AND (
             last_checked_at IS NULL
             OR (strftime('%s', ?) - strftime('%s', last_checked_at)) >= interval_seconds

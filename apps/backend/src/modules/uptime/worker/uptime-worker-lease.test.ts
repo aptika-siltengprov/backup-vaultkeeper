@@ -21,15 +21,16 @@ describe('uptime-worker-lease', () => {
     db.prepare('DELETE FROM uptime_incidents').run()
     db.prepare('DELETE FROM uptime_system_heartbeats').run()
     db.prepare('DELETE FROM uptime_monitor_tags').run()
-    db.prepare('DELETE FROM uptime_tags').run()
+    db.prepare('DELETE FROM project_tags').run()
+    db.prepare('DELETE FROM tags').run()
     db.prepare('DELETE FROM uptime_monitors').run()
     db.prepare('DELETE FROM uptime_services').run()
-    db.prepare('DELETE FROM uptime_projects').run()
+    db.prepare('DELETE FROM projects').run()
 
     const now = new Date('2026-11-12T12:00:00.000Z').toISOString()
     const proj = db
       .prepare(
-        'INSERT INTO uptime_projects (name, slug, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
+        'INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?) RETURNING id',
       )
       .get('Worker Proj', 'worker-proj', now, now) as { id: number }
     projectId = proj.id

@@ -326,6 +326,8 @@ describe('Uptime Overview Route', () => {
     expect(screen.getByText('Frontend Web')).toBeInTheDocument()
     expect(screen.getByText('5 monitors')).toBeInTheDocument()
     expect(screen.getByText('3 monitors')).toBeInTheDocument()
+    const viewLinks = screen.getAllByRole('link', { name: 'View' })
+    expect(viewLinks[0]).toHaveAttribute('href', '/uptime/projects/1')
   })
 
   it('renders active incidents and recent recoveries', async () => {

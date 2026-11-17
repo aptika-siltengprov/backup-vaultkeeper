@@ -1,3 +1,4 @@
+import type { Project } from '@/features/projects'
 import type { MonitorState } from './monitor.js'
 
 export interface UptimeService {
@@ -16,6 +17,10 @@ export interface UptimeProject {
   id: number
   name: string
   slug: string
+  key?: string
+  tags?: string[]
+  avatarColor?: string | null
+  logoUrl?: string | null
   description: string | null
   createdAt: string
   updatedAt: string
@@ -41,6 +46,10 @@ export interface RawUptimeProjectResponse {
   id: number
   name: string
   slug: string
+  key?: string
+  tags?: string[]
+  avatar_color?: string | null
+  logo_url?: string | null
   description: string | null
   created_at: string
   updated_at: string
@@ -64,6 +73,28 @@ export function mapUptimeServiceResponse(raw: RawUptimeServiceResponse): UptimeS
   }
 }
 
+export function toSharedProject(project: UptimeProject): Project {
+  return {
+    id: project.id,
+    name: project.name,
+    key: project.key ?? '',
+    emoji: '📦',
+    tags: project.tags ?? [],
+    logoPath: project.logoUrl ?? null,
+    description: project.description ?? '',
+    overviewMarkdown: '',
+    url: null,
+    hasTriggerToken: false,
+    defaultStorageTargetId: null,
+    backupSchedule: null,
+    verificationSchedule: null,
+    taskSeq: 0,
+    archivedAt: null,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt,
+  }
+}
+
 export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeProject {
   const services = (raw.services || []).map(mapUptimeServiceResponse)
   const servicesCount =
@@ -83,6 +114,10 @@ export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeP
     id: raw.id,
     name: raw.name,
     slug: raw.slug,
+    key: raw.key,
+    tags: raw.tags,
+    avatarColor: raw.avatar_color,
+    logoUrl: raw.logo_url,
     description: raw.description,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,

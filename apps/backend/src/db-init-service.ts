@@ -64,95 +64,11 @@ export function initDatabase(): void {
       logger.info('Apps table migrated successfully')
     }
 
-    // Create apps table without column-level UNIQUE constraint
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS apps (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        url TEXT NOT NULL,
-        description TEXT,
-        status TEXT NOT NULL DEFAULT 'active',
-        logo_path TEXT,
-        trigger_token_hash TEXT,
-        trigger_token_encrypted TEXT,
-        default_storage_target_id INTEGER,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL,
-        deleted_at TEXT,
-        FOREIGN KEY (default_storage_target_id) REFERENCES storage_targets(id)
-      );
-    `)
-
-    // Migrate apps table to add trigger_token_hash and trigger_token_encrypted columns if missing
-    const appsColumns = db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]
-    const hasTriggerTokenHash = appsColumns.some((col) => col.name === 'trigger_token_hash')
-    if (!hasTriggerTokenHash) {
-      logger.info('Adding trigger_token_hash column to apps table...')
-      db.exec('ALTER TABLE apps ADD COLUMN trigger_token_hash TEXT;')
-    }
-    const hasTriggerTokenEncrypted = appsColumns.some(
-      (col) => col.name === 'trigger_token_encrypted',
-    )
-    if (!hasTriggerTokenEncrypted) {
-      logger.info('Adding trigger_token_encrypted column to apps table...')
-      db.exec('ALTER TABLE apps ADD COLUMN trigger_token_encrypted TEXT;')
-    }
-    const hasDefaultStorageTargetId = appsColumns.some(
-      (col) => col.name === 'default_storage_target_id',
-    )
-    if (!hasDefaultStorageTargetId) {
-      logger.info('Adding default_storage_target_id column to apps table...')
-      db.exec(
-        'ALTER TABLE apps ADD COLUMN default_storage_target_id INTEGER REFERENCES storage_targets(id);',
-      )
-    }
-    const hasBackupSchedule = appsColumns.some((col) => col.name === 'backup_schedule')
-    if (!hasBackupSchedule) {
-      logger.info('Adding backup_schedule column to apps table...')
-      db.exec('ALTER TABLE apps ADD COLUMN backup_schedule TEXT;')
-    }
-    const hasVerificationSchedule = appsColumns.some((col) => col.name === 'verification_schedule')
-    if (!hasVerificationSchedule) {
-      logger.info('Adding verification_schedule column to apps table...')
-      db.exec('ALTER TABLE apps ADD COLUMN verification_schedule TEXT;')
-    }
-
-    // Create partial unique index for active apps' name uniqueness
-    db.exec(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_apps_name_active ON apps(name) WHERE deleted_at IS NULL;
-    `)
-
-    // Create app_keys table
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS app_keys (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        app_id INTEGER NOT NULL,
-        label TEXT NOT NULL,
-        key_hash TEXT UNIQUE NOT NULL,
-        key_prefix TEXT NOT NULL,
-        last_used_at TEXT,
-        revoked_at TEXT,
-        created_at TEXT NOT NULL,
-        FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE
-      );
-    `)
-
     // Create tags table
     db.exec(`
       CREATE TABLE IF NOT EXISTS tags (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT UNIQUE NOT NULL
-      );
-    `)
-
-    // Create app_tags join table
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS app_tags (
-        app_id INTEGER NOT NULL,
-        tag_id INTEGER NOT NULL,
-        PRIMARY KEY (app_id, tag_id),
-        FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE,
-        FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
       );
     `)
 
@@ -223,7 +139,7 @@ export function initDatabase(): void {
               callback_url TEXT,
               created_at TEXT NOT NULL,
               updated_at TEXT NOT NULL,
-              FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE,
+              FOREIGN KEY (app_id) REFERENCES projects(id) ON DELETE CASCADE,
               FOREIGN KEY (storage_target_id) REFERENCES storage_targets(id) ON DELETE CASCADE
             );
           `)
@@ -249,7 +165,8 @@ export function initDatabase(): void {
     db.exec(`
       CREATE TABLE IF NOT EXISTS backup_jobs (
         id TEXT PRIMARY KEY,
-        app_id INTEGER NOT NULL,
+        app_id INTEGER,
+        project_id INTEGER,
         storage_target_id INTEGER NOT NULL,
         triggered_by TEXT NOT NULL CHECK(triggered_by IN ('manual', 'self', 'scheduled')),
         status TEXT NOT NULL CHECK(status IN ('triggered', 'in_progress', 'success', 'failed', 'rejected')),
@@ -262,7 +179,8 @@ export function initDatabase(): void {
         callback_url TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        FOREIGN KEY (app_id) REFERENCES apps(id) ON DELETE CASCADE,
+        FOREIGN KEY (app_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
         FOREIGN KEY (storage_target_id) REFERENCES storage_targets(id) ON DELETE CASCADE
       );
     `)
@@ -319,6 +237,49 @@ export function initDatabase(): void {
         archived_at TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_name_nocase ON projects(name COLLATE NOCASE);
+    `)
+
+    const projectCols = db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>
+    const projectColNames = new Set(projectCols.map((c) => c.name))
+    const projectNewCols: Array<[string, string]> = [
+      ['description', 'TEXT'],
+      ['logo_path', 'TEXT'],
+      ['url', 'TEXT'],
+      ['trigger_token_hash', 'TEXT'],
+      ['trigger_token_encrypted', 'TEXT'],
+      ['default_storage_target_id', 'INTEGER REFERENCES storage_targets(id)'],
+      ['backup_schedule', 'TEXT'],
+      ['verification_schedule', 'TEXT'],
+    ]
+    for (const [col, def] of projectNewCols) {
+      if (!projectColNames.has(col)) {
+        db.exec(`ALTER TABLE projects ADD COLUMN ${col} ${def};`)
+      }
+    }
+
+    db.exec(`
+
+      CREATE TABLE IF NOT EXISTS project_tags (
+        project_id INTEGER NOT NULL,
+        tag_id INTEGER NOT NULL,
+        PRIMARY KEY (project_id, tag_id),
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+      );
+
+      CREATE TABLE IF NOT EXISTS backup_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL,
+        label TEXT NOT NULL,
+        key_hash TEXT UNIQUE NOT NULL,
+        key_prefix TEXT NOT NULL,
+        last_used_at TEXT,
+        revoked_at TEXT,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
       );
 
       CREATE TABLE IF NOT EXISTS milestones (
@@ -385,18 +346,7 @@ export function initDatabase(): void {
     // ==========================================
     logger.info('Initializing Uptime Monitoring SQLite schema...')
 
-    // Organization: Projects & Services
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS uptime_projects (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        slug TEXT NOT NULL UNIQUE,
-        description TEXT,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-    `)
-
+    // Organization: Services (linked to shared projects)
     db.exec(`
       CREATE TABLE IF NOT EXISTS uptime_services (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -405,7 +355,7 @@ export function initDatabase(): void {
         description TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        FOREIGN KEY (project_id) REFERENCES uptime_projects(id) ON DELETE CASCADE
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
       );
     `)
 
@@ -451,26 +401,19 @@ export function initDatabase(): void {
         ssl_days_remaining INTEGER,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        FOREIGN KEY (project_id) REFERENCES uptime_projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
         FOREIGN KEY (service_id) REFERENCES uptime_services(id) ON DELETE CASCADE
       );
     `)
 
-    // Tags & Monitor-Tags
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS uptime_tags (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL UNIQUE
-      );
-    `)
-
+    // Monitor-Tags (linked to shared tags)
     db.exec(`
       CREATE TABLE IF NOT EXISTS uptime_monitor_tags (
         monitor_id INTEGER NOT NULL,
         tag_id INTEGER NOT NULL,
         PRIMARY KEY (monitor_id, tag_id),
         FOREIGN KEY (monitor_id) REFERENCES uptime_monitors(id) ON DELETE CASCADE,
-        FOREIGN KEY (tag_id) REFERENCES uptime_tags(id) ON DELETE CASCADE
+        FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
       );
     `)
 

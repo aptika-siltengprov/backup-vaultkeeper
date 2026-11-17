@@ -1,11 +1,10 @@
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
-import { EmojiPicker } from '@/components/shared/emoji-picker'
+import { ProjectAvatar, ProjectDeleteDialog, ProjectModal, type Project } from '@/features/projects'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { deleteProject, updateProject } from '../../api/projects-api'
 import type { ProjectDetails } from '../../types/project'
-import { RiArchiveLine, RiDeleteBinLine, RiRestartLine } from '@remixicon/react'
+import { RiArchiveLine, RiDeleteBinLine, RiEditLine, RiRestartLine } from '@remixicon/react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -21,21 +20,10 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
 
   const [editingName, setEditingName] = useState(false)
   const [nameDraft, setNameDraft] = useState(project.name)
+  const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
-
-  const handleEmojiChange = async (emoji: string) => {
-    if (isArchived || emoji === project.emoji) return
-    const result = await updateProject(project.id, { emoji })
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
-    toast.success('Project icon updated')
-    await router.invalidate()
-  }
 
   const commitNameEdit = async () => {
     setEditingName(false)
@@ -78,11 +66,10 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
 
   const handleDeleteConfirm = async () => {
     setDeleting(true)
-    setDeleteError(null)
     const result = await deleteProject(project.id)
     setDeleting(false)
     if (!result.success) {
-      setDeleteError(result.error)
+      toast.error(result.error)
       return
     }
     setDeleteDialogOpen(false)
@@ -116,14 +103,13 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <EmojiPicker
-            value={project.emoji}
-            onChange={(emoji) => void handleEmojiChange(emoji)}
-            disabled={isArchived}
-            ariaLabel="Edit project emoji"
+          <ProjectAvatar
+            name={project.name}
+            logoPath={(project as { logoPath?: string | null }).logoPath ?? null}
+            size="lg"
           />
 
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             {editingName && !isArchived ? (
               <Input
                 value={nameDraft}
@@ -162,22 +148,42 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
             <Badge variant="outline" className="font-mono shrink-0">
               {project.key}
             </Badge>
+            {(project as { tags?: string[] }).tags?.map((tag) => (
+              <Badge key={tag} variant="secondary" className="shrink-0">
+                {tag}
+              </Badge>
+            ))}
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
           {!isArchived ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => void handleArchive()}>
-              <RiArchiveLine />
-              Archive
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditModalOpen(true)}
+              >
+                <RiEditLine />
+                Edit
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleArchive()}
+              >
+                <RiArchiveLine />
+                Archive
+              </Button>
+            </>
           ) : null}
           <Button
             type="button"
             variant="destructive"
             size="sm"
             onClick={() => {
-              setDeleteError(null)
               setDeleteDialogOpen(true)
             }}
           >
@@ -187,15 +193,19 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
         </div>
       </div>
 
-      <ConfirmDialog
+      <ProjectModal
+        open={editModalOpen}
+        onOpenChange={setEditModalOpen}
+        project={project as unknown as Project}
+        onSuccess={() => void router.invalidate()}
+      />
+
+      <ProjectDeleteDialog
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
-        title="Delete project permanently?"
-        description={`This will permanently delete "${project.name}" (${project.key}) and all of its tasks, subtasks, and milestones. This action cannot be undone.`}
-        confirmText="Delete project"
+        projectName={project.name}
         onConfirm={() => void handleDeleteConfirm()}
-        loading={deleting}
-        error={deleteError}
+        isPending={deleting}
       />
     </div>
   )

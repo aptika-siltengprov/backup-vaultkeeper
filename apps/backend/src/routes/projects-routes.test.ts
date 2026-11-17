@@ -303,4 +303,184 @@ describe('Projects API Endpoints', () => {
       expect(reuseRes.status).toBe(201)
     })
   })
+
+  describe('Unified Project Fields, Tags & PUT', () => {
+    it('supports description, freeform tags sync, GET /api/projects/tags, PUT, and case-insensitive name uniqueness', async () => {
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({
+          name: 'Unified Alpha',
+          key: 'UALP',
+          description: 'Core alpha service',
+          tags: ['prod', 'critical'],
+        })
+
+      expect(createRes.status).toBe(201)
+      expect(createRes.body.description).toBe('Core alpha service')
+      expect(createRes.body.tags).toEqual(expect.arrayContaining(['prod', 'critical']))
+
+      const projectId = createRes.body.id
+
+      // Case-insensitive name uniqueness -> 409
+      const dupNameRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'unified alpha', key: 'UALP2' })
+      expect(dupNameRes.status).toBe(409)
+
+      // PUT updates description and replaces tags
+      const putRes = await request(app)
+        .put(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({
+          description: 'Updated alpha service',
+          tags: ['prod', 'backend'],
+        })
+      expect(putRes.status).toBe(200)
+      expect(putRes.body.description).toBe('Updated alpha service')
+      expect(putRes.body.tags).toEqual(expect.arrayContaining(['prod', 'backend']))
+      expect(putRes.body.tags).not.toContain('critical')
+
+      // GET /api/projects/tags returns all tags
+      const tagsRes = await request(app).get('/api/projects/tags').set('Cookie', sessionCookie)
+      expect(tagsRes.status).toBe(200)
+      expect(tagsRes.body.tags).toEqual(expect.arrayContaining(['prod', 'backend']))
+    })
+
+    it('handles multipart logo upload, clearLogo, and logo file cleanup on delete', async () => {
+      const pngBuffer = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+        'base64',
+      )
+
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .field('name', 'Logo Project')
+        .field('key', 'LOGO')
+        .attach('logo', pngBuffer, 'logo.png')
+
+      expect(createRes.status).toBe(201)
+      expect(createRes.body.logoPath).toBeTruthy()
+
+      const projectId = createRes.body.id
+
+      const clearRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ clearLogo: true })
+
+      expect(clearRes.status).toBe(200)
+      expect(clearRes.body.logoPath).toBeNull()
+
+      // Re-upload via PATCH and then delete project
+      const reuploadRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .attach('logo', pngBuffer, 'logo2.png')
+
+      expect(reuploadRes.status).toBe(200)
+      expect(reuploadRes.body.logoPath).toBeTruthy()
+
+      const delRes = await request(app)
+        .delete(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+      expect(delRes.status).toBe(204)
+    })
+
+    it('lazily generates trigger_token on first non-null backup url, validates SSRF, and supports regenerate', async () => {
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Backup Ready', key: 'BKUP' })
+
+      expect(createRes.status).toBe(201)
+      expect(createRes.body.url).toBeNull()
+      expect(createRes.body.hasTriggerToken).toBe(false)
+      expect(createRes.body.trigger_token).toBeUndefined()
+
+      const projectId = createRes.body.id
+
+      // SSRF guard rejects private IP
+      const ssrfRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ url: 'http://127.0.0.1:8080/webhook' })
+      expect(ssrfRes.status).toBe(400)
+
+      // Valid public URL lazily generates trigger_token once
+      const urlRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ url: 'https://example.com/backup-trigger' })
+      expect(urlRes.status).toBe(200)
+      expect(urlRes.body.url).toBe('https://example.com/backup-trigger')
+      expect(urlRes.body.hasTriggerToken).toBe(true)
+      expect(typeof urlRes.body.trigger_token).toBe('string')
+      const firstToken = urlRes.body.trigger_token
+
+      // Subsequent update does not return trigger_token
+      const secondRes = await request(app)
+        .patch(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .send({ description: 'Updated desc' })
+      expect(secondRes.status).toBe(200)
+      expect(secondRes.body.trigger_token).toBeUndefined()
+
+      // Explicit regenerate rotates token
+      const regenRes = await request(app)
+        .post(`/api/projects/${projectId}/trigger-token/regenerate`)
+        .set('Cookie', sessionCookie)
+      expect(regenRes.status).toBe(200)
+      expect(typeof regenRes.body.trigger_token).toBe('string')
+      expect(regenRes.body.trigger_token).not.toBe(firstToken)
+    })
+
+    it('cascades deletion to tasks, subtasks, and milestones on DELETE /:projectId', async () => {
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Cascade Project', key: 'CASC' })
+      expect(createRes.status).toBe(201)
+      const projectId = createRes.body.id
+
+      const milestoneRes = await request(app)
+        .post(`/api/projects/${projectId}/milestones`)
+        .set('Cookie', sessionCookie)
+        .send({ name: 'M1' })
+      expect(milestoneRes.status).toBe(201)
+
+      const taskRes = await request(app)
+        .post(`/api/projects/${projectId}/tasks`)
+        .set('Cookie', sessionCookie)
+        .send({ title: 'T1', milestoneId: milestoneRes.body.id })
+      expect(taskRes.status).toBe(201)
+
+      const subtaskRes = await request(app)
+        .post(`/api/tasks/${taskRes.body.id}/subtasks`)
+        .set('Cookie', sessionCookie)
+        .send({ title: 'S1' })
+      expect(subtaskRes.status).toBe(201)
+
+      const delRes = await request(app)
+        .delete(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+      expect(delRes.status).toBe(204)
+
+      const tasksCount = db
+        .prepare('SELECT COUNT(*) as c FROM tasks WHERE project_id = ?')
+        .get(projectId) as { c: number }
+      const subtasksCount = db
+        .prepare('SELECT COUNT(*) as c FROM subtasks WHERE task_id = ?')
+        .get(taskRes.body.id) as { c: number }
+      const milestonesCount = db
+        .prepare('SELECT COUNT(*) as c FROM milestones WHERE project_id = ?')
+        .get(projectId) as { c: number }
+
+      expect(tasksCount.c).toBe(0)
+      expect(subtasksCount.c).toBe(0)
+      expect(milestonesCount.c).toBe(0)
+    })
+  })
 })

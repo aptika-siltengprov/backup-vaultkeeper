@@ -236,7 +236,7 @@ describe('Dashboard Route', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
 
     // Summary cards
-    expect(screen.getAllByText('Apps').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Projects').length).toBeGreaterThan(0)
     expect(screen.getAllByText('2')[0]).toBeInTheDocument() // stats.apps_count
 
     expect(screen.getAllByText('Storage Targets').length).toBeGreaterThan(0)
@@ -273,7 +273,7 @@ describe('Dashboard Route', () => {
     })
 
     expect(await screen.findByText('No Apps Configured')).toBeInTheDocument()
-    expect(screen.getByText('Create App')).toBeInTheDocument()
+    expect(screen.getByText('Create Project')).toBeInTheDocument()
   })
 
   it('renders error component on fetch failure', async () => {

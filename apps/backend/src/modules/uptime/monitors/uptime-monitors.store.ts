@@ -8,6 +8,7 @@ import type {
 } from '../schemas/monitors.schemas.js'
 import { encryptAuthConfig, decryptAuthConfig, mergeAuthConfig } from './uptime-monitors-auth.js'
 import { syncMonitorTags } from './uptime-tags.store.js'
+import { assertProjectModifiable } from '../projects/uptime-projects.store.js'
 import {
   formatMonitorRow,
   buildMonitorUpdateFields,
@@ -21,10 +22,7 @@ export function createMonitor(input: CreateMonitorInput): MonitorRecord {
   const projectId = input.projectId ?? input.project_id!
   const serviceId = input.serviceId ?? input.service_id!
 
-  const project = db.prepare('SELECT id FROM uptime_projects WHERE id = ?').get(projectId)
-  if (!project) {
-    throw new AppError('Project not found', 404)
-  }
+  assertProjectModifiable(projectId)
 
   const service = db
     .prepare('SELECT id, project_id FROM uptime_services WHERE id = ?')
@@ -127,7 +125,7 @@ export function getMonitorById(id: number): MonitorRecord {
     .prepare(
       `SELECT m.*, p.name AS project_name, s.name AS service_name
        FROM uptime_monitors m
-       LEFT JOIN uptime_projects p ON m.project_id = p.id
+       LEFT JOIN projects p ON m.project_id = p.id
        LEFT JOIN uptime_services s ON m.service_id = s.id
        WHERE m.id = ?`,
     )
@@ -156,9 +154,9 @@ export function updateMonitor(id: number, input: UpdateMonitorInput): MonitorRec
   const targetProjectId = input.projectId ?? input.project_id ?? current.project_id
   const targetServiceId = input.serviceId ?? input.service_id ?? current.service_id
 
+  assertProjectModifiable(current.project_id)
   if (targetProjectId !== current.project_id) {
-    const project = db.prepare('SELECT id FROM uptime_projects WHERE id = ?').get(targetProjectId)
-    if (!project) throw new AppError('Project not found', 404)
+    assertProjectModifiable(targetProjectId)
   }
 
   if (targetServiceId !== current.service_id || targetProjectId !== current.project_id) {
@@ -213,10 +211,12 @@ export function updateMonitor(id: number, input: UpdateMonitorInput): MonitorRec
 }
 
 export function deleteMonitor(id: number): void {
-  const current = db.prepare('SELECT id FROM uptime_monitors WHERE id = ?').get(id)
+  const current = db.prepare('SELECT id, project_id FROM uptime_monitors WHERE id = ?').get(id) as
+    { id: number; project_id: number } | undefined
   if (!current) {
     throw new AppError('Monitor not found', 404)
   }
+  assertProjectModifiable(current.project_id)
   db.prepare('DELETE FROM uptime_monitors WHERE id = ?').run(id)
 }
 

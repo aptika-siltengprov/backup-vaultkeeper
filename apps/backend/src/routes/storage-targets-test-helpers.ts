@@ -30,6 +30,6 @@ export async function setupStorageTargetsTestAuth(): Promise<TestAuthContext> {
 }
 
 export function resetStorageTargetsDb(): void {
-  db.prepare('DELETE FROM apps').run()
+  db.prepare('DELETE FROM projects').run()
   db.prepare('DELETE FROM storage_targets').run()
 }

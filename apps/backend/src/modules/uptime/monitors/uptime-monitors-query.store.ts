@@ -51,7 +51,7 @@ export function listMonitors(filters: ListMonitorsFilter = {}): MonitorRecord[] 
   if (filters.tag) {
     whereClauses.push(`EXISTS (
       SELECT 1 FROM uptime_monitor_tags mt
-      JOIN uptime_tags t ON mt.tag_id = t.id
+      JOIN tags t ON mt.tag_id = t.id
       WHERE mt.monitor_id = m.id AND t.name = ?
     )`)
     params.push(filters.tag)
@@ -62,7 +62,7 @@ export function listMonitors(filters: ListMonitorsFilter = {}): MonitorRecord[] 
     .prepare(
       `SELECT m.*, p.name AS project_name, s.name AS service_name
        FROM uptime_monitors m
-       LEFT JOIN uptime_projects p ON m.project_id = p.id
+       LEFT JOIN projects p ON m.project_id = p.id
        LEFT JOIN uptime_services s ON m.service_id = s.id
        ${whereSql}
        ORDER BY m.id DESC`,
@@ -80,7 +80,7 @@ export function listMonitors(filters: ListMonitorsFilter = {}): MonitorRecord[] 
   const tagRows = db
     .prepare(
       `SELECT mt.monitor_id, t.name
-       FROM uptime_tags t
+       FROM tags t
        INNER JOIN uptime_monitor_tags mt ON t.id = mt.tag_id
        WHERE mt.monitor_id IN (${placeholders})
        ORDER BY t.name ASC`,
