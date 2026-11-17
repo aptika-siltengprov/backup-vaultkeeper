@@ -263,8 +263,8 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     fireEvent.click(trigger)
 
     const dialog = await screen.findByRole('dialog')
-    const nameInput = within(dialog).getByLabelText(/project name/i)
-    const keyInput = within(dialog).getByLabelText(/project key/i) as HTMLInputElement
+    const nameInput = within(dialog).getByLabelText(/^name$/i)
+    const keyInput = within(dialog).getByLabelText(/^key$/i) as HTMLInputElement
 
     // Auto-suggests key from name
     fireEvent.change(nameInput, { target: { value: 'Vault Keeper' } })

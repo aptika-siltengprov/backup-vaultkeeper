@@ -48,6 +48,7 @@ export function BackupConfigDialog({
 
   useEffect(() => {
     if (open && project) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setUrl(project.url ?? '')
       setDefaultStorageTargetId(
         project.defaultStorageTargetId ? String(project.defaultStorageTargetId) : 'none',

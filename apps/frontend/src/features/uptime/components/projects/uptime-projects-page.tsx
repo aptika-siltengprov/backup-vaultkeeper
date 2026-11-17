@@ -134,7 +134,7 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
                       >
                         <ProjectAvatar
                           name={project.name}
-                          logoUrl={project.logoUrl ?? null}
+                          logoPath={project.logoUrl ?? null}
                           size="sm"
                         />
                         <span className="truncate">{project.name}</span>

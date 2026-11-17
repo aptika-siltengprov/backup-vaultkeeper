@@ -202,12 +202,13 @@ export function updateProject(
   const nextDescription = input.description !== undefined ? input.description : current.description
   const nextOverview = input.overviewMarkdown ?? current.overview_markdown
   let nextLogoPath = current.logo_path
+  let logoPathToDelete: string | null = null
   if (input.clearLogo) {
-    deleteLogoFile(current.logo_path)
+    logoPathToDelete = current.logo_path
     nextLogoPath = null
   } else if (input.logoPath !== undefined) {
     if (current.logo_path && current.logo_path !== input.logoPath) {
-      deleteLogoFile(current.logo_path)
+      logoPathToDelete = current.logo_path
     }
     nextLogoPath = input.logoPath
   }
@@ -274,6 +275,10 @@ export function updateProject(
     return db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as ProjectRow
   })()
 
+  if (logoPathToDelete) {
+    deleteLogoFile(logoPathToDelete)
+  }
+
   const record = mapRow(updated)
   return generatedPlainToken ? { ...record, trigger_token: generatedPlainToken } : record
 }
@@ -308,6 +313,6 @@ export function deleteProject(projectId: number): void {
   if (!row) {
     throw new AppError('Project not found', 404)
   }
-  deleteLogoFile(row.logo_path)
   db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+  deleteLogoFile(row.logo_path)
 }

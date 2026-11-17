@@ -15,7 +15,7 @@ vi.mock('@/features/backup', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/backup')>()
   return {
     ...actual,
-    fetchAllAppKeys: (...args: unknown[]) => listAllAppKeysMock(...args),
+    fetchGlobalKeys: (...args: unknown[]) => listAllAppKeysMock(...args),
   }
 })
 
@@ -30,6 +30,7 @@ const mockKeys: GlobalAppKey[] = [
     keyPrefix: 'maw_live_abc',
     createdAt: '2026-01-01T00:00:00.000Z',
     lastUsedAt: null,
+    revokedAt: null,
   },
 ]
 

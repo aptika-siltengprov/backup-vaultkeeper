@@ -66,11 +66,10 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
 
   const handleDeleteConfirm = async () => {
     setDeleting(true)
-    setDeleteError(null)
     const result = await deleteProject(project.id)
     setDeleting(false)
     if (!result.success) {
-      setDeleteError(result.error)
+      toast.error(result.error)
       return
     }
     setDeleteDialogOpen(false)

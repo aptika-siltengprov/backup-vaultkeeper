@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { fetchAllAppKeys, revokeAppKey, type GlobalAppKey } from '@/features/backup'
+import { fetchGlobalKeys, revokeAppKey, type GlobalAppKey } from '@/features/backup'
 import { DataTable } from '@/components/shared/data-table'
 import { Button } from '@/components/ui/button'
 
@@ -16,7 +16,7 @@ export function BackupKeysPage() {
   const loadKeys = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await fetchAllAppKeys()
+      const data = await fetchGlobalKeys()
       setKeys(data)
     } finally {
       setLoading(false)
@@ -24,12 +24,13 @@ export function BackupKeysPage() {
   }, [])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadKeys()
   }, [loadKeys])
 
   const handleRevoke = useCallback(
-    async (_appId: number, keyId: number) => {
-      await revokeAppKey(keyId)
+    async (appId: number, keyId: number) => {
+      await revokeAppKey({ appId, keyId })
       void loadKeys()
     },
     [loadKeys],

@@ -132,7 +132,7 @@ function ProjectDetailContent({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <ProjectAvatar name={project.name} logoUrl={project.logoUrl ?? null} size="sm" />
+          <ProjectAvatar name={project.name} logoPath={project.logoUrl ?? null} size="sm" />
           <span className="text-sm font-mono text-muted-foreground">
             {project.key ?? project.slug}
           </span>

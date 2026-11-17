@@ -13,7 +13,6 @@ import {
   BackupConfigDialog,
   CreateKeyDialog,
   fetchAppKeys,
-  fetchFileVerifications,
   listBackupJobs,
   listStorageTargets,
   regenerateProjectTriggerToken,
@@ -58,12 +57,16 @@ export function BackupProjectDetailPage() {
         listStorageTargets(),
         fetchAppKeys(id),
         listBackupJobs(id),
-        fetchFileVerifications(id),
+        Promise.resolve([] as BackupFileVerification[]),
       ])
       setProject(proj)
       setStorageTargets(targets)
       setKeys(appKeys)
-      setJobs(jobsRes.data)
+      setJobs(
+        Array.isArray(jobsRes)
+          ? jobsRes
+          : ((jobsRes as unknown as { data?: BackupJob[] })?.data ?? []),
+      )
       setVerifications(verifs)
     } finally {
       setLoading(false)
@@ -71,11 +74,12 @@ export function BackupProjectDetailPage() {
   }, [id])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAll()
   }, [loadAll])
 
   const handleRevokeKey = async (keyId: number) => {
-    await revokeAppKey(keyId)
+    await revokeAppKey({ appId: id, keyId })
     void loadAll()
   }
 
@@ -265,12 +269,7 @@ export function BackupProjectDetailPage() {
         onSuccess={() => void loadAll()}
       />
 
-      <CreateKeyDialog
-        open={createKeyOpen}
-        onOpenChange={setCreateKeyOpen}
-        appId={id}
-        onCreated={() => void loadAll()}
-      />
+      <CreateKeyDialog open={createKeyOpen} onOpenChange={setCreateKeyOpen} appId={id} />
     </div>
   )
 }

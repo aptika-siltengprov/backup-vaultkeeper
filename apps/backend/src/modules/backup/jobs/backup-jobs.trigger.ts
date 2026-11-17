@@ -195,7 +195,7 @@ export async function triggerProjectBackup(
       }
 
       if (project.archived_at !== null) {
-        throw new AppError('Cannot trigger backup for an archived project', 400)
+        throw new AppError('Cannot modify an archived project until it is restored', 400)
       }
 
       if (!project.url || !project.trigger_token_encrypted) {
