@@ -49,7 +49,7 @@ describe('project-hub-api', () => {
     const controller = new AbortController()
     const result = await fetchProjectHubSummaries(controller.signal)
 
-    expect(apiFetchMock).toHaveBeenCalledWith('/project-hub/summaries', {
+    expect(apiFetchMock).toHaveBeenCalledWith('/api/project-hub/summaries', {
       signal: controller.signal,
     })
     expect(result).toEqual(mockProjects)
@@ -60,7 +60,7 @@ describe('project-hub-api', () => {
 
     await pinProject(42)
 
-    expect(apiFetchMock).toHaveBeenCalledWith('/project-hub/pins/42', {
+    expect(apiFetchMock).toHaveBeenCalledWith('/api/project-hub/pins/42', {
       method: 'PUT',
     })
   })
@@ -70,7 +70,7 @@ describe('project-hub-api', () => {
 
     await unpinProject(42)
 
-    expect(apiFetchMock).toHaveBeenCalledWith('/project-hub/pins/42', {
+    expect(apiFetchMock).toHaveBeenCalledWith('/api/project-hub/pins/42', {
       method: 'DELETE',
     })
   })

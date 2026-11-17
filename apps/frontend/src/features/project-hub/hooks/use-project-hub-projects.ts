@@ -20,7 +20,8 @@ export function useProjectHubProjects() {
     try {
       const items = await fetchProjectHubSummaries()
       setProjects(items)
-    } catch {
+    } catch (err) {
+      console.error('Failed to load project hub summaries', err)
       setError('Failed to load projects.')
     } finally {
       setLoading(false)
@@ -33,7 +34,8 @@ export function useProjectHubProjects() {
       .then((items) => {
         if (active) setProjects(items)
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('Failed to load project hub summaries', err)
         if (active) setError('Failed to load projects.')
       })
       .finally(() => {

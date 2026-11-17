@@ -8,7 +8,7 @@ interface SummariesResponse {
 export async function fetchProjectHubSummaries(
   signal?: AbortSignal,
 ): Promise<ProjectHubSummaryItem[]> {
-  const data = await apiFetch<SummariesResponse>('/project-hub/summaries', { signal })
+  const data = await apiFetch<SummariesResponse>('/api/project-hub/summaries', { signal })
   return data.projects
 }
 
@@ -17,7 +17,7 @@ export type ProjectHubMutationResult<T = void> =
 
 export async function pinProject(projectId: number): Promise<ProjectHubMutationResult> {
   try {
-    await apiFetch<{ ok: boolean }>(`/project-hub/pins/${projectId}`, {
+    await apiFetch<{ ok: boolean }>(`/api/project-hub/pins/${projectId}`, {
       method: 'PUT',
     })
     return { success: true, data: undefined }
@@ -31,7 +31,7 @@ export async function pinProject(projectId: number): Promise<ProjectHubMutationR
 
 export async function unpinProject(projectId: number): Promise<ProjectHubMutationResult> {
   try {
-    await apiFetch<{ ok: boolean }>(`/project-hub/pins/${projectId}`, {
+    await apiFetch<{ ok: boolean }>(`/api/project-hub/pins/${projectId}`, {
       method: 'DELETE',
     })
     return { success: true, data: undefined }
