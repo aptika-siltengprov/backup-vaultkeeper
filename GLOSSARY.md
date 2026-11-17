@@ -40,6 +40,26 @@ _Avoid_: Hard-delete, purge, archive
 A freeform label that operators attach to Projects and Uptime Monitors for grouping and filtering. Distinct from a color-coded Task Label and a Backup Key Label.
 _Avoid_: Category, label, group
 
+**Project Hub**:
+The single unified operator experience for a Project, combining its Task, Backup, and Uptime information in one place: the All Projects view and one Project detail page with a tab per domain.
+_Avoid_: Mega UI, project dashboard, project portal, per-domain project page
+
+**All Projects**:
+The Project Hub view listing every active Project, switchable between two Display Styles.
+_Avoid_: Project list, project index, projects page
+
+**Display Style**:
+How All Projects renders Projects: `Wide Card` (one full-width Project Card per row) or `Table` (one row per Project). The operator's choice is remembered.
+_Avoid_: View mode, layout, grid/list toggle
+
+**Project Card**:
+The full-width summary of a Project in All Projects: its identity plus a curated strip of Task, Backup, and Uptime information. A domain that is not yet configured for the Project appears as "Not configured" rather than being omitted.
+_Avoid_: Project tile, project row, project box
+
+**Pinned Project**:
+A Project an operator has marked for quick access, shown in the sidebar's Projects group. A pin belongs to one User, survives Archive (hidden while archived, restored on unarchive), and is removed by Permanent Delete.
+_Avoid_: Favorite, starred project, bookmark, shortcut
+
 ### Backup Monitoring
 
 **Auth Mode**:
