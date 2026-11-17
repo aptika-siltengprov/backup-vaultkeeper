@@ -6,11 +6,15 @@ import {
   type ProjectHubTab,
   type TasksSubView,
 } from '@/features/project-hub'
-import { ProjectDetailSkeleton, TaskDetailSheet } from '@/features/tasks'
-import { fetchProject } from '@/features/tasks/api/projects-api'
-import { fetchProjectMilestones } from '@/features/tasks/api/milestones-api'
-import { fetchProjectTasks } from '@/features/tasks/api/tasks-api'
-import type { ProjectDetails, TaskRecord } from '@/features/tasks/types'
+import {
+  fetchProject,
+  fetchProjectMilestones,
+  fetchProjectTasks,
+  ProjectDetailSkeleton,
+  TaskDetailSheet,
+  type ProjectDetails,
+  type TaskRecord,
+} from '@/features/tasks'
 import { Await, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { z } from 'zod'

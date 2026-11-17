@@ -8,21 +8,14 @@ import {
   BackupConfigDialog,
   CreateKeyDialog,
   TriggerBackupDialog,
-  fetchAppKeys,
   getBackupColumns,
-  listBackupJobs,
-  listStorageTargets,
-  regenerateProjectTriggerToken,
-  useRevokeKey,
   type App,
   type AppKeyMetadata,
-  type BackupJob,
-  type StorageTarget,
 } from '@/features/backup'
 import type { ProjectDetails } from '@/features/projects'
 import { RiAddLine, RiPlayLine, RiRestartLine, RiSettings4Line } from '@remixicon/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { useState } from 'react'
+import { useProjectBackups } from '../hooks/use-project-backups'
 
 interface ProjectBackupsTabProps {
   project: ProjectDetails
@@ -39,10 +32,6 @@ export function ProjectBackupsTab({
 }: ProjectBackupsTabProps) {
   const id = project.id
   const [subTab, setSubTab] = useState<'jobs' | 'keys'>('jobs')
-  const [storageTargets, setStorageTargets] = useState<StorageTarget[]>([])
-  const [keys, setKeys] = useState<AppKeyMetadata[]>([])
-  const [jobs, setJobs] = useState<BackupJob[]>([])
-  const [revealedToken, setRevealedToken] = useState<string | null>(null)
   const [configOpen, setConfigOpen] = useState(false)
   const [internalTriggerOpen, setInternalTriggerOpen] = useState(false)
   const [createKeyOpen, setCreateKeyOpen] = useState(false)
@@ -50,53 +39,21 @@ export function ProjectBackupsTab({
   const triggerOpen = controlledTriggerOpen ?? internalTriggerOpen
   const setTriggerOpen = onTriggerOpenChange ?? setInternalTriggerOpen
 
-  const loadAll = useCallback(async () => {
-    const [targets, appKeys, jobsRes] = await Promise.all([
-      listStorageTargets(),
-      fetchAppKeys(id),
-      listBackupJobs(id),
-    ])
-    setStorageTargets(targets)
-    setKeys(appKeys)
-    setJobs(
-      Array.isArray(jobsRes)
-        ? jobsRes
-        : ((jobsRes as unknown as { data?: BackupJob[] })?.data ?? []),
-    )
-  }, [id])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadAll()
-  }, [loadAll])
-
   const {
+    storageTargets,
+    activeTargets,
+    keys,
+    jobs,
+    revealedToken,
+    loadAll,
+    handleRegenerateToken,
     revokeTarget,
     revokeError,
     loading: revokeLoading,
     initiateRevoke,
     handleRevokeConfirm,
     handleRevokeDialogOpenChange,
-  } = useRevokeKey<AppKeyMetadata>({
-    onSuccess: () => void loadAll(),
-    getAppId: () => id,
-  })
-
-  const activeTargets = useMemo(
-    () => storageTargets.filter((t) => t.status === 'active'),
-    [storageTargets],
-  )
-
-  const handleRegenerateToken = async () => {
-    const res = await regenerateProjectTriggerToken(id)
-    if (!res.success) {
-      toast.error(res.error)
-      return
-    }
-    setRevealedToken(res.data.triggerToken)
-    toast.success('Trigger token generated')
-    void loadAll()
-  }
+  } = useProjectBackups(id)
 
   const isTriggerDisabled =
     isArchived || !project.url || (!project.defaultStorageTargetId && activeTargets.length === 0)
