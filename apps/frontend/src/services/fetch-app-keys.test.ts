@@ -20,8 +20,8 @@ const mockGlobalKeyItems = [
     last_used_at: '2026-06-01T00:00:00Z',
     revoked_at: null,
     created_at: '2026-01-01T00:00:00Z',
-    app_id: 1,
-    app_name: 'Test App',
+    project_id: 1,
+    project_name: 'Test App',
   },
 ]
 

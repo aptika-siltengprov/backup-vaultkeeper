@@ -35,25 +35,25 @@ export function getJobById(
 export function listBackupJobsForApp(
   appId: number,
 ): (BackupJob & { storage_target_name: string })[] {
-  const app = db.prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL').get(appId)
-  if (!app) {
-    throw new AppError('App not found', 404)
+  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(appId)
+  if (!project) {
+    throw new AppError('Project not found', 404)
   }
 
   return db
     .prepare(
       `
-      SELECT bj.id, bj.app_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+      SELECT bj.id, bj.app_id, bj.project_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
              bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
              bj.file_name, bj.file_path, bj.callback_url, bj.created_at, bj.updated_at,
              COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
-      WHERE bj.app_id = ?
+      WHERE (bj.project_id = ? OR bj.app_id = ?)
       ORDER BY bj.triggered_at DESC
     `,
     )
-    .all(appId) as (BackupJob & { storage_target_name: string })[]
+    .all(appId, appId) as (BackupJob & { storage_target_name: string })[]
 }
 
 export function expireStaleTriggeredJobs(projectOrAppId: number): number {
@@ -106,11 +106,9 @@ export function createJob(input: Record<string, unknown>): BackupJob {
       throw new AppError('Project not found', 404)
     }
   } else if (data.app_id) {
-    const app = db
-      .prepare('SELECT id FROM apps WHERE id = ? AND deleted_at IS NULL')
-      .get(data.app_id)
+    const app = db.prepare('SELECT id FROM projects WHERE id = ?').get(data.app_id)
     if (!app) {
-      throw new AppError('App not found', 404)
+      throw new AppError('Project not found', 404)
     }
   } else {
     throw new AppError('project_id or app_id is required', 400)

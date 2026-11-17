@@ -4,6 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table'
 import { fetchGlobalKeys, revokeAppKey, type GlobalAppKey } from '@/features/backup'
 import { DataTable } from '@/components/shared/data-table'
 import { Button } from '@/components/ui/button'
+import { usePageHeader } from '@/hooks/use-page-header'
 
 export const Route = createFileRoute('/_auth/backup-keys/')({
   component: BackupKeysPage,
@@ -77,9 +78,13 @@ export function BackupKeysPage() {
     [handleRevoke],
   )
 
+  usePageHeader({
+    title: 'Global Backup Keys',
+    description: 'View and revoke backup API keys across all projects',
+  })
+
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Global Backup Keys</h1>
       {loading ? (
         <div className="text-sm text-muted-foreground">Loading...</div>
       ) : (

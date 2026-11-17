@@ -1,5 +1,7 @@
 export interface SeedAppDef {
   name: string
+  key: string
+  emoji: string
   url: string
   description: string
   status: 'active' | 'inactive'
@@ -19,6 +21,8 @@ export interface SeedAppKeyDef {
 export const APPS_FIXTURES: SeedAppDef[] = [
   {
     name: 'PostgreSQL Production Cluster',
+    key: 'PGDB',
+    emoji: '🐘',
     url: 'https://db.internal.meeatwork.com',
     description: 'Primary relational database cluster powering all core business services',
     status: 'active',
@@ -29,6 +33,8 @@ export const APPS_FIXTURES: SeedAppDef[] = [
   },
   {
     name: 'Nextcloud Workspace',
+    key: 'NCLD',
+    emoji: '☁️',
     url: 'https://cloud.meeatwork.com',
     description: 'Internal file sharing, documents sync, and calendar server',
     status: 'active',
@@ -39,6 +45,8 @@ export const APPS_FIXTURES: SeedAppDef[] = [
   },
   {
     name: 'GitLab CE Enterprise',
+    key: 'GITL',
+    emoji: '🦊',
     url: 'https://git.internal.meeatwork.com',
     description: 'Self-hosted source code repositories, CI/CD runners, and package registry',
     status: 'active',
@@ -49,6 +57,8 @@ export const APPS_FIXTURES: SeedAppDef[] = [
   },
   {
     name: 'Gitea Mirror & Packages',
+    key: 'GITE',
+    emoji: '🍵',
     url: 'https://gitea.internal.meeatwork.com',
     description: 'Lightweight internal git mirrors and container registry cache',
     status: 'active',
@@ -59,6 +69,8 @@ export const APPS_FIXTURES: SeedAppDef[] = [
   },
   {
     name: 'Grafana & Prometheus',
+    key: 'GRAF',
+    emoji: '📊',
     url: 'https://metrics.internal.meeatwork.com',
     description: 'Cluster metrics time-series snapshots and operational dashboards',
     status: 'active',
@@ -69,6 +81,8 @@ export const APPS_FIXTURES: SeedAppDef[] = [
   },
   {
     name: 'Vaultwarden Password Vault',
+    key: 'VLTD',
+    emoji: '🔐',
     url: 'https://vault.internal.meeatwork.com',
     description: 'Encrypted organization password manager and security credentials vault',
     status: 'active',
@@ -79,6 +93,8 @@ export const APPS_FIXTURES: SeedAppDef[] = [
   },
   {
     name: 'Staging API Microservices',
+    key: 'STAG',
+    emoji: '🧪',
     url: 'https://api.staging.meeatwork.com',
     description: 'Pre-production test environment and ephemeral preview databases',
     status: 'inactive',

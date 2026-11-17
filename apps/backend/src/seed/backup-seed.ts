@@ -39,9 +39,9 @@ export function seedBackupDomain(now: Date = new Date()): void {
   }
 
   // =========================================================================
-  // 2. Tags & Apps (7 Apps, 6 Tags, App Tags, Schedules)
+  // 2. Tags & Projects (7 Projects, 6 Tags, Project Tags, Schedules)
   // =========================================================================
-  logger.info('Seeding apps and tags...')
+  logger.info('Seeding projects and tags...')
   const insertTag = db.prepare('INSERT INTO tags (name) VALUES (?)')
   const tagNames = ['production', 'database', 'critical', 'self-hosted', 'git', 'monitoring']
   const tagMap: Record<string, number> = {}
@@ -49,29 +49,35 @@ export function seedBackupDomain(now: Date = new Date()): void {
     tagMap[name] = Number(insertTag.run(name).lastInsertRowid)
   }
 
-  const insertApp = db.prepare(`
-    INSERT INTO apps (
-      name, url, description, status, logo_path,
+  const insertProject = db.prepare(`
+    INSERT INTO projects (
+      name, key, emoji, overview_markdown, task_seq, archived_at,
+      url, description, logo_path,
       trigger_token_hash, trigger_token_encrypted,
       default_storage_target_id, backup_schedule, verification_schedule,
       created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
-  const insertAppTag = db.prepare('INSERT INTO app_tags (app_id, tag_id) VALUES (?, ?)')
+  const insertProjectTag = db.prepare('INSERT INTO project_tags (project_id, tag_id) VALUES (?, ?)')
 
-  const appIds: number[] = []
+  const projectIds: number[] = []
   for (const def of APPS_FIXTURES) {
     const rawToken = generateTriggerToken()
     const tokenHash = hashKey(rawToken)
     const tokenEncrypted = encrypt(rawToken, secretKey)
+    const archivedAt = def.status === 'inactive' ? subHours(now, 24 * 5).toISOString() : null
 
-    const appId = Number(
-      insertApp.run(
+    const projectId = Number(
+      insertProject.run(
         def.name,
+        def.key,
+        def.emoji,
+        `# ${def.name}\n\n${def.description}`,
+        0,
+        archivedAt,
         def.url,
         def.description,
-        def.status,
         null,
         tokenHash,
         tokenEncrypted,
@@ -82,22 +88,22 @@ export function seedBackupDomain(now: Date = new Date()): void {
         nowIso,
       ).lastInsertRowid,
     )
-    appIds.push(appId)
+    projectIds.push(projectId)
 
     for (const t of def.tags) {
       if (!tagMap[t]) {
         tagMap[t] = Number(insertTag.run(t).lastInsertRowid)
       }
-      insertAppTag.run(appId, tagMap[t])
+      insertProjectTag.run(projectId, tagMap[t])
     }
   }
 
   // =========================================================================
-  // 3. App Keys (8 keys: active, recently used, revoked)
+  // 3. Backup Keys (8 keys: active, recently used, revoked)
   // =========================================================================
-  logger.info('Seeding app keys...')
+  logger.info('Seeding backup keys...')
   const insertKey = db.prepare(`
-    INSERT INTO app_keys (app_id, label, key_hash, key_prefix, last_used_at, revoked_at, created_at)
+    INSERT INTO backup_keys (project_id, label, key_hash, key_prefix, last_used_at, revoked_at, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `)
 
@@ -109,7 +115,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
     const revokedAt = k.revoked ? subHours(now, 24 * 3).toISOString() : null
 
     insertKey.run(
-      appIds[k.appIndex],
+      projectIds[k.appIndex],
       k.label,
       h,
       prefix,
@@ -125,7 +131,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
   logger.info('Seeding backup jobs and verifications...')
   const insertJob = db.prepare(`
     INSERT INTO backup_jobs (
-      id, app_id, storage_target_id, triggered_by, status,
+      id, project_id, storage_target_id, triggered_by, status,
       triggered_at, started_at, completed_at, bytes_uploaded, duration_seconds,
       error_message, callback_url, file_name, file_path, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -152,7 +158,7 @@ export function seedBackupDomain(now: Date = new Date()): void {
 
     insertJob.run(
       jobId,
-      appIds[job.appIdx],
+      projectIds[job.appIdx],
       targetMap[job.targetKey],
       job.triggeredBy,
       job.status,

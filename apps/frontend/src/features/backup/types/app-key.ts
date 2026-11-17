@@ -34,8 +34,8 @@ export interface GlobalAppKeyResponse {
   last_used_at: string | null
   revoked_at: string | null
   created_at: string
-  app_id: number
-  app_name: string
+  project_id: number
+  project_name: string
 }
 
 export interface GlobalAppKey {
@@ -57,8 +57,8 @@ export function mapGlobalAppKeyResponse(key: GlobalAppKeyResponse): GlobalAppKey
     lastUsedAt: key.last_used_at,
     revokedAt: key.revoked_at,
     createdAt: key.created_at,
-    appId: key.app_id,
-    appName: key.app_name,
+    appId: key.project_id,
+    appName: key.project_name,
   }
 }
 
