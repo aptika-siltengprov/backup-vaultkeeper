@@ -1,5 +1,12 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
-import { ProjectDetailContent, ProjectDetailSkeleton, TaskDetailSheet } from '@/features/tasks'
+import {
+  fetchProjectHubSummaries,
+  ProjectHubDetailContent,
+  type ProjectHubSummaryItem,
+  type ProjectHubTab,
+  type TasksSubView,
+} from '@/features/project-hub'
+import { ProjectDetailSkeleton, TaskDetailSheet } from '@/features/tasks'
 import { fetchProject } from '@/features/tasks/api/projects-api'
 import { fetchProjectMilestones } from '@/features/tasks/api/milestones-api'
 import { fetchProjectTasks } from '@/features/tasks/api/tasks-api'
@@ -9,9 +16,25 @@ import * as React from 'react'
 import { z } from 'zod'
 
 const projectSearchSchema = z.object({
-  tab: z.enum(['board', 'table', 'overview', 'milestones']).optional(),
+  tab: z
+    .enum(['overview', 'tasks', 'backups', 'uptime', 'board', 'table', 'milestones'])
+    .optional(),
+  view: z.enum(['board', 'table', 'milestones']).optional(),
   task: z.string().optional(),
 })
+
+function resolveTabAndView(
+  tabParam: z.infer<typeof projectSearchSchema>['tab'],
+  viewParam: z.infer<typeof projectSearchSchema>['view'],
+): { activeTab: ProjectHubTab; tasksView: TasksSubView } {
+  if (tabParam === 'board' || tabParam === 'table' || tabParam === 'milestones') {
+    return { activeTab: 'tasks', tasksView: tabParam }
+  }
+  if (tabParam === 'tasks' || tabParam === 'backups' || tabParam === 'uptime') {
+    return { activeTab: tabParam, tasksView: viewParam ?? 'board' }
+  }
+  return { activeTab: 'overview', tasksView: viewParam ?? 'board' }
+}
 
 export const Route = createFileRoute('/_auth/projects/$projectId')({
   validateSearch: projectSearchSchema,
@@ -24,14 +47,15 @@ export const Route = createFileRoute('/_auth/projects/$projectId')({
       return 'Project'
     },
     title: 'Project',
-    description: 'Project board, tasks, overview, and milestones',
+    description: 'Project overview, tasks, backups, and uptime',
   },
   loader: async ({ params: { projectId } }) => {
     const id = Number(projectId)
     const projectPromise = fetchProject(id)
     const tasksPromise = fetchProjectTasks(id)
     const milestonesPromise = fetchProjectMilestones(id)
-    return { projectPromise, tasksPromise, milestonesPromise }
+    const summariesPromise = fetchProjectHubSummaries().catch(() => [] as ProjectHubSummaryItem[])
+    return { projectPromise, tasksPromise, milestonesPromise, summariesPromise }
   },
   component: ProjectDetailPage,
   errorComponent: () => (
@@ -41,15 +65,16 @@ export const Route = createFileRoute('/_auth/projects/$projectId')({
 
 function ProjectDetailPage() {
   const router = useRouter()
-  const { projectPromise, tasksPromise, milestonesPromise } = Route.useLoaderData()
+  const { projectPromise, tasksPromise, milestonesPromise, summariesPromise } =
+    Route.useLoaderData()
   const combinedPromise = React.useMemo(
-    () => Promise.all([projectPromise, tasksPromise]),
-    [projectPromise, tasksPromise],
+    () => Promise.all([projectPromise, tasksPromise, summariesPromise]),
+    [projectPromise, tasksPromise, summariesPromise],
   )
   const { projectId } = Route.useParams()
   const navigate = useNavigate({ from: Route.fullPath })
   const search = Route.useSearch()
-  const activeTab = search.tab ?? 'board'
+  const { activeTab, tasksView } = resolveTabAndView(search.tab, search.view)
 
   const [localTasks, setLocalTasks] = React.useState<{
     source: TaskRecord[]
@@ -60,18 +85,18 @@ function ProjectDetailPage() {
     current: TaskRecord[]
   } | null>(null)
 
-  const handleTabChange = (nextTab: string) => {
-    if (
-      nextTab === 'board' ||
-      nextTab === 'table' ||
-      nextTab === 'overview' ||
-      nextTab === 'milestones'
-    ) {
-      void navigate({
-        search: (prev) => ({ ...prev, tab: nextTab }),
-        replace: true,
-      })
-    }
+  const handleTabChange = (nextTab: ProjectHubTab) => {
+    void navigate({
+      search: (prev) => ({ ...prev, tab: nextTab }),
+      replace: true,
+    })
+  }
+
+  const handleTasksViewChange = (nextView: TasksSubView) => {
+    void navigate({
+      search: (prev) => ({ ...prev, tab: 'tasks', view: nextView }),
+      replace: true,
+    })
   }
 
   const handleSelectTask = (task: TaskRecord) => {
@@ -91,18 +116,22 @@ function ProjectDetailPage() {
   return (
     <>
       <Await promise={combinedPromise} fallback={<ProjectDetailSkeleton />}>
-        {([project, loaderTasks]) => {
+        {([project, loaderTasks, summaries]) => {
           const currentTasks =
             localTasks && localTasks.source === loaderTasks ? localTasks.items : loaderTasks
           latestTasksRef.current = { source: loaderTasks, current: currentTasks }
+          const summary = summaries.find((s) => s.id === project.id)
           return (
-            <ProjectDetailContent
+            <ProjectHubDetailContent
               key={project.id}
               project={project}
+              summary={summary}
               tasks={currentTasks}
               milestonesPromise={milestonesPromise}
               activeTab={activeTab}
+              tasksView={tasksView}
               onTabChange={handleTabChange}
+              onTasksViewChange={handleTasksViewChange}
               onSelectTask={handleSelectTask}
               onTasksChange={(next) => {
                 setLocalTasks({ source: loaderTasks, items: next })
