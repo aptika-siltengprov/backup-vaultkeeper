@@ -137,7 +137,7 @@ function renderDashboardRoute({
           }, delay)
         })
       }
-      if (input === '/api/apps') {
+      if (input === '/api/projects') {
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve(apps),

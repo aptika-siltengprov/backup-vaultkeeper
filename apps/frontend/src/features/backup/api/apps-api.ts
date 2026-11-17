@@ -28,7 +28,7 @@ export type RegenerateTriggerTokenResult =
   { success: true; data: { triggerToken: string } } | { success: false; error: string }
 
 export async function fetchApps(signal?: AbortSignal): Promise<App[]> {
-  const res = await fetch('/api/apps', { signal })
+  const res = await fetch('/api/projects', { signal })
   if (!res.ok) throw new Error('Failed to fetch apps')
   const data = (await res.json()) as AppResponse[]
   return data.map(mapAppResponse)
