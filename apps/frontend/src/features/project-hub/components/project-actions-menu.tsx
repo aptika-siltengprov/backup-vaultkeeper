@@ -1,4 +1,4 @@
-import { RiMoreLine, RiPushpinLine, RiUnpinLine } from '@remixicon/react'
+import { RiMoreLine, RiPushpinFill, RiPushpinLine } from '@remixicon/react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -7,60 +7,65 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import type { ProjectHubSummaryItem } from '../types/project-hub'
+import type { ProjectHubActions, ProjectHubSummaryItem } from '../types/project-hub'
 
-interface ProjectActionsMenuProps {
+interface ProjectRowActionsProps {
   project: ProjectHubSummaryItem
-  onTogglePin: (project: ProjectHubSummaryItem) => void
-  onEdit: (project: ProjectHubSummaryItem) => void
-  onArchive: (project: ProjectHubSummaryItem) => void
-  onDelete: (project: ProjectHubSummaryItem) => void
-  onTriggerBackup: (project: ProjectHubSummaryItem) => void
+  actions: ProjectHubActions
 }
 
-export function ProjectActionsMenu({
-  project,
-  onTogglePin,
-  onEdit,
-  onArchive,
-  onDelete,
-  onTriggerBackup,
-}: ProjectActionsMenuProps) {
+export function ProjectRowActions({ project, actions }: ProjectRowActionsProps) {
+  return (
+    <div className="flex items-center gap-1 shrink-0">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-8"
+        aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+        onClick={() => actions.onTogglePin(project)}
+      >
+        {project.pinned ? (
+          <RiPushpinFill className="size-4 text-primary" />
+        ) : (
+          <RiPushpinLine className="size-4 text-muted-foreground" />
+        )}
+      </Button>
+      <ProjectActionsMenu project={project} actions={actions} />
+    </div>
+  )
+}
+
+export function ProjectActionsMenu({ project, actions }: ProjectRowActionsProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          type="button"
           variant="ghost"
           size="icon"
+          className="size-8"
           aria-label={`Actions for ${project.name}`}
-          onClick={(e) => e.stopPropagation()}
         >
           <RiMoreLine className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem onClick={() => onTogglePin(project)}>
-          {project.pinned ? (
-            <>
-              <RiUnpinLine className="mr-2 size-4" />
-              Unpin
-            </>
-          ) : (
-            <>
-              <RiPushpinLine className="mr-2 size-4" />
-              Pin
-            </>
-          )}
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => actions.onTogglePin(project)}>
+          {project.pinned ? 'Unpin' : 'Pin'}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onEdit(project)}>Edit</DropdownMenuItem>
-        {project.backup.configured && (
-          <DropdownMenuItem onClick={() => onTriggerBackup(project)}>
+        <DropdownMenuItem onClick={() => actions.onEdit(project)}>Edit</DropdownMenuItem>
+        {project.backup.configured ? (
+          <DropdownMenuItem onClick={() => actions.onTriggerBackup(project)}>
             Trigger Backup
           </DropdownMenuItem>
-        )}
+        ) : null}
+        <DropdownMenuItem onClick={() => actions.onArchive(project)}>Archive</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => onArchive(project)}>Archive</DropdownMenuItem>
-        <DropdownMenuItem className="text-destructive" onClick={() => onDelete(project)}>
+        <DropdownMenuItem
+          className="text-destructive focus:text-destructive"
+          onClick={() => actions.onDelete(project)}
+        >
           Delete
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -43,3 +43,12 @@ export interface ProjectHubSummaryItem {
 export type ProjectHubDisplayStyle = 'card' | 'table'
 
 export type ProjectHubSortOption = 'default' | 'name' | 'updated' | 'health'
+
+export interface ProjectHubActions {
+  onOpenDetail: (projectId: number, tab?: 'tasks' | 'backups' | 'uptime') => void
+  onTogglePin: (project: ProjectHubSummaryItem) => void
+  onEdit: (project: ProjectHubSummaryItem) => void
+  onArchive: (project: ProjectHubSummaryItem) => void
+  onDelete: (project: ProjectHubSummaryItem) => void
+  onTriggerBackup: (project: ProjectHubSummaryItem) => void
+}

@@ -1,6 +1,4 @@
-import { RiPushpinFill, RiPushpinLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import {
   Table,
   TableBody,
@@ -9,29 +7,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ProjectAvatar } from '@/features/projects'
-import type { ProjectHubSummaryItem } from '../types/project-hub'
-import { ProjectActionsMenu } from './project-actions-menu'
+import { ProjectRowActions } from './project-actions-menu'
+import type { ProjectHubActions, ProjectHubSummaryItem } from '../types/project-hub'
 
 interface ProjectsTableProps {
   projects: ProjectHubSummaryItem[]
-  onOpenDetail: (projectId: number, tab?: 'tasks' | 'backups' | 'uptime') => void
-  onTogglePin: (project: ProjectHubSummaryItem) => void
-  onEdit: (project: ProjectHubSummaryItem) => void
-  onArchive: (project: ProjectHubSummaryItem) => void
-  onDelete: (project: ProjectHubSummaryItem) => void
-  onTriggerBackup: (project: ProjectHubSummaryItem) => void
+  actions: ProjectHubActions
 }
 
-export function ProjectsTable({
-  projects,
-  onOpenDetail,
-  onTogglePin,
-  onEdit,
-  onArchive,
-  onDelete,
-  onTriggerBackup,
-}: ProjectsTableProps) {
+export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
   return (
     <div className="rounded-md border">
       <Table>
@@ -42,25 +26,23 @@ export function ProjectsTable({
             <TableHead>Tasks</TableHead>
             <TableHead>Backup</TableHead>
             <TableHead>Uptime</TableHead>
-            <TableHead className="w-12 text-center">Pin</TableHead>
-            <TableHead className="w-12 text-right">Actions</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {projects.map((project) => (
-            <TableRow
-              key={project.id}
-              className="cursor-pointer"
-              onClick={() => onOpenDetail(project.id)}
-            >
+            <TableRow key={project.id}>
               <TableCell>
-                <div className="flex items-center gap-2">
-                  <ProjectAvatar name={project.name} logoPath={project.logoUrl} size="xs" />
-                  <span className="font-medium">{project.name}</span>
-                  <Badge variant="outline" className="font-mono text-xs">
+                <button
+                  type="button"
+                  onClick={() => actions.onOpenDetail(project.id)}
+                  className="text-left hover:underline font-medium flex items-center gap-2"
+                >
+                  <span>{project.name}</span>
+                  <Badge variant="outline" className="text-xs font-mono">
                     {project.key}
                   </Badge>
-                </div>
+                </button>
               </TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
@@ -71,73 +53,51 @@ export function ProjectsTable({
                   ))}
                 </div>
               </TableCell>
-              <TableCell
-                className="hover:underline"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onOpenDetail(project.id, 'tasks')
-                }}
-              >
-                {project.tasks.activeCount} active
-                {project.tasks.overdueCount > 0 && (
-                  <span className="ml-1 text-destructive">
-                    ({project.tasks.overdueCount} overdue)
-                  </span>
-                )}
-              </TableCell>
-              <TableCell
-                className="hover:underline"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onOpenDetail(project.id, 'backups')
-                }}
-              >
-                {project.backup.configured ? (
-                  <span>{project.backup.lastJobStatus ?? 'No runs'}</span>
-                ) : (
-                  <span className="text-muted-foreground">Not configured</span>
-                )}
-              </TableCell>
-              <TableCell
-                className="hover:underline"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onOpenDetail(project.id, 'uptime')
-                }}
-              >
-                {project.uptime.configured ? (
-                  <span>
-                    {project.uptime.monitorsUp}/{project.uptime.monitorsTotal} up
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground">Not configured</span>
-                )}
-              </TableCell>
-              <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={
-                    project.pinned ? `Unpin project ${project.name}` : `Pin project ${project.name}`
-                  }
-                  onClick={() => onTogglePin(project)}
+              <TableCell>
+                <button
+                  type="button"
+                  onClick={() => actions.onOpenDetail(project.id, 'tasks')}
+                  className="text-xs hover:underline"
                 >
-                  {project.pinned ? (
-                    <RiPushpinFill className="size-4 text-primary" />
-                  ) : (
-                    <RiPushpinLine className="size-4 text-muted-foreground" />
-                  )}
-                </Button>
+                  {project.tasks.activeCount === 0
+                    ? 'No active tasks'
+                    : `${project.tasks.activeCount} active`}
+                </button>
               </TableCell>
-              <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                <ProjectActionsMenu
-                  project={project}
-                  onTogglePin={onTogglePin}
-                  onEdit={onEdit}
-                  onArchive={onArchive}
-                  onDelete={onDelete}
-                  onTriggerBackup={onTriggerBackup}
-                />
+              <TableCell>
+                <button
+                  type="button"
+                  onClick={() => actions.onOpenDetail(project.id, 'backups')}
+                  className={
+                    project.backup.configured
+                      ? 'text-xs hover:underline'
+                      : 'text-xs text-amber-600 dark:text-amber-400 hover:underline'
+                  }
+                >
+                  {!project.backup.configured
+                    ? 'Not configured'
+                    : (project.backup.lastJobStatus ?? 'Configured')}
+                </button>
+              </TableCell>
+              <TableCell>
+                <button
+                  type="button"
+                  onClick={() => actions.onOpenDetail(project.id, 'uptime')}
+                  className={
+                    project.uptime.configured
+                      ? 'text-xs hover:underline'
+                      : 'text-xs text-amber-600 dark:text-amber-400 hover:underline'
+                  }
+                >
+                  {!project.uptime.configured
+                    ? 'Not configured'
+                    : `${project.uptime.health} (${project.uptime.monitorsUp}/${project.uptime.monitorsTotal})`}
+                </button>
+              </TableCell>
+              <TableCell className="text-right">
+                <div className="flex justify-end">
+                  <ProjectRowActions project={project} actions={actions} />
+                </div>
               </TableCell>
             </TableRow>
           ))}
