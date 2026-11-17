@@ -1,6 +1,12 @@
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'
-import { ProjectAvatar, ProjectModal, listProjects, type Project } from '@/features/projects'
+import { ProjectAvatar, ProjectModal } from '@/features/projects'
+import {
+  fetchProjectHubSummaries,
+  getPinnedProjectsOrdered,
+  onProjectHubChanged,
+  type ProjectHubSummaryItem,
+} from '@/features/project-hub'
 import {
   Sidebar,
   SidebarContent,
@@ -16,7 +22,6 @@ import type { SidebarNavItem } from '@/types/platform'
 import {
   RiAlarmWarningLine,
   RiApps2AddFill,
-  RiApps2AddLine,
   RiArchiveLine,
   RiCalendarLine,
   RiBroadcastLine,
@@ -44,11 +49,6 @@ const data: {
       icon: <RiDashboard2Line />,
     },
     {
-      title: 'Projects',
-      url: '/backups/projects',
-      icon: <RiApps2AddLine />,
-    },
-    {
       title: 'Backup Keys',
       url: '/backup-keys',
       icon: <RiKey2Line />,
@@ -71,11 +71,6 @@ const data: {
       icon: <RiPulseLine />,
     },
     {
-      title: 'Projects',
-      url: '/uptime/projects',
-      icon: <RiFolderLine />,
-    },
-    {
       title: 'Monitors',
       url: '/uptime/monitors',
       icon: <RiBroadcastLine />,
@@ -91,14 +86,14 @@ const data: {
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session } = useSession()
   const router = useRouter()
-  const [projects, setProjects] = React.useState<Project[]>([])
+  const [pinnedProjects, setPinnedProjects] = React.useState<ProjectHubSummaryItem[]>([])
   const [newProjectOpen, setNewProjectOpen] = React.useState(false)
 
   const loadProjects = React.useCallback(() => {
     if (typeof fetch !== 'function') return
-    listProjects(false)
+    fetchProjectHubSummaries()
       .then((list) => {
-        setProjects(list)
+        setPinnedProjects(getPinnedProjectsOrdered(list))
       })
       .catch(() => {
         // Ignore abort / unauthenticated errors in isolated layout tests
@@ -109,15 +104,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     loadProjects()
 
     let lastPathname = router.state.location.pathname
-    const unsubscribe = router.subscribe('onResolved', () => {
+    const unsubscribeRouter = router.subscribe('onResolved', () => {
       const nextPathname = router.state.location.pathname
       if (nextPathname === lastPathname) return
       lastPathname = nextPathname
       loadProjects()
     })
+    const unsubscribeHub = onProjectHubChanged(loadProjects)
 
     return () => {
-      unsubscribe()
+      unsubscribeRouter()
+      unsubscribeHub()
     }
   }, [loadProjects, router])
 
@@ -136,11 +133,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <NavUser user={user} />
         </SidebarHeader>
         <SidebarContent>
-          <NavMain items={data.navMain} label="Backups" />
-          <NavMain items={data.navUptime} label="Uptime" />
           <SidebarGroup>
             <SidebarGroupLabel className="justify-between items-center">
-              Tasks &amp; Projects
+              Projects
               <Button
                 variant="secondary"
                 size="sm"
@@ -150,6 +145,31 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <RiApps2AddFill />
               </Button>
             </SidebarGroupLabel>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="All Projects">
+                  <Link to="/projects">
+                    <RiFolderLine />
+                    <span>All Projects</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {pinnedProjects.map((project) => (
+                <SidebarMenuItem key={project.id}>
+                  <SidebarMenuButton asChild tooltip={project.name}>
+                    <Link to="/projects/$projectId" params={{ projectId: String(project.id) }}>
+                      <ProjectAvatar name={project.name} logoPath={project.logoUrl} size="xs" />
+                      <span className="truncate">{project.name}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
+          <NavMain items={data.navMain} label="Backups" />
+          <NavMain items={data.navUptime} label="Uptime" />
+          <SidebarGroup>
+            <SidebarGroupLabel>Tasks</SidebarGroupLabel>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="My Focus">
@@ -167,26 +187,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              {projects.map((project) => (
-                <SidebarMenuItem key={project.id}>
-                  <SidebarMenuButton asChild tooltip={project.name}>
-                    <Link to="/projects/$projectId" params={{ projectId: String(project.id) }}>
-                      <ProjectAvatar name={project.name} logoPath={project.logoPath} size="xs" />
-                      <span className="truncate">{project.name}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-              {/* <SidebarMenuItem>
-                <SidebarMenuButton
-                  type="button"
-                  onClick={() => setNewProjectOpen(true)}
-                  tooltip="New project"
-                >
-                  <RiAddLine />
-                  <span>New project</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem> */}
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Archived">
                   <Link to="/archived">

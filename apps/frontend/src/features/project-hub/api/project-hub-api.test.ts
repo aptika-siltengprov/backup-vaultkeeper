@@ -1,0 +1,77 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { apiFetchMock } = vi.hoisted(() => ({
+  apiFetchMock: vi.fn(),
+}))
+
+vi.mock('@/lib/http-client', () => ({
+  apiFetch: apiFetchMock,
+}))
+
+import { fetchProjectHubSummaries, pinProject, unpinProject } from './project-hub-api'
+
+describe('project-hub-api', () => {
+  beforeEach(() => {
+    apiFetchMock.mockReset()
+  })
+
+  it('fetches project hub summaries from /project-hub/summaries', async () => {
+    const mockProjects = [
+      {
+        id: 1,
+        name: 'Alpha',
+        key: 'ALP',
+        description: null,
+        logoUrl: null,
+        tags: ['core'],
+        updatedAt: '2026-11-17T00:00:00.000Z',
+        pinned: true,
+        pinnedAt: '2026-11-17T00:00:00.000Z',
+        tasks: { activeCount: 2, overdueCount: 0, inProgressCount: 1, nextMilestone: null },
+        backup: {
+          configured: false,
+          lastJobStatus: null,
+          lastJobAt: null,
+          nextScheduleRun: null,
+          defaultStorageTargetName: null,
+        },
+        uptime: {
+          configured: false,
+          health: 'unknown',
+          monitorsUp: 0,
+          monitorsTotal: 0,
+          openIncidents: 0,
+        },
+      },
+    ]
+    apiFetchMock.mockResolvedValue({ projects: mockProjects })
+
+    const controller = new AbortController()
+    const result = await fetchProjectHubSummaries(controller.signal)
+
+    expect(apiFetchMock).toHaveBeenCalledWith('/project-hub/summaries', {
+      signal: controller.signal,
+    })
+    expect(result).toEqual(mockProjects)
+  })
+
+  it('pins a project via PUT /project-hub/pins/:projectId', async () => {
+    apiFetchMock.mockResolvedValue({ ok: true })
+
+    await pinProject(42)
+
+    expect(apiFetchMock).toHaveBeenCalledWith('/project-hub/pins/42', {
+      method: 'PUT',
+    })
+  })
+
+  it('unpins a project via DELETE /project-hub/pins/:projectId', async () => {
+    apiFetchMock.mockResolvedValue({ ok: true })
+
+    await unpinProject(42)
+
+    expect(apiFetchMock).toHaveBeenCalledWith('/project-hub/pins/42', {
+      method: 'DELETE',
+    })
+  })
+})

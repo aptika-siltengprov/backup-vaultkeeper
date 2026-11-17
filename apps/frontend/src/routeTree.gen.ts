@@ -19,6 +19,7 @@ import { Route as AuthDesignSystemRouteImport } from './routes/_auth/design-syst
 import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
 import { Route as AuthUptimeRouteImport } from './routes/_auth/uptime'
 import { Route as AuthBackupKeysIndexRouteImport } from './routes/_auth/backup-keys/index'
+import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
 import { Route as AuthStorageTargetsIndexRouteImport } from './routes/_auth/storage-targets/index'
 import { Route as AuthUptimeIndexRouteImport } from './routes/_auth/uptime/index'
@@ -83,6 +84,11 @@ const AuthUptimeRoute = AuthUptimeRouteImport.update({
 const AuthBackupKeysIndexRoute = AuthBackupKeysIndexRouteImport.update({
   id: '/backup-keys/',
   path: '/backup-keys/',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthProjectsIndexRoute = AuthProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthProjectsProjectIdRoute = AuthProjectsProjectIdRouteImport.update({
@@ -187,6 +193,7 @@ export interface FileRoutesByFullPath {
   '/uptime/monitors': typeof AuthUptimeMonitorsRouteWithChildren
   '/uptime/projects': typeof AuthUptimeProjectsRouteWithChildren
   '/backup-keys/': typeof AuthBackupKeysIndexRoute
+  '/projects/': typeof AuthProjectsIndexRoute
   '/storage-targets/': typeof AuthStorageTargetsIndexRoute
   '/uptime/': typeof AuthUptimeIndexRoute
   '/users/': typeof AuthUsersIndexRoute
@@ -210,6 +217,7 @@ export interface FileRoutesByTo {
   '/': typeof AuthIndexRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/backup-keys': typeof AuthBackupKeysIndexRoute
+  '/projects': typeof AuthProjectsIndexRoute
   '/storage-targets': typeof AuthStorageTargetsIndexRoute
   '/uptime': typeof AuthUptimeIndexRoute
   '/users': typeof AuthUsersIndexRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/_auth/uptime/monitors': typeof AuthUptimeMonitorsRouteWithChildren
   '/_auth/uptime/projects': typeof AuthUptimeProjectsRouteWithChildren
   '/_auth/backup-keys/': typeof AuthBackupKeysIndexRoute
+  '/_auth/projects/': typeof AuthProjectsIndexRoute
   '/_auth/storage-targets/': typeof AuthStorageTargetsIndexRoute
   '/_auth/uptime/': typeof AuthUptimeIndexRoute
   '/_auth/users/': typeof AuthUsersIndexRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/uptime/monitors'
     | '/uptime/projects'
     | '/backup-keys/'
+    | '/projects/'
     | '/storage-targets/'
     | '/uptime/'
     | '/users/'
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/'
     | '/projects/$projectId'
     | '/backup-keys'
+    | '/projects'
     | '/storage-targets'
     | '/uptime'
     | '/users'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/_auth/uptime/monitors'
     | '/_auth/uptime/projects'
     | '/_auth/backup-keys/'
+    | '/_auth/projects/'
     | '/_auth/storage-targets/'
     | '/_auth/uptime/'
     | '/_auth/users/'
@@ -408,6 +420,13 @@ declare module '@tanstack/react-router' {
       path: '/backup-keys'
       fullPath: '/backup-keys/'
       preLoaderRoute: typeof AuthBackupKeysIndexRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/projects/': {
+      id: '/_auth/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof AuthProjectsIndexRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/projects/$projectId': {
@@ -592,6 +611,7 @@ interface AuthRouteChildren {
   AuthIndexRoute: typeof AuthIndexRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
   AuthBackupKeysIndexRoute: typeof AuthBackupKeysIndexRoute
+  AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
   AuthStorageTargetsIndexRoute: typeof AuthStorageTargetsIndexRoute
   AuthUsersIndexRoute: typeof AuthUsersIndexRoute
   AuthBackupsProjectsProjectIdRoute: typeof AuthBackupsProjectsProjectIdRoute
@@ -609,6 +629,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthIndexRoute: AuthIndexRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
   AuthBackupKeysIndexRoute: AuthBackupKeysIndexRoute,
+  AuthProjectsIndexRoute: AuthProjectsIndexRoute,
   AuthStorageTargetsIndexRoute: AuthStorageTargetsIndexRoute,
   AuthUsersIndexRoute: AuthUsersIndexRoute,
   AuthBackupsProjectsProjectIdRoute: AuthBackupsProjectsProjectIdRoute,
