@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   ProjectHeader,
-  updateProject,
   type MilestoneWithCounts,
   type ProjectDetails,
   type TaskRecord,
@@ -12,9 +11,7 @@ import {
 import { usePageHeader } from '@/hooks/use-page-header'
 import { RiPlayLine, RiPushpinFill, RiPushpinLine } from '@remixicon/react'
 import { useState } from 'react'
-import { toast } from 'sonner'
-import { pinProject, unpinProject } from '../api/project-hub-api'
-import { notifyProjectHubChanged } from '../lib/project-hub-events'
+import { useProjectHubDetail } from '../hooks/use-project-hub-detail'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 import { ProjectBackupsTab } from './project-backups-tab'
 import { ProjectOverviewTab, type ProjectHubTab } from './project-overview-tab'
@@ -54,69 +51,13 @@ export function ProjectHubDetailContent({
   })
 
   const isArchived = project.archivedAt !== null
-  const [pinned, setPinned] = useState(summary?.pinned ?? false)
   const [backupTriggerOpen, setBackupTriggerOpen] = useState(false)
-
-  const handleTogglePin = async () => {
-    const nextPinned = !pinned
-    setPinned(nextPinned)
-    try {
-      if (nextPinned) {
-        await pinProject(project.id)
-      } else {
-        await unpinProject(project.id)
-      }
-      notifyProjectHubChanged()
-    } catch {
-      setPinned(!nextPinned)
-      toast.error('Failed to update pin')
-    }
-  }
-
-  const handleSaveOverview = async (overviewMarkdown: string) => {
-    const result = await updateProject(project.id, { overviewMarkdown })
-    if (!result.success) {
-      toast.error(result.error)
-      return false
-    }
-    toast.success('Overview saved')
-    if (onOverviewSaved) {
-      await onOverviewSaved()
-    }
-    return true
-  }
-
-  const fallbackSummary: ProjectHubSummaryItem = summary ?? {
-    id: project.id,
-    name: project.name,
-    key: project.key,
-    description: null,
-    logoUrl: null,
-    tags: [],
-    updatedAt: project.updatedAt,
+  const {
     pinned,
-    pinnedAt: null,
-    tasks: {
-      activeCount: project.activeTaskCount,
-      overdueCount: 0,
-      inProgressCount: 0,
-      nextMilestone: null,
-    },
-    backup: {
-      configured: false,
-      lastJobStatus: null,
-      lastJobAt: null,
-      nextScheduleRun: null,
-      defaultStorageTargetName: null,
-    },
-    uptime: {
-      configured: false,
-      health: 'unknown',
-      monitorsUp: 0,
-      monitorsTotal: 0,
-      openIncidents: 0,
-    },
-  }
+    resolvedSummary: fallbackSummary,
+    handleTogglePin,
+    handleSaveOverview,
+  } = useProjectHubDetail(project, summary, onOverviewSaved)
 
   return (
     <PageWrapper className="min-w-0">

@@ -124,7 +124,7 @@ export function ProjectBackupsTab({
 
       {subTab === 'jobs' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-xl border bg-card p-6">
+          <div className="flex items-center justify-between rounded-xl border bg-card p-5">
             <div className="space-y-1">
               <p className="text-sm font-medium">Trigger Backup</p>
               <p className="text-xs text-muted-foreground">
@@ -214,7 +214,14 @@ export function ProjectBackupsTab({
         }}
       />
 
-      <CreateKeyDialog appId={id} open={createKeyOpen} onOpenChange={setCreateKeyOpen} />
+      <CreateKeyDialog
+        appId={id}
+        open={createKeyOpen}
+        onOpenChange={(open) => {
+          setCreateKeyOpen(open)
+          if (!open) void loadAll()
+        }}
+      />
     </div>
   )
 }
