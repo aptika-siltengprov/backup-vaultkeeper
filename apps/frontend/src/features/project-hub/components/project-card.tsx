@@ -38,7 +38,9 @@ function StatusStrip({
         {icon}
         {label}
       </span>
-      <span className={configured ? 'text-foreground' : 'text-muted-foreground'}>{summary}</span>
+      <span className={configured ? 'text-foreground' : 'text-muted-foreground'}>
+        {configured ? summary : `${summary} · Set up →`}
+      </span>
     </button>
   )
 }

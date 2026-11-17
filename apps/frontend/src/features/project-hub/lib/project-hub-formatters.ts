@@ -17,7 +17,10 @@ export function formatTasksSummary(tasks: ProjectHubSummaryItem['tasks']): strin
 
 export function formatBackupSummary(backup: ProjectHubSummaryItem['backup']): string {
   if (!backup.configured) return 'Not configured'
-  const parts: string[] = [backup.lastJobStatus ?? 'Configured']
+  const lastJob = backup.lastJobAt
+    ? `${backup.lastJobStatus ?? 'Configured'} (${new Date(backup.lastJobAt).toLocaleDateString()})`
+    : (backup.lastJobStatus ?? 'Configured')
+  const parts: string[] = [lastJob]
   if (backup.defaultStorageTargetName) parts.push(backup.defaultStorageTargetName)
   if (backup.nextScheduleRun)
     parts.push(`Next: ${new Date(backup.nextScheduleRun).toLocaleDateString()}`)

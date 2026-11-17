@@ -72,14 +72,14 @@ export function useProjectHubProjects() {
       }
     },
     onArchive: async (project) => {
-      try {
-        await updateProject(project.id, { archived: true })
-        toast.success(`Archived ${project.name}`)
-        await refreshProjects()
-        notifyProjectHubChanged()
-      } catch {
-        toast.error('Failed to archive project')
+      const result = await updateProject(project.id, { archived: true })
+      if (!result.success) {
+        toast.error(result.error ?? 'Failed to archive project')
+        return
       }
+      toast.success(`Archived ${project.name}`)
+      await refreshProjects()
+      notifyProjectHubChanged()
     },
     onDelete: (project) => {
       setDeletingProject(project)
@@ -95,15 +95,15 @@ export function useProjectHubProjects() {
 
   const handleConfirmDelete = async () => {
     if (!deletingProject) return
-    try {
-      await deleteProject(deletingProject.id)
-      toast.success(`Deleted ${deletingProject.name}`)
-      setDeletingProject(null)
-      await refreshProjects()
-      notifyProjectHubChanged()
-    } catch {
-      toast.error('Failed to delete project')
+    const result = await deleteProject(deletingProject.id)
+    if (!result.success) {
+      toast.error(result.error ?? 'Failed to delete project')
+      return
     }
+    toast.success(`Deleted ${deletingProject.name}`)
+    setDeletingProject(null)
+    await refreshProjects()
+    notifyProjectHubChanged()
   }
 
   const openCreateModal = () => {

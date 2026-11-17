@@ -114,7 +114,7 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
               </TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end">
-                  <ProjectRowActions project={project} actions={actions} />
+                  <ProjectRowActions project={project} actions={actions} showPin={false} />
                 </div>
               </TableCell>
             </TableRow>

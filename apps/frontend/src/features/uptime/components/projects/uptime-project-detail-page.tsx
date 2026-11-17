@@ -20,11 +20,15 @@ import { ServiceCard } from './service-card.js'
 export interface UptimeProjectDetailPageProps {
   projectPromise: Promise<UptimeProject>
   monitorsPromise: Promise<UptimeMonitor[]>
+  isArchived?: boolean
+  hideHeader?: boolean
 }
 
 export function UptimeProjectDetailPage({
   projectPromise,
   monitorsPromise,
+  isArchived = false,
+  hideHeader = false,
 }: UptimeProjectDetailPageProps) {
   return (
     <PageWrapper>
@@ -32,7 +36,14 @@ export function UptimeProjectDetailPage({
         promise={Promise.all([projectPromise, monitorsPromise])}
         fallback={<TableSkeleton rowCount={5} columnWidths={['w-48', 'w-32', 'w-24', 'w-24']} />}
       >
-        {([project, monitors]) => <ProjectDetailContent project={project} monitors={monitors} />}
+        {([project, monitors]) => (
+          <ProjectDetailContent
+            project={project}
+            monitors={monitors}
+            isArchived={isArchived}
+            hideHeader={hideHeader}
+          />
+        )}
       </Await>
     </PageWrapper>
   )
@@ -41,9 +52,13 @@ export function UptimeProjectDetailPage({
 function ProjectDetailContent({
   project,
   monitors,
+  isArchived,
+  hideHeader,
 }: {
   project: UptimeProject
   monitors: UptimeMonitor[]
+  isArchived: boolean
+  hideHeader: boolean
 }) {
   const router = useRouter()
   const navigate = useNavigate()
@@ -118,56 +133,60 @@ function ProjectDetailContent({
   usePageHeader({
     title: project.name,
     description: project.description || `${project.slug} • ${services.length} services`,
-    action: {
-      label: 'Add Service',
-      icon: <RiAddLine />,
-      onClick: () => {
-        setEditingService(null)
-        setServiceModalOpen(true)
-      },
-    },
+    action: isArchived
+      ? undefined
+      : {
+          label: 'Add Service',
+          icon: <RiAddLine />,
+          onClick: () => {
+            setEditingService(null)
+            setServiceModalOpen(true)
+          },
+        },
   })
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <ProjectAvatar name={project.name} logoPath={project.logoUrl ?? null} size="sm" />
-          <span className="text-sm font-mono text-muted-foreground">
-            {project.key ?? project.slug}
-          </span>
-          <HealthBadge state={project.healthState} />
-          {project.tags?.map((tag) => (
-            <Badge key={tag} variant="secondary" className="text-[10px]">
-              {tag}
-            </Badge>
-          ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setProjectModalOpen(true)}
-            className="gap-1.5"
-          >
-            <RiEditLine className="size-4" />
-            Edit Project
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleArchiveProject} className="gap-1.5">
-            <RiArchiveLine className="size-4" />
-            Archive Project
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setDeleteProjectOpen(true)}
-            className="gap-1.5 text-destructive hover:text-destructive"
-          >
-            <RiDeleteBinLine className="size-4" />
-            Delete Project
-          </Button>
-        </div>
+      {!hideHeader && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <ProjectAvatar name={project.name} logoPath={project.logoUrl ?? null} size="sm" />
+            <span className="text-sm font-mono text-muted-foreground">
+              {project.key ?? project.slug}
+            </span>
+            <HealthBadge state={project.healthState} />
+            {project.tags?.map((tag) => (
+              <Badge key={tag} variant="secondary" className="text-[10px]">
+                {tag}
+              </Badge>
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setProjectModalOpen(true)}
+              className="gap-1.5"
+            >
+              <RiEditLine className="size-4" />
+              Edit Project
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleArchiveProject} className="gap-1.5">
+              <RiArchiveLine className="size-4" />
+              Archive Project
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setDeleteProjectOpen(true)}
+              className="gap-1.5 text-destructive hover:text-destructive"
+            >
+              <RiDeleteBinLine className="size-4" />
+              Delete Project
+            </Button>
+          </div>
 
-        <div className="flex items-center gap-2"></div>
-      </div>
+          <div className="flex items-center gap-2"></div>
+        </div>
+      )}
 
       {services.length === 0 ? (
         <EmptyState message="No services found in this project. Create a service to organize monitors." />
@@ -181,10 +200,12 @@ function ProjectDetailContent({
               isCollapsed={Boolean(collapsedServices[service.id])}
               onToggle={() => toggleService(service.id)}
               onEdit={() => {
+                if (isArchived) return
                 setEditingService(service)
                 setServiceModalOpen(true)
               }}
               onDelete={() => {
+                if (isArchived) return
                 setDeleteServiceError(null)
                 setDeletingService(service)
               }}

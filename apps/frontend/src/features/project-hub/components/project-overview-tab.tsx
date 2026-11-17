@@ -14,6 +14,40 @@ interface ProjectOverviewTabProps {
   onSelectTab: (tab: ProjectHubTab) => void
 }
 
+interface SummaryTileProps {
+  title: string
+  icon: React.ReactNode
+  primary: string
+  secondary: string
+  onOpen: () => void
+}
+
+function SummaryTile({ title, icon, primary, secondary, onOpen }: SummaryTileProps) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardTitle className="text-sm font-medium flex items-center gap-2">
+          {icon}
+          {title}
+        </CardTitle>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs"
+          aria-label={`Open ${title}`}
+          onClick={onOpen}
+        >
+          Open <RiArrowRightLine className="ml-1 h-3.5 w-3.5" />
+        </Button>
+      </CardHeader>
+      <CardContent className="text-sm text-muted-foreground">
+        <p className="text-foreground font-semibold">{primary}</p>
+        <p>{secondary}</p>
+      </CardContent>
+    </Card>
+  )
+}
+
 export function ProjectOverviewTab({
   summary,
   overviewMarkdown,
@@ -24,79 +58,31 @@ export function ProjectOverviewTab({
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <RiTaskLine className="h-4 w-4 text-muted-foreground" />
-              Tasks
-            </CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              aria-label="Open Tasks"
-              onClick={() => onSelectTab('tasks')}
-            >
-              Open <RiArrowRightLine className="ml-1 h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            <p className="text-foreground font-semibold">{summary.tasks.activeCount} active</p>
-            <p>
-              {summary.tasks.inProgressCount} in progress · {summary.tasks.overdueCount} overdue
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <RiDatabase2Line className="h-4 w-4 text-muted-foreground" />
-              Backups
-            </CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              aria-label="Open Backups"
-              onClick={() => onSelectTab('backups')}
-            >
-              Open <RiArrowRightLine className="ml-1 h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            <p className="text-foreground font-semibold">
-              {summary.backup.configured
-                ? (summary.backup.lastJobStatus ?? 'Configured')
-                : 'Not configured'}
-            </p>
-            <p>{summary.backup.defaultStorageTargetName ?? 'No default target'}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <RiPulseLine className="h-4 w-4 text-muted-foreground" />
-              Uptime
-            </CardTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              aria-label="Open Uptime"
-              onClick={() => onSelectTab('uptime')}
-            >
-              Open <RiArrowRightLine className="ml-1 h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            <p className="text-foreground font-semibold">{summary.uptime.health}</p>
-            <p>
-              {summary.uptime.monitorsUp}/{summary.uptime.monitorsTotal} monitors up
-            </p>
-          </CardContent>
-        </Card>
+        <SummaryTile
+          title="Tasks"
+          icon={<RiTaskLine className="h-4 w-4 text-muted-foreground" />}
+          primary={`${summary.tasks.activeCount} active`}
+          secondary={`${summary.tasks.inProgressCount} in progress · ${summary.tasks.overdueCount} overdue`}
+          onOpen={() => onSelectTab('tasks')}
+        />
+        <SummaryTile
+          title="Backups"
+          icon={<RiDatabase2Line className="h-4 w-4 text-muted-foreground" />}
+          primary={
+            summary.backup.configured
+              ? (summary.backup.lastJobStatus ?? 'Configured')
+              : 'Not configured'
+          }
+          secondary={summary.backup.defaultStorageTargetName ?? 'No default target'}
+          onOpen={() => onSelectTab('backups')}
+        />
+        <SummaryTile
+          title="Uptime"
+          icon={<RiPulseLine className="h-4 w-4 text-muted-foreground" />}
+          primary={summary.uptime.health}
+          secondary={`${summary.uptime.monitorsUp}/${summary.uptime.monitorsTotal} monitors up`}
+          onOpen={() => onSelectTab('uptime')}
+        />
       </div>
 
       <MarkdownEditor

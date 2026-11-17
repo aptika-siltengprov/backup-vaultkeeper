@@ -216,7 +216,7 @@ describe('AllProjectsRoute (/projects)', () => {
     const { router } = await renderAllProjectsRoute()
     await screen.findByText('Alpha App')
 
-    const tasksStrip = screen.getAllByTestId('strip-tasks')[0]
+    const tasksStrip = screen.getAllByRole('button', { name: /Tasks/i })[0]
     fireEvent.click(tasksStrip)
 
     await waitFor(() => {
@@ -229,7 +229,7 @@ describe('AllProjectsRoute (/projects)', () => {
     await renderAllProjectsRoute()
     await screen.findByText('Beta Service')
 
-    const pinButton = screen.getByRole('button', { name: 'Pin project Beta Service' })
+    const pinButton = screen.getByRole('button', { name: 'Pin Beta Service' })
     fireEvent.click(pinButton)
 
     await waitFor(() => {
@@ -241,7 +241,7 @@ describe('AllProjectsRoute (/projects)', () => {
   it('shows empty and error states', async () => {
     fetchProjectHubSummariesMock.mockResolvedValueOnce([])
     await renderAllProjectsRoute()
-    expect(await screen.findByText(/no projects found/i)).toBeInTheDocument()
+    expect(await screen.findByText(/no projects/i)).toBeInTheDocument()
 
     fetchProjectHubSummariesMock.mockRejectedValueOnce(new Error('Network down'))
     await renderAllProjectsRoute()

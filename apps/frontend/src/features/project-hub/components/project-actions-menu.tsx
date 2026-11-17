@@ -12,25 +12,28 @@ import type { ProjectHubActions, ProjectHubSummaryItem } from '../types/project-
 interface ProjectRowActionsProps {
   project: ProjectHubSummaryItem
   actions: ProjectHubActions
+  showPin?: boolean
 }
 
-export function ProjectRowActions({ project, actions }: ProjectRowActionsProps) {
+export function ProjectRowActions({ project, actions, showPin = true }: ProjectRowActionsProps) {
   return (
     <div className="flex items-center gap-1 shrink-0">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
-        onClick={() => actions.onTogglePin(project)}
-      >
-        {project.pinned ? (
-          <RiPushpinFill className="size-4 text-primary" />
-        ) : (
-          <RiPushpinLine className="size-4 text-muted-foreground" />
-        )}
-      </Button>
+      {showPin && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+          onClick={() => actions.onTogglePin(project)}
+        >
+          {project.pinned ? (
+            <RiPushpinFill className="size-4 text-primary" />
+          ) : (
+            <RiPushpinLine className="size-4 text-muted-foreground" />
+          )}
+        </Button>
+      )}
       <ProjectActionsMenu project={project} actions={actions} />
     </div>
   )

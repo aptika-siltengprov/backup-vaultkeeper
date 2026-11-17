@@ -23,7 +23,7 @@ const projectSearchSchema = z.object({
   tab: z
     .enum(['overview', 'tasks', 'backups', 'uptime', 'board', 'table', 'milestones'])
     .optional(),
-  view: z.enum(['board', 'table', 'milestones']).optional(),
+  view: z.enum(['board', 'table', 'milestones', 'jobs', 'keys']).optional(),
   task: z.string().optional(),
 })
 
@@ -34,10 +34,14 @@ function resolveTabAndView(
   if (tabParam === 'board' || tabParam === 'table' || tabParam === 'milestones') {
     return { activeTab: 'tasks', tasksView: tabParam }
   }
+  const tasksView: TasksSubView =
+    viewParam === 'board' || viewParam === 'table' || viewParam === 'milestones'
+      ? viewParam
+      : 'board'
   if (tabParam === 'tasks' || tabParam === 'backups' || tabParam === 'uptime') {
-    return { activeTab: tabParam, tasksView: viewParam ?? 'board' }
+    return { activeTab: tabParam, tasksView }
   }
-  return { activeTab: 'overview', tasksView: viewParam ?? 'board' }
+  return { activeTab: 'overview', tasksView }
 }
 
 export const Route = createFileRoute('/_auth/projects/$projectId')({

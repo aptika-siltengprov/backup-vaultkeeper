@@ -9,7 +9,7 @@ import {
   type TaskRecord,
 } from '@/features/tasks'
 import { usePageHeader } from '@/hooks/use-page-header'
-import { RiPlayLine, RiPushpinFill, RiPushpinLine } from '@remixicon/react'
+import { RiPushpinFill, RiPushpinLine } from '@remixicon/react'
 import { useState } from 'react'
 import { useProjectHubDetail } from '../hooks/use-project-hub-detail'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
@@ -90,13 +90,6 @@ export function ProjectHubDetailContent({
               )}
               {pinned ? 'Pinned' : 'Pin'}
             </Button>
-
-            {activeTab === 'backups' && (
-              <Button size="sm" disabled={isArchived} onClick={() => setBackupTriggerOpen(true)}>
-                <RiPlayLine className="h-4 w-4" />
-                Trigger Backup
-              </Button>
-            )}
           </div>
         </div>
       </div>
@@ -154,7 +147,7 @@ export function ProjectHubDetailContent({
         </TabsContent>
 
         <TabsContent value="uptime">
-          <ProjectUptimeTab projectId={project.id} />
+          <ProjectUptimeTab projectId={project.id} isArchived={isArchived} />
         </TabsContent>
       </Tabs>
     </PageWrapper>

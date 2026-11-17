@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ProjectModal } from '@/features/projects'
+import { ProjectDeleteDialog, ProjectModal } from '@/features/projects'
 import { useProjectHubProjects } from '../hooks/use-project-hub-projects'
 import { extractAvailableTags, filterAndSortProjects } from '../lib/project-hub-filters'
 import type { ProjectHubDisplayStyle, ProjectHubSortOption } from '../types/project-hub'
@@ -104,18 +103,12 @@ export function AllProjectsView() {
         onSuccess={handleModalSuccess}
       />
 
-      <ConfirmDialog
+      <ProjectDeleteDialog
         open={Boolean(deletingProject)}
         onOpenChange={(open) => {
           if (!open) setDeletingProject(null)
         }}
-        title="Delete project"
-        description={
-          deletingProject
-            ? `Are you sure you want to delete "${deletingProject.name}"? This action cannot be undone.`
-            : ''
-        }
-        confirmText="Delete"
+        projectName={deletingProject?.name ?? ''}
         onConfirm={() => void handleConfirmDelete()}
       />
     </div>

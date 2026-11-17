@@ -1,4 +1,5 @@
 import { db } from '../../../db.js'
+import { computeAggregateHealth } from './uptime-projects.domain.js'
 
 export interface UptimeProjectSummary {
   configured: boolean
@@ -77,13 +78,9 @@ export function getUptimeSummariesByProjectIds(
   for (const [projectId, states] of critStates.entries()) {
     const entry = result.get(projectId)
     if (!entry) continue
-    if (states.includes('DOWN')) {
-      entry.health = 'down'
-    } else if (states.includes('DEGRADED')) {
-      entry.health = 'degraded'
-    } else if (states.includes('UP')) {
-      entry.health = 'up'
-    }
+    const agg = computeAggregateHealth(states as Parameters<typeof computeAggregateHealth>[0])
+    entry.health =
+      agg === 'DOWN' ? 'down' : agg === 'DEGRADED' ? 'degraded' : agg === 'UP' ? 'up' : 'unknown'
   }
 
   const incidentRows = db

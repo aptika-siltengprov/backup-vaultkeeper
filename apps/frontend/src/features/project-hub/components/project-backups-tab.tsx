@@ -20,6 +20,8 @@ import { useProjectBackups } from '../hooks/use-project-backups'
 interface ProjectBackupsTabProps {
   project: ProjectDetails
   isArchived: boolean
+  view?: 'jobs' | 'keys'
+  onViewChange?: (view: 'jobs' | 'keys') => void
   triggerOpen?: boolean
   onTriggerOpenChange?: (open: boolean) => void
 }
@@ -27,11 +29,15 @@ interface ProjectBackupsTabProps {
 export function ProjectBackupsTab({
   project,
   isArchived,
+  view,
+  onViewChange,
   triggerOpen: controlledTriggerOpen,
   onTriggerOpenChange,
 }: ProjectBackupsTabProps) {
   const id = project.id
-  const [subTab, setSubTab] = useState<'jobs' | 'keys'>('jobs')
+  const [internalSubTab, setInternalSubTab] = useState<'jobs' | 'keys'>('jobs')
+  const subTab = view ?? internalSubTab
+  const setSubTab = onViewChange ?? setInternalSubTab
   const [configOpen, setConfigOpen] = useState(false)
   const [internalTriggerOpen, setInternalTriggerOpen] = useState(false)
   const [createKeyOpen, setCreateKeyOpen] = useState(false)
