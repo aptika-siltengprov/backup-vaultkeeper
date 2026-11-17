@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 
-it('fetchAppKeys sends GET to /api/apps/:id/keys and returns mapped AppKeyMetadata[]', async () => {
+it('fetchAppKeys sends GET to /api/projects/:id/backup-keys and returns mapped AppKeyMetadata[]', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: () => Promise.resolve(mockAppKeyItems),
@@ -37,7 +37,7 @@ it('fetchAppKeys sends GET to /api/apps/:id/keys and returns mapped AppKeyMetada
 
   const result = await fetchAppKeys(1)
 
-  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/apps/1/keys')
+  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/projects/1/backup-keys')
   expect(result).toHaveLength(1)
   expect(result[0].id).toBe(1)
   expect(result[0].keyPrefix).toBe('prod_')
@@ -54,7 +54,7 @@ it('fetchAppKeys throws error on non-ok response', async () => {
   await expect(fetchAppKeys(99)).rejects.toThrow('Failed to fetch keys')
 })
 
-it('fetchGlobalKeys sends GET to /api/app-keys and returns mapped GlobalAppKey[]', async () => {
+it('fetchGlobalKeys sends GET to /api/backup-keys and returns mapped GlobalAppKey[]', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     json: () => Promise.resolve(mockGlobalKeyItems),
@@ -62,7 +62,7 @@ it('fetchGlobalKeys sends GET to /api/app-keys and returns mapped GlobalAppKey[]
 
   const result = await fetchGlobalKeys()
 
-  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/app-keys')
+  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/backup-keys')
   expect(result).toHaveLength(1)
   expect(result[0].id).toBe(1)
   expect(result[0].appId).toBe(1)

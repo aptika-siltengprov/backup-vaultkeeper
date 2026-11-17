@@ -5,10 +5,13 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from '@tanstack/react-router'
 import type { Project } from '@/features/projects'
 import type { StorageTarget } from '@/features/backup'
+import { PageHeaderProvider } from '@/components/shared/page-header-provider'
+import { NavbarPageAction, NavbarPageInfo } from '@/routes/_auth'
 
 const listProjectsMock = vi.fn()
 const listStorageTargetsMock = vi.fn()
@@ -21,6 +24,14 @@ vi.mock('@/features/projects', async (importOriginal) => {
   }
 })
 
+vi.mock('@/features/backup/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/backup/api')>()
+  return {
+    ...actual,
+    listStorageTargets: (...args: unknown[]) => listStorageTargetsMock(...args),
+  }
+})
+
 vi.mock('@/features/backup', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/backup')>()
   return {
@@ -29,7 +40,8 @@ vi.mock('@/features/backup', async (importOriginal) => {
   }
 })
 
-const { BackupsProjectsPage } = await import('./index')
+const { Route } = await import('./index')
+const BackupsProjectsPage = Route.options.component!
 
 const projects: Project[] = [
   {
@@ -84,7 +96,15 @@ const storageTargets: StorageTarget[] = [
 ]
 
 function renderPage() {
-  const rootRoute = createRootRoute()
+  const rootRoute = createRootRoute({
+    component: () => (
+      <PageHeaderProvider>
+        <NavbarPageInfo />
+        <NavbarPageAction />
+        <Outlet />
+      </PageHeaderProvider>
+    ),
+  })
   const indexRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/backups/projects',

@@ -30,14 +30,14 @@ export interface RevokeAppKeyOptions {
 }
 
 export async function fetchAppKeys(appId: number, signal?: AbortSignal): Promise<AppKeyMetadata[]> {
-  const res = await fetch(`/api/apps/${appId}/keys`, { signal })
+  const res = await fetch(`/api/projects/${appId}/backup-keys`, { signal })
   if (!res.ok) throw new Error('Failed to fetch keys')
   const data = (await res.json()) as AppKeyMetadataResponse[]
   return data.map(mapAppKeyResponse)
 }
 
 export async function fetchGlobalKeys(signal?: AbortSignal): Promise<GlobalAppKey[]> {
-  const res = await fetch('/api/app-keys', { signal })
+  const res = await fetch('/api/backup-keys', { signal })
   if (!res.ok) throw new Error('Failed to fetch app keys')
   const data = (await res.json()) as GlobalAppKeyResponse[]
   return data.map(mapGlobalAppKeyResponse)
@@ -53,7 +53,7 @@ export async function createAppKey(
   const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
 
   try {
-    const response = await fetch(`/api/apps/${appId}/keys`, {
+    const response = await fetch(`/api/projects/${appId}/backup-keys`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(values),
@@ -100,7 +100,7 @@ export async function revokeAppKey(options: RevokeAppKeyOptions): Promise<VoidRe
   const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
 
   try {
-    const response = await fetch(`/api/apps/${appId}/keys/${keyId}`, {
+    const response = await fetch(`/api/projects/${appId}/backup-keys/${keyId}`, {
       method: 'DELETE',
       signal: combinedSignal,
     })
