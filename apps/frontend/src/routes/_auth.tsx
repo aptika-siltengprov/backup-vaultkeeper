@@ -8,6 +8,12 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
@@ -17,7 +23,7 @@ import { useBreadcrumbs } from '@/hooks/use-breadcrumbs'
 import { usePageHeaderValue } from '@/hooks/use-page-header'
 import { useTheme } from '@/components/theme-provider'
 import { authClient } from '@/lib/auth-client'
-import { RiAlertFill, RiFireLine, RiNotification3Fill } from '@remixicon/react'
+import { RiAlertFill, RiFireLine, RiMoreLine, RiNotification3Fill } from '@remixicon/react'
 import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
 import * as React from 'react'
 
@@ -106,36 +112,60 @@ export function NavbarPageInfo() {
 export function NavbarPageAction() {
   const header = usePageHeaderValue()
   const action = header?.action
-  if (!action) return null
-
-  if (action.to) {
-    return (
-      <Button
-        asChild
-
-        variant={action.variant ?? 'default'}
-        aria-label={action.ariaLabel}
-        className="shrink-0"
-      >
-        <Link to={action.to}>
-          {action.icon}
-          {action.label}
-        </Link>
-      </Button>
-    )
-  }
+  const menuActions = header?.menuActions
+  if (!action && !menuActions?.length) return null
 
   return (
-    <Button
-      variant={action.variant ?? 'default'}
-      onClick={action.onClick}
-      disabled={action.disabled}
-      aria-label={action.ariaLabel}
-      className="shrink-0"
-    >
-      {action.icon}
-      {action.label}
-    </Button>
+    <div className="flex shrink-0 items-center gap-2">
+      {action &&
+        (action.to ? (
+          <Button
+            asChild
+            variant={action.variant ?? 'default'}
+            aria-label={action.ariaLabel}
+            className="shrink-0"
+          >
+            <Link to={action.to}>
+              {action.icon}
+              {action.label}
+            </Link>
+          </Button>
+        ) : (
+          <Button
+            variant={action.variant ?? 'default'}
+            onClick={action.onClick}
+            disabled={action.disabled}
+            aria-label={action.ariaLabel}
+            className="shrink-0"
+          >
+            {action.icon}
+            {action.label}
+          </Button>
+        ))}
+
+      {menuActions && menuActions.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="More actions">
+              <RiMoreLine className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className='w-40'>
+            {menuActions.map((item) => (
+              <DropdownMenuItem
+                key={item.label}
+                variant={item.variant}
+                disabled={item.disabled}
+                onClick={item.onClick}
+              >
+                {item.icon}
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
   )
 }
 

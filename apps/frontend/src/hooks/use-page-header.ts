@@ -12,10 +12,19 @@ export interface PageHeaderAction {
   ariaLabel?: string
 }
 
+export interface PageHeaderMenuAction {
+  label: string
+  icon?: React.ReactNode
+  onClick: () => void
+  variant?: 'default' | 'destructive'
+  disabled?: boolean
+}
+
 export interface PageHeaderConfig {
   title: string
   description?: string
   action?: PageHeaderAction
+  menuActions?: PageHeaderMenuAction[]
 }
 
 export type PageHeaderSetter = React.Dispatch<React.SetStateAction<PageHeaderConfig | null>>
@@ -51,10 +60,12 @@ export function usePageHeader(config: PageHeaderConfig) {
 
   const onClickRef = React.useRef(config.action?.onClick)
   const iconRef = React.useRef(config.action?.icon)
+  const menuActionsRef = React.useRef(config.menuActions)
 
   React.useLayoutEffect(() => {
     onClickRef.current = config.action?.onClick
     iconRef.current = config.action?.icon
+    menuActionsRef.current = config.menuActions
   })
 
   const title = config.title
@@ -66,6 +77,10 @@ export function usePageHeader(config: PageHeaderConfig) {
   const actionDisabled = config.action?.disabled
   const actionAriaLabel = config.action?.ariaLabel
   const hasOnClick = Boolean(config.action?.onClick)
+  const menuActionsKey =
+    config.menuActions
+      ?.map((item) => `${item.label}:${item.disabled ? 1 : 0}:${item.variant ?? ''}`)
+      .join('|') ?? ''
 
   React.useLayoutEffect(() => {
     if (!setHeader) return
@@ -83,6 +98,10 @@ export function usePageHeader(config: PageHeaderConfig) {
             ariaLabel: actionAriaLabel,
           }
         : undefined,
+      menuActions: menuActionsRef.current?.map((item, index) => ({
+        ...item,
+        onClick: () => menuActionsRef.current?.[index]?.onClick(),
+      })),
     })
   }, [
     setHeader,
@@ -95,6 +114,7 @@ export function usePageHeader(config: PageHeaderConfig) {
     actionDisabled,
     actionAriaLabel,
     hasOnClick,
+    menuActionsKey,
   ])
 
   React.useLayoutEffect(() => {
