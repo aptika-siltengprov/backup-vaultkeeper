@@ -202,6 +202,7 @@ describe('AllProjectsRoute (/projects)', () => {
     await renderAllProjectsRoute()
     await screen.findByText('Alpha App')
 
+    fireEvent.click(screen.getByRole('combobox', { name: 'Search' }))
     const searchInput = screen.getByPlaceholderText(/search projects/i)
     fireEvent.change(searchInput, { target: { value: 'BET' } })
 

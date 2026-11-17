@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import { RiAddLine } from '@remixicon/react'
 import { EmptyState, ErrorState } from '@/components/shared/placeholder-states'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProjectDeleteDialog, ProjectModal } from '@/features/projects'
+import { usePageHeader } from '@/hooks/use-page-header'
 import { useProjectHubProjects } from '../hooks/use-project-hub-projects'
 import { extractAvailableTags, filterAndSortProjects } from '../lib/project-hub-filters'
 import type { ProjectHubDisplayStyle, ProjectHubSortOption } from '../types/project-hub'
@@ -55,6 +57,16 @@ export function AllProjectsView() {
     [projects, search, selectedTag, sortBy],
   )
 
+  usePageHeader({
+    title: 'Projects',
+    description: 'Manage your projects, tasks, backups, and uptime monitors',
+    action: {
+      label: 'New project',
+      icon: <RiAddLine className="size-4" />,
+      onClick: openCreateModal,
+    },
+  })
+
   return (
     <div className="space-y-6">
       <ProjectHubToolbar
@@ -67,7 +79,6 @@ export function AllProjectsView() {
         onSortByChange={setSortBy}
         displayStyle={displayStyle}
         onDisplayStyleChange={handleDisplayStyleChange}
-        onNewProject={openCreateModal}
       />
 
       {loading ? (

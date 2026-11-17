@@ -1,13 +1,7 @@
-import { RiAddLine, RiLayoutGridLine, RiSearchLine, RiTableLine } from '@remixicon/react'
+import { RiLayoutGridLine, RiPriceTag3Line, RiSortDesc, RiTableLine } from '@remixicon/react'
+import { FilterPill, type FilterPillOption } from '@/components/shared/filter-pill'
+import { SearchFilterPill } from '@/components/shared/search-filter-pill'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import type { ProjectHubDisplayStyle, ProjectHubSortOption } from '../types/project-hub'
 
 interface ProjectHubToolbarProps {
@@ -20,8 +14,14 @@ interface ProjectHubToolbarProps {
   onSortByChange: (value: ProjectHubSortOption) => void
   displayStyle: ProjectHubDisplayStyle
   onDisplayStyleChange: (style: ProjectHubDisplayStyle) => void
-  onNewProject: () => void
 }
+
+const SORT_OPTIONS: FilterPillOption[] = [
+  { value: 'default', label: 'Pinned first' },
+  { value: 'name', label: 'Name (A–Z)' },
+  { value: 'updated', label: 'Recently updated' },
+  { value: 'health', label: 'Health (worst first)' },
+]
 
 export function ProjectHubToolbar({
   search,
@@ -33,45 +33,40 @@ export function ProjectHubToolbar({
   onSortByChange,
   displayStyle,
   onDisplayStyleChange,
-  onNewProject,
 }: ProjectHubToolbarProps) {
+  const tagOptions: FilterPillOption[] = availableTags.map((tag) => ({
+    value: tag,
+    label: tag,
+  }))
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2 flex-1 min-w-60">
-        <div className="relative flex-1 max-w-xs">
-          <RiSearchLine className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-          <Input
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search projects..."
-            aria-label="Search projects"
-            className="pl-9"
-          />
-        </div>
-        <Select value={selectedTag} onValueChange={onSelectedTagChange}>
-          <SelectTrigger className="w-40" aria-label="Filter by tag">
-            <SelectValue placeholder="All tags" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All tags</SelectItem>
-            {availableTags.map((tag) => (
-              <SelectItem key={tag} value={tag}>
-                {tag}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={sortBy} onValueChange={(v) => onSortByChange(v as ProjectHubSortOption)}>
-          <SelectTrigger className="w-44" aria-label="Sort projects">
-            <SelectValue placeholder="Sort" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="default">Pinned first</SelectItem>
-            <SelectItem value="name">Name (A–Z)</SelectItem>
-            <SelectItem value="updated">Recently updated</SelectItem>
-            <SelectItem value="health">Health (worst first)</SelectItem>
-          </SelectContent>
-        </Select>
+        <SearchFilterPill
+          value={search}
+          onChange={onSearchChange}
+          placeholder="Search projects..."
+          title="Search"
+        />
+        <FilterPill
+          mode="single"
+          title="Tag"
+          icon={RiPriceTag3Line}
+          options={tagOptions}
+          value={selectedTag === 'all' ? '' : selectedTag}
+          onChange={(val) => onSelectedTagChange(val || 'all')}
+          searchPlaceholder="Filter tags..."
+          emptyMessage="No tags found."
+        />
+        <FilterPill
+          mode="single"
+          title="Sort"
+          icon={RiSortDesc}
+          options={SORT_OPTIONS}
+          value={sortBy}
+          onChange={(val) => onSortByChange((val || 'default') as ProjectHubSortOption)}
+          searchable={false}
+        />
       </div>
       <div className="flex items-center gap-2">
         <div
@@ -100,10 +95,6 @@ export function ProjectHubToolbar({
             <RiTableLine className="size-4" />
           </Button>
         </div>
-        <Button type="button" onClick={onNewProject}>
-          <RiAddLine className="size-4 mr-1" />
-          New project
-        </Button>
       </div>
     </div>
   )
