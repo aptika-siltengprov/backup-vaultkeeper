@@ -518,6 +518,17 @@ export function initDatabase(): void {
         last_execution_at TEXT,
         metadata_json TEXT
       );
+
+      CREATE TABLE IF NOT EXISTS project_pins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, project_id)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_project_pins_user_id ON project_pins(user_id);
     `)
 
     logger.info('SQLite database schema initialized successfully')

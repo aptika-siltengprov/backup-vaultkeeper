@@ -19,6 +19,10 @@ export {
   triggerProjectBackup,
   type TriggerBackupOpts,
 } from './jobs/backup-jobs.trigger.js'
+export {
+  getBackupSummariesByProjectIds,
+  type BackupProjectSummary,
+} from './jobs/backup-summary.store.js'
 export { listSchedulableProjects, type SchedulableProject } from './jobs/backup-scheduler.store.js'
 export { sendTrigger, type TriggerResult } from './apps/trigger-sender.js'
 export { scheduleVerification, verifyBackupFile } from './jobs/backup-verification.service.js'

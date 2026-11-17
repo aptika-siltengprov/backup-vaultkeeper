@@ -155,5 +155,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     return
   }
 
+  res.locals.user = session.user
   next()
 }

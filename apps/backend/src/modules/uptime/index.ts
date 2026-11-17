@@ -25,6 +25,10 @@ export * from './schemas/index.js'
 // Projects Domain & Store
 export * from './projects/uptime-projects.domain.js'
 export * from './projects/uptime-projects.store.js'
+export {
+  getUptimeSummariesByProjectIds,
+  type UptimeProjectSummary,
+} from './projects/uptime-summary.store.js'
 
 // Monitors Domain, Store & Auth
 export * from './monitors/uptime-monitors-auth.js'

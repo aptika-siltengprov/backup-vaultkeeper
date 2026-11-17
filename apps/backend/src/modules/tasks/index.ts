@@ -35,3 +35,9 @@ export { myFocusRouter } from './my-focus/my-focus.routes.js'
 
 // Seed
 export { seedTasksDomain } from './seed/tasks-seed.js'
+
+// Summaries
+export {
+  getTasksSummariesByProjectIds,
+  type TasksProjectSummary,
+} from './tasks/tasks-summary.store.js'
