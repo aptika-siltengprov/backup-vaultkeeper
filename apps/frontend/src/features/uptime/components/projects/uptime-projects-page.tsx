@@ -1,24 +1,30 @@
-import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { usePageHeader } from '@/hooks/use-page-header'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import {
+  archiveProject,
+  ProjectAvatar,
+  ProjectDeleteDialog,
+  ProjectModal,
+  type Project,
+} from '@/features/projects'
 import { deleteUptimeProject } from '../../api/uptime-projects-api.js'
 import type { UptimeProject } from '../../types/index.js'
 import {
   RiAddLine,
+  RiArchiveLine,
   RiDeleteBinLine,
   RiEditLine,
-  RiFolderLine,
   RiSearchLine,
 } from '@remixicon/react'
 import { Await, Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
 import { HealthBadge } from '../shared/health-badge.js'
-import { ProjectModal } from './project-modal.js'
 
 export interface UptimeProjectsPageProps {
   projectsPromise: Promise<UptimeProject[]>
@@ -44,7 +50,6 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
   const [editingProject, setEditingProject] = React.useState<UptimeProject | null>(null)
   const [deletingProject, setDeletingProject] = React.useState<UptimeProject | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
-  const [deleteError, setDeleteError] = React.useState<string | null>(null)
 
   const filteredProjects = React.useMemo(() => {
     const query = search.toLowerCase().trim()
@@ -53,19 +58,33 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
       (p) =>
         p.name.toLowerCase().includes(query) ||
         p.slug.toLowerCase().includes(query) ||
+        (p.key && p.key.toLowerCase().includes(query)) ||
         (p.description && p.description.toLowerCase().includes(query)),
     )
   }, [projects, search])
 
+  async function handleArchive(project: UptimeProject) {
+    try {
+      const res = await archiveProject(project.id)
+      if (!res.success) {
+        toast.error(res.error ?? 'Failed to archive project')
+        return
+      }
+      toast.success('Project archived')
+      await router.invalidate()
+    } catch (err) {
+      toast.error((err as Error).message || 'Unexpected error')
+    }
+  }
+
   async function handleDeleteConfirm() {
     if (!deletingProject) return
     setIsDeleting(true)
-    setDeleteError(null)
 
     try {
       const res = await deleteUptimeProject(deletingProject.id)
       if (!res.success) {
-        setDeleteError(res.error ?? 'Failed to delete project')
+        toast.error(res.error ?? 'Failed to delete project')
         setIsDeleting(false)
         return
       }
@@ -74,7 +93,7 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
       await router.invalidate()
       setDeletingProject(null)
     } catch (err) {
-      setDeleteError((err as Error).message || 'Unexpected error')
+      toast.error((err as Error).message || 'Unexpected error')
     } finally {
       setIsDeleting(false)
     }
@@ -135,12 +154,18 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
                       <Link
                         to="/uptime/projects/$projectId"
                         params={{ projectId: String(project.id) }}
-                        className="text-base font-semibold hover:underline flex items-center gap-1.5 truncate"
+                        className="text-base font-semibold hover:underline flex items-center gap-2 truncate"
                       >
-                        <RiFolderLine className="size-4 text-muted-foreground shrink-0" />
+                        <ProjectAvatar
+                          name={project.name}
+                          logoUrl={project.logoUrl ?? null}
+                          size="sm"
+                        />
                         <span className="truncate">{project.name}</span>
                       </Link>
-                      <p className="text-xs text-muted-foreground font-mono">{project.slug}</p>
+                      <p className="text-xs text-muted-foreground font-mono">
+                        {project.key ?? project.slug}
+                      </p>
                     </div>
                     <HealthBadge state={project.healthState} />
                   </div>
@@ -148,6 +173,15 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
                     <CardDescription className="text-xs line-clamp-2 mt-2">
                       {project.description}
                     </CardDescription>
+                  ) : null}
+                  {project.tags && project.tags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {project.tags.map((tag) => (
+                        <Badge key={tag} variant="secondary" className="text-[10px]">
+                          {tag}
+                        </Badge>
+                      ))}
+                    </div>
                   ) : null}
                 </CardHeader>
 
@@ -179,10 +213,16 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          setDeleteError(null)
-                          setDeletingProject(project)
-                        }}
+                        onClick={() => handleArchive(project)}
+                        aria-label={`Archive ${project.name}`}
+                        className="h-8 w-8 p-0"
+                      >
+                        <RiArchiveLine className="size-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeletingProject(project)}
                         aria-label={`Delete ${project.name}`}
                         className="h-8 w-8 p-0 text-destructive hover:text-destructive"
                       >
@@ -197,21 +237,20 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
         </div>
       )}
 
-      <ProjectModal open={modalOpen} onOpenChange={setModalOpen} project={editingProject} />
+      <ProjectModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        project={editingProject as unknown as Project | null}
+        onSuccess={() => router.invalidate()}
+      />
 
-      <ConfirmDialog
+      <ProjectDeleteDialog
         open={Boolean(deletingProject)}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeletingProject(null)
-            setDeleteError(null)
-          }
+          if (!open) setDeletingProject(null)
         }}
-        title="Delete Project"
-        description={`Are you sure you want to delete "${deletingProject?.name}"? All associated services and monitors will be permanently removed.`}
-        confirmText="Delete"
-        loading={isDeleting}
-        error={deleteError}
+        projectName={deletingProject?.name ?? ''}
+        isPending={isDeleting}
         onConfirm={handleDeleteConfirm}
       />
     </div>

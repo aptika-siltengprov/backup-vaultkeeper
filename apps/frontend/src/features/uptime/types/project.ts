@@ -16,6 +16,10 @@ export interface UptimeProject {
   id: number
   name: string
   slug: string
+  key?: string
+  tags?: string[]
+  avatarColor?: string | null
+  logoUrl?: string | null
   description: string | null
   createdAt: string
   updatedAt: string
@@ -41,6 +45,10 @@ export interface RawUptimeProjectResponse {
   id: number
   name: string
   slug: string
+  key?: string
+  tags?: string[]
+  avatar_color?: string | null
+  logo_url?: string | null
   description: string | null
   created_at: string
   updated_at: string
@@ -83,6 +91,10 @@ export function mapUptimeProjectResponse(raw: RawUptimeProjectResponse): UptimeP
     id: raw.id,
     name: raw.name,
     slug: raw.slug,
+    key: raw.key,
+    tags: raw.tags,
+    avatarColor: raw.avatar_color,
+    logoUrl: raw.logo_url,
     description: raw.description,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,

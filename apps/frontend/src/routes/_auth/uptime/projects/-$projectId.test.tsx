@@ -351,4 +351,147 @@ describe('/uptime/projects/$projectId route', () => {
 
     expect(await screen.findByText(/Failed to load project details/i)).toBeInTheDocument()
   })
+
+  it('renders ProjectAvatar, project key, and tags, and supports archive and permanent delete', async () => {
+    const archiveSpy = vi.fn()
+    const deleteSpy = vi.fn()
+
+    renderProjectDetailRoute({
+      project: {
+        id: 1,
+        name: 'Core Platform',
+        slug: 'core-platform',
+        key: 'CORE',
+        tags: ['prod'],
+        description: 'Core infrastructure APIs',
+        created_at: '2026-11-12T00:00:00.000Z',
+        updated_at: '2026-11-12T00:00:00.000Z',
+        health_state: 'UP',
+        services: [],
+      } as never,
+      monitors: [],
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      const method = (
+        init?.method ?? (typeof input === 'string' ? 'GET' : (input as Request).method)
+      ).toUpperCase()
+      if (url.includes('/api/projects/tags')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve([]) } as Response)
+      }
+      if (method === 'PATCH' && url.includes('/api/projects/1')) {
+        archiveSpy()
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ id: 1, archived_at: '2026-11-17T00:00:00.000Z' }),
+        } as Response)
+      }
+      if (method === 'DELETE' && url.includes('/api/uptime/projects/1')) {
+        deleteSpy()
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ deleted: true }),
+        } as Response)
+      }
+      if (url.includes('/api/uptime/monitors')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve([]) } as Response)
+      }
+      if (url.includes('/api/uptime/projects')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              id: 1,
+              name: 'Core Platform',
+              slug: 'core-platform',
+              key: 'CORE',
+              tags: ['prod'],
+              description: 'Core infrastructure APIs',
+              created_at: '2026-11-12T00:00:00.000Z',
+              updated_at: '2026-11-12T00:00:00.000Z',
+              health_state: 'UP',
+              services: [],
+            }),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unhandled fetch: ${url}`))
+    })
+
+    expect(await screen.findByText('Core Platform')).toBeInTheDocument()
+    expect(screen.getByText('CORE')).toBeInTheDocument()
+    expect(screen.getByText('prod')).toBeInTheDocument()
+
+    const archiveBtn = screen.getByRole('button', { name: /archive project/i })
+    fireEvent.click(archiveBtn)
+    await waitFor(() => {
+      expect(archiveSpy).toHaveBeenCalled()
+    })
+  })
+
+  it('opens ProjectDeleteDialog on Delete Project and executes permanent delete', async () => {
+    const deleteSpy = vi.fn()
+
+    renderProjectDetailRoute({
+      project: {
+        id: 1,
+        name: 'Core Platform',
+        slug: 'core-platform',
+        key: 'CORE',
+        tags: ['prod'],
+        description: 'Core infrastructure APIs',
+        created_at: '2026-11-12T00:00:00.000Z',
+        updated_at: '2026-11-12T00:00:00.000Z',
+        health_state: 'UP',
+        services: [],
+      } as never,
+      monitors: [],
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : (input as Request).url
+      const method = (
+        init?.method ?? (typeof input === 'string' ? 'GET' : (input as Request).method)
+      ).toUpperCase()
+      if (method === 'DELETE' && url.includes('/api/uptime/projects/1')) {
+        deleteSpy()
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ deleted: true }),
+        } as Response)
+      }
+      if (url.includes('/api/uptime/monitors')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve([]) } as Response)
+      }
+      if (url.includes('/api/uptime/projects')) {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              id: 1,
+              name: 'Core Platform',
+              slug: 'core-platform',
+              key: 'CORE',
+              tags: ['prod'],
+              description: 'Core infrastructure APIs',
+              created_at: '2026-11-12T00:00:00.000Z',
+              updated_at: '2026-11-12T00:00:00.000Z',
+              health_state: 'UP',
+              services: [],
+            }),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unhandled fetch: ${url}`))
+    })
+
+    const deleteBtn = await screen.findByRole('button', { name: /delete project/i })
+    fireEvent.click(deleteBtn)
+    expect(
+      await screen.findByRole('heading', { name: /permanently delete core platform\?/i }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^delete permanently$/i }))
+    await waitFor(() => {
+      expect(deleteSpy).toHaveBeenCalled()
+    })
+  })
 })

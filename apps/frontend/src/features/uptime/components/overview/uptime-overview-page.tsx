@@ -1,5 +1,6 @@
 import { Await, Link } from '@tanstack/react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ProjectAvatar } from '@/features/projects'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { HealthBadge } from '../shared/health-badge.js'
@@ -84,7 +85,10 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
             {projectSummaries.map((project) => (
               <Card key={project.id} className="justify-between">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                  <CardTitle className="text-sm font-medium">{project.name}</CardTitle>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ProjectAvatar name={project.name} size="sm" />
+                    <CardTitle className="text-sm font-medium truncate">{project.name}</CardTitle>
+                  </div>
                   <HealthBadge state={project.healthState} />
                 </CardHeader>
                 <CardContent className="flex items-center justify-between pt-2">
@@ -92,7 +96,8 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
                     {project.totalMonitors} {project.totalMonitors === 1 ? 'monitor' : 'monitors'}
                   </span>
                   <Link
-                    to={'/uptime/projects' as never}
+                    to="/uptime/projects/$projectId"
+                    params={{ projectId: String(project.id) }}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     View

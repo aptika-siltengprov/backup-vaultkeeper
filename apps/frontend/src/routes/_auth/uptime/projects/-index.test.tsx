@@ -48,11 +48,36 @@ interface MockDataOptions {
     updated_at: string
   }>
   shouldFail?: boolean
+  onArchive?: () => void
+  onDelete?: () => void
 }
 
 function renderProjectsRoute(options?: MockDataOptions) {
-  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = typeof input === 'string' ? input : (input as Request).url
+    const method = (
+      init?.method ?? (typeof input === 'string' ? 'GET' : (input as Request).method)
+    ).toUpperCase()
+    if (url.includes('/api/projects/tags')) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve([]),
+      } as Response)
+    }
+    if (method === 'PATCH' && url.includes('/api/projects/1')) {
+      options?.onArchive?.()
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ id: 1, archived_at: '2026-11-17T00:00:00.000Z' }),
+      } as Response)
+    }
+    if (method === 'DELETE' && url.includes('/api/uptime/projects/1')) {
+      options?.onDelete?.()
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ deleted: true }),
+      } as Response)
+    }
     if (url.includes('/api/uptime/projects')) {
       if (options?.shouldFail) {
         return Promise.resolve({ ok: false, status: 500 } as Response)
@@ -203,7 +228,7 @@ describe('/uptime/projects route', () => {
     const newBtn = await screen.findByRole('button', { name: /new project/i })
     fireEvent.click(newBtn)
 
-    expect(await screen.findByRole('heading', { name: 'Create Project' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'New Project' })).toBeInTheDocument()
   })
 
   it('opens edit modal when edit button is clicked', async () => {
@@ -218,31 +243,20 @@ describe('/uptime/projects route', () => {
   })
 
   it('opens ConfirmDialog on delete and handles deletion', async () => {
-    const deleteSpy = vi.fn().mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ message: 'Project deleted' }),
-    })
+    const deleteSpy = vi.fn()
 
-    renderProjectsRoute()
+    renderProjectsRoute({ onDelete: deleteSpy })
 
     await screen.findByText('Core Platform')
-
-    // Mock fetch for delete
-    const originalFetch = globalThis.fetch
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const url = typeof input === 'string' ? input : (input as Request).url
-      if (init?.method === 'DELETE' && url.includes('/api/uptime/projects/1')) {
-        return deleteSpy()
-      }
-      return originalFetch(input, init)
-    })
 
     const deleteBtn = screen.getByRole('button', { name: /delete core platform/i })
     fireEvent.click(deleteBtn)
 
-    expect(await screen.findByRole('heading', { name: /delete project/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /permanently delete core platform\?/i }),
+    ).toBeInTheDocument()
 
-    const confirmBtn = screen.getByRole('button', { name: /^delete$/i })
+    const confirmBtn = screen.getByRole('button', { name: /^delete permanently$/i })
     fireEvent.click(confirmBtn)
 
     await waitFor(() => {
@@ -254,5 +268,40 @@ describe('/uptime/projects route', () => {
     renderProjectsRoute({ shouldFail: true })
 
     expect(await screen.findByText(/Failed to load uptime projects/i)).toBeInTheDocument()
+  })
+
+  it('renders ProjectAvatar, project key, and tags, and archives a project', async () => {
+    const archiveSpy = vi.fn()
+
+    renderProjectsRoute({
+      onArchive: archiveSpy,
+      projects: [
+        {
+          id: 1,
+          name: 'Core Platform',
+          slug: 'core-platform',
+          key: 'CORE',
+          tags: ['prod', 'api'],
+          description: 'Core infrastructure APIs',
+          created_at: '2026-11-12T00:00:00.000Z',
+          updated_at: '2026-11-12T00:00:00.000Z',
+          health_state: 'UP',
+          services_count: 2,
+          monitors_count: 5,
+        } as never,
+      ],
+    })
+
+    expect(await screen.findByText('Core Platform')).toBeInTheDocument()
+    expect(screen.getByText('CORE')).toBeInTheDocument()
+    expect(screen.getByText('prod')).toBeInTheDocument()
+    expect(screen.getByText('api')).toBeInTheDocument()
+
+    const archiveBtn = screen.getByRole('button', { name: /archive core platform/i })
+    fireEvent.click(archiveBtn)
+
+    await waitFor(() => {
+      expect(archiveSpy).toHaveBeenCalled()
+    })
   })
 })
