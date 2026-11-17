@@ -72,9 +72,9 @@ export function AllProjectsView() {
       />
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex flex-col gap-4">
           {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-52 w-full rounded-xl" />
+            <Skeleton key={i} className="h-36 w-full rounded-xl" />
           ))}
         </div>
       ) : error ? (
@@ -90,7 +90,7 @@ export function AllProjectsView() {
       ) : displayStyle === 'table' ? (
         <ProjectsTable projects={visibleProjects} actions={actions} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex flex-col gap-4">
           {visibleProjects.map((project) => (
             <ProjectCard key={project.id} project={project} actions={actions} />
           ))}

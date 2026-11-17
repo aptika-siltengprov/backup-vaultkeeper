@@ -1,0 +1,31 @@
+import type { ProjectHubSummaryItem } from '../types/project-hub'
+
+export function formatTasksSummary(tasks: ProjectHubSummaryItem['tasks']): string {
+  const parts: string[] = []
+  if (tasks.activeCount === 0) {
+    parts.push('No active tasks')
+  } else {
+    parts.push(`${tasks.activeCount} active`)
+    if (tasks.inProgressCount > 0) parts.push(`${tasks.inProgressCount} in progress`)
+    if (tasks.overdueCount > 0) parts.push(`${tasks.overdueCount} overdue`)
+  }
+  if (tasks.nextMilestone) {
+    parts.push(`Next: ${tasks.nextMilestone.title}`)
+  }
+  return parts.join(' · ')
+}
+
+export function formatBackupSummary(backup: ProjectHubSummaryItem['backup']): string {
+  if (!backup.configured) return 'Not configured'
+  const parts: string[] = [backup.lastJobStatus ?? 'Configured']
+  if (backup.defaultStorageTargetName) parts.push(backup.defaultStorageTargetName)
+  if (backup.nextScheduleRun)
+    parts.push(`Next: ${new Date(backup.nextScheduleRun).toLocaleDateString()}`)
+  return parts.join(' · ')
+}
+
+export function formatUptimeSummary(uptime: ProjectHubSummaryItem['uptime']): string {
+  if (!uptime.configured) return 'Not configured'
+  const base = `${uptime.health} (${uptime.monitorsUp}/${uptime.monitorsTotal})`
+  return uptime.openIncidents > 0 ? `${base} · ${uptime.openIncidents} open` : base
+}

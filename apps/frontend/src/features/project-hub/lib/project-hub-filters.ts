@@ -44,7 +44,7 @@ export function filterAndSortProjects(
   const selectedTag = state.tag.trim()
 
   const filtered = projects.filter((project) => {
-    if (selectedTag && !project.tags.includes(selectedTag)) {
+    if (selectedTag && selectedTag !== 'all' && !project.tags.includes(selectedTag)) {
       return false
     }
     if (!query) return true

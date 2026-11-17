@@ -1,4 +1,6 @@
+import { RiPushpinFill, RiPushpinLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Table,
   TableBody,
@@ -7,6 +9,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  formatBackupSummary,
+  formatTasksSummary,
+  formatUptimeSummary,
+} from '../lib/project-hub-formatters'
 import { ProjectRowActions } from './project-actions-menu'
 import type { ProjectHubActions, ProjectHubSummaryItem } from '../types/project-hub'
 
@@ -26,6 +33,7 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
             <TableHead>Tasks</TableHead>
             <TableHead>Backup</TableHead>
             <TableHead>Uptime</TableHead>
+            <TableHead>Pin</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -59,9 +67,7 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
                   onClick={() => actions.onOpenDetail(project.id, 'tasks')}
                   className="text-xs hover:underline"
                 >
-                  {project.tasks.activeCount === 0
-                    ? 'No active tasks'
-                    : `${project.tasks.activeCount} active`}
+                  {formatTasksSummary(project.tasks)}
                 </button>
               </TableCell>
               <TableCell>
@@ -71,12 +77,10 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
                   className={
                     project.backup.configured
                       ? 'text-xs hover:underline'
-                      : 'text-xs text-amber-600 dark:text-amber-400 hover:underline'
+                      : 'text-xs text-muted-foreground hover:underline'
                   }
                 >
-                  {!project.backup.configured
-                    ? 'Not configured'
-                    : (project.backup.lastJobStatus ?? 'Configured')}
+                  {formatBackupSummary(project.backup)}
                 </button>
               </TableCell>
               <TableCell>
@@ -86,13 +90,27 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
                   className={
                     project.uptime.configured
                       ? 'text-xs hover:underline'
-                      : 'text-xs text-amber-600 dark:text-amber-400 hover:underline'
+                      : 'text-xs text-muted-foreground hover:underline'
                   }
                 >
-                  {!project.uptime.configured
-                    ? 'Not configured'
-                    : `${project.uptime.health} (${project.uptime.monitorsUp}/${project.uptime.monitorsTotal})`}
+                  {formatUptimeSummary(project.uptime)}
                 </button>
+              </TableCell>
+              <TableCell>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  aria-label={project.pinned ? `Unpin ${project.name}` : `Pin ${project.name}`}
+                  onClick={() => void actions.onTogglePin(project)}
+                >
+                  {project.pinned ? (
+                    <RiPushpinFill className="h-4 w-4 text-primary" />
+                  ) : (
+                    <RiPushpinLine className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </Button>
               </TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end">

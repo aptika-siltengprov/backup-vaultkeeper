@@ -15,17 +15,13 @@ export function useProjectHubDetail(
   const handleTogglePin = async () => {
     const nextPinned = !pinned
     setPinned(nextPinned)
-    try {
-      if (nextPinned) {
-        await pinProject(project.id)
-      } else {
-        await unpinProject(project.id)
-      }
-      notifyProjectHubChanged()
-    } catch {
+    const result = nextPinned ? await pinProject(project.id) : await unpinProject(project.id)
+    if (!result.success) {
       setPinned(!nextPinned)
-      toast.error('Failed to update pin')
+      toast.error(result.error)
+      return
     }
+    notifyProjectHubChanged()
   }
 
   const handleSaveOverview = async (overviewMarkdown: string) => {

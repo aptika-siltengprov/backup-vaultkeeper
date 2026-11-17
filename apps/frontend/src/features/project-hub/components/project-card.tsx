@@ -1,6 +1,12 @@
 import { RiCheckboxCircleLine, RiDatabase2Line, RiPulseLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { ProjectAvatar } from '@/features/projects'
+import {
+  formatBackupSummary,
+  formatTasksSummary,
+  formatUptimeSummary,
+} from '../lib/project-hub-formatters'
 import { ProjectRowActions } from './project-actions-menu'
 import type { ProjectHubActions, ProjectHubSummaryItem } from '../types/project-hub'
 
@@ -32,28 +38,15 @@ function StatusStrip({
         {icon}
         {label}
       </span>
-      <span className={configured ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}>
-        {summary}
-      </span>
+      <span className={configured ? 'text-foreground' : 'text-muted-foreground'}>{summary}</span>
     </button>
   )
 }
 
 export function ProjectCard({ project, actions }: ProjectCardProps) {
-  const tasksSummary =
-    project.tasks.activeCount === 0
-      ? 'No active tasks'
-      : project.tasks.overdueCount > 0
-        ? `${project.tasks.activeCount} active · ${project.tasks.overdueCount} overdue`
-        : `${project.tasks.activeCount} active`
-
-  const backupSummary = !project.backup.configured
-    ? 'Not configured'
-    : (project.backup.lastJobStatus ?? 'Configured')
-
-  const uptimeSummary = !project.uptime.configured
-    ? 'Not configured'
-    : `${project.uptime.health} (${project.uptime.monitorsUp}/${project.uptime.monitorsTotal})`
+  const tasksSummary = formatTasksSummary(project.tasks)
+  const backupSummary = formatBackupSummary(project.backup)
+  const uptimeSummary = formatUptimeSummary(project.uptime)
 
   return (
     <Card className="flex flex-col justify-between">
@@ -62,8 +55,9 @@ export function ProjectCard({ project, actions }: ProjectCardProps) {
           <button
             type="button"
             onClick={() => actions.onOpenDetail(project.id)}
-            className="text-left group min-w-0 flex-1"
+            className="text-left group min-w-0 flex-1 flex items-center gap-2.5"
           >
+            <ProjectAvatar name={project.name} logoPath={project.logoUrl} size="sm" />
             <div className="flex items-center gap-2">
               <span className="font-semibold text-base group-hover:underline truncate">
                 {project.name}

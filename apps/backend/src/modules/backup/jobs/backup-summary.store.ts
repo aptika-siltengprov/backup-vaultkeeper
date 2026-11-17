@@ -98,7 +98,7 @@ export function getBackupSummariesByProjectIds(
       `
       SELECT p.id, p.default_storage_target_id, st.name AS target_name, p.backup_schedule
       FROM projects p
-      LEFT JOIN storage_targets st ON st.id = p.default_storage_target_id
+      LEFT JOIN storage_targets st ON st.id = p.default_storage_target_id AND st.deleted_at IS NULL
       WHERE p.id IN (${placeholders})
       `,
     )

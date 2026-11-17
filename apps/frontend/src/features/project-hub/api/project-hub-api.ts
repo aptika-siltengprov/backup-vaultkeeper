@@ -12,14 +12,33 @@ export async function fetchProjectHubSummaries(
   return data.projects
 }
 
-export async function pinProject(projectId: number): Promise<void> {
-  await apiFetch<{ ok: boolean }>(`/project-hub/pins/${projectId}`, {
-    method: 'PUT',
-  })
+export type ProjectHubMutationResult<T = void> =
+  { success: true; data: T } | { success: false; error: string }
+
+export async function pinProject(projectId: number): Promise<ProjectHubMutationResult> {
+  try {
+    await apiFetch<{ ok: boolean }>(`/project-hub/pins/${projectId}`, {
+      method: 'PUT',
+    })
+    return { success: true, data: undefined }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to pin project',
+    }
+  }
 }
 
-export async function unpinProject(projectId: number): Promise<void> {
-  await apiFetch<{ ok: boolean }>(`/project-hub/pins/${projectId}`, {
-    method: 'DELETE',
-  })
+export async function unpinProject(projectId: number): Promise<ProjectHubMutationResult> {
+  try {
+    await apiFetch<{ ok: boolean }>(`/project-hub/pins/${projectId}`, {
+      method: 'DELETE',
+    })
+    return { success: true, data: undefined }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to unpin project',
+    }
+  }
 }

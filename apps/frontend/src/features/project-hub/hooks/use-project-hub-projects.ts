@@ -53,19 +53,14 @@ export function useProjectHubProjects() {
       })
     },
     onTogglePin: async (project) => {
-      try {
-        if (project.pinned) {
-          await unpinProject(project.id)
-          toast.success(`Unpinned ${project.name}`)
-        } else {
-          await pinProject(project.id)
-          toast.success(`Pinned ${project.name}`)
-        }
-        await refreshProjects()
-        notifyProjectHubChanged()
-      } catch {
-        toast.error('Failed to update pin state')
+      const result = project.pinned ? await unpinProject(project.id) : await pinProject(project.id)
+      if (!result.success) {
+        toast.error(result.error)
+        return
       }
+      toast.success(project.pinned ? `Unpinned ${project.name}` : `Pinned ${project.name}`)
+      await refreshProjects()
+      notifyProjectHubChanged()
     },
     onEdit: async (project) => {
       try {

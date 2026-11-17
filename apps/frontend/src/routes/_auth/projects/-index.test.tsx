@@ -158,8 +158,8 @@ describe('AllProjectsRoute (/projects)', () => {
     vi.restoreAllMocks()
     localStorage.clear()
     fetchProjectHubSummariesMock.mockResolvedValue(sampleProjects)
-    pinProjectMock.mockResolvedValue(undefined)
-    unpinProjectMock.mockResolvedValue(undefined)
+    pinProjectMock.mockResolvedValue({ success: true, data: undefined })
+    unpinProjectMock.mockResolvedValue({ success: true, data: undefined })
     archiveProjectMock.mockResolvedValue({ ok: true })
     deleteProjectMock.mockResolvedValue({ ok: true })
     getProjectMock.mockResolvedValue({
