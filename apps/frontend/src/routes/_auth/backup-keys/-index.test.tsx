@@ -43,7 +43,7 @@ function renderBackupKeysPage() {
   })
   const projectDetailRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/backups/projects/$projectId',
+    path: '/projects/$projectId',
     component: () => <div>Project Detail</div>,
   })
   const routeTree = rootRoute.addChildren([keysRoute, projectDetailRoute])
@@ -59,13 +59,13 @@ describe('BackupKeysPage', () => {
     listAllAppKeysMock.mockReset()
   })
 
-  it('lists all backup keys across active projects with links to /backups/projects/$projectId', async () => {
+  it('lists all backup keys across active projects with links to /projects/$projectId?tab=backups', async () => {
     listAllAppKeysMock.mockResolvedValue(mockKeys)
 
     renderBackupKeysPage()
 
     expect(await screen.findByText('CI Key')).toBeInTheDocument()
     const projectLink = screen.getByRole('link', { name: 'MeeAtWork' })
-    expect(projectLink).toHaveAttribute('href', '/backups/projects/42')
+    expect(projectLink).toHaveAttribute('href', '/projects/42?tab=backups')
   })
 })

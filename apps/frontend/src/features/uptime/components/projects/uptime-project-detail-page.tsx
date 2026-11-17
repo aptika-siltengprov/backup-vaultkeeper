@@ -60,8 +60,8 @@ function ProjectDetailContent({
     handleArchive: archiveById,
     handleDelete: deleteById,
   } = useUptimeProjectActions({
-    onArchived: () => void navigate({ to: '/uptime/projects' }),
-    onDeleted: () => void navigate({ to: '/uptime/projects' }),
+    onArchived: () => void navigate({ to: '/projects' }),
+    onDeleted: () => void navigate({ to: '/projects' }),
   })
 
   const monitorsByServiceId = React.useMemo(() => {

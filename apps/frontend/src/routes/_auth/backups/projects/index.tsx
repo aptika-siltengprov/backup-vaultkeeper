@@ -1,6 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { BackupProjectsPage } from '@/features/backup'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_auth/backups/projects/')({
-  component: BackupProjectsPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/projects', replace: true })
+  },
 })

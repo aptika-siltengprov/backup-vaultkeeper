@@ -71,7 +71,7 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold tracking-tight">Project Health</h2>
-          <Link to={'/uptime/projects' as never} className="text-xs text-primary hover:underline">
+          <Link to="/projects" className="text-xs text-primary hover:underline">
             View all projects &rarr;
           </Link>
         </div>
@@ -96,8 +96,9 @@ function UptimeOverviewContent({ overview }: { overview: UptimeOverview }) {
                     {project.totalMonitors} {project.totalMonitors === 1 ? 'monitor' : 'monitors'}
                   </span>
                   <Link
-                    to="/uptime/projects/$projectId"
+                    to="/projects/$projectId"
                     params={{ projectId: String(project.id) }}
+                    search={{ tab: 'uptime' }}
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     View

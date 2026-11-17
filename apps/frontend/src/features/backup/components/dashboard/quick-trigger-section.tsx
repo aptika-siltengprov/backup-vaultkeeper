@@ -41,8 +41,9 @@ export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProp
                       </div>
                       <div className="min-w-0">
                         <Link
-                          to="/backups/projects/$projectId"
+                          to="/projects/$projectId"
                           params={{ projectId: String(app.id) }}
+                          search={{ tab: 'backups' }}
                           className="font-semibold text-sm hover:underline block truncate"
                         >
                           {app.name}

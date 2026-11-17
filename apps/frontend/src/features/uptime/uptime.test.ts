@@ -23,7 +23,6 @@ describe('features/uptime barrel export', () => {
   it('exports page views and UI components', () => {
     expect(typeof uptimeFeature.HealthBadge).toBe('function')
     expect(typeof uptimeFeature.UptimeOverviewPage).toBe('function')
-    expect(typeof uptimeFeature.UptimeProjectsPage).toBe('function')
     expect(typeof uptimeFeature.UptimeProjectDetailPage).toBe('function')
     expect(typeof uptimeFeature.UptimeMonitorsPage).toBe('function')
     expect(typeof uptimeFeature.UptimeMonitorDetailPage).toBe('function')

@@ -13,8 +13,9 @@ export const getColumns = (onRevoke?: (key: GlobalAppKey) => void): ColumnDef<Gl
       const appId = row.original.appId
       return (
         <Link
-          to="/backups/projects/$projectId"
+          to="/projects/$projectId"
           params={{ projectId: String(appId) }}
+          search={{ tab: 'backups' }}
           className="font-medium hover:underline"
         >
           {appName}

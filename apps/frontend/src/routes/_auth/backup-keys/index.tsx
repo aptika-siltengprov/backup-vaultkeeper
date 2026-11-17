@@ -44,8 +44,9 @@ export function BackupKeysPage() {
         header: 'Project',
         cell: ({ row }) => (
           <Link
-            to="/backups/projects/$projectId"
+            to="/projects/$projectId"
             params={{ projectId: String(row.original.appId) }}
+            search={{ tab: 'backups' }}
             className="font-medium hover:underline"
           >
             {row.original.appName}

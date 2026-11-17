@@ -27,8 +27,9 @@ function RowActions({
           icon: RiKey2Line,
           onClick: (item) => {
             router.navigate({
-              to: '/backups/projects/$projectId',
+              to: '/projects/$projectId',
               params: { projectId: String(item.id) },
+              search: { tab: 'backups' },
               from: '/',
             })
           },
@@ -85,8 +86,9 @@ export const getColumns = (
       const name = row.original.name
       return (
         <Link
-          to="/backups/projects/$projectId"
+          to="/projects/$projectId"
           params={{ projectId: String(row.original.id) }}
+          search={{ tab: 'backups' }}
           className="font-medium hover:underline"
         >
           {name}

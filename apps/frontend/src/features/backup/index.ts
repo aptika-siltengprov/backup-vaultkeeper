@@ -19,4 +19,3 @@ export { getColumns as getStorageTargetColumns } from './components/storage-targ
 export { StorageTargetModal } from './components/storage-targets/storage-target-modal'
 
 export { getColumns as getGlobalAppKeyColumns } from './components/app-keys/columns'
-export { BackupProjectsPage } from './components/projects/backup-projects-page'
