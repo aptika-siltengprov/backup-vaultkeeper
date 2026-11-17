@@ -112,7 +112,7 @@ export function NavbarPageAction() {
     return (
       <Button
         asChild
-        size="sm"
+
         variant={action.variant ?? 'default'}
         aria-label={action.ariaLabel}
         className="shrink-0"
@@ -127,7 +127,6 @@ export function NavbarPageAction() {
 
   return (
     <Button
-      size="sm"
       variant={action.variant ?? 'default'}
       onClick={action.onClick}
       disabled={action.disabled}
