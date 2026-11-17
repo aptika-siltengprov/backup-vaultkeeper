@@ -17,7 +17,10 @@ export type UpdateProjectBackupConfigResult =
   | { success: true; data: Project; triggerToken?: string }
   | { success: false; error: string; fieldErrors?: Record<string, string> }
 
-function extractTriggerToken(raw: { triggerToken?: string; trigger_token?: string }): string | undefined {
+function extractTriggerToken(raw: {
+  triggerToken?: string
+  trigger_token?: string
+}): string | undefined {
   return typeof raw.triggerToken === 'string'
     ? raw.triggerToken
     : typeof raw.trigger_token === 'string'
