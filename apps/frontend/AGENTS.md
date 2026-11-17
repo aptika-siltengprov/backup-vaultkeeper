@@ -58,6 +58,8 @@ pnpm --filter meeatwork-frontend exec vitest run <path> # single test
 - **shadcn/ui (`src/components/ui/`)**: Read-only primitives. Never edit files in `src/components/ui/` for theme or feature adjustments, and never run `pnpm dlx shadcn@latest add --overwrite`. Put customizations, variants, and spacing defaults in fork components under `src/components/shared/` or `src/features/<domain>/components/`. Enforced by `.husky/pre-commit` (staged diffs under `ui/` require `ALLOW_UI_EDIT=1`).
 - **React 19 components**: Plain function components only. Do not use `forwardRef`; React 19 passes `ref` as a normal prop.
 - **Feedback**: Display toasts via Sonner.
+- **Page header & main action**: Every page puts its heading (title + one-line description) and its main action (e.g. `New project`) in the topbar/navbar via `usePageHeader` (`@/hooks/use-page-header`) — never render an in-page `<h1>`/title row or a primary action button inside page content.
+- **Table search & filters**: Every table/list page uses `SearchFilterPill` (`@/components/shared/search-filter-pill`) for search and `FilterPill` (`@/components/shared/filter-pill`) for filters and sorting. Do not use a raw `<Input>` search box or `<Select>` filter dropdowns for these.
 
 ## UI & Styling Rules (Nova Medium Theme)
 
@@ -75,7 +77,7 @@ Flow: **Tokens (`src/index.css`) → Primitives (`src/components/ui/`, read-only
   - No arbitrary values (`p-[18px]`) and no steps outside this scale.
 - **Colors**: Use semantic tokens only (`bg-card`, `text-muted-foreground`, `bg-destructive/10`, `text-success`, `bg-warning/15`, etc.). Do not introduce raw Tailwind palette classes (`emerald-*`, `amber-*`, `red-*`, `blue-*`) in new or updated components.
 - **`className` discipline**: Pass classes at call sites only for layout (`flex`, `grid`, `gap-*`, `space-y-*`) or an intentional one-off visual override. Never restate a primitive's default classes. If a non-trivial class string or variant pattern is repeated 3+ times, extract a fork in `src/components/shared/` (or `src/features/<domain>/components/` if domain-specific).
-- **Shared forks**: Standardize pages around shared forks — `PageWrapper` (`@/components/shared/page-wrapper` for page root with `space-y-6` and no padding), `DataTable` (`@/components/shared/data-table` with `actionMode?: 'normal' | 'sticky'`), `TableActions` (`@/components/shared/table-actions`, driven by `TableActionModeContext` and `TableRow` `--row-bg`), `StatusBadge` (`@/components/shared/status-badge`), `FieldWrapper` (`@/components/shared/field-wrapper`), `ConfirmDialog` (`@/components/shared/confirm-dialog`), and `usePageHeader` (`@/hooks/use-page-header`).
+- **Shared forks**: Standardize pages around shared forks — `PageWrapper` (`@/components/shared/page-wrapper` for page root with `space-y-6` and no padding), `DataTable` (`@/components/shared/data-table` with `actionMode?: 'normal' | 'sticky'`), `TableActions` (`@/components/shared/table-actions`, driven by `TableActionModeContext` and `TableRow` `--row-bg`), `StatusBadge` (`@/components/shared/status-badge`), `FieldWrapper` (`@/components/shared/field-wrapper`), `ConfirmDialog` (`@/components/shared/confirm-dialog`), `SearchFilterPill` (`@/components/shared/search-filter-pill`), `FilterPill` (`@/components/shared/filter-pill`), and `usePageHeader` (`@/hooks/use-page-header`).
 
 ## Testing
 
