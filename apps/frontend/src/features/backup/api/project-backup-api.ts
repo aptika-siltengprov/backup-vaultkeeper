@@ -17,6 +17,14 @@ export type UpdateProjectBackupConfigResult =
   | { success: true; data: Project; triggerToken?: string }
   | { success: false; error: string; fieldErrors?: Record<string, string> }
 
+function extractTriggerToken(raw: { triggerToken?: string; trigger_token?: string }): string | undefined {
+  return typeof raw.triggerToken === 'string'
+    ? raw.triggerToken
+    : typeof raw.trigger_token === 'string'
+      ? raw.trigger_token
+      : undefined
+}
+
 export async function updateProjectBackupConfig(
   projectId: number,
   input: UpdateProjectBackupConfigInput,
@@ -30,13 +38,7 @@ export async function updateProjectBackupConfig(
         body: JSON.stringify(input),
       },
     )
-    const triggerToken =
-      typeof raw.triggerToken === 'string'
-        ? raw.triggerToken
-        : typeof raw.trigger_token === 'string'
-          ? raw.trigger_token
-          : undefined
-    return { success: true, data: mapProject(raw), triggerToken }
+    return { success: true, data: mapProject(raw), triggerToken: extractTriggerToken(raw) }
   } catch (err) {
     if (err instanceof Error) {
       const fieldErrors = (err as { fieldErrors?: Record<string, string> }).fieldErrors
@@ -54,7 +56,7 @@ export async function regenerateProjectTriggerToken(
       `/api/projects/${projectId}/trigger-token/regenerate`,
       { method: 'POST' },
     )
-    const triggerToken = raw.triggerToken ?? raw.trigger_token ?? ''
+    const triggerToken = extractTriggerToken(raw) ?? ''
     return { success: true, data: { triggerToken } }
   } catch (err) {
     if (err instanceof Error) {

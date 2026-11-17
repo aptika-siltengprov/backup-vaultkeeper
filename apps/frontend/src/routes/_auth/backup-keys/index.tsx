@@ -52,7 +52,7 @@ export function BackupKeysPage() {
       },
       {
         accessorKey: 'label',
-        header: 'Key Name',
+        header: 'Label',
       },
       {
         accessorKey: 'keyPrefix',
