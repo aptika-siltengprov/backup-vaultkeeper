@@ -1,3 +1,4 @@
+import type { Project } from '@/features/projects'
 import type { MonitorState } from './monitor.js'
 
 export interface UptimeService {
@@ -69,6 +70,22 @@ export function mapUptimeServiceResponse(raw: RawUptimeServiceResponse): UptimeS
     updatedAt: raw.updated_at,
     monitorsCount: raw.monitors_count,
     healthState: raw.health_state,
+  }
+}
+
+export function toSharedProject(project: UptimeProject): Project {
+  return {
+    id: project.id,
+    name: project.name,
+    slug: project.slug,
+    key: project.key ?? '',
+    tags: project.tags ?? [],
+    avatarColor: project.avatarColor ?? null,
+    logoUrl: project.logoUrl ?? null,
+    description: project.description ?? '',
+    archivedAt: null,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt,
   }
 }
 

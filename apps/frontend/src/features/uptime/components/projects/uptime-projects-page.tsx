@@ -5,15 +5,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import {
-  archiveProject,
-  ProjectAvatar,
-  ProjectDeleteDialog,
-  ProjectModal,
-  type Project,
-} from '@/features/projects'
-import { deleteUptimeProject } from '../../api/uptime-projects-api.js'
-import type { UptimeProject } from '../../types/index.js'
+import { ProjectAvatar, ProjectDeleteDialog, ProjectModal } from '@/features/projects'
+import { useUptimeProjectActions } from '../../hooks/use-uptime-project-actions.js'
+import { toSharedProject, type UptimeProject } from '../../types/project.js'
 import {
   RiAddLine,
   RiArchiveLine,
@@ -23,7 +17,6 @@ import {
 } from '@remixicon/react'
 import { Await, Link, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
-import { toast } from 'sonner'
 import { HealthBadge } from '../shared/health-badge.js'
 
 export interface UptimeProjectsPageProps {
@@ -49,7 +42,17 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
   const [modalOpen, setModalOpen] = React.useState(false)
   const [editingProject, setEditingProject] = React.useState<UptimeProject | null>(null)
   const [deletingProject, setDeletingProject] = React.useState<UptimeProject | null>(null)
-  const [isDeleting, setIsDeleting] = React.useState(false)
+  const {
+    isDeleting,
+    handleArchive: archiveById,
+    handleDelete: deleteById,
+  } = useUptimeProjectActions({
+    onArchived: () => void router.invalidate(),
+    onDeleted: () => {
+      setDeletingProject(null)
+      void router.invalidate()
+    },
+  })
 
   const filteredProjects = React.useMemo(() => {
     const query = search.toLowerCase().trim()
@@ -64,39 +67,12 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
   }, [projects, search])
 
   async function handleArchive(project: UptimeProject) {
-    try {
-      const res = await archiveProject(project.id)
-      if (!res.success) {
-        toast.error(res.error ?? 'Failed to archive project')
-        return
-      }
-      toast.success('Project archived')
-      await router.invalidate()
-    } catch (err) {
-      toast.error((err as Error).message || 'Unexpected error')
-    }
+    await archiveById(project.id)
   }
 
   async function handleDeleteConfirm() {
     if (!deletingProject) return
-    setIsDeleting(true)
-
-    try {
-      const res = await deleteUptimeProject(deletingProject.id)
-      if (!res.success) {
-        toast.error(res.error ?? 'Failed to delete project')
-        setIsDeleting(false)
-        return
-      }
-
-      toast.success('Project deleted successfully')
-      await router.invalidate()
-      setDeletingProject(null)
-    } catch (err) {
-      toast.error((err as Error).message || 'Unexpected error')
-    } finally {
-      setIsDeleting(false)
-    }
+    await deleteById(deletingProject.id)
   }
 
   usePageHeader({
@@ -240,7 +216,7 @@ function UptimeProjectsContent({ projects }: { projects: UptimeProject[] }) {
       <ProjectModal
         open={modalOpen}
         onOpenChange={setModalOpen}
-        project={editingProject as unknown as Project | null}
+        project={editingProject ? toSharedProject(editingProject) : null}
         onSuccess={() => router.invalidate()}
       />
 

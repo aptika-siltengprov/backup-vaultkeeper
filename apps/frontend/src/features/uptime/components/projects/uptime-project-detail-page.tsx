@@ -4,14 +4,10 @@ import { EmptyState, TableSkeleton } from '@/components/shared/placeholder-state
 import { usePageHeader } from '@/hooks/use-page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  archiveProject,
-  ProjectAvatar,
-  ProjectDeleteDialog,
-  ProjectModal,
-  type Project,
-} from '@/features/projects'
-import { deleteUptimeProject, deleteUptimeService } from '../../api/uptime-projects-api.js'
+import { ProjectAvatar, ProjectDeleteDialog, ProjectModal } from '@/features/projects'
+import { deleteUptimeService } from '../../api/uptime-projects-api.js'
+import { useUptimeProjectActions } from '../../hooks/use-uptime-project-actions.js'
+import { toSharedProject } from '../../types/project.js'
 import type { UptimeMonitor, UptimeProject, UptimeService } from '../../types/index.js'
 import { RiAddLine, RiArchiveLine, RiDeleteBinLine, RiEditLine } from '@remixicon/react'
 import { Await, useNavigate, useRouter } from '@tanstack/react-router'
@@ -59,7 +55,14 @@ function ProjectDetailContent({
   const [deleteServiceError, setDeleteServiceError] = React.useState<string | null>(null)
   const [projectModalOpen, setProjectModalOpen] = React.useState(false)
   const [deleteProjectOpen, setDeleteProjectOpen] = React.useState(false)
-  const [isDeletingProject, setIsDeletingProject] = React.useState(false)
+  const {
+    isDeleting: isDeletingProject,
+    handleArchive: archiveById,
+    handleDelete: deleteById,
+  } = useUptimeProjectActions({
+    onArchived: () => void navigate({ to: '/uptime/projects' }),
+    onDeleted: () => void navigate({ to: '/uptime/projects' }),
+  })
 
   const monitorsByServiceId = React.useMemo(() => {
     const map = new Map<number, UptimeMonitor[]>()
@@ -102,36 +105,12 @@ function ProjectDetailContent({
   }
 
   async function handleArchiveProject() {
-    try {
-      const res = await archiveProject(project.id)
-      if (!res.success) {
-        toast.error(res.error ?? 'Failed to archive project')
-        return
-      }
-      toast.success('Project archived')
-      await navigate({ to: '/uptime/projects' })
-    } catch (err) {
-      toast.error((err as Error).message || 'Unexpected error')
-    }
+    await archiveById(project.id)
   }
 
   async function handleDeleteProjectConfirm() {
-    setIsDeletingProject(true)
-    try {
-      const res = await deleteUptimeProject(project.id)
-      if (!res.success) {
-        toast.error(res.error ?? 'Failed to delete project')
-        setIsDeletingProject(false)
-        return
-      }
-      toast.success('Project deleted successfully')
-      setDeleteProjectOpen(false)
-      await navigate({ to: '/uptime/projects' })
-    } catch (err) {
-      toast.error((err as Error).message || 'Unexpected error')
-    } finally {
-      setIsDeletingProject(false)
-    }
+    const ok = await deleteById(project.id)
+    if (ok) setDeleteProjectOpen(false)
   }
 
   const services = project.services || []
@@ -224,7 +203,7 @@ function ProjectDetailContent({
       <ProjectModal
         open={projectModalOpen}
         onOpenChange={setProjectModalOpen}
-        project={project as unknown as Project}
+        project={toSharedProject(project)}
         onSuccess={() => router.invalidate()}
       />
 
