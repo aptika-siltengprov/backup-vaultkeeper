@@ -35,9 +35,25 @@ function TagInput({
     if (!suggestionsUrl) return
     let cancelled = false
     fetch(suggestionsUrl)
-      .then((res) => res.json())
-      .then((data: string[]) => {
-        if (!cancelled) setAllSuggestions(data)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data: unknown) => {
+        if (cancelled) return
+        if (Array.isArray(data)) {
+          setAllSuggestions(data.filter((item): item is string => typeof item === 'string'))
+        } else if (
+          data &&
+          typeof data === 'object' &&
+          'tags' in data &&
+          Array.isArray((data as { tags: unknown }).tags)
+        ) {
+          setAllSuggestions(
+            (data as { tags: unknown[] }).tags.filter(
+              (item): item is string => typeof item === 'string',
+            ),
+          )
+        } else {
+          setAllSuggestions([])
+        }
       })
       .catch(() => {})
     return () => {

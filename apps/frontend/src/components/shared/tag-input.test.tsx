@@ -150,4 +150,34 @@ describe('TagInput', () => {
 
     expect(onChange).toHaveBeenCalledWith(['tag1'])
   })
+
+  it('supports { tags: string[] } suggestion responses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ tags: ['react', 'node', 'typescript'] }),
+    } as Response)
+
+    render(<TagInput value={[]} onChange={vi.fn()} suggestionsUrl="/api/projects/tags" />)
+
+    const input = screen.getByPlaceholderText('Type a tag and press Enter...')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 're' } })
+
+    expect(await screen.findByText('react')).toBeInTheDocument()
+  })
+
+  it('handles non-ok suggestion responses without crashing', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: 'Unauthorized' }),
+    } as Response)
+
+    render(<TagInput value={[]} onChange={vi.fn()} suggestionsUrl="/api/projects/tags" />)
+
+    const input = screen.getByPlaceholderText('Type a tag and press Enter...')
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: 're' } })
+
+    expect(screen.queryByText('react')).not.toBeInTheDocument()
+  })
 })
