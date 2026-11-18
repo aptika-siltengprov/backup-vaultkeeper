@@ -22,6 +22,8 @@ export interface UptimeProjectDetailPageProps {
   monitorsPromise: Promise<UptimeMonitor[]>
   isArchived?: boolean
   hideHeader?: boolean
+  serviceModalOpen?: boolean
+  onServiceModalOpenChange?: (open: boolean) => void
 }
 
 export function UptimeProjectDetailPage({
@@ -29,6 +31,8 @@ export function UptimeProjectDetailPage({
   monitorsPromise,
   isArchived = false,
   hideHeader = false,
+  serviceModalOpen,
+  onServiceModalOpenChange,
 }: UptimeProjectDetailPageProps) {
   return (
     <PageWrapper>
@@ -42,6 +46,8 @@ export function UptimeProjectDetailPage({
             monitors={monitors}
             isArchived={isArchived}
             hideHeader={hideHeader}
+            controlledServiceModalOpen={serviceModalOpen}
+            onControlledServiceModalOpenChange={onServiceModalOpenChange}
           />
         )}
       </Await>
@@ -54,16 +60,25 @@ function ProjectDetailContent({
   monitors,
   isArchived,
   hideHeader,
+  controlledServiceModalOpen,
+  onControlledServiceModalOpenChange,
 }: {
   project: UptimeProject
   monitors: UptimeMonitor[]
   isArchived: boolean
   hideHeader: boolean
+  controlledServiceModalOpen?: boolean
+  onControlledServiceModalOpenChange?: (open: boolean) => void
 }) {
   const router = useRouter()
   const navigate = useNavigate()
   const [collapsedServices, setCollapsedServices] = React.useState<Record<number, boolean>>({})
-  const [serviceModalOpen, setServiceModalOpen] = React.useState(false)
+  const [internalServiceModalOpen, setInternalServiceModalOpen] = React.useState(false)
+  const serviceModalOpen = controlledServiceModalOpen ?? internalServiceModalOpen
+  const setServiceModalOpen = (open: boolean) => {
+    setInternalServiceModalOpen(open)
+    onControlledServiceModalOpenChange?.(open)
+  }
   const [editingService, setEditingService] = React.useState<UptimeService | null>(null)
   const [deletingService, setDeletingService] = React.useState<UptimeService | null>(null)
   const [isDeletingService, setIsDeletingService] = React.useState(false)
@@ -130,23 +145,19 @@ function ProjectDetailContent({
 
   const services = project.services || []
 
-  usePageHeader({
-    title: project.name,
-    description: project.description || `${project.slug} • ${services.length} services`,
-    action: isArchived
-      ? undefined
-      : {
-          label: 'Add Service',
-          icon: <RiAddLine />,
-          onClick: () => {
-            setEditingService(null)
-            setServiceModalOpen(true)
-          },
-        },
-  })
-
   return (
     <div className="space-y-6">
+      {!hideHeader && (
+        <UptimeProjectDetailHeaderSync
+          title={project.name}
+          description={project.description || `${project.slug} • ${services.length} services`}
+          isArchived={isArchived}
+          onAddService={() => {
+            setEditingService(null)
+            setServiceModalOpen(true)
+          }}
+        />
+      )}
       {!hideHeader && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -253,4 +264,30 @@ function ProjectDetailContent({
       />
     </div>
   )
+}
+
+function UptimeProjectDetailHeaderSync({
+  title,
+  description,
+  isArchived,
+  onAddService,
+}: {
+  title: string
+  description: string
+  isArchived: boolean
+  onAddService: () => void
+}) {
+  usePageHeader({
+    title,
+    description,
+    action: isArchived
+      ? undefined
+      : {
+          label: 'Add Service',
+          icon: <RiAddLine />,
+          onClick: onAddService,
+        },
+  })
+
+  return null
 }

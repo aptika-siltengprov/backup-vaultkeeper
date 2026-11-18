@@ -11,9 +11,10 @@ import { toast } from 'sonner'
 
 interface ProjectHeaderProps {
   project: ProjectDetails
+  hideActions?: boolean
 }
 
-export function ProjectHeader({ project }: ProjectHeaderProps) {
+export function ProjectHeader({ project, hideActions = false }: ProjectHeaderProps) {
   const router = useRouter()
   const navigate = useNavigate()
   const isArchived = project.archivedAt !== null
@@ -156,41 +157,43 @@ export function ProjectHeader({ project }: ProjectHeaderProps) {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {!isArchived ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditModalOpen(true)}
-              >
-                <RiEditLine />
-                Edit
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void handleArchive()}
-              >
-                <RiArchiveLine />
-                Archive
-              </Button>
-            </>
-          ) : null}
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              setDeleteDialogOpen(true)
-            }}
-          >
-            <RiDeleteBinLine />
-            Delete
-          </Button>
-        </div>
+        {!hideActions && (
+          <div className="flex shrink-0 items-center gap-2">
+            {!isArchived ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditModalOpen(true)}
+                >
+                  <RiEditLine />
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleArchive()}
+                >
+                  <RiArchiveLine />
+                  Archive
+                </Button>
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                setDeleteDialogOpen(true)
+              }}
+            >
+              <RiDeleteBinLine />
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
 
       <ProjectModal

@@ -56,31 +56,33 @@ describe('ProjectBackupsTab', () => {
     })
   })
 
-  it('defaults to Jobs sub-view and opens Trigger Backup and Configure Backup dialogs', async () => {
-    render(<ProjectBackupsTab project={sampleProject} isArchived={false} />)
+  it('renders Keys section at the top and Jobs section after Keys, with controlled dialogs', async () => {
+    render(
+      <ProjectBackupsTab
+        project={sampleProject}
+        isArchived={false}
+        configOpen={true}
+        triggerOpen={true}
+      />,
+    )
 
     await waitFor(() => {
+      expect(screen.getByText('No keys yet')).toBeInTheDocument()
       expect(screen.getByText('No backup history yet.')).toBeInTheDocument()
     })
 
-    fireEvent.click(screen.getByRole('button', { name: /trigger backup/i }))
-    expect(screen.getByTestId('trigger-backup-dialog')).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /configure backup/i }))
+    const headings = screen.getAllByRole('heading', { level: 3 })
+    expect(headings.map((h) => h.textContent)).toEqual(['Keys', 'Jobs'])
     expect(screen.getByTestId('backup-config-dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('trigger-backup-dialog')).toBeInTheDocument()
   })
 
-  it('switches to Keys sub-view and allows creating key and generating trigger token', async () => {
+  it('allows creating key and generating trigger token', async () => {
     render(<ProjectBackupsTab project={sampleProject} isArchived={false} />)
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /keys/i })).toBeInTheDocument()
+      expect(screen.getByText('No keys yet')).toBeInTheDocument()
     })
-
-    const keysTab = screen.getByRole('tab', { name: /keys/i })
-    fireEvent.mouseDown(keysTab)
-    fireEvent.click(keysTab)
-    expect(screen.getByText('No keys yet')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /create key/i }))
     expect(screen.getByTestId('create-key-dialog')).toBeInTheDocument()
@@ -91,12 +93,12 @@ describe('ProjectBackupsTab', () => {
     })
   })
 
-  it('disables primary backup actions when archived', async () => {
+  it('disables key creation and token generation when archived', async () => {
     render(<ProjectBackupsTab project={sampleProject} isArchived={true} />)
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /trigger backup/i })).toBeDisabled()
+      expect(screen.getByRole('button', { name: /create key/i })).toBeDisabled()
     })
-    expect(screen.getByRole('button', { name: /configure backup/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /generate trigger token/i })).toBeDisabled()
   })
 })

@@ -2,15 +2,30 @@ import { PageWrapper } from '@/components/shared/page-wrapper'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ProjectDeleteDialog, ProjectModal, type Project } from '@/features/projects'
 import {
+  deleteProject,
   ProjectHeader,
+  updateProject,
   type MilestoneWithCounts,
   type ProjectDetails,
   type TaskRecord,
 } from '@/features/tasks'
 import { usePageHeader } from '@/hooks/use-page-header'
-import { RiPushpinFill, RiPushpinLine } from '@remixicon/react'
+import {
+  RiAddLine,
+  RiArchiveLine,
+  RiDeleteBinLine,
+  RiEditLine,
+  RiPlayLine,
+  RiPushpinFill,
+  RiPushpinLine,
+  RiRestartLine,
+  RiSettings4Line,
+} from '@remixicon/react'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { toast } from 'sonner'
 import { useProjectHubDetail } from '../hooks/use-project-hub-detail'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 import { ProjectBackupsTab } from './project-backups-tab'
@@ -45,13 +60,15 @@ export function ProjectHubDetailContent({
   onTasksChange,
   onOverviewSaved,
 }: ProjectHubDetailContentProps) {
-  usePageHeader({
-    title: project.name,
-    description: `${project.activeTaskCount} active tasks`,
-  })
-
+  const router = useRouter()
+  const navigate = useNavigate()
   const isArchived = project.archivedAt !== null
+  const [backupConfigOpen, setBackupConfigOpen] = useState(false)
   const [backupTriggerOpen, setBackupTriggerOpen] = useState(false)
+  const [uptimeAddServiceOpen, setUptimeAddServiceOpen] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const {
     pinned,
     resolvedSummary: fallbackSummary,
@@ -59,39 +76,95 @@ export function ProjectHubDetailContent({
     handleSaveOverview,
   } = useProjectHubDetail(project, summary, onOverviewSaved)
 
+  const handleArchive = async () => {
+    const result = await updateProject(project.id, { archived: true })
+    if (!result.success) {
+      toast.error(result.error)
+      return
+    }
+    toast.success(`Project "${project.name}" archived`)
+    await router.invalidate()
+  }
+
+  const handleRestore = async () => {
+    const result = await updateProject(project.id, { archived: false })
+    if (!result.success) {
+      toast.error(result.error)
+      return
+    }
+    toast.success(`Project "${project.name}" restored`)
+    await router.invalidate()
+  }
+
+  const handleDeleteConfirm = async () => {
+    setDeleting(true)
+    const result = await deleteProject(project.id)
+    setDeleting(false)
+    if (!result.success) {
+      toast.error(result.error)
+      return
+    }
+    setDeleteDialogOpen(false)
+    toast.success(`Project "${project.name}" permanently deleted`)
+    await router.invalidate()
+    await navigate({ to: '/' })
+  }
+
+  usePageHeader({
+    title: project.name,
+    description: `${project.activeTaskCount} active tasks`,
+    action: {
+      label: pinned ? 'Pinned' : 'Pin',
+      icon: pinned ? <RiPushpinFill className="h-4 w-4" /> : <RiPushpinLine className="h-4 w-4" />,
+      variant: 'outline',
+      ariaLabel: pinned ? 'Unpin project' : 'Pin project',
+      onClick: handleTogglePin,
+    },
+    menuActions: [
+      ...(isArchived
+        ? [
+            {
+              label: 'Restore',
+              icon: <RiRestartLine />,
+              onClick: () => void handleRestore(),
+            },
+          ]
+        : [
+            {
+              label: 'Edit',
+              icon: <RiEditLine />,
+              onClick: () => setEditModalOpen(true),
+            },
+            {
+              label: 'Archive',
+              icon: <RiArchiveLine />,
+              onClick: () => void handleArchive(),
+            },
+          ]),
+      {
+        label: 'Delete',
+        icon: <RiDeleteBinLine />,
+        variant: 'destructive',
+        onClick: () => setDeleteDialogOpen(true),
+      },
+    ],
+  })
+
   return (
     <PageWrapper className="min-w-0">
       <div className="space-y-2">
-        <ProjectHeader project={project} />
+        <ProjectHeader project={project} hideActions />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant="outline" className="capitalize">
-              {fallbackSummary.uptime.health}
+        {/* <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="outline" className="capitalize">
+            {fallbackSummary.uptime.health}
+          </Badge>
+          {fallbackSummary.tags.map((tag) => (
+            <Badge key={tag} variant="secondary">
+              {tag}
             </Badge>
-            {fallbackSummary.tags.map((tag) => (
-              <Badge key={tag} variant="secondary">
-                {tag}
-              </Badge>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={pinned ? 'Unpin project' : 'Pin project'}
-              onClick={handleTogglePin}
-            >
-              {pinned ? (
-                <RiPushpinFill className="h-4 w-4" />
-              ) : (
-                <RiPushpinLine className="h-4 w-4" />
-              )}
-              {pinned ? 'Pinned' : 'Pin'}
-            </Button>
-          </div>
-        </div>
+          ))}
+        </div> */}
       </div>
 
       <Tabs
@@ -99,20 +172,52 @@ export function ProjectHubDetailContent({
         onValueChange={(v) => onTabChange(v as ProjectHubTab)}
         className="space-y-4"
       >
-        <TabsList>
-          <TabsTrigger className="data-active:bg-background!" value="overview">
-            Overview
-          </TabsTrigger>
-          <TabsTrigger className="data-active:bg-background!" value="tasks">
-            Tasks
-          </TabsTrigger>
-          <TabsTrigger className="data-active:bg-background!" value="backups">
-            Backups
-          </TabsTrigger>
-          <TabsTrigger className="data-active:bg-background!" value="uptime">
-            Uptime
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger className="data-active:bg-background!" value="overview">
+              Overview
+            </TabsTrigger>
+            <TabsTrigger className="data-active:bg-background!" value="tasks">
+              Tasks
+            </TabsTrigger>
+            <TabsTrigger className="data-active:bg-background!" value="backups">
+              Backups
+            </TabsTrigger>
+            <TabsTrigger className="data-active:bg-background!" value="uptime">
+              Uptime
+            </TabsTrigger>
+          </TabsList>
+
+          {activeTab === 'backups' && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={isArchived}
+                onClick={() => setBackupConfigOpen(true)}
+              >
+                <RiSettings4Line className="h-4 w-4" />
+                Configure Backup
+              </Button>
+              <Button
+                size="sm"
+                disabled={isArchived}
+                onClick={() => setBackupTriggerOpen(true)}
+                variant={'destructive'}
+              >
+                <RiPlayLine className="h-4 w-4" />
+                Trigger Backup
+              </Button>
+            </div>
+          )}
+
+          {activeTab === 'uptime' && !isArchived && (
+            <Button size="sm" onClick={() => setUptimeAddServiceOpen(true)}>
+              <RiAddLine className="h-4 w-4" />
+              Add Service
+            </Button>
+          )}
+        </div>
 
         <TabsContent value="overview">
           <ProjectOverviewTab
@@ -141,15 +246,37 @@ export function ProjectHubDetailContent({
           <ProjectBackupsTab
             project={project as never}
             isArchived={isArchived}
+            configOpen={backupConfigOpen}
+            onConfigOpenChange={setBackupConfigOpen}
             triggerOpen={backupTriggerOpen}
             onTriggerOpenChange={setBackupTriggerOpen}
           />
         </TabsContent>
 
         <TabsContent value="uptime">
-          <ProjectUptimeTab projectId={project.id} isArchived={isArchived} />
+          <ProjectUptimeTab
+            projectId={project.id}
+            isArchived={isArchived}
+            serviceModalOpen={uptimeAddServiceOpen}
+            onServiceModalOpenChange={setUptimeAddServiceOpen}
+          />
         </TabsContent>
       </Tabs>
+
+      <ProjectModal
+        open={editModalOpen}
+        onOpenChange={setEditModalOpen}
+        project={project as unknown as Project}
+        onSuccess={() => void router.invalidate()}
+      />
+
+      <ProjectDeleteDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        projectName={project.name}
+        onConfirm={() => void handleDeleteConfirm()}
+        isPending={deleting}
+      />
     </PageWrapper>
   )
 }

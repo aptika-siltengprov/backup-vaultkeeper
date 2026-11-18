@@ -44,7 +44,7 @@ export function ServiceMonitorsTable({ monitors }: ServiceMonitorsTableProps) {
 
           return (
             <TableRow key={monitor.id}>
-              <TableCell className="font-medium text-xs">
+              <TableCell className="font-medium">
                 <div className="flex flex-col">
                   <Link
                     to="/uptime/monitors/$monitorId"
@@ -54,13 +54,13 @@ export function ServiceMonitorsTable({ monitors }: ServiceMonitorsTableProps) {
                     {monitor.name}
                   </Link>
                   {targetDisplay ? (
-                    <span className="text-[11px] text-muted-foreground truncate">
+                    <span className="text-muted-foreground truncate">
                       {targetDisplay}
                     </span>
                   ) : null}
                 </div>
               </TableCell>
-              <TableCell className="text-xs uppercase font-mono text-muted-foreground">
+              <TableCell className="uppercase font-mono text-muted-foreground">
                 {monitor.type}
               </TableCell>
               <TableCell>
@@ -80,8 +80,8 @@ export function ServiceMonitorsTable({ monitors }: ServiceMonitorsTableProps) {
                   </Badge>
                 )}
               </TableCell>
-              <TableCell className="text-xs font-mono">{responseTime}</TableCell>
-              <TableCell className="text-xs text-muted-foreground">{lastCheckAge}</TableCell>
+              <TableCell className="font-mono">{responseTime}</TableCell>
+              <TableCell className="text-muted-foreground">{lastCheckAge}</TableCell>
             </TableRow>
           )
         })}

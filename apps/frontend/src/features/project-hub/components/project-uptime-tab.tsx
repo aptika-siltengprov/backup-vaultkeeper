@@ -4,9 +4,16 @@ import { useMemo } from 'react'
 interface ProjectUptimeTabProps {
   projectId: number
   isArchived?: boolean
+  serviceModalOpen?: boolean
+  onServiceModalOpenChange?: (open: boolean) => void
 }
 
-export function ProjectUptimeTab({ projectId, isArchived = false }: ProjectUptimeTabProps) {
+export function ProjectUptimeTab({
+  projectId,
+  isArchived = false,
+  serviceModalOpen,
+  onServiceModalOpenChange,
+}: ProjectUptimeTabProps) {
   const projectPromise = useMemo(() => fetchUptimeProject(projectId), [projectId])
   const monitorsPromise = useMemo(() => fetchUptimeMonitors({ projectId }), [projectId])
 
@@ -16,6 +23,8 @@ export function ProjectUptimeTab({ projectId, isArchived = false }: ProjectUptim
       monitorsPromise={monitorsPromise}
       isArchived={isArchived}
       hideHeader
+      serviceModalOpen={serviceModalOpen}
+      onServiceModalOpenChange={onServiceModalOpenChange}
     />
   )
 }
