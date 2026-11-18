@@ -20,11 +20,11 @@ export const usersColumns: ColumnDef<UserResponse>[] = [
             .toUpperCase()
         : 'U'
       return (
-        <Avatar className="rounded-none after:rounded-none">
+        <Avatar className="rounded-md after:rounded-md">
           <AvatarImage
             src={`https://api.dicebear.com/10.x/critters/svg?seed=${encodeURIComponent(name)}`}
             alt={name}
-            className="rounded-none"
+            className="rounded-md"
           />
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
