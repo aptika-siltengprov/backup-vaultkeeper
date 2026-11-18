@@ -6,6 +6,7 @@ import { sendTrigger } from '../apps/trigger-sender.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { createJob, getJobById, hasActiveJob, updateStatus } from './backup-jobs.store.js'
 import { decrypt } from '../../../utils/encryption.js'
+import { logger } from '../../../utils/logger.js'
 
 export interface TriggerBackupOpts {
   mode: 'manual' | 'scheduled'
@@ -23,6 +24,14 @@ async function dispatchTrigger(ctx: {
   callbackUrl: string
   entityLabel: 'App' | 'Project'
 }): Promise<BackupJob> {
+  logger.info('Dispatching backup trigger', {
+    jobId: ctx.job.id,
+    entity: ctx.entityLabel,
+    targetUrl: ctx.targetUrl,
+    callbackUrl: ctx.callbackUrl,
+    storageTargetId: ctx.job.storage_target_id,
+  })
+
   const result = await sendTrigger(
     ctx.targetUrl,
     ctx.triggerToken,
@@ -32,8 +41,19 @@ async function dispatchTrigger(ctx: {
   )
 
   if (!result.success) {
+    logger.warn('Backup trigger dispatch failed, marking job rejected', {
+      jobId: ctx.job.id,
+      status: result.status,
+      error: result.error,
+    })
     updateStatus(ctx.job.id, 'rejected', {
       error_message: result.error || `${ctx.entityLabel} returned ${result.status}`,
+    })
+  } else {
+    logger.info('Backup trigger accepted by target, awaiting callback', {
+      jobId: ctx.job.id,
+      status: result.status,
+      callbackUrl: ctx.callbackUrl,
     })
   }
 
@@ -48,6 +68,12 @@ export async function triggerProjectBackup(
   projectId: number,
   opts: TriggerBackupOpts,
 ): Promise<BackupJob> {
+  logger.info('Starting project backup trigger', {
+    projectId,
+    mode: opts.mode,
+    storageTargetId: opts.storageTargetId ?? null,
+  })
+
   const ctx = db.transaction(
     (): {
       job: BackupJob
