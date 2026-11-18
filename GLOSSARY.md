@@ -189,6 +189,14 @@ successful Backup Job's file on its associated Storage Target, initiated
 manually by the operator or automatically by the system.
 _Avoid_: Backup health check, file check, connection test
 
+**Expected Backup Interval**:
+An optional per-Project duration declaring how often a successful Backup Job should complete. Used for Projects that self-report; when a Backup Schedule exists, the expected interval is derived from it instead.
+_Avoid_: Backup frequency, heartbeat interval, SLA
+
+**Overdue Backup**:
+A derived Backup state, never stored, in which a Project has no successful Backup Job within its expected interval plus a grace period.
+_Avoid_: Missed backup, stale backup, dead-man's-switch
+
 ### Task & Project Management
 
 **Task**:
