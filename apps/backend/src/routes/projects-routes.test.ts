@@ -402,12 +402,19 @@ describe('Projects API Endpoints', () => {
 
       const projectId = createRes.body.id
 
-      // SSRF guard rejects private IP
-      const ssrfRes = await request(app)
-        .patch(`/api/projects/${projectId}`)
-        .set('Cookie', sessionCookie)
-        .send({ url: 'http://127.0.0.1:8080/webhook' })
-      expect(ssrfRes.status).toBe(400)
+      // SSRF guard rejects private IP when enabled
+      const { config } = await import('../config/index.js')
+      const prevSsrf = config.ssrfGuardEnabled
+      config.ssrfGuardEnabled = true
+      try {
+        const ssrfRes = await request(app)
+          .patch(`/api/projects/${projectId}`)
+          .set('Cookie', sessionCookie)
+          .send({ url: 'http://127.0.0.1:8080/webhook' })
+        expect(ssrfRes.status).toBe(400)
+      } finally {
+        config.ssrfGuardEnabled = prevSsrf
+      }
 
       // Valid public URL lazily generates trigger_token once
       const urlRes = await request(app)

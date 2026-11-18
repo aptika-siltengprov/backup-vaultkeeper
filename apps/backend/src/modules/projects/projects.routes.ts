@@ -3,6 +3,7 @@ import { wrap } from '../../utils/wrap.js'
 import { AppError } from '../../utils/app-error.js'
 import { parseOrThrow, parseId } from '../../utils/validation.js'
 import { requireAuth, validateUrlNotSSRF } from '../../platform/index.js'
+import { config } from '../../config/index.js'
 import { uploadLogo } from '../../middlewares/upload-middleware.js'
 import { createProjectSchema, updateProjectSchema } from './projects.schemas.js'
 import {
@@ -72,7 +73,7 @@ router.get(
 async function assertValidBackupUrl(url: string | null | undefined): Promise<void> {
   if (!url) return
   try {
-    await validateUrlNotSSRF(url, { enabled: true, label: 'Backup URL' })
+    await validateUrlNotSSRF(url, { enabled: config.ssrfGuardEnabled, label: 'Backup URL' })
   } catch (err) {
     if (err instanceof AppError) throw err
     throw new AppError(err instanceof Error ? err.message : 'Invalid backup URL', 400)

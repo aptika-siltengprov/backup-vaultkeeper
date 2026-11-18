@@ -88,7 +88,7 @@ describe('CreateKeyDialog', () => {
     })
   })
 
-  it('calls POST /api/apps/:appId/keys with label on submit', async () => {
+  it('calls POST /api/projects/:appId/backup-keys with label on submit', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: () => Promise.resolve(mockCreateResponse),
@@ -105,7 +105,7 @@ describe('CreateKeyDialog', () => {
     })
 
     const [url, init] = fetchSpy.mock.calls[0]
-    expect(url).toBe('/api/apps/1/keys')
+    expect(url).toBe('/api/projects/1/backup-keys')
     expect(init?.method).toBe('POST')
     expect(init?.body).toBe(JSON.stringify({ label: 'Production Key' }))
   })

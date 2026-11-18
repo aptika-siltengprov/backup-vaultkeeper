@@ -97,7 +97,7 @@ export function StorageTargetsPage({ targetsPromise }: StorageTargetsPageProps) 
     <PageWrapper>
       <Await
         promise={targetsPromise}
-        fallback={<TableSkeleton columnWidths={['w-24', 'w-32', 'w-20', 'w-48', 'w-16']} />}
+        fallback={<TableSkeleton columnWidths={['w-12', 'w-24', 'w-32', 'w-20', 'w-48', 'w-16']} />}
       >
         {(targets) => {
           const list = targets as StorageTarget[]

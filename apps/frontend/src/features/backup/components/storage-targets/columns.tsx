@@ -56,6 +56,13 @@ export const getColumns = (
   testingId?: number,
 ): ColumnDef<StorageTarget>[] => [
   {
+    accessorKey: 'id',
+    header: ({ column }) => <DataTableColumnHeader column={column} title="ID" />,
+    cell: ({ row }) => (
+      <span className="font-mono text-xs text-muted-foreground">{row.original.id}</span>
+    ),
+  },
+  {
     accessorKey: 'name',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Name" />,
     cell: ({ row }) => {

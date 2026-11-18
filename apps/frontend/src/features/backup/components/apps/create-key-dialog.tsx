@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FieldWrapper } from '@/components/shared/field-wrapper'
 import { getFieldErrors } from '@/components/shared/field-errors'
-import { createAppKey } from '@/services/create-app-key'
+import { createAppKey } from '../../api/app-keys-api'
 
 const labelSchema = z.object({
   label: z
