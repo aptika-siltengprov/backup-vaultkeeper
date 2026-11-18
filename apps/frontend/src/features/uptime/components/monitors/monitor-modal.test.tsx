@@ -190,4 +190,49 @@ describe('MonitorModal (Create & Core)', () => {
       expect(onSuccess).toHaveBeenCalled()
     })
   })
+
+  it('preselects project and service when defaultProjectId and defaultServiceId are provided', () => {
+    const multiProjects: UptimeProject[] = [
+      ...mockProjects,
+      {
+        id: 2,
+        name: 'Payments',
+        slug: 'payments',
+        description: null,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        updatedAt: '2026-11-01T00:00:00.000Z',
+        services: [
+          {
+            id: 20,
+            projectId: 2,
+            name: 'Checkout',
+            description: null,
+            createdAt: '2026-11-01T00:00:00.000Z',
+            updatedAt: '2026-11-01T00:00:00.000Z',
+          },
+          {
+            id: 21,
+            projectId: 2,
+            name: 'Billing',
+            description: null,
+            createdAt: '2026-11-01T00:00:00.000Z',
+            updatedAt: '2026-11-01T00:00:00.000Z',
+          },
+        ],
+      },
+    ]
+
+    render(
+      <MonitorModal
+        open={true}
+        onOpenChange={vi.fn()}
+        projects={multiProjects}
+        defaultProjectId={2}
+        defaultServiceId={21}
+      />,
+    )
+
+    expect((screen.getByLabelText(/^Project$/i) as HTMLSelectElement).value).toBe('2')
+    expect((screen.getByLabelText(/^Service$/i) as HTMLSelectElement).value).toBe('21')
+  })
 })

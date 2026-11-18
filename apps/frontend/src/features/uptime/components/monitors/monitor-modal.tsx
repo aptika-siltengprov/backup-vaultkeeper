@@ -44,6 +44,8 @@ export interface MonitorModalProps {
   onOpenChange: (open: boolean) => void
   projects: UptimeProject[]
   monitor?: UptimeMonitor | null
+  defaultProjectId?: number
+  defaultServiceId?: number
   onSuccess?: () => void
 }
 
@@ -52,6 +54,8 @@ export function MonitorModal({
   onOpenChange,
   projects,
   monitor,
+  defaultProjectId,
+  defaultServiceId,
   onSuccess,
 }: MonitorModalProps) {
   const router = useRouter()
@@ -61,19 +65,24 @@ export function MonitorModal({
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [advancedOpen, setAdvancedOpen] = React.useState(false)
 
-  const defaultProjectId = monitor?.projectId ?? (projects[0]?.id || 1)
-  const [selectedProjectId, setSelectedProjectId] = React.useState<number>(defaultProjectId)
+  const resolvedDefaultProjectId = monitor?.projectId ?? defaultProjectId ?? (projects[0]?.id || 1)
+  const [selectedProjectId, setSelectedProjectId] = React.useState<number>(resolvedDefaultProjectId)
   const [selectedType, setSelectedType] = React.useState<MonitorType>(
     (monitor?.type ?? 'http') as MonitorType,
   )
 
-  const selectedProjectObj = projects.find((p) => p.id === defaultProjectId) || projects[0]
-  const defaultServiceId = monitor?.serviceId ?? (selectedProjectObj?.services?.[0]?.id || 1)
+  const selectedProjectObj = projects.find((p) => p.id === resolvedDefaultProjectId) || projects[0]
+  const resolvedDefaultServiceId =
+    monitor?.serviceId ?? defaultServiceId ?? (selectedProjectObj?.services?.[0]?.id || 1)
   const initialAuthType = resolveInitialAuthType(monitor)
 
   const initialState = React.useMemo(
-    () => toInitialMonitorState(monitor, { defaultProjectId, defaultServiceId }),
-    [monitor, defaultProjectId, defaultServiceId],
+    () =>
+      toInitialMonitorState(monitor, {
+        defaultProjectId: resolvedDefaultProjectId,
+        defaultServiceId: resolvedDefaultServiceId,
+      }),
+    [monitor, resolvedDefaultProjectId, resolvedDefaultServiceId],
   )
 
   const [assertions, setAssertions] = React.useState<BuilderAssertion[]>(initialState.assertions)
@@ -145,21 +154,21 @@ export function MonitorModal({
       setServerFieldErrors({})
       setIsSubmitting(false)
       setAdvancedOpen(false)
-      setSelectedProjectId(defaultProjectId)
+      setSelectedProjectId(resolvedDefaultProjectId)
       setSelectedType((monitor?.type ?? 'http') as MonitorType)
       setAssertions(initialState.assertions)
       setTags(initialState.tags)
-      form.reset()
+      form.reset(initialState.formValues)
     }
     prevOpenRef.current = open
-  }, [open, monitor, defaultProjectId, initialState, form])
+  }, [open, monitor, resolvedDefaultProjectId, initialState, form])
 
   const activeProject = projects.find((p) => p.id === selectedProjectId) || projects[0]
   const projectServices = activeProject?.services || []
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Edit Monitor' : 'Create Monitor'}</DialogTitle>
         </DialogHeader>

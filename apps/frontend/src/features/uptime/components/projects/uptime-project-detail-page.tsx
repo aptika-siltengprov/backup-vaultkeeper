@@ -14,6 +14,7 @@ import { Await, useNavigate, useRouter } from '@tanstack/react-router'
 import * as React from 'react'
 import { toast } from 'sonner'
 import { HealthBadge } from '../shared/health-badge.js'
+import { MonitorModal } from '../monitors/monitor-modal.js'
 import { ServiceModal } from './service-modal.js'
 import { ServiceCard } from './service-card.js'
 
@@ -24,6 +25,7 @@ export interface UptimeProjectDetailPageProps {
   hideHeader?: boolean
   serviceModalOpen?: boolean
   onServiceModalOpenChange?: (open: boolean) => void
+  onRefresh?: () => void
 }
 
 export function UptimeProjectDetailPage({
@@ -33,6 +35,7 @@ export function UptimeProjectDetailPage({
   hideHeader = false,
   serviceModalOpen,
   onServiceModalOpenChange,
+  onRefresh,
 }: UptimeProjectDetailPageProps) {
   return (
     <PageWrapper>
@@ -48,6 +51,7 @@ export function UptimeProjectDetailPage({
             hideHeader={hideHeader}
             controlledServiceModalOpen={serviceModalOpen}
             onControlledServiceModalOpenChange={onServiceModalOpenChange}
+            onRefresh={onRefresh}
           />
         )}
       </Await>
@@ -62,6 +66,7 @@ function ProjectDetailContent({
   hideHeader,
   controlledServiceModalOpen,
   onControlledServiceModalOpenChange,
+  onRefresh,
 }: {
   project: UptimeProject
   monitors: UptimeMonitor[]
@@ -69,6 +74,7 @@ function ProjectDetailContent({
   hideHeader: boolean
   controlledServiceModalOpen?: boolean
   onControlledServiceModalOpenChange?: (open: boolean) => void
+  onRefresh?: () => void
 }) {
   const router = useRouter()
   const navigate = useNavigate()
@@ -80,6 +86,8 @@ function ProjectDetailContent({
     onControlledServiceModalOpenChange?.(open)
   }
   const [editingService, setEditingService] = React.useState<UptimeService | null>(null)
+  const [monitorModalOpen, setMonitorModalOpen] = React.useState(false)
+  const [addingMonitorServiceId, setAddingMonitorServiceId] = React.useState<number | null>(null)
   const [deletingService, setDeletingService] = React.useState<UptimeService | null>(null)
   const [isDeletingService, setIsDeletingService] = React.useState(false)
   const [deleteServiceError, setDeleteServiceError] = React.useState<string | null>(null)
@@ -126,6 +134,7 @@ function ProjectDetailContent({
 
       toast.success('Service deleted successfully')
       await router.invalidate()
+      onRefresh?.()
       setDeletingService(null)
     } catch (err) {
       setDeleteServiceError((err as Error).message || 'Unexpected error')
@@ -210,6 +219,14 @@ function ProjectDetailContent({
               monitors={monitorsByServiceId.get(service.id) || []}
               isCollapsed={Boolean(collapsedServices[service.id])}
               onToggle={() => toggleService(service.id)}
+              onAddMonitor={
+                isArchived
+                  ? undefined
+                  : () => {
+                      setAddingMonitorServiceId(service.id)
+                      setMonitorModalOpen(true)
+                    }
+              }
               onEdit={() => {
                 if (isArchived) return
                 setEditingService(service)
@@ -230,6 +247,21 @@ function ProjectDetailContent({
         onOpenChange={setServiceModalOpen}
         projectId={project.id}
         service={editingService}
+        onSuccess={onRefresh}
+      />
+
+      <MonitorModal
+        open={monitorModalOpen}
+        onOpenChange={(open) => {
+          setMonitorModalOpen(open)
+          if (!open) {
+            setAddingMonitorServiceId(null)
+          }
+        }}
+        projects={[project]}
+        defaultProjectId={project.id}
+        defaultServiceId={addingMonitorServiceId ?? undefined}
+        onSuccess={onRefresh}
       />
 
       <ProjectModal

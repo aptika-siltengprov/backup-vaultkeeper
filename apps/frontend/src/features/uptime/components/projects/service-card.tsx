@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { EmptyState } from '@/components/shared/placeholder-states'
 import type { UptimeMonitor, UptimeService } from '../../types/index.js'
 import {
+  RiAddLine,
   RiArrowDownSLine,
   RiArrowRightSLine,
   RiDeleteBinLine,
@@ -17,6 +18,7 @@ interface ServiceCardProps {
   monitors: UptimeMonitor[]
   isCollapsed: boolean
   onToggle: () => void
+  onAddMonitor?: () => void
   onEdit: () => void
   onDelete: () => void
 }
@@ -26,12 +28,13 @@ export function ServiceCard({
   monitors,
   isCollapsed,
   onToggle,
+  onAddMonitor,
   onEdit,
   onDelete,
 }: ServiceCardProps) {
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="border-b flex flex-row items-center justify-between space-y-0">
+    <Card className="overflow-hidden pb-0 gap-0">
+      <CardHeader className="pb-4 flex flex-row items-center justify-between space-y-0">
         <div
           className="flex items-center gap-3 flex-1 cursor-pointer select-none"
           onClick={onToggle}
@@ -64,6 +67,21 @@ export function ServiceCard({
             {monitors.length} {monitors.length === 1 ? 'monitor' : 'monitors'}
           </span>
           <div className="flex items-center gap-1">
+            {onAddMonitor ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onAddMonitor()
+                }}
+                aria-label={`Add monitor to ${service.name}`}
+                className="h-8 gap-1 mr-1"
+              >
+                <RiAddLine className="size-4" />
+                Add Monitor
+              </Button>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"
