@@ -21,14 +21,12 @@ async function dispatchTrigger(ctx: {
   job: BackupJob
   targetUrl: string
   triggerToken: string
-  callbackUrl: string
   entityLabel: 'App' | 'Project'
 }): Promise<BackupJob> {
   logger.info('Dispatching backup trigger', {
     jobId: ctx.job.id,
     entity: ctx.entityLabel,
     targetUrl: ctx.targetUrl,
-    callbackUrl: ctx.callbackUrl,
     storageTargetId: ctx.job.storage_target_id,
   })
 
@@ -36,7 +34,6 @@ async function dispatchTrigger(ctx: {
     ctx.targetUrl,
     ctx.triggerToken,
     ctx.job.id,
-    ctx.callbackUrl,
     ctx.job.storage_target_id,
   )
 
@@ -50,10 +47,9 @@ async function dispatchTrigger(ctx: {
       error_message: result.error || `${ctx.entityLabel} returned ${result.status}`,
     })
   } else {
-    logger.info('Backup trigger accepted by target, awaiting callback', {
+    logger.info('Backup trigger accepted by target, awaiting start', {
       jobId: ctx.job.id,
       status: result.status,
-      callbackUrl: ctx.callbackUrl,
     })
   }
 
@@ -79,7 +75,6 @@ export async function triggerProjectBackup(
       job: BackupJob
       projectUrl: string
       triggerToken: string
-      callbackUrl: string
     } => {
       const project = db
         .prepare(
@@ -132,8 +127,6 @@ export async function triggerProjectBackup(
       }
 
       const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`
-      const origin = new URL(config.betterAuthUrl).origin
-      const callbackUrl = `${origin}/api/backup-jobs/${jobId}/result`
       const triggerToken = decrypt(project.trigger_token_encrypted, config.betterAuthSecret)
 
       const job = createJob({
@@ -142,14 +135,12 @@ export async function triggerProjectBackup(
         storage_target_id: resolvedTargetId,
         triggered_by: opts.mode,
         status: 'triggered',
-        callback_url: callbackUrl,
       })
 
       return {
         job,
         projectUrl: project.url,
         triggerToken,
-        callbackUrl,
       }
     },
   )()
@@ -158,7 +149,6 @@ export async function triggerProjectBackup(
     job: ctx.job,
     targetUrl: ctx.projectUrl,
     triggerToken: ctx.triggerToken,
-    callbackUrl: ctx.callbackUrl,
     entityLabel: 'Project',
   })
 }

@@ -49,11 +49,11 @@ sequenceDiagram
 ### Key Security Designs
 
 1. **Two-Step Credential Flow (ADR-0008)**: 
-   Outbound triggers (webhook push) from the manager to client Apps carry a `job_id`, `callback_url`, and `storage_target_id`. They contain no target credentials. The `storage_target_id` tells the client which target's credentials to fetch. Client Apps then make an inbound, App Key-authenticated pull request to fetch credentials from the manager. This prevents secrets from being logged or exposed in the webhook push channel.
+   Outbound triggers (webhook push) from the manager to client Apps carry a `job_id` and `storage_target_id` (no `callback_url` or target credentials). Client Apps construct all manager API URLs from `BACKUP_MONITOR_URL` and make an inbound, Backup Key-authenticated pull request to fetch job-bound credentials from the manager. This prevents secrets from being logged or exposed in the webhook push channel.
 2. **Dual-Secret App Setup**:
    Each client App uses two distinct secrets:
    - **Trigger Token**: Encrypted at rest in the manager's SQLite DB using `BETTER_AUTH_SECRET`. Used by the manager to sign outbound triggers, and verified by the client App.
-   - **App Key**: Stored as a bcrypt hash in the manager's DB. Generated once and shown once to the operator. Used by the client App to authenticate requests back to the manager (`GET /credentials` and `POST /result`).
+   - **Backup Key** (App Key): Stored as a SHA-256 hash in the manager's DB. Generated once and shown once to the operator. Used by the client App to authenticate requests back to the manager (`/start`, `/credentials`, `/upload`, `/heartbeat`, `/result`).
 3. **SSRF Guard (ADR-0009)**:
    The backend validates all outbound webhook App URLs against a blocklist of private network ranges (TOCTOU rebinding protected in production environments) to prevent Server-Side Request Forgery.
 4. **Secret Masking**:
