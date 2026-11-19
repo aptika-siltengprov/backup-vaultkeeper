@@ -401,16 +401,19 @@ export async function reportResult(
     ? `${buildJobFilePrefix(projectId, jobId)}${data.file_name}`
     : null
   const normalizedSha256 = data.sha256 ? data.sha256.toLowerCase() : null
+  const baseMetadata = {
+    completed_at: new Date().toISOString(),
+    bytes_uploaded: data.bytes_uploaded ?? null,
+    duration_seconds: data.duration_seconds ?? null,
+    file_name: data.file_name ?? null,
+    file_path: canonicalFilePath,
+    sha256: normalizedSha256,
+  }
 
   if (data.status === 'failed') {
     return updateStatus(jobId, 'failed', {
-      completed_at: new Date().toISOString(),
-      bytes_uploaded: data.bytes_uploaded ?? null,
-      duration_seconds: data.duration_seconds ?? null,
+      ...baseMetadata,
       error_message: data.error_message ?? null,
-      file_name: data.file_name ?? null,
-      file_path: canonicalFilePath,
-      sha256: normalizedSha256,
     })
   }
 
@@ -425,24 +428,14 @@ export async function reportResult(
 
   if (verification.status === 'failed') {
     return updateStatus(jobId, 'failed', {
-      completed_at: new Date().toISOString(),
-      bytes_uploaded: data.bytes_uploaded ?? null,
-      duration_seconds: data.duration_seconds ?? null,
+      ...baseMetadata,
       error_message: verification.error_message ?? 'Backup verification failed',
-      file_name: data.file_name ?? null,
-      file_path: canonicalFilePath,
-      sha256: normalizedSha256,
     })
   }
 
   return updateStatus(jobId, 'success', {
-    completed_at: new Date().toISOString(),
-    bytes_uploaded: data.bytes_uploaded ?? null,
-    duration_seconds: data.duration_seconds ?? null,
+    ...baseMetadata,
     error_message: null,
-    file_name: data.file_name ?? null,
-    file_path: canonicalFilePath,
-    sha256: normalizedSha256,
   })
 }
 
