@@ -25,11 +25,19 @@ router.get(
     const id = parseId(req.params.id, 'storage target ID')
 
     const jobId = req.query.job_id
-    if (typeof jobId === 'string' && jobId.trim() !== '') {
-      markInProgress(jobId, req.projectId!, id)
+    if (typeof jobId !== 'string' || jobId.trim() === '') {
+      throw new AppError('job_id query parameter is required', 400)
     }
 
     const target = getStorageTargetWithSecrets(id)
+    if (target.status !== 'active') {
+      throw new AppError('Storage target is not active', 403)
+    }
+    if (target.type !== 's3') {
+      throw new AppError('Credentials endpoint is only supported for s3 storage targets', 400)
+    }
+
+    markInProgress(jobId, req.projectId!, id)
 
     logger.info('Credential fetch', {
       projectId: req.projectId,

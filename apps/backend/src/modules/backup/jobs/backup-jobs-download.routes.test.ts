@@ -1,0 +1,98 @@
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
+
+vi.mock('../../../platform/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../platform/index.js')>()
+  return {
+    ...actual,
+    requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
+  }
+})
+import request from 'supertest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { buildApp } from '../../../test-utils/build-app.js'
+import { db } from '../../../db.js'
+import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
+import { auth } from '../../../platform/index.js'
+
+
+const app = await buildApp()
+
+describe('GET /api/backup-jobs/:id/download', () => {
+  let rootDir: string
+  let projectId: number
+  let otherProjectId: number
+  let targetId: number
+
+  beforeEach(() => {
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue({
+      user: { id: 'owner-1', email: 'owner@test.local', name: 'Owner', role: 'owner' },
+      session: { id: 'sess-1', userId: 'owner-1', expiresAt: new Date(Date.now() + 3600_000) },
+    } as never)
+
+    rootDir = mkdtempSync(join(tmpdir(), 'backup-dl-'))
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const now = new Date().toISOString()
+
+    projectId = Number(
+      db
+        .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run(`Proj DL ${suffix}`, `PDL-${suffix}`, now, now).lastInsertRowid,
+    )
+    otherProjectId = Number(
+      db
+        .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run(`Proj Other ${suffix}`, `PDO-${suffix}`, now, now).lastInsertRowid,
+    )
+
+    targetId = createStorageTarget({
+      name: `local-dl-${suffix}`,
+      type: 'local',
+      status: 'active',
+      local_path: rootDir,
+    }).id
+  })
+
+  afterEach(() => {
+    rmSync(rootDir, { recursive: true, force: true })
+  })
+
+  function insertJob(id: string, pId: number, fileName: string, filePath: string): void {
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, status, triggered_by, triggered_at, completed_at, file_name, file_path, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'success', 'manual', ?, ?, ?, ?, ?, ?)`,
+    ).run(id, pId, pId, targetId, now, now, fileName, filePath, now, now)
+  }
+
+  it('rejects download when file_path is outside <project_id>/<job_id>/', async () => {
+    const jobId = `job-cross-dl-${Date.now()}`
+    const otherJobId = `job-other-${Date.now()}`
+    const otherDir = join(rootDir, String(otherProjectId), otherJobId)
+    mkdirSync(otherDir, { recursive: true })
+    writeFileSync(join(otherDir, 'secret.tar.gz'), 'secret')
+
+    insertJob(jobId, projectId, 'secret.tar.gz', `${otherProjectId}/${otherJobId}/secret.tar.gz`)
+
+    const res = await request(app).get(`/api/backup-jobs/${jobId}/download`)
+    expect(res.status).toBe(403)
+  })
+
+  it('sanitizes Content-Disposition filename header', async () => {
+    const jobId = `job-hdr-${Date.now()}`
+    const jobDir = join(rootDir, String(projectId), jobId)
+    mkdirSync(jobDir, { recursive: true })
+    const fileName = 'evil";\r\nX-Injected: true.tar.gz'
+    // Write a valid file on disk and store a dirty file_name in DB
+    writeFileSync(join(jobDir, 'backup.tar.gz'), 'ok-data')
+    insertJob(jobId, projectId, fileName, `${projectId}/${jobId}/backup.tar.gz`)
+
+    const res = await request(app).get(`/api/backup-jobs/${jobId}/download`)
+    expect(res.status).toBe(200)
+    const cd = res.headers['content-disposition'] as string
+    expect(cd).toBeDefined()
+    expect(cd).not.toMatch(/[\r\n]/)
+    expect(cd).toMatch(/^attachment; filename="[^"]+"$/)
+  })
+})

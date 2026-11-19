@@ -100,7 +100,21 @@ export const resultCallbackSchema = z
     bytes_uploaded: z.number().int().nonnegative().optional().nullable(),
     duration_seconds: z.number().nonnegative().optional().nullable(),
     error_message: z.string().trim().optional().nullable(),
-    file_name: z.string().trim().optional().nullable(),
+    file_name: z
+      .string()
+      .trim()
+      .refine(
+        (name) =>
+          name.length > 0 &&
+          name !== '.' &&
+          name !== '..' &&
+          !name.includes('/') &&
+          !name.includes('\\') &&
+          !name.includes('\0'),
+        'file_name must be a valid basename without path separators or traversal segments',
+      )
+      .optional()
+      .nullable(),
     file_path: z.string().trim().optional().nullable(),
   })
   .superRefine((data, ctx) => {

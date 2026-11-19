@@ -19,6 +19,12 @@ export async function getBackupFileStream(jobId: string): Promise<DownloadResult
 
   validateRelativePath(job.file_path)
 
+  const projectId = job.project_id ?? job.app_id
+  const expectedPrefix = `${projectId}/${job.id}/`
+  if (!job.file_path.startsWith(expectedPrefix)) {
+    throw new AppError('Backup file path is outside project job scope', 403)
+  }
+
   const target = getStorageTargetWithSecrets(job.storage_target_id)
   const fileName = job.file_name || `backup-${jobId}`
 

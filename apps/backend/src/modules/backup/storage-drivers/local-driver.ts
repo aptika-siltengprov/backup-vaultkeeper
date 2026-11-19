@@ -1,5 +1,6 @@
-import { access, stat } from 'node:fs/promises'
+import { access, realpath, stat } from 'node:fs/promises'
 import { constants, createReadStream } from 'node:fs'
+import { sep } from 'node:path'
 import { safeJoin, validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
@@ -40,32 +41,36 @@ export class LocalStorageDriver implements StorageDriver {
     }
   }
 
+  private async resolveRealPath(basePath: string, filePath: string): Promise<string> {
+    validateRelativePath(filePath)
+    const resolvedPath = safeJoin(basePath, filePath)
+    const [realBase, realFile] = await Promise.all([realpath(basePath), realpath(resolvedPath)])
+    if (realFile !== realBase && !realFile.startsWith(realBase + sep)) {
+      throw new AppError('Path escapes storage target base directory', 403)
+    }
+    return realFile
+  }
+
   async stat(filePath: string): Promise<FileStats> {
     const basePath = this.target.local_path
     if (!basePath) {
       throw new AppError('Local storage path is not configured', 400)
     }
-    validateRelativePath(filePath)
-    const resolvedPath = safeJoin(basePath, filePath)
-    const fileStats = await stat(resolvedPath)
+    const realFile = await this.resolveRealPath(basePath, filePath)
+    const fileStats = await stat(realFile)
     return { size: fileStats.size }
   }
 
-  openStream(filePath: string): Promise<FileStreamResult> {
-    try {
-      const basePath = this.target.local_path
-      if (!basePath) {
-        throw new AppError('Local storage path is not configured', 400)
-      }
-      validateRelativePath(filePath)
-      const resolvedPath = safeJoin(basePath, filePath)
-      const stream = createReadStream(resolvedPath)
-      return Promise.resolve({
-        stream,
-        contentType: 'application/octet-stream',
-      })
-    } catch (err: unknown) {
-      return Promise.reject(err instanceof Error ? err : new Error(String(err)))
+  async openStream(filePath: string): Promise<FileStreamResult> {
+    const basePath = this.target.local_path
+    if (!basePath) {
+      throw new AppError('Local storage path is not configured', 400)
+    }
+    const realFile = await this.resolveRealPath(basePath, filePath)
+    const stream = createReadStream(realFile)
+    return {
+      stream,
+      contentType: 'application/octet-stream',
     }
   }
 }

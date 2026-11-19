@@ -155,7 +155,9 @@ router.get(
 
     const { stream, fileName, contentType, contentLength } = await getBackupFileStream(jobId)
 
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
+    const safeFileName =
+      fileName.replace(/[\r\n"\\/;]/g, '_').replace(/[^\x20-\x7E]/g, '_') || 'backup'
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFileName}"`)
     res.setHeader('Content-Type', contentType)
     if (contentLength !== undefined) {
       res.setHeader('Content-Length', contentLength)

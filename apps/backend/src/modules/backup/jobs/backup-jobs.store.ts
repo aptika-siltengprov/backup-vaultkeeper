@@ -382,13 +382,16 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
       409,
     )
   }
+  const projectId = fresh.project_id ?? fresh.app_id
+  const canonicalFilePath = data.file_name ? `${projectId}/${jobId}/${data.file_name}` : null
+
   return updateStatus(jobId, data.status, {
     completed_at: new Date().toISOString(),
     bytes_uploaded: data.bytes_uploaded ?? null,
     duration_seconds: data.duration_seconds ?? null,
     error_message: data.error_message ?? null,
     file_name: data.file_name ?? null,
-    file_path: data.file_path ?? null,
+    file_path: canonicalFilePath,
   })
 }
 
