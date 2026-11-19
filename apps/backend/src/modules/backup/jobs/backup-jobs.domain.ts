@@ -47,6 +47,10 @@ export function validateFileName(raw: unknown): string {
   return trimmed
 }
 
+export function isTerminalStatus(status: string): boolean {
+  return status === 'success' || status === 'failed' || status === 'rejected'
+}
+
 export function isIdempotentResultMatch(
   job: {
     status: string

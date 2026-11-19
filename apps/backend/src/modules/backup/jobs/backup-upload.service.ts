@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { mkdir, realpath, unlink } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import type { Readable } from 'node:stream'
 import { AppError } from '../../../utils/app-error.js'
 import { safeJoin } from '../../../utils/path-validator.js'
@@ -45,20 +45,44 @@ export async function streamLocalBackupUpload(
     throw new AppError('Upload endpoint is only supported for local storage targets', 400)
   }
 
-  if (fresh.status === 'triggered') {
-    markInProgress(jobId, projectId, target.id)
-  }
-
   const jobPrefix = buildJobFilePrefix(projectId, jobId)
   const targetDir = safeJoin(target.local_path, jobPrefix.slice(0, -1))
-  await mkdir(targetDir, { recursive: true })
+  const realBase = await realpath(target.local_path)
+  const realBasePrefix = realBase.endsWith(sep) ? realBase : realBase + sep
 
-  const [realBase, realTargetDir] = await Promise.all([
-    realpath(target.local_path),
-    realpath(targetDir),
-  ])
-  if (realTargetDir !== realBase && !realTargetDir.startsWith(realBase + sep)) {
+  // Verify the deepest existing ancestor stays within realBase before creating directories
+  let probe = targetDir
+  while (true) {
+    try {
+      const realProbe = await realpath(probe)
+      if (realProbe !== realBase && !realProbe.startsWith(realBasePrefix)) {
+        throw new AppError('Path escapes storage target base directory', 403)
+      }
+      break
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
+      const parent = dirname(probe)
+      if (parent === probe) break
+      probe = parent
+    }
+  }
+
+  try {
+    await mkdir(targetDir, { recursive: true })
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new AppError('Path escapes storage target base directory', 403)
+    }
+    throw err
+  }
+
+  const realTargetDir = await realpath(targetDir)
+  if (!realTargetDir.startsWith(realBasePrefix)) {
     throw new AppError('Path escapes storage target base directory', 403)
+  }
+
+  if (fresh.status === 'triggered') {
+    markInProgress(jobId, projectId, target.id)
   }
 
   const relativePath = `${jobPrefix}${fileName}`
