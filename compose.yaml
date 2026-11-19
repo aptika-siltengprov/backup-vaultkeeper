@@ -34,6 +34,7 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
       BACKUP_JOB_LEASE_MINUTES: ${BACKUP_JOB_LEASE_MINUTES:-30}
       BACKUP_JOB_MAX_RUNTIME_HOURS: ${BACKUP_JOB_MAX_RUNTIME_HOURS:-24}
+      BACKUP_PRESIGNED_URL_TTL_SECONDS: ${BACKUP_PRESIGNED_URL_TTL_SECONDS:-900}
     volumes:
       - meebackup-db:/app/data
       - meebackup-uploads:/app/uploads
@@ -73,6 +74,7 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
       BACKUP_JOB_LEASE_MINUTES: ${BACKUP_JOB_LEASE_MINUTES:-30}
       BACKUP_JOB_MAX_RUNTIME_HOURS: ${BACKUP_JOB_MAX_RUNTIME_HOURS:-24}
+      BACKUP_PRESIGNED_URL_TTL_SECONDS: ${BACKUP_PRESIGNED_URL_TTL_SECONDS:-900}
     volumes:
       - meebackup-db:/app/data
       - meebackup-backups:/app/backups
@@ -102,6 +104,7 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
       BACKUP_JOB_LEASE_MINUTES: ${BACKUP_JOB_LEASE_MINUTES:-30}
       BACKUP_JOB_MAX_RUNTIME_HOURS: ${BACKUP_JOB_MAX_RUNTIME_HOURS:-24}
+      BACKUP_PRESIGNED_URL_TTL_SECONDS: ${BACKUP_PRESIGNED_URL_TTL_SECONDS:-900}
     volumes:
       - meebackup-db:/app/data
       - meebackup-backups:/app/backups
