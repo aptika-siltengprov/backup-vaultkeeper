@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { cronMatches, validate } from './scheduler-cron.js'
+import { getNextCronRun } from './modules/backup/jobs/backup-summary.domain.js'
 
 describe('cronMatches', () => {
   it('matches * * * * * for any minute', () => {
@@ -110,5 +111,29 @@ describe('validate', () => {
 
   it('returns false for too few fields', () => {
     expect(validate('* * *')).toBe(false)
+  })
+})
+
+describe('UTC consistency under non-UTC process TZ', () => {
+  const originalTz = process.env.TZ
+
+  afterEach(() => {
+    if (originalTz === undefined) {
+      delete process.env.TZ
+    } else {
+      process.env.TZ = originalTz
+    }
+  })
+
+  it('matches UTC time and agrees with getNextCronRun under TZ=America/New_York', () => {
+    process.env.TZ = 'America/New_York'
+    const expr = '0 2 * * *'
+
+    expect(cronMatches(expr, new Date('2026-11-19T02:00:00.000Z'))).toBe(true)
+    expect(cronMatches(expr, new Date('2026-11-19T07:00:00.000Z'))).toBe(false)
+
+    const nextRun = getNextCronRun(expr)
+    expect(nextRun).not.toBeNull()
+    expect(cronMatches(expr, new Date(nextRun!))).toBe(true)
   })
 })
