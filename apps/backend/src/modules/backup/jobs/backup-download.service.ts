@@ -1,5 +1,6 @@
 import type { Readable } from 'node:stream'
-import { buildJobFilePrefix, getJobById } from './backup-jobs.store.js'
+import { getJobById } from './backup-jobs.store.js'
+import { buildJobFilePrefix } from './backup-jobs-lifecycle.store.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import { getStorageDriver } from '../storage-drivers/index.js'

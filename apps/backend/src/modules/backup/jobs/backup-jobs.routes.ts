@@ -5,11 +5,10 @@ import { triggerBackup } from './backup-jobs.trigger.js'
 import {
   listBackupJobsForApp,
   cancelJob,
-  reportResult,
-  startSelfBackup,
   getJobById,
-  renewJobLease,
 } from './backup-jobs.store.js'
+import { renewJobLease } from './backup-jobs-lease.store.js'
+import { reportResult, startSelfBackup } from './backup-jobs-lifecycle.store.js'
 import { getBackupFileStream } from './backup-download.service.js'
 import { streamLocalBackupUpload } from './backup-upload.service.js'
 import { verifyBackupFile, getVerificationsForJob } from './backup-verification.service.js'
