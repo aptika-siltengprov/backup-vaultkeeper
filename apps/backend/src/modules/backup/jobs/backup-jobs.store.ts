@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
+import { verifyArtifactOnTarget } from './backup-verification.service.js'
 import {
   createBackupJobSchema,
   updateBackupJobStatusSchema,
@@ -20,7 +21,7 @@ export function getJobById(
       SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
              bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
              bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
-             bj.file_name, bj.file_path, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
+             bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
       WHERE bj.id = ?
@@ -47,7 +48,7 @@ export function listBackupJobsForApp(
       `
       SELECT bj.id, bj.app_id, bj.project_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
              bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
-             bj.file_name, bj.file_path, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at,
+             bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at,
              COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
@@ -250,6 +251,10 @@ export function updateStatus(
       setClauses.push('file_path = ?')
       values.push(payload.file_path ?? null)
     }
+    if ('sha256' in metadata) {
+      setClauses.push('sha256 = ?')
+      values.push((payload as { sha256?: string | null }).sha256 ?? null)
+    }
   }
 
   values.push(id)
@@ -364,13 +369,18 @@ export interface ReportResultData {
   error_message?: string | null
   file_name?: string | null
   file_path?: string | null
+  sha256?: string | null
 }
 
 export function buildJobFilePrefix(projectId: number, jobId: string): string {
   return `${projectId}/${jobId}/`
 }
 
-export function reportResult(jobId: string, appId: number, data: ReportResultData): BackupJob {
+export async function reportResult(
+  jobId: string,
+  appId: number,
+  data: ReportResultData,
+): Promise<BackupJob> {
   const job = getJobById(jobId)
   if (!job) {
     throw new AppError('Backup job not found', 404)
@@ -390,14 +400,49 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
   const canonicalFilePath = data.file_name
     ? `${buildJobFilePrefix(projectId, jobId)}${data.file_name}`
     : null
+  const normalizedSha256 = data.sha256 ? data.sha256.toLowerCase() : null
 
-  return updateStatus(jobId, data.status, {
+  if (data.status === 'failed') {
+    return updateStatus(jobId, 'failed', {
+      completed_at: new Date().toISOString(),
+      bytes_uploaded: data.bytes_uploaded ?? null,
+      duration_seconds: data.duration_seconds ?? null,
+      error_message: data.error_message ?? null,
+      file_name: data.file_name ?? null,
+      file_path: canonicalFilePath,
+      sha256: normalizedSha256,
+    })
+  }
+
+  const verification = await verifyArtifactOnTarget({
+    jobId,
+    storageTargetId: fresh.storage_target_id,
+    filePath: canonicalFilePath,
+    expectedBytes: data.bytes_uploaded ?? null,
+    expectedSha256: normalizedSha256,
+    verifiedBy: 'system',
+  })
+
+  if (verification.status === 'failed') {
+    return updateStatus(jobId, 'failed', {
+      completed_at: new Date().toISOString(),
+      bytes_uploaded: data.bytes_uploaded ?? null,
+      duration_seconds: data.duration_seconds ?? null,
+      error_message: verification.error_message ?? 'Backup verification failed',
+      file_name: data.file_name ?? null,
+      file_path: canonicalFilePath,
+      sha256: normalizedSha256,
+    })
+  }
+
+  return updateStatus(jobId, 'success', {
     completed_at: new Date().toISOString(),
     bytes_uploaded: data.bytes_uploaded ?? null,
     duration_seconds: data.duration_seconds ?? null,
-    error_message: data.error_message ?? null,
+    error_message: null,
     file_name: data.file_name ?? null,
     file_path: canonicalFilePath,
+    sha256: normalizedSha256,
   })
 }
 

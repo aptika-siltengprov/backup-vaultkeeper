@@ -18,6 +18,7 @@ export const backupJobSchema = z.object({
   error_message: z.string().trim().nullable().optional(),
   file_name: z.string().trim().nullable().optional(),
   file_path: z.string().trim().nullable().optional(),
+  sha256: z.string().trim().nullable().optional(),
   callback_url: z
     .string()
     .trim()
@@ -54,6 +55,7 @@ export const createBackupJobSchema = z.object({
   error_message: z.string().trim().nullable().optional(),
   file_name: z.string().trim().nullable().optional(),
   file_path: z.string().trim().nullable().optional(),
+  sha256: z.string().trim().nullable().optional(),
   callback_url: z
     .string()
     .trim()
@@ -75,6 +77,7 @@ export const updateBackupJobStatusSchema = z.object({
   error_message: z.string().trim().nullable().optional(),
   file_name: z.string().trim().nullable().optional(),
   file_path: z.string().trim().nullable().optional(),
+  sha256: z.string().trim().nullable().optional(),
 })
 
 export const triggerBackupSchema = z.object({
@@ -116,8 +119,23 @@ export const resultCallbackSchema = z
       .optional()
       .nullable(),
     file_path: z.string().trim().optional().nullable(),
+    sha256: z
+      .string()
+      .trim()
+      .regex(/^[0-9a-fA-F]{64}$/, 'sha256 must be a 64-character hex string')
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
+    if (data.status === 'success') {
+      if (typeof data.bytes_uploaded !== 'number' || data.bytes_uploaded <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'bytes_uploaded must be greater than 0 when status is success',
+          path: ['bytes_uploaded'],
+        })
+      }
+    }
     if (data.status === 'failed') {
       if (!data.error_message || data.error_message.trim() === '') {
         ctx.addIssue({

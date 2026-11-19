@@ -4,6 +4,11 @@ export type TestResult = { success: true; message: string } | { success: false; 
 
 export interface FileStats {
   size: number
+  sha256?: string
+}
+
+export interface StatOptions {
+  computeSha256?: boolean
 }
 
 export interface FileStreamResult {
@@ -14,6 +19,6 @@ export interface FileStreamResult {
 
 export interface StorageDriver {
   test(): Promise<TestResult>
-  stat(filePath: string): Promise<FileStats>
+  stat(filePath: string, options?: StatOptions): Promise<FileStats>
   openStream(filePath: string): Promise<FileStreamResult>
 }

@@ -1,10 +1,17 @@
+import { createHash } from 'node:crypto'
 import { access, realpath, stat } from 'node:fs/promises'
 import { constants, createReadStream } from 'node:fs'
 import { sep } from 'node:path'
 import { safeJoin, validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
-import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
+import type {
+  FileStats,
+  FileStreamResult,
+  StatOptions,
+  StorageDriver,
+  TestResult,
+} from './types.js'
 
 export class LocalStorageDriver implements StorageDriver {
   constructor(private readonly target: StorageTargetResponse) {}
@@ -51,14 +58,24 @@ export class LocalStorageDriver implements StorageDriver {
     return realFile
   }
 
-  async stat(filePath: string): Promise<FileStats> {
+  async stat(filePath: string, options?: StatOptions): Promise<FileStats> {
     const basePath = this.target.local_path
     if (!basePath) {
       throw new AppError('Local storage path is not configured', 400)
     }
     const realFile = await this.resolveRealPath(basePath, filePath)
     const fileStats = await stat(realFile)
-    return { size: fileStats.size }
+    if (!options?.computeSha256) {
+      return { size: fileStats.size }
+    }
+    const sha256 = await new Promise<string>((resolve, reject) => {
+      const hash = createHash('sha256')
+      const stream = createReadStream(realFile)
+      stream.on('data', (chunk) => hash.update(chunk))
+      stream.on('end', () => resolve(hash.digest('hex')))
+      stream.on('error', reject)
+    })
+    return { size: fileStats.size, sha256 }
   }
 
   async openStream(filePath: string): Promise<FileStreamResult> {

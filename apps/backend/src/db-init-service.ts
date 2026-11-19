@@ -210,6 +210,11 @@ export function initDatabase(): void {
       logger.info('Adding lease_expires_at column to backup_jobs table...')
       db.exec('ALTER TABLE backup_jobs ADD COLUMN lease_expires_at TEXT;')
     }
+    const hasSha256 = backupJobsColumns.some((col) => col.name === 'sha256')
+    if (!hasSha256) {
+      logger.info('Adding sha256 column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN sha256 TEXT;')
+    }
 
     db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_jobs_one_active_per_project

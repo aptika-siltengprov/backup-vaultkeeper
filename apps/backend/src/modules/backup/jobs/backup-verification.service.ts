@@ -25,43 +25,56 @@ export function getVerificationsForJob(jobId: string): BackupFileVerification[] 
   return rows
 }
 
-export async function verifyBackupFile(
-  jobId: string,
-  verifiedBy: 'user' | 'system',
+export interface VerifyArtifactParams {
+  jobId: string
+  storageTargetId: number
+  filePath: string | null
+  expectedBytes: number | null
+  expectedSha256?: string | null
+  verifiedBy: 'user' | 'system'
+}
+
+export async function verifyArtifactOnTarget(
+  params: VerifyArtifactParams,
 ): Promise<BackupFileVerification> {
-  const job = getJobById(jobId)
-  if (!job) throw new AppError('Backup job not found', 404)
-
-  if (job.status !== 'success') {
-    throw new AppError('Only successful backup jobs can be verified', 400)
-  }
-  if (!job.file_path) {
-    throw new AppError('Backup job has no file path recorded', 400)
-  }
-
-  validateRelativePath(job.file_path)
-
-  const target = getStorageTargetWithSecrets(job.storage_target_id)
+  const { jobId, storageTargetId, filePath, expectedBytes, expectedSha256, verifiedBy } = params
   const now = new Date().toISOString()
 
   let status: 'success' | 'failed' = 'success'
   let errorMessage: string | null = null
   let fileSizeOnTarget: number | null = null
 
-  try {
-    const driver = getStorageDriver(target)
-    const fileStats = await driver.stat(job.file_path)
-    fileSizeOnTarget = fileStats.size
-
-    if (job.bytes_uploaded !== null && fileSizeOnTarget !== null) {
-      if (fileSizeOnTarget !== job.bytes_uploaded) {
-        status = 'failed'
-        errorMessage = `Size mismatch: expected ${job.bytes_uploaded} bytes, found ${fileSizeOnTarget} bytes`
-      }
-    }
-  } catch (error: unknown) {
+  if (!filePath) {
     status = 'failed'
-    errorMessage = error instanceof Error ? error.message : String(error)
+    errorMessage = 'Backup job has no file path recorded'
+  } else {
+    try {
+      validateRelativePath(filePath)
+      const target = getStorageTargetWithSecrets(storageTargetId)
+      const driver = getStorageDriver(target)
+      const computeSha256 = target.type === 'local' && Boolean(expectedSha256)
+      const fileStats = await driver.stat(filePath, { computeSha256 })
+      fileSizeOnTarget = fileStats.size
+
+      if (
+        expectedBytes !== null &&
+        fileSizeOnTarget !== null &&
+        fileSizeOnTarget !== expectedBytes
+      ) {
+        status = 'failed'
+        errorMessage = `Size mismatch: expected ${expectedBytes} bytes, found ${fileSizeOnTarget} bytes`
+      } else if (
+        computeSha256 &&
+        expectedSha256 &&
+        fileStats.sha256 !== expectedSha256.toLowerCase()
+      ) {
+        status = 'failed'
+        errorMessage = `Checksum mismatch: expected ${expectedSha256.toLowerCase()}, found ${fileStats.sha256}`
+      }
+    } catch (error: unknown) {
+      status = 'failed'
+      errorMessage = error instanceof Error ? error.message : String(error)
+    }
   }
 
   const insertResult = db
@@ -91,6 +104,32 @@ export async function verifyBackupFile(
   }
 
   return created
+}
+
+export async function verifyBackupFile(
+  jobId: string,
+  verifiedBy: 'user' | 'system',
+): Promise<BackupFileVerification> {
+  const job = getJobById(jobId)
+  if (!job) throw new AppError('Backup job not found', 404)
+
+  if (job.status !== 'success') {
+    throw new AppError('Only successful backup jobs can be verified', 400)
+  }
+  if (!job.file_path) {
+    throw new AppError('Backup job has no file path recorded', 400)
+  }
+
+  validateRelativePath(job.file_path)
+
+  return verifyArtifactOnTarget({
+    jobId,
+    storageTargetId: job.storage_target_id,
+    filePath: job.file_path,
+    expectedBytes: job.bytes_uploaded ?? null,
+    expectedSha256: job.sha256 ?? null,
+    verifiedBy,
+  })
 }
 
 const SCHEDULED_VERIFICATION_LIMIT = 3

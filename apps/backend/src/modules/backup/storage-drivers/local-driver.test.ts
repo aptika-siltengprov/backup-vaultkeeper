@@ -68,6 +68,19 @@ describe('LocalStorageDriver', () => {
       await fs.unlink(testFile).catch(() => {})
     })
 
+    it('computes sha256 when computeSha256 option is true', async () => {
+      const testFile = '/tmp/test-local-driver-stat-sha256.txt'
+      await fs.writeFile(testFile, 'hello world')
+      const driver = new LocalStorageDriver(createMockTarget({ local_path: '/tmp' }))
+
+      const result = await driver.stat('test-local-driver-stat-sha256.txt', { computeSha256: true })
+      expect(result).toEqual({
+        size: 11,
+        sha256: 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9',
+      })
+      await fs.unlink(testFile).catch(() => {})
+    })
+
     it('throws AppError if local_path is not configured', async () => {
       const driver = new LocalStorageDriver(createMockTarget({ local_path: null }))
       await expect(driver.stat('backup.tar.gz')).rejects.toThrowError(

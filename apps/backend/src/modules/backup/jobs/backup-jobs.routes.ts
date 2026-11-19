@@ -111,14 +111,14 @@ router.post(
 router.post(
   '/:id/result',
   requireBackupKey,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {
       throw new AppError('Invalid job ID', 400)
     }
     const body = parseOrThrow(resultCallbackSchema, req.body)
 
-    const updatedJob = reportResult(jobId, req.projectId!, body)
+    const updatedJob = await reportResult(jobId, req.projectId!, body)
 
     res.status(200).json(updatedJob)
   }),
