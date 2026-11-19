@@ -168,6 +168,12 @@ whether manually Triggered, scheduled, or self-reported. Jobs progress
 through `triggered` → `in_progress` → `success`, `failed`, or `rejected`.
 _Avoid_: Backup event, backup run, backup task, backup log
 
+**Upload Grant**:
+A short-lived, Backup Job-scoped authorization issued to a Project to upload a
+single backup archive directly to a Storage Target under its isolated job prefix
+without receiving Storage Target credentials.
+_Avoid_: Presigned URL, upload token, temporary credentials, upload ticket
+
 **Default Storage Target**:
 The pre-assigned Storage Target for a Project's backups, pre-selected
 when triggering a backup but overridable by the operator.
