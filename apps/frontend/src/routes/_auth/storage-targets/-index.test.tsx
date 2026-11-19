@@ -520,20 +520,12 @@ describe('Create Storage Target Modal', () => {
     expect(accessKeyInput).toHaveAttribute('type', 'password')
     expect(secretKeyInput).toHaveAttribute('type', 'password')
 
-    // Toggle Type selector to SFTP
+    // Verify SFTP option is disabled
     const s3TypeTrigger = await screen.findByRole('combobox', { name: /type/i })
     fireEvent.click(s3TypeTrigger)
 
-    const sftpOption = await screen.findByRole('option', { name: 'SFTP' })
-    fireEvent.click(sftpOption)
-
-    // Verify SFTP fields are visible
-    expect(await screen.findByLabelText(/host/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/port/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/username/i)).toBeInTheDocument()
-
-    const privateKeyInput = screen.getByLabelText(/private key/i)
-    expect(privateKeyInput.tagName.toLowerCase()).toBe('textarea')
+    const sftpOption = await screen.findByRole('option', { name: /sftp \(disabled\)/i })
+    expect(sftpOption).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('resets fields when changing storage target type', async () => {
@@ -606,15 +598,6 @@ describe('Create Storage Target Modal', () => {
     fireEvent.click(typeSelectTrigger)
     const sftpOption = await screen.findByRole('option', { name: /sftp \(disabled\)/i })
     expect(sftpOption).toHaveAttribute('aria-disabled', 'true')
-  })
-    expect(screen.getByText('Path is required')).toBeInTheDocument()
-
-    // Test invalid port validation
-    const portInput = screen.getByLabelText(/port/i)
-    fireEvent.change(portInput, { target: { value: '999999' } })
-    expect(
-      await screen.findByText('Port must be a valid integer between 1 and 65535'),
-    ).toBeInTheDocument()
   })
 
   it('submits create S3 storage target form successfully', async () => {
@@ -712,78 +695,5 @@ describe('Create Storage Target Modal', () => {
     fireEvent.click(typeSelectTrigger)
     const sftpOption = await screen.findByRole('option', { name: /sftp \(disabled\)/i })
     expect(sftpOption).toHaveAttribute('aria-disabled', 'true')
-  })
-
-    // Fill the fields
-    const nameInput = await screen.findByLabelText(/^name$/i)
-    const hostInput = screen.getByLabelText(/host/i)
-    const usernameInput = screen.getByLabelText(/username/i)
-    const privateKeyInput = screen.getByLabelText(/private key/i)
-    const pathInput = screen.getByLabelText(/path/i)
-
-    fireEvent.change(nameInput, { target: { value: 'New SFTP Target' } })
-    fireEvent.change(hostInput, { target: { value: 'sftp.server.com' } })
-    fireEvent.change(usernameInput, { target: { value: 'sftpuser' } })
-    fireEvent.change(privateKeyInput, { target: { value: 'PEM private key' } })
-    fireEvent.change(pathInput, { target: { value: '/var/www' } })
-
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const method = init?.method || 'GET'
-      if (typeof input === 'string' && input === '/api/storage-targets') {
-        if (method === 'POST') {
-          return Promise.resolve({
-            ok: true,
-            json: () =>
-              Promise.resolve({
-                id: 6,
-                name: 'New SFTP Target',
-                type: 'sftp',
-                status: 'active',
-                description: '',
-                sftp_host: 'sftp.server.com',
-                sftp_port: 22,
-                sftp_username: 'sftpuser',
-                sftp_path: '/var/www',
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString(),
-                deleted_at: null,
-              }),
-          } as Response)
-        }
-        if (method === 'GET') {
-          return Promise.resolve({
-            ok: true,
-            json: () => Promise.resolve(mockTargetsRaw),
-          } as Response)
-        }
-      }
-      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
-    })
-
-    const saveBtn = screen.getByRole('button', { name: /save target/i })
-    fireEvent.click(saveBtn)
-
-    // Wait for modal to close
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'Add Target' })).not.toBeInTheDocument()
-    })
-
-    // Verify correct payload was posted
-    const [, options] = fetchSpy.mock.calls.find(
-      ([url, init]) => url === '/api/storage-targets' && init?.method === 'POST',
-    )!
-
-    expect(options?.method).toBe('POST')
-    expect(JSON.parse(options?.body as string)).toEqual({
-      name: 'New SFTP Target',
-      type: 'sftp',
-      status: 'active',
-      description: '',
-      sftp_host: 'sftp.server.com',
-      sftp_port: 22,
-      sftp_username: 'sftpuser',
-      sftp_private_key: 'PEM private key',
-      sftp_path: '/var/www',
-    })
   })
 })

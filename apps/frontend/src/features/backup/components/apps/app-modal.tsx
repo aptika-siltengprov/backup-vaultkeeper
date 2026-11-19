@@ -336,8 +336,13 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
               <SelectContent>
                 <SelectItem value="none">None</SelectItem>
                 {activeTargets.map((target) => (
-                  <SelectItem key={target.id} value={String(target.id)}>
+                  <SelectItem
+                    key={target.id}
+                    value={String(target.id)}
+                    disabled={target.type === 'sftp'}
+                  >
                     {target.name}
+                    {target.type === 'sftp' ? ' (Disabled)' : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
