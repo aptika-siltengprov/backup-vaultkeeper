@@ -366,6 +366,10 @@ export interface ReportResultData {
   file_path?: string | null
 }
 
+export function buildJobFilePrefix(projectId: number, jobId: string): string {
+  return `${projectId}/${jobId}/`
+}
+
 export function reportResult(jobId: string, appId: number, data: ReportResultData): BackupJob {
   const job = getJobById(jobId)
   if (!job) {
@@ -383,7 +387,9 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
     )
   }
   const projectId = fresh.project_id ?? fresh.app_id
-  const canonicalFilePath = data.file_name ? `${projectId}/${jobId}/${data.file_name}` : null
+  const canonicalFilePath = data.file_name
+    ? `${buildJobFilePrefix(projectId, jobId)}${data.file_name}`
+    : null
 
   return updateStatus(jobId, data.status, {
     completed_at: new Date().toISOString(),

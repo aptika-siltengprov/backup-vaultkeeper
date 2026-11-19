@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream'
-import { getJobById } from './backup-jobs.store.js'
+import { buildJobFilePrefix, getJobById } from './backup-jobs.store.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { getStorageDriver } from '../storage-drivers/index.js'
 import { AppError } from '../../../utils/app-error.js'
@@ -20,7 +20,7 @@ export async function getBackupFileStream(jobId: string): Promise<DownloadResult
   validateRelativePath(job.file_path)
 
   const projectId = job.project_id ?? job.app_id
-  const expectedPrefix = `${projectId}/${job.id}/`
+  const expectedPrefix = buildJobFilePrefix(projectId, job.id)
   if (!job.file_path.startsWith(expectedPrefix)) {
     throw new AppError('Backup file path is outside project job scope', 403)
   }
