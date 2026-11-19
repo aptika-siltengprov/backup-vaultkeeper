@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { config } from '../../../config/index.js'
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import {
@@ -6,9 +7,10 @@ import {
   updateBackupJobStatusSchema,
   type BackupJob,
 } from './backup-jobs.schemas.js'
-import { allowedTransitions, computeLeaseExpiresAt } from './backup-jobs.domain.js'
-import { sweepExpiredJobs } from './backup-jobs-lease.store.js'
+import { allowedTransitions } from './backup-jobs.domain.js'
 import { parseOrThrow } from '../../../utils/validation.js'
+
+const TRIGGERED_TIMEOUT_MS = 30_000
 
 export function getJobById(
   id: string,
@@ -55,6 +57,34 @@ export function listBackupJobsForApp(
     `,
     )
     .all(projectId) as (BackupJob & { storage_target_name: string })[]
+}
+
+export function sweepExpiredJobs(projectOrAppId?: number): number {
+  const now = new Date().toISOString()
+  const triggeredCutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
+  const maxRuntimeCutoff = new Date(
+    Date.now() - config.backupJobMaxRuntimeHours * 3_600_000,
+  ).toISOString()
+  const scopeClause = projectOrAppId !== undefined ? '(project_id = ? OR app_id = ?) AND ' : ''
+  const scopeParams = projectOrAppId !== undefined ? [projectOrAppId, projectOrAppId] : []
+
+  const r1 = db
+    .prepare(
+      `UPDATE backup_jobs
+       SET status = 'failed', error_message = 'Job timed out', completed_at = ?, updated_at = ?
+       WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?`,
+    )
+    .run(now, now, ...scopeParams, triggeredCutoff)
+  const r2 = db
+    .prepare(
+      `UPDATE backup_jobs
+       SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
+       WHERE ${scopeClause}status = 'in_progress'
+         AND ((lease_expires_at IS NOT NULL AND lease_expires_at < ?)
+           OR (started_at IS NOT NULL AND started_at < ?))`,
+    )
+    .run(now, now, ...scopeParams, now, maxRuntimeCutoff)
+  return r1.changes + r2.changes
 }
 
 export function hasActiveJob(projectOrAppId: number): boolean {
@@ -253,56 +283,4 @@ export function rejectActiveForApp(appId: number): number {
     )
     .run(now, appId)
   return result.changes
-}
-
-export function cancelJob(jobId: string, appId: number): BackupJob {
-  const job = getJobById(jobId)
-  if (!job) {
-    throw new AppError('Backup job not found', 404)
-  }
-  if ((job.project_id ?? job.app_id) !== appId) {
-    throw new AppError('Forbidden', 403)
-  }
-  if (job.status !== 'triggered' && job.status !== 'in_progress') {
-    throw new AppError('Only active jobs can be cancelled', 400)
-  }
-
-  const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
-  return updateStatus(jobId, targetStatus, {
-    error_message: 'Cancelled by user',
-    completed_at: new Date().toISOString(),
-  })
-}
-
-export function markInProgress(jobId: string, appId: number, targetId: number): BackupJob {
-  const job = getJobById(jobId)
-  if (!job) {
-    throw new AppError('Referenced backup job not found', 404)
-  }
-  if ((job.project_id ?? job.app_id) !== appId) {
-    throw new AppError('Forbidden', 403)
-  }
-  if (job.storage_target_id !== targetId) {
-    throw new AppError('Job does not reference this storage target', 400)
-  }
-  if (['rejected', 'failed', 'success'].includes(job.status)) {
-    throw new AppError(
-      `Cannot mark job in progress: job is already in terminal state '${job.status}'`,
-      400,
-    )
-  }
-  if (job.status === 'triggered') {
-    const startedAt = new Date().toISOString()
-    const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
-    return db.transaction(() => {
-      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
-        leaseExpiresAt,
-        jobId,
-      )
-      return updateStatus(jobId, 'in_progress', {
-        started_at: startedAt,
-      })
-    })()
-  }
-  return job
 }

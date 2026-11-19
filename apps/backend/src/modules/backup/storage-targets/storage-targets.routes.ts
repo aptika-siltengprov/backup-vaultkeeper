@@ -10,7 +10,7 @@ import {
   testStorageTargetConnection,
   getStorageTargetWithSecrets,
 } from './storage-targets.store.js'
-import { markInProgress } from '../jobs/backup-jobs.store.js'
+import { markInProgress } from '../jobs/backup-jobs-lifecycle.service.js'
 import { AppError } from '../../../utils/app-error.js'
 import { ENABLED_STORAGE_TARGET_TYPES } from './storage-targets.domain.js'
 import { parseId } from '../../../utils/validation.js'

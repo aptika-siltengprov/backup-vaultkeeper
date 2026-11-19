@@ -183,7 +183,7 @@ describe('POST /api/backup-jobs/start and retired /report', () => {
       first.body.job_id,
     )
 
-    const { sweepExpiredJobs } = await import('./backup-jobs-lease.store.js')
+    const { sweepExpiredJobs } = await import('./backup-jobs.store.js')
     const swept = sweepExpiredJobs(projectId)
     expect(swept).toBeGreaterThanOrEqual(1)
 

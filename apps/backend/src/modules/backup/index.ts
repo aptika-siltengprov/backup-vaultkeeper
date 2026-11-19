@@ -42,12 +42,15 @@ export {
   getJobById,
   listBackupJobsForApp,
   createJob,
+  hasActiveJob,
+  sweepExpiredJobs,
+} from './jobs/backup-jobs.store.js'
+export {
   cancelJob,
   markInProgress,
-  hasActiveJob,
-} from './jobs/backup-jobs.store.js'
-export { sweepExpiredJobs } from './jobs/backup-jobs-lease.store.js'
-export { reportResult, startSelfBackup } from './jobs/backup-jobs-lifecycle.store.js'
+  reportResult,
+  startSelfBackup,
+} from './jobs/backup-jobs-lifecycle.service.js'
 export { getDashboardStats } from './dashboard/backup-dashboard.store.js'
 
 export * from './storage-targets/storage-targets.schemas.js'

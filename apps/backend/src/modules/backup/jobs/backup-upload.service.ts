@@ -1,35 +1,18 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { mkdir, unlink } from 'node:fs/promises'
-import { basename } from 'node:path'
 import type { Readable } from 'node:stream'
 import { AppError } from '../../../utils/app-error.js'
 import { safeJoin } from '../../../utils/path-validator.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
-import { getJobById, markInProgress } from './backup-jobs.store.js'
+import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
+import { markInProgress } from './backup-jobs-lifecycle.service.js'
+import { getJobById } from './backup-jobs.store.js'
 
 export interface LocalUploadResult {
   file_path: string
   bytes_uploaded: number
   sha256: string
-}
-
-function validateFileName(raw: unknown): string {
-  if (typeof raw !== 'string' || raw.trim() === '') {
-    throw new AppError('file_name query parameter is required', 400)
-  }
-  const trimmed = raw.trim()
-  if (
-    trimmed.includes('/') ||
-    trimmed.includes('\\') ||
-    trimmed.includes('\0') ||
-    trimmed === '.' ||
-    trimmed === '..' ||
-    basename(trimmed) !== trimmed
-  ) {
-    throw new AppError('file_name must be a valid basename', 400)
-  }
-  return trimmed
 }
 
 export async function streamLocalBackupUpload(
@@ -63,10 +46,12 @@ export async function streamLocalBackupUpload(
     markInProgress(jobId, projectId, target.id)
   }
 
-  const targetDir = safeJoin(target.local_path, `${projectId}/${jobId}`)
+  const jobPrefix = buildJobFilePrefix(projectId, jobId)
+  const targetDir = safeJoin(target.local_path, jobPrefix.slice(0, -1))
   await mkdir(targetDir, { recursive: true })
 
-  const destPath = safeJoin(target.local_path, `${projectId}/${jobId}/${fileName}`)
+  const relativePath = `${jobPrefix}${fileName}`
+  const destPath = safeJoin(target.local_path, relativePath)
   const hash = createHash('sha256')
   let bytesUploaded = 0
 
@@ -117,7 +102,7 @@ export async function streamLocalBackupUpload(
   })
 
   return {
-    file_path: `${projectId}/${jobId}/${fileName}`,
+    file_path: relativePath,
     bytes_uploaded: bytesUploaded,
     sha256: hash.digest('hex'),
   }

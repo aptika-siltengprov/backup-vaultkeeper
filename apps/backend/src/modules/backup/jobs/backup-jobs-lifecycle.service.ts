@@ -1,10 +1,9 @@
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
-import { computeLeaseExpiresAt } from './backup-jobs.domain.js'
+import { buildJobFilePrefix, computeLeaseExpiresAt } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
-import { sweepExpiredJobs } from './backup-jobs-lease.store.js'
-import { createJob, getJobById, updateStatus } from './backup-jobs.store.js'
+import { createJob, getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
 
 export interface ReportResultData {
@@ -17,8 +16,56 @@ export interface ReportResultData {
   sha256?: string | null
 }
 
-export function buildJobFilePrefix(projectId: number, jobId: string): string {
-  return `${projectId}/${jobId}/`
+export function cancelJob(jobId: string, appId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if ((job.project_id ?? job.app_id) !== appId) {
+    throw new AppError('Forbidden', 403)
+  }
+  if (job.status !== 'triggered' && job.status !== 'in_progress') {
+    throw new AppError('Only active jobs can be cancelled', 400)
+  }
+
+  const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
+  return updateStatus(jobId, targetStatus, {
+    error_message: 'Cancelled by user',
+    completed_at: new Date().toISOString(),
+  })
+}
+
+export function markInProgress(jobId: string, appId: number, targetId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Referenced backup job not found', 404)
+  }
+  if ((job.project_id ?? job.app_id) !== appId) {
+    throw new AppError('Forbidden', 403)
+  }
+  if (job.storage_target_id !== targetId) {
+    throw new AppError('Job does not reference this storage target', 400)
+  }
+  if (['rejected', 'failed', 'success'].includes(job.status)) {
+    throw new AppError(
+      `Cannot mark job in progress: job is already in terminal state '${job.status}'`,
+      400,
+    )
+  }
+  if (job.status === 'triggered') {
+    const startedAt = new Date().toISOString()
+    const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
+    return db.transaction(() => {
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+        leaseExpiresAt,
+        jobId,
+      )
+      return updateStatus(jobId, 'in_progress', {
+        started_at: startedAt,
+      })
+    })()
+  }
+  return job
 }
 
 export async function reportResult(

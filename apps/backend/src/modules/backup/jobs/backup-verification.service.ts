@@ -3,6 +3,7 @@ import { logger } from '../../../utils/logger.js'
 import { AppError } from '../../../utils/app-error.js'
 import { getJobById } from './backup-jobs.store.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
+import { isStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import { getStorageDriver } from '../storage-drivers/index.js'
 import type { BackupFileVerification } from './backup-file-verifications.schemas.js'
 import { validateRelativePath } from '../../../utils/path-validator.js'
@@ -51,9 +52,9 @@ export async function verifyArtifactOnTarget(
     try {
       validateRelativePath(filePath)
       const target = getStorageTargetWithSecrets(storageTargetId)
-      if (target.type === 'sftp') {
+      if (!isStorageTargetTypeEnabled(target.type)) {
         status = 'failed'
-        errorMessage = 'SFTP disabled'
+        errorMessage = `${target.type.toUpperCase()} disabled`
       } else {
         const driver = getStorageDriver(target)
         const computeSha256 = target.type === 'local' && Boolean(expectedSha256)

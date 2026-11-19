@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import { AppError } from '../../../utils/app-error.js'
 import { config } from '../../../config/index.js'
 
@@ -22,4 +23,26 @@ export function computeLeaseExpiresAt(startedAt: string, nowMs: number = Date.no
   const startedMs = new Date(startedAt).getTime()
   const cappedMs = Math.min(nowMs + leaseMs, startedMs + maxRuntimeMs)
   return new Date(cappedMs).toISOString()
+}
+
+export function buildJobFilePrefix(projectId: number, jobId: string): string {
+  return `${projectId}/${jobId}/`
+}
+
+export function validateFileName(raw: unknown): string {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    throw new AppError('file_name query parameter is required', 400)
+  }
+  const trimmed = raw.trim()
+  if (
+    trimmed.includes('/') ||
+    trimmed.includes('\\') ||
+    trimmed.includes('\0') ||
+    trimmed === '.' ||
+    trimmed === '..' ||
+    basename(trimmed) !== trimmed
+  ) {
+    throw new AppError('file_name must be a valid basename', 400)
+  }
+  return trimmed
 }
