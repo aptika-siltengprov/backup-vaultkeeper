@@ -114,9 +114,7 @@ describe('Uptime Services API Endpoints', () => {
     })
 
     it('returns 404 when getting non-existent service', async () => {
-      const res = await request(app)
-        .get('/api/uptime/services/999999')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/uptime/services/999999').set('Cookie', sessionCookie)
 
       expect(res.status).toBe(404)
     })

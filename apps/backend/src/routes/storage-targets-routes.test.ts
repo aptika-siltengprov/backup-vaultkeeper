@@ -77,9 +77,7 @@ describe('Storage Targets API Endpoints', () => {
   describe('GET /api/storage-targets', () => {
     it('returns 200 with empty list when no targets exist', async () => {
       // Act
-      const res = await request(app)
-        .get('/api/storage-targets')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
 
       // Assert
       expect(res.status).toBe(200)
@@ -141,9 +139,7 @@ describe('Storage Targets API Endpoints', () => {
       )
 
       // Act
-      const res = await request(app)
-        .get('/api/storage-targets')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
 
       // Assert
       expect(res.status).toBe(200)
@@ -187,9 +183,7 @@ describe('Storage Targets API Endpoints', () => {
       ).run('Local Deleted', 'local', 'inactive', now, now, now, '/tmp/deleted')
 
       // Act
-      const res = await request(app)
-        .get('/api/storage-targets')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
 
       // Assert
       expect(res.status).toBe(200)
@@ -268,9 +262,7 @@ describe('Storage Targets API Endpoints', () => {
 
     it('returns 404 for non-existent target', async () => {
       // Act
-      const res = await request(app)
-        .get('/api/storage-targets/99999')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/storage-targets/99999').set('Cookie', sessionCookie)
 
       // Assert
       expect(res.status).toBe(404)

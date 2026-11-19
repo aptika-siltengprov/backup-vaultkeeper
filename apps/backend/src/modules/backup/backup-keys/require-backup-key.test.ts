@@ -191,9 +191,7 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     })
 
     // Dashboard payload references project_id and project_name
-    const dashRes = await request(app)
-      .get('/api/dashboard')
-      .set('Cookie', sessionCookie)
+    const dashRes = await request(app).get('/api/dashboard').set('Cookie', sessionCookie)
     expect(dashRes.status).toBe(200)
     expect(dashRes.body.recent_jobs[0]).toMatchObject({
       project_id: project.id,

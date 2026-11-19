@@ -416,9 +416,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
         .set('Cookie', sessionCookie)
         .set('Origin', 'http://localhost:5173')
 
-      const listRes = await request(app)
-        .get('/api/storage-targets')
-        .set('Cookie', sessionCookie)
+      const listRes = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
 
       expect(listRes.status).toBe(200)
       const names = (listRes.body as StorageTargetResponse[]).map((t) => t.name)

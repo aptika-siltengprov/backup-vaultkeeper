@@ -64,9 +64,7 @@ describe('Task Labels API Endpoints', () => {
         color: 'purple',
       })
 
-      const listRes = await request(app)
-        .get('/api/task-labels')
-        .set('Cookie', sessionCookie)
+      const listRes = await request(app).get('/api/task-labels').set('Cookie', sessionCookie)
       expect(listRes.status).toBe(200)
       const labels: Array<{ name: string }> = listRes.body
       expect(labels.map((l) => l.name)).toEqual(['alpha', 'Middle', 'Zebra'])
@@ -88,9 +86,7 @@ describe('Task Labels API Endpoints', () => {
       expect(duplicate.status).toBe(200)
       expect(duplicate.body).toEqual(created.body)
 
-      const listRes = await request(app)
-        .get('/api/task-labels')
-        .set('Cookie', sessionCookie)
+      const listRes = await request(app).get('/api/task-labels').set('Cookie', sessionCookie)
       expect(listRes.body).toHaveLength(1)
     })
 
@@ -199,9 +195,7 @@ describe('Task Labels API Endpoints', () => {
       expect(taskAfter.status).toBe(200)
       expect(taskAfter.body.labels).toEqual([])
 
-      const labelsAfter = await request(app)
-        .get('/api/task-labels')
-        .set('Cookie', sessionCookie)
+      const labelsAfter = await request(app).get('/api/task-labels').set('Cookie', sessionCookie)
       expect(labelsAfter.body).toEqual([])
     })
 

@@ -200,9 +200,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         "INSERT INTO subtasks (task_id, title, is_done, position, created_at, updated_at) VALUES (?, 'Second', 0, 1, ?, ?), (?, 'First', 1, 0, ?, ?)",
       ).run(taskId, now, now, taskId, now, now)
 
-      const byId = await request(app)
-        .get(`/api/tasks/${taskId}`)
-        .set('Cookie', sessionCookie)
+      const byId = await request(app).get(`/api/tasks/${taskId}`).set('Cookie', sessionCookie)
       expect(byId.status).toBe(200)
       expect(byId.body.taskKey).toBe('APP-1')
       expect(byId.body.project).toMatchObject({
@@ -217,15 +215,11 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         'Second',
       ])
 
-      const byKey = await request(app)
-        .get('/api/tasks/APP-1')
-        .set('Cookie', sessionCookie)
+      const byKey = await request(app).get('/api/tasks/APP-1').set('Cookie', sessionCookie)
       expect(byKey.status).toBe(200)
       expect(byKey.body.id).toBe(taskId)
 
-      const missing = await request(app)
-        .get('/api/tasks/APP-999')
-        .set('Cookie', sessionCookie)
+      const missing = await request(app).get('/api/tasks/APP-999').set('Cookie', sessionCookie)
       expect(missing.status).toBe(404)
     })
   })

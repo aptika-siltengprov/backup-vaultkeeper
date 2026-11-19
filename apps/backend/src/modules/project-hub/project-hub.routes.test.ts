@@ -187,9 +187,7 @@ describe('Project Hub API Endpoints', () => {
         .set('Origin', 'http://localhost:5173')
         .send({ name: 'v1.0', targetDate: '2027-01-01' })
 
-      const res = await request(app)
-        .get('/api/project-hub/summaries')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
 
       expect(res.status).toBe(200)
       const item = res.body.projects[0]
@@ -244,9 +242,7 @@ describe('Project Hub API Endpoints', () => {
          VALUES (?, 'DB Down', 'down', 'open', datetime('now'), datetime('now'), datetime('now'))`,
       ).run(downMon.lastInsertRowid)
 
-      const res = await request(app)
-        .get('/api/project-hub/summaries')
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
 
       expect(res.status).toBe(200)
       const item = res.body.projects[0]

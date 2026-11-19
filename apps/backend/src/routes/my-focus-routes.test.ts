@@ -171,9 +171,7 @@ describe('My Focus API Endpoint', () => {
     `,
     ).run(archivedProjectId, now, now)
 
-    const res = await request(app)
-      .get(`/api/my-focus?today=${today}`)
-      .set('Cookie', sessionCookie)
+    const res = await request(app).get(`/api/my-focus?today=${today}`).set('Cookie', sessionCookie)
 
     expect(res.status).toBe(200)
 
@@ -272,9 +270,7 @@ describe('My Focus API Endpoint', () => {
         .send({ title: 'Low', status: 'testing', priority: 'low', dueDate: '2026-11-13' })
     ).body
 
-    const res = await request(app)
-      .get(`/api/my-focus?today=${today}`)
-      .set('Cookie', sessionCookie)
+    const res = await request(app).get(`/api/my-focus?today=${today}`).set('Cookie', sessionCookie)
 
     expect(res.status).toBe(200)
     const sortedBody: { inProgress: Array<{ id: number }> } = res.body
@@ -289,9 +285,7 @@ describe('My Focus API Endpoint', () => {
   })
 
   it('defaults today to server UTC YYYY-MM-DD when omitted', async () => {
-    const res = await request(app)
-      .get('/api/my-focus')
-      .set('Cookie', sessionCookie)
+    const res = await request(app).get('/api/my-focus').set('Cookie', sessionCookie)
     expect(res.status).toBe(200)
     expect(res.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(res.body.overdue).toEqual([])

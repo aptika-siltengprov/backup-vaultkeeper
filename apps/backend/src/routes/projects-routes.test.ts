@@ -131,9 +131,7 @@ describe('Projects API Endpoints', () => {
         .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
-      const activeRes = await request(app)
-        .get('/api/projects')
-        .set('Cookie', sessionCookie)
+      const activeRes = await request(app).get('/api/projects').set('Cookie', sessionCookie)
 
       expect(activeRes.status).toBe(200)
       expect(activeRes.body).toHaveLength(1)
@@ -152,9 +150,7 @@ describe('Projects API Endpoints', () => {
 
   describe('GET /api/projects/:projectId', () => {
     it('returns project with active and archived task counts or 404', async () => {
-      const notFound = await request(app)
-        .get('/api/projects/999')
-        .set('Cookie', sessionCookie)
+      const notFound = await request(app).get('/api/projects/999').set('Cookie', sessionCookie)
       expect(notFound.status).toBe(404)
 
       const createRes = await request(app)
@@ -181,9 +177,7 @@ describe('Projects API Endpoints', () => {
       `,
       ).run(projectId, now, now, now)
 
-      const res = await request(app)
-        .get(`/api/projects/${projectId}`)
-        .set('Cookie', sessionCookie)
+      const res = await request(app).get(`/api/projects/${projectId}`).set('Cookie', sessionCookie)
 
       expect(res.status).toBe(200)
       expect(res.body.id).toBe(projectId)
@@ -382,9 +376,7 @@ describe('Projects API Endpoints', () => {
       expect(putRes.body.tags).not.toContain('critical')
 
       // GET /api/projects/tags returns all tags
-      const tagsRes = await request(app)
-        .get('/api/projects/tags')
-        .set('Cookie', sessionCookie)
+      const tagsRes = await request(app).get('/api/projects/tags').set('Cookie', sessionCookie)
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body.tags).toEqual(expect.arrayContaining(['prod', 'backend']))
     })

@@ -298,9 +298,7 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
         t2.id,
       )
 
-      const allRes = await request(app)
-        .get('/api/tasks/archived')
-        .set('Cookie', sessionCookie)
+      const allRes = await request(app).get('/api/tasks/archived').set('Cookie', sessionCookie)
       expect(allRes.status).toBe(200)
       expect(allRes.body).toHaveLength(2)
       expect(allRes.body[0]).toMatchObject({

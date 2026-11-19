@@ -94,9 +94,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
           tags: ['backend', 'apac'],
         })
 
-      const tagsRes = await request(app)
-        .get('/api/uptime/tags')
-        .set('Cookie', sessionCookie)
+      const tagsRes = await request(app).get('/api/uptime/tags').set('Cookie', sessionCookie)
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body).toEqual(['apac', 'backend', 'frontend'])
     })
@@ -278,11 +276,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
   describe('Edge Cases & Error Handling', () => {
     it('returns 404 for non-existent monitor on get, update, delete, pause, resume', async () => {
       expect(
-        (
-          await request(app)
-            .get('/api/uptime/monitors/999999')
-            .set('Cookie', sessionCookie)
-        ).status,
+        (await request(app).get('/api/uptime/monitors/999999').set('Cookie', sessionCookie)).status,
       ).toBe(404)
       expect(
         (

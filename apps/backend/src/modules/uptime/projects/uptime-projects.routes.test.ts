@@ -98,9 +98,7 @@ describe('Uptime Projects API Endpoints', () => {
          VALUES (?, ?, 'Docs', 'http', 'UP', 0, 'https://example.com/docs', ?, ?)`,
       ).run(activeId, serviceId, now, now)
 
-      const listRes = await request(app)
-        .get('/api/uptime/projects')
-        .set('Cookie', sessionCookie)
+      const listRes = await request(app).get('/api/uptime/projects').set('Cookie', sessionCookie)
 
       expect(listRes.status).toBe(200)
       expect(listRes.body).toHaveLength(1)
@@ -174,9 +172,7 @@ describe('Uptime Projects API Endpoints', () => {
       const monitorId = monRes.body.id as number
 
       // Unified tags endpoint
-      const tagsRes = await request(app)
-        .get('/api/uptime/tags')
-        .set('Cookie', sessionCookie)
+      const tagsRes = await request(app).get('/api/uptime/tags').set('Cookie', sessionCookie)
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body).toEqual(expect.arrayContaining(['shared-tag', 'monitor-tag']))
 

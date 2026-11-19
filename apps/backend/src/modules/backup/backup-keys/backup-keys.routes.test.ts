@@ -108,9 +108,7 @@ describe('Backup Keys API Endpoints', () => {
       .send({ archived: true })
     expect(archiveRes.status).toBe(200)
 
-    const globalRes = await request(app)
-      .get('/api/backup-keys')
-      .set('Cookie', sessionCookie)
+    const globalRes = await request(app).get('/api/backup-keys').set('Cookie', sessionCookie)
 
     expect(globalRes.status).toBe(200)
     expect(globalRes.body).toHaveLength(1)

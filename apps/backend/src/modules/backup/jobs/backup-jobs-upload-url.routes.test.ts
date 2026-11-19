@@ -78,7 +78,7 @@ describe('POST /api/backup-jobs/:id/upload-url', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.method).toBe('PUT')
-    expect(res.body.file_path).toBe(`backups/${projectId}/${job.id}/archive.tar.gz`)
+    expect(res.body.file_path).toBe(`${projectId}/${job.id}/archive.tar.gz`)
     expect(res.body.required_headers).toEqual({})
     expect(typeof res.body.expires_at).toBe('string')
 

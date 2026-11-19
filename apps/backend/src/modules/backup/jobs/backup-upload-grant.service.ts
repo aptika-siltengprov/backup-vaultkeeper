@@ -23,7 +23,7 @@ export async function issueS3UploadGrant(
 ): Promise<UploadGrant> {
   const fileName = validateFileName(input.file_name)
 
-  sweepExpiredJobs()
+  sweepExpiredJobs(projectId)
 
   const job = getJobById(jobId)
   if (!job) {
@@ -61,8 +61,9 @@ export async function issueS3UploadGrant(
 
   const ttlSeconds = Math.min(config.backupPresignedUrlTtlSeconds, remainingLeaseSeconds)
   const prefix = buildJobFilePrefix(projectId, jobId)
+  const relativeFilePath = `${prefix}${fileName}`
   const basePath = (target.s3_path ?? '').replace(/^\/+|\/+$/g, '')
-  const filePath = basePath ? `${basePath}/${prefix}${fileName}` : `${prefix}${fileName}`
+  const objectKey = basePath ? `${basePath}/${relativeFilePath}` : relativeFilePath
 
   const requiredHeaders: Record<string, string> = {}
   const checksumBase64 = input.sha256
@@ -91,20 +92,24 @@ export async function issueS3UploadGrant(
 
   const command = new PutObjectCommand({
     Bucket: target.s3_bucket!,
-    Key: filePath,
+    Key: objectKey,
     ...(input.content_type ? { ContentType: input.content_type } : {}),
     ...(input.content_length !== undefined ? { ContentLength: input.content_length } : {}),
     ...(checksumBase64 ? { ChecksumSHA256: checksumBase64 } : {}),
   })
 
-  const uploadUrl = await getSignedUrl(client, command, { expiresIn: ttlSeconds })
-  const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString()
+  try {
+    const uploadUrl = await getSignedUrl(client, command, { expiresIn: ttlSeconds })
+    const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString()
 
-  return {
-    upload_url: uploadUrl,
-    method: 'PUT',
-    file_path: filePath,
-    expires_at: expiresAt,
-    required_headers: requiredHeaders,
+    return {
+      upload_url: uploadUrl,
+      method: 'PUT',
+      file_path: relativeFilePath,
+      expires_at: expiresAt,
+      required_headers: requiredHeaders,
+    }
+  } finally {
+    client.destroy()
   }
 }

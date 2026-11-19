@@ -5,6 +5,7 @@ import {
   buildJobFilePrefix,
   computeLeaseExpiresAt,
   isIdempotentResultMatch,
+  isTerminalStatus,
 } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { createJob, getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
@@ -52,7 +53,7 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   }
   sweepExpiredJobs(appId)
   const fresh = getJobById(jobId)!
-  if (['rejected', 'failed', 'success'].includes(fresh.status)) {
+  if (isTerminalStatus(fresh.status)) {
     throw new AppError(
       `Cannot mark job in progress: job is already in terminal state '${fresh.status}'`,
       400,
@@ -88,7 +89,7 @@ export async function reportResult(
   }
   sweepExpiredJobs(appId)
   const fresh = getJobById(jobId)!
-  if (['failed', 'rejected', 'success'].includes(fresh.status)) {
+  if (isTerminalStatus(fresh.status)) {
     if (isIdempotentResultMatch(fresh, data)) {
       return fresh
     }
