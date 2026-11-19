@@ -34,7 +34,6 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
     volumes:
       - meebackup-db:/app/data
-      - meebackup-backups:/app/backups
       - meebackup-uploads:/app/uploads
       - meebackup-backups:/app/backups
     expose:

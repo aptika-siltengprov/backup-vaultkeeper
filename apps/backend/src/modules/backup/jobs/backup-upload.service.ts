@@ -95,13 +95,13 @@ export async function streamLocalBackupUpload(
       hash.update(chunk)
     })
 
-    stream.on('aborted', () => {
-      fail(new AppError('Upload stream aborted', 499))
-    })
+    const abortUpload = () => fail(new AppError('Upload stream aborted', 499))
+
+    stream.on('aborted', abortUpload)
 
     stream.on('close', () => {
       if (!stream.readableEnded) {
-        fail(new AppError('Upload stream aborted', 499))
+        abortUpload()
       }
     })
 
