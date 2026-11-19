@@ -61,39 +61,23 @@ export function listBackupJobsForApp(
 export function sweepExpiredJobs(projectOrAppId?: number): number {
   const now = new Date().toISOString()
   const triggeredCutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
-
-  if (projectOrAppId !== undefined) {
-    const r1 = db
-      .prepare(
-        `UPDATE backup_jobs
-         SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
-         WHERE (project_id = ? OR app_id = ?) AND status = 'triggered' AND triggered_at < ?`,
-      )
-      .run(now, now, projectOrAppId, projectOrAppId, triggeredCutoff)
-    const r2 = db
-      .prepare(
-        `UPDATE backup_jobs
-         SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
-         WHERE (project_id = ? OR app_id = ?) AND status = 'in_progress' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
-      )
-      .run(now, now, projectOrAppId, projectOrAppId, now)
-    return r1.changes + r2.changes
-  }
+  const scopeClause = projectOrAppId !== undefined ? '(project_id = ? OR app_id = ?) AND ' : ''
+  const scopeParams = projectOrAppId !== undefined ? [projectOrAppId, projectOrAppId] : []
 
   const r1 = db
     .prepare(
       `UPDATE backup_jobs
-       SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
-       WHERE status = 'triggered' AND triggered_at < ?`,
+       SET status = 'failed', error_message = 'Job timed out', completed_at = ?, updated_at = ?
+       WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?`,
     )
-    .run(now, now, triggeredCutoff)
+    .run(now, now, ...scopeParams, triggeredCutoff)
   const r2 = db
     .prepare(
       `UPDATE backup_jobs
        SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
-       WHERE status = 'in_progress' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
+       WHERE ${scopeClause}status = 'in_progress' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
     )
-    .run(now, now, now)
+    .run(now, now, ...scopeParams, now)
   return r1.changes + r2.changes
 }
 
@@ -333,13 +317,15 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   if (job.status === 'triggered') {
     const startedAt = new Date().toISOString()
     const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
-    db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
-      leaseExpiresAt,
-      jobId,
-    )
-    return updateStatus(jobId, 'in_progress', {
-      started_at: startedAt,
-    })
+    return db.transaction(() => {
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+        leaseExpiresAt,
+        jobId,
+      )
+      return updateStatus(jobId, 'in_progress', {
+        started_at: startedAt,
+      })
+    })()
   }
   return job
 }

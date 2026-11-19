@@ -49,4 +49,60 @@ describe('scheduler executeTick', () => {
       db.prepare('DELETE FROM projects WHERE id IN (?, ?)').run(activeId, archivedId)
     }
   })
+
+  it('sweeps expired triggered and in_progress jobs to failed on tick', async () => {
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const pastIso = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString()
+    const projName = `sched-sweep-${Date.now()}`
+
+    const projRes = db
+      .prepare(
+        `INSERT INTO projects (name, key, created_at, updated_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(projName, projName, nowIso, nowIso)
+    const projId = Number(projRes.lastInsertRowid)
+
+    const targetRes = db
+      .prepare(
+        `INSERT INTO storage_targets (name, type, created_at, updated_at)
+         VALUES (?, 'local', ?, ?)`,
+      )
+      .run(`sched-target-${Date.now()}`, nowIso, nowIso)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    const trigJobId = `job-trig-${Date.now()}`
+    const progJobId = `job-prog-${Date.now()}`
+
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'triggered', 'manual', ?, ?, ?)`,
+    ).run(trigJobId, projId, targetId, pastIso, pastIso, pastIso)
+
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, started_at, lease_expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'in_progress', 'manual', ?, ?, ?, ?, ?)`,
+    ).run(progJobId, projId, targetId, pastIso, pastIso, pastIso, pastIso, pastIso)
+
+    try {
+      await executeTick(now)
+
+      const trigRow = db
+        .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
+        .get(trigJobId) as { status: string; error_message: string | null }
+      const progRow = db
+        .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
+        .get(progJobId) as { status: string; error_message: string | null }
+
+      expect(trigRow.status).toBe('failed')
+      expect(trigRow.error_message).toBe('Job timed out')
+      expect(progRow.status).toBe('failed')
+      expect(progRow.error_message).toBe('Job lease expired')
+    } finally {
+      db.prepare('DELETE FROM backup_jobs WHERE id IN (?, ?)').run(trigJobId, progJobId)
+      db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projId)
+    }
+  })
 })
