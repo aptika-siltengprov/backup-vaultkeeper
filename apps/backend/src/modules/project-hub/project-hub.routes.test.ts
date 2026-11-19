@@ -66,7 +66,6 @@ describe('Project Hub API Endpoints', () => {
       const listRes = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(listRes.status).toBe(200)
       expect(listRes.body.projects).toHaveLength(1)
       expect(listRes.body.projects[0].id).toBe(projectId)
@@ -81,7 +80,6 @@ describe('Project Hub API Endpoints', () => {
       const listAfterRes = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(listAfterRes.status).toBe(200)
       expect(listAfterRes.body.projects[0].pinned).toBe(false)
     })
@@ -112,7 +110,6 @@ describe('Project Hub API Endpoints', () => {
       const otherList = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', otherCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(otherList.status).toBe(200)
       expect(otherList.body.projects[0].pinned).toBe(false)
     })
@@ -139,7 +136,6 @@ describe('Project Hub API Endpoints', () => {
       const archivedList = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(archivedList.body.projects).toHaveLength(0)
 
       await request(app)
@@ -150,7 +146,6 @@ describe('Project Hub API Endpoints', () => {
       const restoredList = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(restoredList.body.projects).toHaveLength(1)
       expect(restoredList.body.projects[0].pinned).toBe(true)
 
@@ -195,7 +190,6 @@ describe('Project Hub API Endpoints', () => {
       const res = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       const item = res.body.projects[0]
@@ -253,7 +247,6 @@ describe('Project Hub API Endpoints', () => {
       const res = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       const item = res.body.projects[0]

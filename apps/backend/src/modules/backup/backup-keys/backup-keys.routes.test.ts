@@ -62,7 +62,6 @@ describe('Backup Keys API Endpoints', () => {
     const listRes = await request(app)
       .get(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
 
     expect(listRes.status).toBe(200)
     expect(listRes.body).toHaveLength(1)
@@ -83,7 +82,6 @@ describe('Backup Keys API Endpoints', () => {
     const afterRevoke = await request(app)
       .get(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(afterRevoke.body[0].revoked_at).not.toBeNull()
   })
 
@@ -113,7 +111,6 @@ describe('Backup Keys API Endpoints', () => {
     const globalRes = await request(app)
       .get('/api/backup-keys')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
 
     expect(globalRes.status).toBe(200)
     expect(globalRes.body).toHaveLength(1)

@@ -104,7 +104,6 @@ describe('Uptime Services API Endpoints', () => {
       const getRes = await request(app)
         .get(`/api/uptime/services/${serviceId}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(getRes.status).toBe(200)
       expect(getRes.body.id).toBe(serviceId)
@@ -118,7 +117,6 @@ describe('Uptime Services API Endpoints', () => {
       const res = await request(app)
         .get('/api/uptime/services/999999')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(404)
     })

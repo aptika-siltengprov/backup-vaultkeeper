@@ -117,7 +117,6 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .get('/api/storage-targets/enabled-types')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ enabledTypes: ['s3', 'local'] })

@@ -103,7 +103,6 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
       const detail1 = await request(app)
         .get(`/api/tasks/${task.taskKey}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(detail1.body.subtaskCounts).toEqual({ completed: 1, total: 2 })
       expect((detail1.body.subtasks as { title: string }[]).map((s) => s.title)).toEqual([
         'Step 1 Done',
@@ -119,7 +118,6 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
       const listRes = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(listRes.body[0].subtaskCounts).toEqual({ completed: 0, total: 1 })
     })
 
@@ -224,14 +222,12 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
       const activeRes = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       const activeTasks: Array<{ id: number }> = activeRes.body
       expect(activeTasks.map((t) => t.id)).toEqual([todo.id])
 
       const archivedRes = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks?archived=true`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       const archivedTasks: Array<{ id: number }> = archivedRes.body
       expect(archivedTasks.map((t) => t.id)).toEqual(
         expect.arrayContaining([done1.id, done2.id, preArchivedDone.id]),
@@ -305,7 +301,6 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
       const allRes = await request(app)
         .get('/api/tasks/archived')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(allRes.status).toBe(200)
       expect(allRes.body).toHaveLength(2)
       expect(allRes.body[0]).toMatchObject({
@@ -332,7 +327,6 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
       const filteredRes = await request(app)
         .get(`/api/tasks/archived?projectId=${activeProjectId}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(filteredRes.status).toBe(200)
       expect(filteredRes.body).toHaveLength(1)
       expect(filteredRes.body[0].id).toBe(t1.id)
@@ -340,7 +334,6 @@ describe('Tasks Subtasks & Archive API Endpoints', () => {
       const badFilterRes = await request(app)
         .get('/api/tasks/archived?projectId=abc')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(badFilterRes.status).toBe(400)
     })
   })

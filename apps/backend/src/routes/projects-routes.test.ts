@@ -134,7 +134,6 @@ describe('Projects API Endpoints', () => {
       const activeRes = await request(app)
         .get('/api/projects')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(activeRes.status).toBe(200)
       expect(activeRes.body).toHaveLength(1)
@@ -143,7 +142,6 @@ describe('Projects API Endpoints', () => {
       const allRes = await request(app)
         .get('/api/projects?includeArchived=true')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(allRes.status).toBe(200)
       expect(allRes.body).toHaveLength(2)
@@ -157,7 +155,6 @@ describe('Projects API Endpoints', () => {
       const notFound = await request(app)
         .get('/api/projects/999')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(notFound.status).toBe(404)
 
       const createRes = await request(app)
@@ -187,7 +184,6 @@ describe('Projects API Endpoints', () => {
       const res = await request(app)
         .get(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body.id).toBe(projectId)
@@ -320,7 +316,6 @@ describe('Projects API Endpoints', () => {
       const getRes = await request(app)
         .get(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(getRes.status).toBe(404)
 
       // Tasks and milestones cascaded
@@ -390,7 +385,6 @@ describe('Projects API Endpoints', () => {
       const tagsRes = await request(app)
         .get('/api/projects/tags')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body.tags).toEqual(expect.arrayContaining(['prod', 'backend']))
     })

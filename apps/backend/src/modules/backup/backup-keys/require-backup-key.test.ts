@@ -148,7 +148,6 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     const keysRes = await request(app)
       .get(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     const usedKey = (keysRes.body as Array<{ id: number; last_used_at: string | null }>).find(
       (k) => k.id === keyId,
     )
@@ -195,7 +194,6 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     const dashRes = await request(app)
       .get('/api/dashboard')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(dashRes.status).toBe(200)
     expect(dashRes.body.recent_jobs[0]).toMatchObject({
       project_id: project.id,

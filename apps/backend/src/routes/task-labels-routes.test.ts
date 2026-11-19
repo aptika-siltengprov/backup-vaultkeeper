@@ -67,7 +67,6 @@ describe('Task Labels API Endpoints', () => {
       const listRes = await request(app)
         .get('/api/task-labels')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(listRes.status).toBe(200)
       const labels: Array<{ name: string }> = listRes.body
       expect(labels.map((l) => l.name)).toEqual(['alpha', 'Middle', 'Zebra'])
@@ -92,7 +91,6 @@ describe('Task Labels API Endpoints', () => {
       const listRes = await request(app)
         .get('/api/task-labels')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(listRes.body).toHaveLength(1)
     })
 
@@ -198,14 +196,12 @@ describe('Task Labels API Endpoints', () => {
       const taskAfter = await request(app)
         .get(`/api/tasks/${taskRes.body.id}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(taskAfter.status).toBe(200)
       expect(taskAfter.body.labels).toEqual([])
 
       const labelsAfter = await request(app)
         .get('/api/task-labels')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(labelsAfter.body).toEqual([])
     })
 

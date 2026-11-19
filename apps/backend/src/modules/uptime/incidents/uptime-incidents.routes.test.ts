@@ -103,7 +103,6 @@ describe('Uptime Incidents API Endpoints', () => {
     const listRes = await request(app)
       .get('/api/uptime/incidents')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
       .query({ status: 'open', monitorId: testMonitorId, projectId: testProjectId })
 
     expect(listRes.status).toBe(200)
@@ -126,7 +125,6 @@ describe('Uptime Incidents API Endpoints', () => {
     const getRes = await request(app)
       .get(`/api/uptime/incidents/${incId}`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
 
     expect(getRes.status).toBe(200)
     expect(getRes.body.id).toBe(incId)
@@ -181,7 +179,6 @@ describe('Uptime Incidents API Endpoints', () => {
     const res = await request(app)
       .get('/api/uptime/incidents?status=invalid_status')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
 
     expect(res.status).toBe(400)
   })
@@ -199,7 +196,6 @@ describe('Uptime Incidents API Endpoints', () => {
     const openRes = await request(app)
       .get('/api/uptime/incidents?status=open')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(openRes.status).toBe(200)
     expect(openRes.body).toHaveLength(1)
     expect(openRes.body[0].title).toBe('Open Incident')
@@ -207,7 +203,6 @@ describe('Uptime Incidents API Endpoints', () => {
     const resolvedRes = await request(app)
       .get('/api/uptime/incidents?status=resolved')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(resolvedRes.status).toBe(200)
     expect(resolvedRes.body).toHaveLength(0)
   })

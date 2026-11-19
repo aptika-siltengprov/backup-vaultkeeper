@@ -167,7 +167,6 @@ describe('Milestones API Endpoints', () => {
       const res = await request(app)
         .get(`/api/projects/${activeProjectId}/milestones`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body).toHaveLength(3)
@@ -258,7 +257,6 @@ describe('Milestones API Endpoints', () => {
       const checkRes = await request(app)
         .get(`/api/projects/${activeProjectId}/milestones`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       const milestoneList = checkRes.body as Array<{ id: number; state: string }>
       const targetMilestone = milestoneList.find((item) => item.id === milestoneId)
       expect(targetMilestone?.state).toBe('open')

@@ -63,13 +63,11 @@ describe('My Focus API Endpoint', () => {
     const res = await request(app)
       .get('/api/my-focus?today=2026-02-30')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(res.status).toBe(400)
 
     const res2 = await request(app)
       .get('/api/my-focus?today=not-a-date')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(res2.status).toBe(400)
   })
 
@@ -176,7 +174,6 @@ describe('My Focus API Endpoint', () => {
     const res = await request(app)
       .get(`/api/my-focus?today=${today}`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
 
     expect(res.status).toBe(200)
 
@@ -278,7 +275,6 @@ describe('My Focus API Endpoint', () => {
     const res = await request(app)
       .get(`/api/my-focus?today=${today}`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
 
     expect(res.status).toBe(200)
     const sortedBody: { inProgress: Array<{ id: number }> } = res.body
@@ -296,7 +292,6 @@ describe('My Focus API Endpoint', () => {
     const res = await request(app)
       .get('/api/my-focus')
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(res.status).toBe(200)
     expect(res.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(res.body.overdue).toEqual([])

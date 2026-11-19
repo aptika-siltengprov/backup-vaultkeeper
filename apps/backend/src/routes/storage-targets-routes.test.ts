@@ -80,7 +80,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get('/api/storage-targets')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(200)
@@ -145,7 +144,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get('/api/storage-targets')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(200)
@@ -192,7 +190,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get('/api/storage-targets')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(200)
@@ -234,7 +231,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(200)
@@ -264,7 +260,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(404)
@@ -276,7 +271,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get('/api/storage-targets/99999')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(404)
@@ -315,7 +309,6 @@ describe('Storage Targets API Endpoints', () => {
       const res = await request(app)
         .get(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       // Assert
       expect(res.status).toBe(200)

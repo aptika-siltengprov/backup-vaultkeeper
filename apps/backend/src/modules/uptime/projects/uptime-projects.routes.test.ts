@@ -101,7 +101,6 @@ describe('Uptime Projects API Endpoints', () => {
       const listRes = await request(app)
         .get('/api/uptime/projects')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(listRes.status).toBe(200)
       expect(listRes.body).toHaveLength(1)
@@ -126,7 +125,6 @@ describe('Uptime Projects API Endpoints', () => {
       const detailRes = await request(app)
         .get(`/api/uptime/projects/${activeId}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(detailRes.status).toBe(200)
       expect(detailRes.body).toMatchObject({
         id: activeId,
@@ -142,7 +140,6 @@ describe('Uptime Projects API Endpoints', () => {
       const archivedGetRes = await request(app)
         .get(`/api/uptime/projects/${archivedId}`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(archivedGetRes.status).toBe(404)
     })
 
@@ -180,7 +177,6 @@ describe('Uptime Projects API Endpoints', () => {
       const tagsRes = await request(app)
         .get('/api/uptime/tags')
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body).toEqual(expect.arrayContaining(['shared-tag', 'monitor-tag']))
 

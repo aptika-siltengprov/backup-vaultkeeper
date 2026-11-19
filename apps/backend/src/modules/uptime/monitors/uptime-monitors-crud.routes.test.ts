@@ -400,7 +400,6 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const res = await request(app)
         .get(`/api/uptime/monitors/${monId}/metrics`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body.monitor_id).toBe(monId)
@@ -412,7 +411,6 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const windowRes = await request(app)
         .get(`/api/uptime/monitors/${monId}/metrics?rawWindow=7d&hourlyWindow=90d`)
         .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
       expect(windowRes.status).toBe(200)
     })
   })

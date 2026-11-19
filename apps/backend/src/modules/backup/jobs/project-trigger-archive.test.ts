@@ -114,7 +114,6 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const jobRes = await request(app)
       .get(`/api/backup-jobs/${inFlightJob.id}`)
       .set('Cookie', sessionCookie)
-      .set('Origin', 'http://localhost:5173')
     expect(jobRes.status).toBe(200)
     expect(jobRes.body.status).toBe('rejected')
 
