@@ -46,6 +46,7 @@ interface Config {
   ssrfGuardEnabled: boolean
   backupJobLeaseMinutes: number
   backupJobMaxRuntimeHours: number
+  backupPresignedUrlTtlSeconds: number
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -103,4 +104,5 @@ export const config: Config = {
     getEnvVar('SSRF_GUARD_ENABLED', nodeEnv === 'production' ? 'true' : 'false') === 'true',
   backupJobLeaseMinutes: Number(getEnvVar('BACKUP_JOB_LEASE_MINUTES', '30')),
   backupJobMaxRuntimeHours: Number(getEnvVar('BACKUP_JOB_MAX_RUNTIME_HOURS', '24')),
+  backupPresignedUrlTtlSeconds: Number(getEnvVar('BACKUP_PRESIGNED_URL_TTL_SECONDS', '900')),
 }

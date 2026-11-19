@@ -147,6 +147,19 @@ export const resultCallbackSchema = z
     }
   })
 
+export const uploadUrlRequestSchema = z.object({
+  file_name: z.string().trim().min(1, 'file_name is required'),
+  content_type: z.string().trim().min(1).optional(),
+  content_length: z.number().int().positive('content_length must be a positive integer').optional(),
+  sha256: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{64}$/, 'sha256 must be a 64-character hex string')
+    .optional(),
+})
+
+export type UploadUrlRequestInput = z.infer<typeof uploadUrlRequestSchema>
+
 export const credentialS3Schema = z.object({
   type: z.literal('s3'),
   s3_endpoint: z.string().trim().min(1, 's3_endpoint is required'),

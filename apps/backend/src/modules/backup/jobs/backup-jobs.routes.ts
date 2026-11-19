@@ -7,11 +7,13 @@ import { renewJobLease } from './backup-jobs-lease.store.js'
 import { cancelJob, reportResult, startSelfBackup } from './backup-jobs-lifecycle.service.js'
 import { getBackupFileStream } from './backup-download.service.js'
 import { streamLocalBackupUpload } from './backup-upload.service.js'
+import { issueS3UploadGrant } from './backup-upload-grant.service.js'
 import { verifyBackupFile, getVerificationsForJob } from './backup-verification.service.js'
 import {
   startSelfBackupSchema,
   resultCallbackSchema,
   triggerBackupSchema,
+  uploadUrlRequestSchema,
 } from './backup-jobs.schemas.js'
 import { AppError } from '../../../utils/app-error.js'
 import { wrap } from '../../../utils/wrap.js'
@@ -100,6 +102,21 @@ router.post(
     const updatedJob = renewJobLease(jobId, req.projectId!)
 
     res.status(200).json(updatedJob)
+  }),
+)
+
+// POST /api/backup-jobs/:id/upload-url
+router.post(
+  '/:id/upload-url',
+  requireBackupKey,
+  wrap(async (req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+    const body = parseOrThrow(uploadUrlRequestSchema, req.body)
+    const grant = await issueS3UploadGrant(jobId, req.projectId!, body)
+    res.status(200).json(grant)
   }),
 )
 

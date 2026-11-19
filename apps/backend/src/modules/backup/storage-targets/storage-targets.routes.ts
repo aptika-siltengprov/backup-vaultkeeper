@@ -8,53 +8,21 @@ import {
   updateStorageTarget,
   deleteStorageTarget,
   testStorageTargetConnection,
-  getStorageTargetWithSecrets,
 } from './storage-targets.store.js'
-import { markInProgress } from '../jobs/backup-jobs-lifecycle.service.js'
 import { AppError } from '../../../utils/app-error.js'
 import { ENABLED_STORAGE_TARGET_TYPES } from './storage-targets.domain.js'
 import { parseId } from '../../../utils/validation.js'
 import { wrap } from '../../../utils/wrap.js'
-import { logger } from '../../../utils/logger.js'
 
 const router = Router()
 
-router.get(
-  '/:id/credentials',
-  requireBackupKey,
-  wrap((req, res) => {
-    const id = parseId(req.params.id, 'storage target ID')
-
-    const jobId = req.query.job_id
-    if (typeof jobId !== 'string' || jobId.trim() === '') {
-      throw new AppError('job_id query parameter is required', 400)
-    }
-
-    const target = getStorageTargetWithSecrets(id)
-    if (target.status !== 'active') {
-      throw new AppError('Storage target is not active', 403)
-    }
-    if (target.type === 'local') {
-      throw new AppError(
-        'Credentials endpoint is not supported for local storage targets; use PUT /api/backup-jobs/:id/upload',
-        400,
-      )
-    }
-    if (target.type !== 's3') {
-      throw new AppError('Credentials endpoint is only supported for s3 storage targets', 400)
-    }
-
-    markInProgress(jobId, req.projectId!, id)
-
-    logger.info('Credential fetch', {
-      projectId: req.projectId,
-      targetId: id,
-      jobId: typeof jobId === 'string' ? jobId : null,
-    })
-
-    res.status(200).json(target)
-  }),
-)
+router.get('/:id/credentials', requireBackupKey, (_req, res) => {
+  res.status(410).json({
+    error: 'Gone',
+    message:
+      'GET /api/storage-targets/:id/credentials is retired. Use POST /api/backup-jobs/:id/upload-url for S3 presigned uploads or PUT /api/backup-jobs/:id/upload for local uploads.',
+  })
+})
 
 router.use(requireAuth)
 

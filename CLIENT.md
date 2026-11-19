@@ -1,6 +1,6 @@
 # Client App Integration Guide
 
-This guide explains how client applications integrate with **MeeAtWork** to receive backup triggers, fetch job-bound storage credentials, upload backup archives, send heartbeats, and report completion.
+This guide explains how client applications integrate with **MeeAtWork** to receive backup triggers, request short-lived S3 Upload Grants, upload backup archives, send heartbeats, and report completion.
 
 ---
 
@@ -36,29 +36,35 @@ The manager sends an HTTP `POST` to your app's trigger endpoint (`/api/backup/tr
 
 ### 2. Start the Job (`/start`)
 
-Before fetching credentials or uploading, transition the job to `in_progress`:
+Before requesting an Upload Grant or uploading, transition the job to `in_progress`:
 
-- **Manager-triggered job:** The job starts in `triggered` status and automatically transitions to `in_progress` when you call `/credentials` (for S3) or `PUT /api/backup-jobs/<job_id>/upload` (for `local`).
+- **Manager-triggered job:** The job starts in `triggered` status and automatically transitions to `in_progress` when you call `POST /api/backup-jobs/<job_id>/upload-url` (for S3) or `PUT /api/backup-jobs/<job_id>/upload` (for `local`).
 - **Self-initiated (client-scheduled) job:** `POST <BACKUP_MONITOR_URL>/api/backup-jobs/start` with `{ "storage_target_id": <id> }` (optional; uses Project default if omitted).
 
-> **Note:** The legacy `POST /api/backup-jobs/report` endpoint is retired (`410 Gone`). Use `POST /api/backup-jobs/start` for self-initiated jobs and `POST /api/backup-jobs/<job_id>/result` to report completion.
+> **Note:** The legacy `POST /api/backup-jobs/report` and `GET /api/storage-targets/<id>/credentials` endpoints are retired (`410 Gone`).
 
-### 3. Fetch Job-Bound Credentials (`/credentials`)
+### 3. Request an S3 Upload Grant (`/upload-url`)
 
-Fetch unmasked credentials for the active job:
+For **S3 targets**, request a short-lived, job-scoped presigned `PUT` URL instead of raw credentials:
 
 ```http
-GET <BACKUP_MONITOR_URL>/api/storage-targets/<storage_target_id>/credentials?job_id=<job_id>
+POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload-url
 Authorization: Bearer <BACKUP_KEY>
+Content-Type: application/json
+
+{
+  "file_name": "backup.tar.gz",
+  "content_type": "application/gzip",
+  "content_length": 1048576,
+  "sha256": "<64-char-hex-sha256>"
+}
 ```
 
-Credentials are **job-bound**: the job must belong to your Project, be in `in_progress` status, and match `storage_target_id`.
+The response returns `{ upload_url, method: "PUT", file_path, expires_at, required_headers }`. `content_type`, `content_length`, and `sha256` are optional; when provided, they are bound into the signed request and echoed in `required_headers` (with `sha256` encoded as base64 `x-amz-checksum-sha256`).
 
 ### 4. Upload the Backup Archive
 
-Use the `<project_id>/<job_id>/` prefix when naming objects/files in remote storage:
-
-- **S3 targets:** Upload directly to the target using the credentials returned in Step 3 under `<project_id>/<job_id>/<file_name>`.
+- **S3 targets:** `PUT` the archive directly to `upload_url` returned in Step 3, including all headers from `required_headers`. The object is scoped to `<s3_path>/<project_id>/<job_id>/<file_name>`.
 - **Local targets:** Stream the archive directly to the manager:
   ```http
   PUT <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload?file_name=<filename>
