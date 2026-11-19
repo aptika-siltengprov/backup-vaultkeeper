@@ -33,6 +33,12 @@ router.get(
     if (target.status !== 'active') {
       throw new AppError('Storage target is not active', 403)
     }
+    if (target.type === 'local') {
+      throw new AppError(
+        'Credentials endpoint is not supported for local storage targets; use PUT /api/backup-jobs/:id/upload',
+        400,
+      )
+    }
     if (target.type !== 's3') {
       throw new AppError('Credentials endpoint is only supported for s3 storage targets', 400)
     }

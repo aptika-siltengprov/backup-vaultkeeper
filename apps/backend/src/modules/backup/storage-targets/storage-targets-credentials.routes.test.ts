@@ -136,6 +136,8 @@ describe('GET /api/storage-targets/:id/credentials', () => {
       .get(`/api/storage-targets/${localTargetId}/credentials?job_id=${jobLocal}`)
       .set('Authorization', `Bearer ${backupKey}`)
     expect(resLocal.status).toBe(400)
+    expect(JSON.stringify(resLocal.body)).not.toContain('/tmp/local')
+    expect(JSON.stringify(resLocal.body)).toContain('/upload')
   })
 
   it('transitions triggered job to in_progress with lease and returns s3 credentials', async () => {

@@ -11,6 +11,7 @@ import {
   renewJobLease,
 } from './backup-jobs.store.js'
 import { getBackupFileStream } from './backup-download.service.js'
+import { streamLocalBackupUpload } from './backup-upload.service.js'
 import { verifyBackupFile, getVerificationsForJob } from './backup-verification.service.js'
 import {
   startSelfBackupSchema,
@@ -104,6 +105,21 @@ router.post(
     const updatedJob = renewJobLease(jobId, req.projectId!)
 
     res.status(200).json(updatedJob)
+  }),
+)
+
+// PUT /api/backup-jobs/:id/upload
+router.put(
+  '/:id/upload',
+  requireBackupKey,
+  wrap(async (req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+
+    const result = await streamLocalBackupUpload(jobId, req.projectId!, req.query.file_name, req)
+    res.status(200).json(result)
   }),
 )
 

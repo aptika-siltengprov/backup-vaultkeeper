@@ -33,7 +33,9 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
     volumes:
       - meebackup-db:/app/data
+      - meebackup-backups:/app/backups
       - meebackup-uploads:/app/uploads
+      - meebackup-backups:/app/backups
     expose:
       - '3000'
     healthcheck:
@@ -69,6 +71,7 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
     volumes:
       - meebackup-db:/app/data
+      - meebackup-backups:/app/backups
     deploy:
       resources:
         limits:
@@ -95,6 +98,7 @@ services:
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
     volumes:
       - meebackup-db:/app/data
+      - meebackup-backups:/app/backups
     deploy:
       resources:
         limits:
@@ -142,6 +146,8 @@ volumes:
     name: meebackup-db
   meebackup-uploads:
     name: meebackup-uploads
+  meebackup-backups:
+    name: meebackup-backups
 
 networks:
   default:
