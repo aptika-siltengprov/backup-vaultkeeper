@@ -71,6 +71,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -83,6 +84,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -92,7 +94,10 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
           tags: ['backend', 'apac'],
         })
 
-      const tagsRes = await request(app).get('/api/uptime/tags').set('Cookie', sessionCookie)
+      const tagsRes = await request(app)
+        .get('/api/uptime/tags')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body).toEqual(['apac', 'backend', 'frontend'])
     })
@@ -103,6 +108,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -116,6 +122,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -131,6 +138,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const searchRes = await request(app)
         .get('/api/uptime/monitors?search=Auth')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(searchRes.status).toBe(200)
       expect(searchRes.body).toHaveLength(1)
       expect(searchRes.body[0].name).toBe('Production Auth Service')
@@ -139,6 +147,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const typeRes = await request(app)
         .get('/api/uptime/monitors?type=tcp')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(typeRes.status).toBe(200)
       expect(typeRes.body).toHaveLength(1)
       expect(typeRes.body[0].name).toBe('Staging DB Check')
@@ -147,6 +156,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const tagRes = await request(app)
         .get('/api/uptime/monitors?tag=critical')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(tagRes.status).toBe(200)
       expect(tagRes.body).toHaveLength(1)
       expect(tagRes.body[0].name).toBe('Production Auth Service')
@@ -155,6 +165,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const envRes = await request(app)
         .get('/api/uptime/monitors?environment=staging')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(envRes.status).toBe(200)
       expect(envRes.body).toHaveLength(1)
       expect(envRes.body[0].name).toBe('Staging DB Check')
@@ -166,6 +177,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const monRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -182,6 +194,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const pauseRes = await request(app)
         .post(`/api/uptime/monitors/${monId}/pause`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(pauseRes.status).toBe(200)
       expect(pauseRes.body.state).toBe('PAUSED')
 
@@ -191,31 +204,41 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const resumeRes = await request(app)
         .post(`/api/uptime/monitors/${monId}/resume`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(resumeRes.status).toBe(200)
       expect(resumeRes.body.state).toBe('UNKNOWN')
     })
 
     it('executes bulk pause, resume, set_tags, and delete', async () => {
-      const m1 = await request(app).post('/api/uptime/monitors').set('Cookie', sessionCookie).send({
-        projectId: testProjectId,
-        serviceId: testServiceId,
-        name: 'Bulk 1',
-        type: 'http',
-        target_url: 'https://b1.com',
-      })
-      const m2 = await request(app).post('/api/uptime/monitors').set('Cookie', sessionCookie).send({
-        projectId: testProjectId,
-        serviceId: testServiceId,
-        name: 'Bulk 2',
-        type: 'http',
-        target_url: 'https://b2.com',
-      })
+      const m1 = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'Bulk 1',
+          type: 'http',
+          target_url: 'https://b1.com',
+        })
+      const m2 = await request(app)
+        .post('/api/uptime/monitors')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          projectId: testProjectId,
+          serviceId: testServiceId,
+          name: 'Bulk 2',
+          type: 'http',
+          target_url: 'https://b2.com',
+        })
 
       const ids = [m1.body.id, m2.body.id]
 
       const pauseRes = await request(app)
         .post('/api/uptime/monitors/bulk')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ monitorIds: ids, action: 'pause' })
       expect(pauseRes.status).toBe(200)
       expect(pauseRes.body.count).toBe(2)
@@ -228,23 +251,27 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const tagsRes = await request(app)
         .post('/api/uptime/monitors/bulk')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ monitorIds: ids, action: 'set_tags', tags: ['fleet', 'v1'] })
       expect(tagsRes.status).toBe(200)
 
       const mon1Updated = await request(app)
         .get(`/api/uptime/monitors/${m1.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(mon1Updated.body.tags).toEqual(['fleet', 'v1'])
 
       const resumeRes = await request(app)
         .post('/api/uptime/monitors/bulk')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ monitorIds: ids, action: 'resume' })
       expect(resumeRes.status).toBe(200)
 
       const delRes = await request(app)
         .post('/api/uptime/monitors/bulk')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ monitorIds: ids, action: 'delete' })
       expect(delRes.status).toBe(200)
       expect(delRes.body.count).toBe(2)
@@ -257,27 +284,45 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
   describe('Edge Cases & Error Handling', () => {
     it('returns 404 for non-existent monitor on get, update, delete, pause, resume', async () => {
       expect(
-        (await request(app).get('/api/uptime/monitors/999999').set('Cookie', sessionCookie)).status,
+        (
+          await request(app)
+            .get('/api/uptime/monitors/999999')
+            .set('Cookie', sessionCookie)
+            .set('Origin', 'http://localhost:5173')
+        ).status,
       ).toBe(404)
       expect(
         (
           await request(app)
             .put('/api/uptime/monitors/999999')
             .set('Cookie', sessionCookie)
+            .set('Origin', 'http://localhost:5173')
             .send({ name: 'New' })
         ).status,
       ).toBe(404)
       expect(
-        (await request(app).delete('/api/uptime/monitors/999999').set('Cookie', sessionCookie))
-          .status,
+        (
+          await request(app)
+            .delete('/api/uptime/monitors/999999')
+            .set('Cookie', sessionCookie)
+            .set('Origin', 'http://localhost:5173')
+        ).status,
       ).toBe(404)
       expect(
-        (await request(app).post('/api/uptime/monitors/999999/pause').set('Cookie', sessionCookie))
-          .status,
+        (
+          await request(app)
+            .post('/api/uptime/monitors/999999/pause')
+            .set('Cookie', sessionCookie)
+            .set('Origin', 'http://localhost:5173')
+        ).status,
       ).toBe(404)
       expect(
-        (await request(app).post('/api/uptime/monitors/999999/resume').set('Cookie', sessionCookie))
-          .status,
+        (
+          await request(app)
+            .post('/api/uptime/monitors/999999/resume')
+            .set('Cookie', sessionCookie)
+            .set('Origin', 'http://localhost:5173')
+        ).status,
       ).toBe(404)
     })
 
@@ -285,6 +330,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const noProj = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: 99999,
           serviceId: testServiceId,
@@ -305,6 +351,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const mismatch = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: otherProj.id,
           serviceId: testServiceId,
@@ -319,6 +366,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const res = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -334,11 +382,13 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const resProj = await request(app)
         .get('/api/uptime/monitors?projectId=invalid')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(resProj.status).toBe(400)
 
       const resSvc = await request(app)
         .get('/api/uptime/monitors?serviceId=invalid')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(resSvc.status).toBe(400)
     })
 
@@ -346,6 +396,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -366,6 +417,7 @@ describe('Uptime Monitors Bulk & Tags API Endpoints', () => {
       const updateRes = await request(app)
         .put(`/api/uptime/monitors/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: otherProj.id,
         })

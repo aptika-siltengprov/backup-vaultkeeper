@@ -36,6 +36,7 @@ describe('Backup Keys API Endpoints', () => {
     const res = await request(app)
       .post('/api/projects')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ name, key })
     expect(res.status).toBe(201)
     return res.body as { id: number; name: string; key: string }
@@ -47,6 +48,7 @@ describe('Backup Keys API Endpoints', () => {
     const createRes = await request(app)
       .post(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'CI Runner' })
 
     expect(createRes.status).toBe(201)
@@ -60,6 +62,7 @@ describe('Backup Keys API Endpoints', () => {
     const listRes = await request(app)
       .get(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(listRes.status).toBe(200)
     expect(listRes.body).toHaveLength(1)
@@ -73,12 +76,14 @@ describe('Backup Keys API Endpoints', () => {
     const revokeRes = await request(app)
       .delete(`/api/projects/${project.id}/backup-keys/${createRes.body.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(revokeRes.status).toBe(204)
 
     const afterRevoke = await request(app)
       .get(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(afterRevoke.body[0].revoked_at).not.toBeNull()
   })
 
@@ -89,20 +94,26 @@ describe('Backup Keys API Endpoints', () => {
     await request(app)
       .post(`/api/projects/${active.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'Active Key' })
 
     await request(app)
       .post(`/api/projects/${archived.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'Archived Key' })
 
     const archiveRes = await request(app)
       .patch(`/api/projects/${archived.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: true })
     expect(archiveRes.status).toBe(200)
 
-    const globalRes = await request(app).get('/api/backup-keys').set('Cookie', sessionCookie)
+    const globalRes = await request(app)
+      .get('/api/backup-keys')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(globalRes.status).toBe(200)
     expect(globalRes.body).toHaveLength(1)
@@ -119,6 +130,7 @@ describe('Backup Keys API Endpoints', () => {
     const createRes = await request(app)
       .post(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'Before Archive' })
     expect(createRes.status).toBe(201)
     const keyId = createRes.body.id
@@ -126,12 +138,14 @@ describe('Backup Keys API Endpoints', () => {
     const archiveRes = await request(app)
       .patch(`/api/projects/${project.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: true })
     expect(archiveRes.status).toBe(200)
 
     const createBlocked = await request(app)
       .post(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'While Archived' })
     expect(createBlocked.status).toBe(400)
     expect(createBlocked.body.message).toBe(
@@ -141,6 +155,7 @@ describe('Backup Keys API Endpoints', () => {
     const revokeBlocked = await request(app)
       .delete(`/api/projects/${project.id}/backup-keys/${keyId}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(revokeBlocked.status).toBe(400)
     expect(revokeBlocked.body.message).toBe(
       'Cannot modify an archived project until it is restored',

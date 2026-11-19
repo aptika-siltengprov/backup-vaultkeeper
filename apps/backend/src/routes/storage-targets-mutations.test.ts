@@ -41,6 +41,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .put(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Updated Name',
           description: 'Updated description',
@@ -87,6 +88,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .put(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Renamed S3' })
 
       expect(res.status).toBe(200)
@@ -129,6 +131,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const sftpRes = await request(app)
         .put(`/api/storage-targets/${sftpTarget.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Renamed SFTP', sftp_private_key: '', sftp_password: '   ' })
 
       expect(sftpRes.status).toBe(400)
@@ -163,6 +166,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .put(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ s3_access_key: 'new-key', s3_secret_key: 'new-secret' })
 
       expect(res.status).toBe(200)
@@ -202,6 +206,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const sftpRes = await request(app)
         .put(`/api/storage-targets/${sftpTarget.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ sftp_private_key: 'new-private-key', sftp_password: 'new-password' })
 
       expect(sftpRes.status).toBe(400)
@@ -224,6 +229,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .put(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ type: 's3' })
 
       expect(res.status).toBe(400)
@@ -253,6 +259,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .put(`/api/storage-targets/${targetA.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Target B' })
 
       expect(res.status).toBe(400)
@@ -275,6 +282,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .put(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Time Test Updated' })
 
       expect(res.status).toBe(200)
@@ -299,6 +307,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .delete(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(204)
 
@@ -340,7 +349,10 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
         .prepare('SELECT id FROM storage_targets WHERE name = ?')
         .get('S3 Secret Keep') as { id: number }
 
-      await request(app).delete(`/api/storage-targets/${target.id}`).set('Cookie', sessionCookie)
+      await request(app)
+        .delete(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       const row = db.prepare('SELECT * FROM storage_targets WHERE id = ?').get(target.id) as {
         s3_access_key: string
@@ -358,6 +370,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .delete('/api/storage-targets/99999')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(404)
       expect(res.body.message).toBe('Storage target not found')
@@ -379,6 +392,7 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       const res = await request(app)
         .delete(`/api/storage-targets/${target.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(404)
       expect(res.body.message).toBe('Storage target not found')
@@ -397,9 +411,15 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
         .prepare('SELECT id FROM storage_targets WHERE name = ?')
         .get('Will Be Deleted') as { id: number }
 
-      await request(app).delete(`/api/storage-targets/${target.id}`).set('Cookie', sessionCookie)
+      await request(app)
+        .delete(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
-      const listRes = await request(app).get('/api/storage-targets').set('Cookie', sessionCookie)
+      const listRes = await request(app)
+        .get('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(listRes.status).toBe(200)
       const names = (listRes.body as StorageTargetResponse[]).map((t) => t.name)
@@ -419,11 +439,15 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
         .prepare('SELECT id FROM storage_targets WHERE name = ?')
         .get('Reusable Name') as { id: number }
 
-      await request(app).delete(`/api/storage-targets/${target.id}`).set('Cookie', sessionCookie)
+      await request(app)
+        .delete(`/api/storage-targets/${target.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       const createRes = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Reusable Name',
           type: 'local',

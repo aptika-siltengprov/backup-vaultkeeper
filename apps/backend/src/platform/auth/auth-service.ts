@@ -136,6 +136,29 @@ export function listUsers(): UserResponse[] {
   }))
 }
 
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+
+function getTrustedOrigins(): Set<string> {
+  const origins = new Set<string>()
+  if (config.corsOrigin) {
+    origins.add(config.corsOrigin)
+  }
+  try {
+    origins.add(new URL(config.betterAuthUrl).origin)
+  } catch {
+    // ignore invalid URL
+  }
+  return origins
+}
+
+function isTrustedOriginRequest(req: Request): boolean {
+  const origin = req.headers.origin
+  if (typeof origin === 'string') {
+    return getTrustedOrigins().has(origin)
+  }
+  return req.headers['sec-fetch-site'] === 'same-origin'
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   const headers = new Headers()
   for (const [key, value] of Object.entries(req.headers)) {
@@ -152,6 +175,11 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   if (!session) {
     res.status(401).json({ message: 'Unauthorized' })
+    return
+  }
+
+  if (MUTATING_METHODS.has(req.method) && !isTrustedOriginRequest(req)) {
+    res.status(403).json({ message: 'Forbidden' })
     return
   }
 

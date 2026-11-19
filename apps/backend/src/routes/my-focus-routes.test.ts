@@ -63,11 +63,13 @@ describe('My Focus API Endpoint', () => {
     const res = await request(app)
       .get('/api/my-focus?today=2026-02-30')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(res.status).toBe(400)
 
     const res2 = await request(app)
       .get('/api/my-focus?today=not-a-date')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(res2.status).toBe(400)
   })
 
@@ -79,12 +81,14 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Overdue todo', status: 'todo', dueDate: '2026-11-11' })
     ).body
     const overdueInProgress = (
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Overdue in progress', status: 'in_progress', dueDate: '2026-11-10' })
     ).body
 
@@ -93,18 +97,21 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'In progress no due', status: 'in_progress', dueDate: null })
     ).body
     const testingToday = (
       await request(app)
         .post(`/api/projects/${secondProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Testing today', status: 'testing', dueDate: '2026-11-12' })
     ).body
     const inProgFarFuture = (
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'In progress far future', status: 'in_progress', dueDate: '2026-12-01' })
     ).body
 
@@ -113,12 +120,14 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Due today', status: 'todo', dueDate: '2026-11-12' })
     ).body
     const dueDay7Backlog = (
       await request(app)
         .post(`/api/projects/${secondProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Due day 7', status: 'backlog', dueDate: '2026-11-19' })
     ).body
 
@@ -126,24 +135,29 @@ describe('My Focus API Endpoint', () => {
     await request(app)
       .post(`/api/projects/${activeProjectId}/tasks`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ title: 'Due day 8', status: 'todo', dueDate: '2026-11-20' })
     await request(app)
       .post(`/api/projects/${activeProjectId}/tasks`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ title: 'No due todo', status: 'todo', dueDate: null })
     await request(app)
       .post(`/api/projects/${activeProjectId}/tasks`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ title: 'Done overdue', status: 'done', dueDate: '2026-11-01' })
     const archivedTask = (
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Archived overdue', status: 'todo', dueDate: '2026-11-01' })
     ).body
     await request(app)
       .patch(`/api/tasks/${archivedTask.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: true })
 
     // Task inside archived project
@@ -159,7 +173,10 @@ describe('My Focus API Endpoint', () => {
     `,
     ).run(archivedProjectId, now, now)
 
-    const res = await request(app).get(`/api/my-focus?today=${today}`).set('Cookie', sessionCookie)
+    const res = await request(app)
+      .get(`/api/my-focus?today=${today}`)
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(res.status).toBe(200)
 
@@ -204,6 +221,7 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           title: 'Med later',
           status: 'in_progress',
@@ -216,6 +234,7 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'High null', status: 'in_progress', priority: 'high', dueDate: null })
     ).body
     // task_number 3: high, due 2026-11-14
@@ -223,6 +242,7 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'High due', status: 'in_progress', priority: 'high', dueDate: '2026-11-14' })
     ).body
     // task_number 4: medium, due 2026-11-15 (higher task_number than t1 -> before t1)
@@ -230,6 +250,7 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           title: 'Med same due higher num',
           status: 'in_progress',
@@ -242,6 +263,7 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'None', status: 'in_progress', priority: 'none', dueDate: null })
     ).body
     // task_number 6: low, due 2026-11-13
@@ -249,10 +271,14 @@ describe('My Focus API Endpoint', () => {
       await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Low', status: 'testing', priority: 'low', dueDate: '2026-11-13' })
     ).body
 
-    const res = await request(app).get(`/api/my-focus?today=${today}`).set('Cookie', sessionCookie)
+    const res = await request(app)
+      .get(`/api/my-focus?today=${today}`)
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(res.status).toBe(200)
     const sortedBody: { inProgress: Array<{ id: number }> } = res.body
@@ -267,7 +293,10 @@ describe('My Focus API Endpoint', () => {
   })
 
   it('defaults today to server UTC YYYY-MM-DD when omitted', async () => {
-    const res = await request(app).get('/api/my-focus').set('Cookie', sessionCookie)
+    const res = await request(app)
+      .get('/api/my-focus')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(res.status).toBe(200)
     expect(res.body.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(res.body.overdue).toEqual([])

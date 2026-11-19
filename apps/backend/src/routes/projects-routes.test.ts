@@ -40,10 +40,14 @@ describe('Projects API Endpoints', () => {
 
   describe('POST /api/projects', () => {
     it('creates project with defaults and custom fields', async () => {
-      const res = await request(app).post('/api/projects').set('Cookie', sessionCookie).send({
-        name: 'My Vault',
-        key: 'VAULT',
-      })
+      const res = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'My Vault',
+          key: 'VAULT',
+        })
 
       expect(res.status).toBe(201)
       expect(res.body).toMatchObject({
@@ -62,10 +66,14 @@ describe('Projects API Endpoints', () => {
     it('rejects invalid project keys with 400', async () => {
       const invalidKeys = ['v', '1ABC', 'TOOLONG1', 'ab', 'TOOL-1', '']
       for (const key of invalidKeys) {
-        const res = await request(app).post('/api/projects').set('Cookie', sessionCookie).send({
-          name: 'Invalid Key Project',
-          key,
-        })
+        const res = await request(app)
+          .post('/api/projects')
+          .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
+          .send({
+            name: 'Invalid Key Project',
+            key,
+          })
         expect(res.status).toBe(400)
       }
     })
@@ -74,22 +82,28 @@ describe('Projects API Endpoints', () => {
       await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'First', key: 'APP' })
 
       const res = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Duplicate', key: 'APP' })
 
       expect(res.status).toBe(409)
     })
 
     it('accepts multi-codepoint ZWJ emojis', async () => {
-      const res = await request(app).post('/api/projects').set('Cookie', sessionCookie).send({
-        name: 'Family Project',
-        key: 'FAM',
-        emoji: '👨‍👩‍👧‍👦',
-      })
+      const res = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'Family Project',
+          key: 'FAM',
+          emoji: '👨‍👩‍👧‍👦',
+        })
 
       expect(res.status).toBe(201)
       expect(res.body.emoji).toBe('👨‍👩‍👧‍👦')
@@ -101,20 +115,26 @@ describe('Projects API Endpoints', () => {
       const p1 = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Project 1', key: 'PONE' })
 
       const p2 = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Project 2', key: 'PTWO' })
 
       // Archive p1
       await request(app)
         .patch(`/api/projects/${p1.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
-      const activeRes = await request(app).get('/api/projects').set('Cookie', sessionCookie)
+      const activeRes = await request(app)
+        .get('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(activeRes.status).toBe(200)
       expect(activeRes.body).toHaveLength(1)
@@ -123,6 +143,7 @@ describe('Projects API Endpoints', () => {
       const allRes = await request(app)
         .get('/api/projects?includeArchived=true')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(allRes.status).toBe(200)
       expect(allRes.body).toHaveLength(2)
@@ -133,12 +154,16 @@ describe('Projects API Endpoints', () => {
 
   describe('GET /api/projects/:projectId', () => {
     it('returns project with active and archived task counts or 404', async () => {
-      const notFound = await request(app).get('/api/projects/999').set('Cookie', sessionCookie)
+      const notFound = await request(app)
+        .get('/api/projects/999')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(notFound.status).toBe(404)
 
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Count Project', key: 'CP' })
 
       const projectId = createRes.body.id
@@ -159,7 +184,10 @@ describe('Projects API Endpoints', () => {
       `,
       ).run(projectId, now, now, now)
 
-      const res = await request(app).get(`/api/projects/${projectId}`).set('Cookie', sessionCookie)
+      const res = await request(app)
+        .get(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body.id).toBe(projectId)
@@ -173,6 +201,7 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Initial', key: 'INIT' })
 
       const projectId = createRes.body.id
@@ -180,6 +209,7 @@ describe('Projects API Endpoints', () => {
       const patchRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Renamed',
           emoji: '🚀',
@@ -197,6 +227,7 @@ describe('Projects API Endpoints', () => {
       const unarchiveRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: false })
 
       expect(unarchiveRes.status).toBe(200)
@@ -207,11 +238,13 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Imm', key: 'IMM' })
 
       const patchRes = await request(app)
         .patch(`/api/projects/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ key: 'NEW' })
 
       expect(patchRes.status).toBe(400)
@@ -221,23 +254,27 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Archive Guard', key: 'ARG' })
       const projectId = createRes.body.id
 
       await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
       const mutateRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Mutated While Archived' })
       expect(mutateRes.status).toBe(400)
 
       const restoreRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: false })
       expect(restoreRes.status).toBe(200)
       expect(restoreRes.body.archivedAt).toBeNull()
@@ -249,6 +286,7 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'To Delete', key: 'DEL' })
 
       const projectId = createRes.body.id
@@ -274,6 +312,7 @@ describe('Projects API Endpoints', () => {
       const delRes = await request(app)
         .delete(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(delRes.status).toBe(204)
 
@@ -281,6 +320,7 @@ describe('Projects API Endpoints', () => {
       const getRes = await request(app)
         .get(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(getRes.status).toBe(404)
 
       // Tasks and milestones cascaded
@@ -298,6 +338,7 @@ describe('Projects API Endpoints', () => {
       const reuseRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Recreated DEL', key: 'DEL' })
 
       expect(reuseRes.status).toBe(201)
@@ -309,6 +350,7 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Unified Alpha',
           key: 'UALP',
@@ -326,6 +368,7 @@ describe('Projects API Endpoints', () => {
       const dupNameRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'unified alpha', key: 'UALP2' })
       expect(dupNameRes.status).toBe(409)
 
@@ -333,6 +376,7 @@ describe('Projects API Endpoints', () => {
       const putRes = await request(app)
         .put(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           description: 'Updated alpha service',
           tags: ['prod', 'backend'],
@@ -343,7 +387,10 @@ describe('Projects API Endpoints', () => {
       expect(putRes.body.tags).not.toContain('critical')
 
       // GET /api/projects/tags returns all tags
-      const tagsRes = await request(app).get('/api/projects/tags').set('Cookie', sessionCookie)
+      const tagsRes = await request(app)
+        .get('/api/projects/tags')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body.tags).toEqual(expect.arrayContaining(['prod', 'backend']))
     })
@@ -357,6 +404,7 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .field('name', 'Logo Project')
         .field('key', 'LOGO')
         .attach('logo', pngBuffer, 'logo.png')
@@ -369,6 +417,7 @@ describe('Projects API Endpoints', () => {
       const clearRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ clearLogo: true })
 
       expect(clearRes.status).toBe(200)
@@ -378,6 +427,7 @@ describe('Projects API Endpoints', () => {
       const reuploadRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .attach('logo', pngBuffer, 'logo2.png')
 
       expect(reuploadRes.status).toBe(200)
@@ -386,6 +436,7 @@ describe('Projects API Endpoints', () => {
       const delRes = await request(app)
         .delete(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(delRes.status).toBe(204)
     })
 
@@ -393,6 +444,7 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Backup Ready', key: 'BKUP' })
 
       expect(createRes.status).toBe(201)
@@ -410,6 +462,7 @@ describe('Projects API Endpoints', () => {
         const ssrfRes = await request(app)
           .patch(`/api/projects/${projectId}`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ url: 'http://127.0.0.1:8080/webhook' })
         expect(ssrfRes.status).toBe(400)
       } finally {
@@ -420,6 +473,7 @@ describe('Projects API Endpoints', () => {
       const urlRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ url: 'https://example.com/backup-trigger' })
       expect(urlRes.status).toBe(200)
       expect(urlRes.body.url).toBe('https://example.com/backup-trigger')
@@ -431,6 +485,7 @@ describe('Projects API Endpoints', () => {
       const secondRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ description: 'Updated desc' })
       expect(secondRes.status).toBe(200)
       expect(secondRes.body.trigger_token).toBeUndefined()
@@ -439,6 +494,7 @@ describe('Projects API Endpoints', () => {
       const regenRes = await request(app)
         .post(`/api/projects/${projectId}/trigger-token/regenerate`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(regenRes.status).toBe(200)
       expect(typeof regenRes.body.trigger_token).toBe('string')
       expect(regenRes.body.trigger_token).not.toBe(firstToken)
@@ -448,6 +504,7 @@ describe('Projects API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Cascade Project', key: 'CASC' })
       expect(createRes.status).toBe(201)
       const projectId = createRes.body.id
@@ -455,24 +512,28 @@ describe('Projects API Endpoints', () => {
       const milestoneRes = await request(app)
         .post(`/api/projects/${projectId}/milestones`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'M1' })
       expect(milestoneRes.status).toBe(201)
 
       const taskRes = await request(app)
         .post(`/api/projects/${projectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'T1', milestoneId: milestoneRes.body.id })
       expect(taskRes.status).toBe(201)
 
       const subtaskRes = await request(app)
         .post(`/api/tasks/${taskRes.body.id}/subtasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'S1' })
       expect(subtaskRes.status).toBe(201)
 
       const delRes = await request(app)
         .delete(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(delRes.status).toBe(204)
 
       const tasksCount = db
@@ -496,12 +557,14 @@ describe('Projects API Endpoints', () => {
       const badCreate = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Bad Interval', key: 'BADI', expectedBackupIntervalHours: 0 })
       expect(badCreate.status).toBe(400)
 
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Good Interval', key: 'GOODI', expectedBackupIntervalHours: 12 })
       expect(createRes.status).toBe(201)
       expect(createRes.body.expectedBackupIntervalHours).toBe(12)
@@ -509,12 +572,14 @@ describe('Projects API Endpoints', () => {
       const badPatch = await request(app)
         .patch(`/api/projects/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ expectedBackupIntervalHours: -5 })
       expect(badPatch.status).toBe(400)
 
       const clearPatch = await request(app)
         .patch(`/api/projects/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ expectedBackupIntervalHours: null })
       expect(clearPatch.status).toBe(200)
       expect(clearPatch.body.expectedBackupIntervalHours).toBeNull()

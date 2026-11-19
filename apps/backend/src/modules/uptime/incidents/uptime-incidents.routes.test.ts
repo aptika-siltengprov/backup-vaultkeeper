@@ -68,12 +68,16 @@ describe('Uptime Incidents API Endpoints', () => {
   })
 
   it('creates a manual incident with 201', async () => {
-    const res = await request(app).post('/api/uptime/incidents').set('Cookie', sessionCookie).send({
-      monitorId: testMonitorId,
-      title: 'Manual Outage',
-      severity: 'down',
-      message: 'Network cable cut',
-    })
+    const res = await request(app)
+      .post('/api/uptime/incidents')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
+      .send({
+        monitorId: testMonitorId,
+        title: 'Manual Outage',
+        severity: 'down',
+        message: 'Network cable cut',
+      })
 
     expect(res.status).toBe(201)
     expect(res.body.id).toBeDefined()
@@ -88,6 +92,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const createRes = await request(app)
       .post('/api/uptime/incidents')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({
         monitorId: testMonitorId,
         title: 'Incident to List',
@@ -98,6 +103,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const listRes = await request(app)
       .get('/api/uptime/incidents')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .query({ status: 'open', monitorId: testMonitorId, projectId: testProjectId })
 
     expect(listRes.status).toBe(200)
@@ -110,6 +116,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const createRes = await request(app)
       .post('/api/uptime/incidents')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({
         monitorId: testMonitorId,
         title: 'Timeline Test',
@@ -119,6 +126,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const getRes = await request(app)
       .get(`/api/uptime/incidents/${incId}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(getRes.status).toBe(200)
     expect(getRes.body.id).toBe(incId)
@@ -129,6 +137,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const createRes = await request(app)
       .post('/api/uptime/incidents')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({
         monitorId: testMonitorId,
         title: 'Note Test',
@@ -138,6 +147,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const noteRes = await request(app)
       .post(`/api/uptime/incidents/${incId}/notes`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ message: 'Investigating database logs' })
 
     expect(noteRes.status).toBe(201)
@@ -149,6 +159,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const createRes = await request(app)
       .post('/api/uptime/incidents')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({
         monitorId: testMonitorId,
         title: 'Resolve Test',
@@ -158,6 +169,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const resolveRes = await request(app)
       .post(`/api/uptime/incidents/${incId}/resolve`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ message: 'Issue resolved by database reboot' })
 
     expect(resolveRes.status).toBe(200)
@@ -169,19 +181,25 @@ describe('Uptime Incidents API Endpoints', () => {
     const res = await request(app)
       .get('/api/uptime/incidents?status=invalid_status')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     expect(res.status).toBe(400)
   })
 
   it('filters incidents by valid status open or resolved', async () => {
-    await request(app).post('/api/uptime/incidents').set('Cookie', sessionCookie).send({
-      monitorId: testMonitorId,
-      title: 'Open Incident',
-    })
+    await request(app)
+      .post('/api/uptime/incidents')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
+      .send({
+        monitorId: testMonitorId,
+        title: 'Open Incident',
+      })
 
     const openRes = await request(app)
       .get('/api/uptime/incidents?status=open')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(openRes.status).toBe(200)
     expect(openRes.body).toHaveLength(1)
     expect(openRes.body[0].title).toBe('Open Incident')
@@ -189,6 +207,7 @@ describe('Uptime Incidents API Endpoints', () => {
     const resolvedRes = await request(app)
       .get('/api/uptime/incidents?status=resolved')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(resolvedRes.status).toBe(200)
     expect(resolvedRes.body).toHaveLength(0)
   })

@@ -38,12 +38,14 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     const projRes = await request(app)
       .post('/api/projects')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ name, key })
     expect(projRes.status).toBe(201)
 
     const keyRes = await request(app)
       .post(`/api/projects/${projRes.body.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'Agent Key' })
     expect(keyRes.status).toBe(201)
 
@@ -55,11 +57,15 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
   }
 
   async function createLocalStorageTarget(name: string) {
-    const res = await request(app).post('/api/storage-targets').set('Cookie', sessionCookie).send({
-      name,
-      type: 'local',
-      local_path: '/tmp/backups',
-    })
+    const res = await request(app)
+      .post('/api/storage-targets')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
+      .send({
+        name,
+        type: 'local',
+        local_path: '/tmp/backups',
+      })
     expect(res.status).toBe(201)
     return res.body as { id: number }
   }
@@ -85,6 +91,7 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     await request(app)
       .patch(`/api/projects/${project.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: true })
 
     const archivedRes = await request(app)
@@ -97,12 +104,14 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     await request(app)
       .patch(`/api/projects/${project.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: false })
 
     // Revoked key -> 401
     await request(app)
       .delete(`/api/projects/${project.id}/backup-keys/${keyId}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
 
     const revokedRes = await request(app)
       .post('/api/backup-jobs/report')
@@ -139,6 +148,7 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     const keysRes = await request(app)
       .get(`/api/projects/${project.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     const usedKey = (keysRes.body as Array<{ id: number; last_used_at: string | null }>).find(
       (k) => k.id === keyId,
     )
@@ -182,7 +192,10 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     })
 
     // Dashboard payload references project_id and project_name
-    const dashRes = await request(app).get('/api/dashboard').set('Cookie', sessionCookie)
+    const dashRes = await request(app)
+      .get('/api/dashboard')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(dashRes.status).toBe(200)
     expect(dashRes.body.recent_jobs[0]).toMatchObject({
       project_id: project.id,

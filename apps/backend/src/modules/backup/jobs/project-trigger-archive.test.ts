@@ -38,12 +38,14 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const targetRes = await request(app)
       .post('/api/storage-targets')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ name: 'Local', type: 'local', local_path: '/tmp/backups' })
     expect(targetRes.status).toBe(201)
 
     const projRes = await request(app)
       .post('/api/projects')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ name: 'Unconfigured App', key: 'UNC' })
     expect(projRes.status).toBe(201)
 
@@ -51,6 +53,7 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const unconfiguredRes = await request(app)
       .post(`/api/projects/${projRes.body.id}/trigger`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ storage_target_id: targetRes.body.id })
     expect(unconfiguredRes.status).toBe(400)
 
@@ -58,11 +61,13 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     await request(app)
       .patch(`/api/projects/${projRes.body.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ url: 'https://example.com/backup', archived: true })
 
     const archivedRes = await request(app)
       .post(`/api/projects/${projRes.body.id}/trigger`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ storage_target_id: targetRes.body.id })
     expect(archivedRes.status).toBe(400)
   })
@@ -71,18 +76,21 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const targetRes = await request(app)
       .post('/api/storage-targets')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ name: 'Local', type: 'local', local_path: '/tmp/backups' })
     expect(targetRes.status).toBe(201)
 
     const projRes = await request(app)
       .post('/api/projects')
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ name: 'Archive App', key: 'ARC', url: 'https://example.com/backup' })
     expect(projRes.status).toBe(201)
 
     const keyRes = await request(app)
       .post(`/api/projects/${projRes.body.id}/backup-keys`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ label: 'Worker Key' })
     expect(keyRes.status).toBe(201)
 
@@ -98,6 +106,7 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const archiveRes = await request(app)
       .patch(`/api/projects/${projRes.body.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: true })
     expect(archiveRes.status).toBe(200)
 
@@ -105,6 +114,7 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const jobRes = await request(app)
       .get(`/api/backup-jobs/${inFlightJob.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
     expect(jobRes.status).toBe(200)
     expect(jobRes.body.status).toBe('rejected')
 
@@ -112,6 +122,7 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
     const unarchiveRes = await request(app)
       .patch(`/api/projects/${projRes.body.id}`)
       .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
       .send({ archived: false })
     expect(unarchiveRes.status).toBe(200)
 

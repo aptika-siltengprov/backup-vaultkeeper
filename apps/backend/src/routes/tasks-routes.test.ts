@@ -77,6 +77,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const res1 = await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'First task' })
 
       expect(res1.status).toBe(201)
@@ -102,6 +103,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const res2 = await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Second task' })
 
       expect(res2.status).toBe(201)
@@ -114,6 +116,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const res = await request(app)
         .post(`/api/projects/${archivedProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Blocked task' })
 
       expect(res.status).toBe(400)
@@ -138,6 +141,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const activeRes = await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           title: 'Active task',
           milestoneId,
@@ -153,12 +157,14 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const archivedTaskRes = await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Archived task' })
       db.prepare('UPDATE tasks SET archived_at = ? WHERE id = ?').run(now, archivedTaskRes.body.id)
 
       const listActive = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(listActive.status).toBe(200)
       expect(listActive.body).toHaveLength(1)
@@ -174,6 +180,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const listArchived = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks?archived=true`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(listArchived.status).toBe(200)
       expect(listArchived.body).toHaveLength(1)
@@ -186,6 +193,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const createRes = await request(app)
         .post(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Lookup task' })
       const taskId = createRes.body.id
 
@@ -194,7 +202,10 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         "INSERT INTO subtasks (task_id, title, is_done, position, created_at, updated_at) VALUES (?, 'Second', 0, 1, ?, ?), (?, 'First', 1, 0, ?, ?)",
       ).run(taskId, now, now, taskId, now, now)
 
-      const byId = await request(app).get(`/api/tasks/${taskId}`).set('Cookie', sessionCookie)
+      const byId = await request(app)
+        .get(`/api/tasks/${taskId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(byId.status).toBe(200)
       expect(byId.body.taskKey).toBe('APP-1')
       expect(byId.body.project).toMatchObject({
@@ -209,11 +220,17 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         'Second',
       ])
 
-      const byKey = await request(app).get('/api/tasks/APP-1').set('Cookie', sessionCookie)
+      const byKey = await request(app)
+        .get('/api/tasks/APP-1')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(byKey.status).toBe(200)
       expect(byKey.body.id).toBe(taskId)
 
-      const missing = await request(app).get('/api/tasks/APP-999').set('Cookie', sessionCookie)
+      const missing = await request(app)
+        .get('/api/tasks/APP-999')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(missing.status).toBe(404)
     })
   })
@@ -243,6 +260,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Task 1', status: 'in_progress' })
       ).body
 
@@ -250,6 +268,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Task 2', status: 'todo' })
       ).body
 
@@ -257,6 +276,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const patchRes = await request(app)
         .patch(`/api/tasks/${t2.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           title: 'Task 2 Updated',
           descriptionMarkdown: '# Details',
@@ -289,6 +309,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const archiveRes = await request(app)
         .patch(`/api/tasks/${t1.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
       expect(archiveRes.status).toBe(200)
       expect(archiveRes.body.archivedAt).not.toBeNull()
@@ -298,6 +319,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Task 3', status: 'in_progress' })
       ).body
       expect(t3.position).toBe(2)
@@ -305,6 +327,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const restoreRes = await request(app)
         .patch(`/api/tasks/${t1.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: false })
       expect(restoreRes.status).toBe(200)
       expect(restoreRes.body.archivedAt).toBeNull()
@@ -317,28 +340,33 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Active task' })
       ).body
       const t2 = (
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Archived task' })
       ).body
       await request(app)
         .patch(`/api/tasks/${t2.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
       // Archive project
       await request(app)
         .patch(`/api/projects/${activeProjectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
       const blocked = await request(app)
         .patch(`/api/tasks/${t1.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Should fail' })
       expect(blocked.status).toBe(400)
 
@@ -346,16 +374,19 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       await request(app)
         .patch(`/api/projects/${activeProjectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: false })
 
       const activeAfter = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect((activeAfter.body as { id: number }[]).map((t) => t.id)).toEqual([t1.id])
 
       const archivedAfter = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks?archived=true`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect((archivedAfter.body as { id: number }[]).map((t) => t.id)).toEqual([t2.id])
     })
   })
@@ -373,6 +404,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'To delete', labelIds: [labelId] })
       ).body
 
@@ -380,7 +412,10 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         "INSERT INTO subtasks (task_id, title, is_done, position, created_at, updated_at) VALUES (?, 'Sub', 0, 0, ?, ?)",
       ).run(t1.id, now, now)
 
-      const delRes = await request(app).delete(`/api/tasks/${t1.id}`).set('Cookie', sessionCookie)
+      const delRes = await request(app)
+        .delete(`/api/tasks/${t1.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(delRes.status).toBe(204)
 
       expect(db.prepare('SELECT * FROM tasks WHERE id = ?').get(t1.id)).toBeUndefined()
@@ -394,6 +429,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'After delete' })
       ).body
       expect(t2.taskNumber).toBe(2)
@@ -405,15 +441,20 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Task' })
       ).body
 
       await request(app)
         .patch(`/api/projects/${activeProjectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
-      const delRes = await request(app).delete(`/api/tasks/${t1.id}`).set('Cookie', sessionCookie)
+      const delRes = await request(app)
+        .delete(`/api/tasks/${t1.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(delRes.status).toBe(400)
     })
   })
@@ -424,18 +465,21 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Todo 1', status: 'todo' })
       ).body
       const t2 = (
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'Todo 2', status: 'todo' })
       ).body
       const t3 = (
         await request(app)
           .post(`/api/projects/${activeProjectId}/tasks`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({ title: 'InProgress 1', status: 'in_progress' })
       ).body
 
@@ -443,6 +487,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const reorderRes = await request(app)
         .post(`/api/projects/${activeProjectId}/tasks/reorder`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           status: 'in_progress',
           taskIds: [t1.id, t3.id],
@@ -455,6 +500,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const listRes = await request(app)
         .get(`/api/projects/${activeProjectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       const byId = new Map<number, { status: string; position: number }>(
         (listRes.body as { id: number; status: string; position: number }[]).map((t) => [t.id, t]),
@@ -468,6 +514,7 @@ describe('Tasks, Subtasks & Reorder API Endpoints', () => {
       const res = await request(app)
         .post(`/api/projects/${archivedProjectId}/tasks/reorder`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ status: 'todo', taskIds: [] })
 
       expect(res.status).toBe(400)

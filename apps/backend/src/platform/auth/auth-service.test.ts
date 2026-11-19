@@ -285,6 +285,7 @@ describe('requireAuth', () => {
     const statusFn = vi.fn()
     const jsonFn = vi.fn()
     const res = {
+      locals: {},
       status: statusFn,
       json: jsonFn,
     }
@@ -310,7 +311,7 @@ describe('requireAuth', () => {
 
   it('returns 401 when getSession returns null', async () => {
     mockGetSession.mockResolvedValueOnce(null)
-    const req = { headers: {} } as unknown as Request
+    const req = { method: 'GET', headers: {} } as unknown as Request
     const { res, statusFn, jsonFn } = mockRes()
     const next = vi.fn()
 
@@ -319,4 +320,94 @@ describe('requireAuth', () => {
     expect(statusFn).toHaveBeenCalledWith(401)
     expect(jsonFn).toHaveBeenCalledWith({ message: 'Unauthorized' })
   })
+
+  it('returns 403 on mutating method with untrusted Origin', async () => {
+    mockGetSession.mockResolvedValueOnce({ session: { id: 's1' }, user: { id: 'u1' } })
+    const req = {
+      method: 'POST',
+      headers: { cookie: 'session_token=valid', origin: 'https://evil.example.com' },
+    } as unknown as Request
+    const { res, statusFn, jsonFn } = mockRes()
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+    expect(next).not.toHaveBeenCalled()
+    expect(statusFn).toHaveBeenCalledWith(403)
+    expect(jsonFn).toHaveBeenCalledWith({ message: 'Forbidden' })
+  })
+
+  it('calls next() on mutating method with trusted corsOrigin', async () => {
+    mockGetSession.mockResolvedValueOnce({ session: { id: 's1' }, user: { id: 'u1' } })
+    const req = {
+      method: 'POST',
+      headers: { cookie: 'session_token=valid', origin: 'http://localhost:5173' },
+    } as unknown as Request
+    const { res, statusFn } = mockRes()
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+    expect(next).toHaveBeenCalled()
+    expect(statusFn).not.toHaveBeenCalled()
+  })
+
+  it('calls next() on mutating method with Sec-Fetch-Site: same-origin when Origin is absent', async () => {
+    mockGetSession.mockResolvedValueOnce({ session: { id: 's1' }, user: { id: 'u1' } })
+    const req = {
+      method: 'PATCH',
+      headers: { cookie: 'session_token=valid', 'sec-fetch-site': 'same-origin' },
+    } as unknown as Request
+    const { res, statusFn } = mockRes()
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+    expect(next).toHaveBeenCalled()
+    expect(statusFn).not.toHaveBeenCalled()
+  })
+
+  it('returns 403 on mutating method with cross-site Sec-Fetch-Site', async () => {
+    mockGetSession.mockResolvedValueOnce({ session: { id: 's1' }, user: { id: 'u1' } })
+    const req = {
+      method: 'DELETE',
+      headers: { cookie: 'session_token=valid', 'sec-fetch-site': 'cross-site' },
+    } as unknown as Request
+    const { res, statusFn, jsonFn } = mockRes()
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+    expect(next).not.toHaveBeenCalled()
+    expect(statusFn).toHaveBeenCalledWith(403)
+    expect(jsonFn).toHaveBeenCalledWith({ message: 'Forbidden' })
+  })
+
+  it('returns 403 on mutating method when both Origin and Sec-Fetch-Site are missing', async () => {
+    mockGetSession.mockResolvedValueOnce({ session: { id: 's1' }, user: { id: 'u1' } })
+    const req = {
+      method: 'PUT',
+      headers: { cookie: 'session_token=valid' },
+    } as unknown as Request
+    const { res, statusFn, jsonFn } = mockRes()
+    const next = vi.fn()
+
+    await requireAuth(req, res, next)
+    expect(next).not.toHaveBeenCalled()
+    expect(statusFn).toHaveBeenCalledWith(403)
+    expect(jsonFn).toHaveBeenCalledWith({ message: 'Forbidden' })
+  })
+
+  it.each(['GET', 'HEAD', 'OPTIONS'])(
+    'allows safe method %s without Origin or Sec-Fetch-Site',
+    async (method) => {
+      mockGetSession.mockResolvedValueOnce({ session: { id: 's1' }, user: { id: 'u1' } })
+      const req = {
+        method,
+        headers: { cookie: 'session_token=valid' },
+      } as unknown as Request
+      const { res, statusFn } = mockRes()
+      const next = vi.fn()
+
+      await requireAuth(req, res, next)
+      expect(next).toHaveBeenCalled()
+      expect(statusFn).not.toHaveBeenCalled()
+    },
+  )
 })

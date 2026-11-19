@@ -64,6 +64,7 @@ describe('Milestones API Endpoints', () => {
       const res = await request(app)
         .post(`/api/projects/${activeProjectId}/milestones`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'v1.0 Milestone',
           targetDate: '2026-12-01',
@@ -83,6 +84,7 @@ describe('Milestones API Endpoints', () => {
       const res = await request(app)
         .post(`/api/projects/${archivedProjectId}/milestones`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Blocked Milestone',
         })
@@ -95,6 +97,7 @@ describe('Milestones API Endpoints', () => {
         const res = await request(app)
           .post(`/api/projects/${activeProjectId}/milestones`)
           .set('Cookie', sessionCookie)
+          .set('Origin', 'http://localhost:5173')
           .send({
             name: 'Bad Date',
             targetDate: badDate,
@@ -164,6 +167,7 @@ describe('Milestones API Endpoints', () => {
       const res = await request(app)
         .get(`/api/projects/${activeProjectId}/milestones`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body).toHaveLength(3)
@@ -197,6 +201,7 @@ describe('Milestones API Endpoints', () => {
       const res = await request(app)
         .patch(`/api/milestones/${milestoneId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Updated Name',
           targetDate: '2026-11-20',
@@ -243,6 +248,7 @@ describe('Milestones API Endpoints', () => {
       const conflictRes = await request(app)
         .patch(`/api/milestones/${milestoneId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ state: 'closed' })
 
       expect(conflictRes.status).toBe(409)
@@ -252,6 +258,7 @@ describe('Milestones API Endpoints', () => {
       const checkRes = await request(app)
         .get(`/api/projects/${activeProjectId}/milestones`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       const milestoneList = checkRes.body as Array<{ id: number; state: string }>
       const targetMilestone = milestoneList.find((item) => item.id === milestoneId)
       expect(targetMilestone?.state).toBe('open')
@@ -260,6 +267,7 @@ describe('Milestones API Endpoints', () => {
       const forceRes = await request(app)
         .patch(`/api/milestones/${milestoneId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ state: 'closed', force: true })
 
       expect(forceRes.status).toBe(200)
@@ -287,6 +295,7 @@ describe('Milestones API Endpoints', () => {
       const res = await request(app)
         .patch(`/api/milestones/${milestoneId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ state: 'open' })
 
       expect(res.status).toBe(200)
@@ -320,6 +329,7 @@ describe('Milestones API Endpoints', () => {
       const delRes = await request(app)
         .delete(`/api/milestones/${milestoneId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(delRes.status).toBe(204)
 
@@ -351,6 +361,7 @@ describe('Milestones API Endpoints', () => {
       const delRes = await request(app)
         .delete(`/api/milestones/${milestoneId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(delRes.status).toBe(400)
 

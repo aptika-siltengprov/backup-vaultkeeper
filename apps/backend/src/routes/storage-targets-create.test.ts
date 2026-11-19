@@ -36,6 +36,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send(payload)
 
       expect(res.status).toBe(201)
@@ -69,6 +70,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send(payload)
 
       expect(res.status).toBe(201)
@@ -104,6 +106,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send(payload)
 
       expect(res.status).toBe(400)
@@ -114,6 +117,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .get('/api/storage-targets/enabled-types')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body).toEqual({ enabledTypes: ['s3', 'local'] })
@@ -123,6 +127,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           type: 'local',
           local_path: '/tmp/test',
@@ -137,6 +142,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Invalid Type Target',
           type: 'gcs',
@@ -159,6 +165,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Existing Target',
           type: 'local',
@@ -173,6 +180,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Incomplete S3',
           type: 's3',
@@ -188,6 +196,7 @@ describe('Storage Targets - Create (POST) API', () => {
       const res = await request(app)
         .post('/api/storage-targets')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Incomplete SFTP',
           type: 'sftp',

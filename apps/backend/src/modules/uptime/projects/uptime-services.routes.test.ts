@@ -55,6 +55,7 @@ describe('Uptime Services API Endpoints', () => {
       const createProj = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'API Project', key: 'API' })
 
       const projectId = createProj.body.id
@@ -62,6 +63,7 @@ describe('Uptime Services API Endpoints', () => {
       const res = await request(app)
         .post(`/api/uptime/projects/${projectId}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Auth Gateway', description: 'Handles tokens' })
 
       expect(res.status).toBe(201)
@@ -76,6 +78,7 @@ describe('Uptime Services API Endpoints', () => {
       const res = await request(app)
         .post('/api/uptime/projects/999999/services')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Orphan Service' })
 
       expect(res.status).toBe(404)
@@ -85,6 +88,7 @@ describe('Uptime Services API Endpoints', () => {
       const createProj = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Inspect Project', key: 'INSP' })
 
       const projectId = createProj.body.id
@@ -92,6 +96,7 @@ describe('Uptime Services API Endpoints', () => {
       const createSvc = await request(app)
         .post(`/api/uptime/projects/${projectId}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Inspect Svc', description: 'Inspected' })
 
       const serviceId = createSvc.body.id
@@ -99,6 +104,7 @@ describe('Uptime Services API Endpoints', () => {
       const getRes = await request(app)
         .get(`/api/uptime/services/${serviceId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(getRes.status).toBe(200)
       expect(getRes.body.id).toBe(serviceId)
@@ -109,7 +115,10 @@ describe('Uptime Services API Endpoints', () => {
     })
 
     it('returns 404 when getting non-existent service', async () => {
-      const res = await request(app).get('/api/uptime/services/999999').set('Cookie', sessionCookie)
+      const res = await request(app)
+        .get('/api/uptime/services/999999')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(404)
     })
@@ -118,11 +127,13 @@ describe('Uptime Services API Endpoints', () => {
       const createProj = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'P1', key: 'P1' })
 
       const createSvc = await request(app)
         .post(`/api/uptime/projects/${createProj.body.id}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Original Svc' })
 
       const serviceId = createSvc.body.id
@@ -130,6 +141,7 @@ describe('Uptime Services API Endpoints', () => {
       const updateRes = await request(app)
         .put(`/api/uptime/services/${serviceId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Updated Svc', description: 'Updated desc' })
 
       expect(updateRes.status).toBe(200)
@@ -141,11 +153,13 @@ describe('Uptime Services API Endpoints', () => {
       const createProj = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'P2', key: 'P2' })
 
       const createSvc = await request(app)
         .post(`/api/uptime/projects/${createProj.body.id}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Svc To Delete' })
 
       const serviceId = createSvc.body.id
@@ -153,6 +167,7 @@ describe('Uptime Services API Endpoints', () => {
       const delRes = await request(app)
         .delete(`/api/uptime/services/${serviceId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(delRes.status).toBe(200)
 

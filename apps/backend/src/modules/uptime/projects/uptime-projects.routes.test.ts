@@ -53,6 +53,7 @@ describe('Uptime Projects API Endpoints', () => {
       const activeRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Core Platform',
           key: 'CORE',
@@ -65,6 +66,7 @@ describe('Uptime Projects API Endpoints', () => {
       const archivedRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Old Platform',
           key: 'OLD',
@@ -75,11 +77,13 @@ describe('Uptime Projects API Endpoints', () => {
       await request(app)
         .put(`/api/projects/${archivedId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
       const svcRes = await request(app)
         .post(`/api/uptime/projects/${activeId}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Auth API', description: 'Auth service' })
       expect(svcRes.status).toBe(201)
       const serviceId = svcRes.body.id as number
@@ -94,7 +98,10 @@ describe('Uptime Projects API Endpoints', () => {
          VALUES (?, ?, 'Docs', 'http', 'UP', 0, 'https://example.com/docs', ?, ?)`,
       ).run(activeId, serviceId, now, now)
 
-      const listRes = await request(app).get('/api/uptime/projects').set('Cookie', sessionCookie)
+      const listRes = await request(app)
+        .get('/api/uptime/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(listRes.status).toBe(200)
       expect(listRes.body).toHaveLength(1)
@@ -119,6 +126,7 @@ describe('Uptime Projects API Endpoints', () => {
       const detailRes = await request(app)
         .get(`/api/uptime/projects/${activeId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(detailRes.status).toBe(200)
       expect(detailRes.body).toMatchObject({
         id: activeId,
@@ -134,6 +142,7 @@ describe('Uptime Projects API Endpoints', () => {
       const archivedGetRes = await request(app)
         .get(`/api/uptime/projects/${archivedId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(archivedGetRes.status).toBe(404)
     })
 
@@ -141,18 +150,21 @@ describe('Uptime Projects API Endpoints', () => {
       const projRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Cascade Proj', key: 'CASC', tags: ['shared-tag'] })
       const projectId = projRes.body.id as number
 
       const svcRes = await request(app)
         .post(`/api/uptime/projects/${projectId}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'API' })
       const serviceId = svcRes.body.id as number
 
       const monRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           project_id: projectId,
           service_id: serviceId,
@@ -165,7 +177,10 @@ describe('Uptime Projects API Endpoints', () => {
       const monitorId = monRes.body.id as number
 
       // Unified tags endpoint
-      const tagsRes = await request(app).get('/api/uptime/tags').set('Cookie', sessionCookie)
+      const tagsRes = await request(app)
+        .get('/api/uptime/tags')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(tagsRes.status).toBe(200)
       expect(tagsRes.body).toEqual(expect.arrayContaining(['shared-tag', 'monitor-tag']))
 
@@ -173,12 +188,14 @@ describe('Uptime Projects API Endpoints', () => {
       await request(app)
         .put(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
 
       // Service mutations rejected
       const createSvcArchived = await request(app)
         .post(`/api/uptime/projects/${projectId}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'New Svc' })
       expect(createSvcArchived.status).toBe(400)
       expect(createSvcArchived.body.message).toBe(
@@ -188,18 +205,21 @@ describe('Uptime Projects API Endpoints', () => {
       const updateSvcArchived = await request(app)
         .put(`/api/uptime/services/${serviceId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Updated' })
       expect(updateSvcArchived.status).toBe(400)
 
       const delSvcArchived = await request(app)
         .delete(`/api/uptime/services/${serviceId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(delSvcArchived.status).toBe(400)
 
       // Monitor mutations rejected
       const createMonArchived = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           project_id: projectId,
           service_id: serviceId,
@@ -212,18 +232,21 @@ describe('Uptime Projects API Endpoints', () => {
       const updateMonArchived = await request(app)
         .put(`/api/uptime/monitors/${monitorId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Updated' })
       expect(updateMonArchived.status).toBe(400)
 
       const delMonArchived = await request(app)
         .delete(`/api/uptime/monitors/${monitorId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(delMonArchived.status).toBe(400)
 
       // Permanent delete cascades
       const permDelRes = await request(app)
         .delete(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(permDelRes.status).toBe(204)
 
       expect(

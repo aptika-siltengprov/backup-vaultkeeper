@@ -74,6 +74,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const res = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -108,6 +109,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const tcpRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -123,6 +125,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const dnsRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -138,6 +141,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const sslRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -155,6 +159,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const intervalRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -168,6 +173,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const badUrlRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -180,6 +186,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const noPortTcp = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -194,6 +201,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -205,6 +213,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const updateRes = await request(app)
         .put(`/api/uptime/monitors/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           type: 'tcp',
           target_host: 'example.com',
@@ -218,6 +227,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -233,6 +243,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const updateRes1 = await request(app)
         .put(`/api/uptime/monitors/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           name: 'Updated Name',
           auth_config: { username: 'admin-renamed', password: '••••••••' },
@@ -258,6 +269,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -272,6 +284,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const updateRes = await request(app)
         .put(`/api/uptime/monitors/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           auth_config: { token: 'rotated-new-token' },
         })
@@ -290,6 +303,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -304,6 +318,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const updateRes = await request(app)
         .put(`/api/uptime/monitors/${createRes.body.id}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           auth_type: 'basic',
           auth_config: { username: 'admin', password: 'new-password' },
@@ -318,6 +333,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const res = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -333,6 +349,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const res = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -354,6 +371,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const res = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -369,6 +387,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/uptime/monitors')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({
           projectId: testProjectId,
           serviceId: testServiceId,
@@ -381,6 +400,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const res = await request(app)
         .get(`/api/uptime/monitors/${monId}/metrics`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       expect(res.body.monitor_id).toBe(monId)
@@ -392,6 +412,7 @@ describe('Uptime Monitors CRUD API Endpoints', () => {
       const windowRes = await request(app)
         .get(`/api/uptime/monitors/${monId}/metrics?rawWindow=7d&hourlyWindow=90d`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(windowRes.status).toBe(200)
     })
   })

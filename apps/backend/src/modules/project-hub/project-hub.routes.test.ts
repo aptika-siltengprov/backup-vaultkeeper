@@ -52,6 +52,7 @@ describe('Project Hub API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Alpha', key: 'ALPHA' })
       expect(createRes.status).toBe(201)
       const projectId = createRes.body.id
@@ -59,11 +60,13 @@ describe('Project Hub API Endpoints', () => {
       const pinRes = await request(app)
         .put(`/api/project-hub/pins/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(pinRes.status).toBe(200)
 
       const listRes = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(listRes.status).toBe(200)
       expect(listRes.body.projects).toHaveLength(1)
       expect(listRes.body.projects[0].id).toBe(projectId)
@@ -72,11 +75,13 @@ describe('Project Hub API Endpoints', () => {
       const unpinRes = await request(app)
         .delete(`/api/project-hub/pins/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(unpinRes.status).toBe(200)
 
       const listAfterRes = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(listAfterRes.status).toBe(200)
       expect(listAfterRes.body.projects[0].pinned).toBe(false)
     })
@@ -85,10 +90,14 @@ describe('Project Hub API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Shared', key: 'SHR' })
       const projectId = createRes.body.id
 
-      await request(app).put(`/api/project-hub/pins/${projectId}`).set('Cookie', sessionCookie)
+      await request(app)
+        .put(`/api/project-hub/pins/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       const otherEmail = `project-hub-other-${Date.now()}@mail.local`
       const { createUser } = await import('../../platform/index.js')
@@ -103,6 +112,7 @@ describe('Project Hub API Endpoints', () => {
       const otherList = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', otherCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(otherList.status).toBe(200)
       expect(otherList.body.projects[0].pinned).toBe(false)
     })
@@ -111,32 +121,43 @@ describe('Project Hub API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Archivable', key: 'ARC' })
       const projectId = createRes.body.id
 
-      await request(app).put(`/api/project-hub/pins/${projectId}`).set('Cookie', sessionCookie)
+      await request(app)
+        .put(`/api/project-hub/pins/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       const archRes = await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: true })
       expect(archRes.status).toBe(200)
       const archivedList = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(archivedList.body.projects).toHaveLength(0)
 
       await request(app)
         .patch(`/api/projects/${projectId}`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ archived: false })
       const restoredList = await request(app)
         .get('/api/project-hub/summaries')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       expect(restoredList.body.projects).toHaveLength(1)
       expect(restoredList.body.projects[0].pinned).toBe(true)
 
-      await request(app).delete(`/api/projects/${projectId}`).set('Cookie', sessionCookie)
+      await request(app)
+        .delete(`/api/projects/${projectId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
       const pinCount = db
         .prepare('SELECT COUNT(*) as cnt FROM project_pins WHERE project_id = ?')
         .get(projectId) as { cnt: number }
@@ -149,25 +170,32 @@ describe('Project Hub API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Tasked', key: 'TSK' })
       const projectId = createRes.body.id
 
       await request(app)
         .post(`/api/projects/${projectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Overdue WIP', status: 'in_progress', dueDate: '2020-01-01' })
 
       await request(app)
         .post(`/api/projects/${projectId}/tasks`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ title: 'Finished', status: 'done' })
 
       await request(app)
         .post(`/api/projects/${projectId}/milestones`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'v1.0', targetDate: '2027-01-01' })
 
-      const res = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
+      const res = await request(app)
+        .get('/api/project-hub/summaries')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       const item = res.body.projects[0]
@@ -191,6 +219,7 @@ describe('Project Hub API Endpoints', () => {
       const createRes = await request(app)
         .post('/api/projects')
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'Prod', key: 'PRD', defaultStorageTargetId: targetId })
       const projectId = createRes.body.id
 
@@ -202,6 +231,7 @@ describe('Project Hub API Endpoints', () => {
       const svcRes = await request(app)
         .post(`/api/uptime/projects/${projectId}/services`)
         .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
         .send({ name: 'API' })
       const serviceId = svcRes.body.id
 
@@ -220,7 +250,10 @@ describe('Project Hub API Endpoints', () => {
          VALUES (?, 'DB Down', 'down', 'open', datetime('now'), datetime('now'), datetime('now'))`,
       ).run(downMon.lastInsertRowid)
 
-      const res = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
+      const res = await request(app)
+        .get('/api/project-hub/summaries')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
 
       expect(res.status).toBe(200)
       const item = res.body.projects[0]
