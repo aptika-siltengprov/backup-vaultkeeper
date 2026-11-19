@@ -392,16 +392,6 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
   })
 }
 
-export interface SelfReportData {
-  storage_target_id: number
-  status: 'success' | 'failed'
-  bytes_uploaded?: number | null
-  duration_seconds?: number | null
-  error_message?: string | null
-  file_name?: string | null
-  file_path?: string | null
-}
-
 export interface StartBackupResult {
   job_id: string
   storage_target_id: number
@@ -428,11 +418,10 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
   }
 
   const target = db
-    .prepare('SELECT id, type, status, deleted_at FROM storage_targets WHERE id = ?')
-    .get(targetId) as
-    { id: number; type: string; status: string; deleted_at: string | null } | undefined
+    .prepare('SELECT id, type, status FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+    .get(targetId) as { id: number; type: string; status: string } | undefined
 
-  if (!target || target.deleted_at !== null) {
+  if (!target) {
     throw new AppError('Storage target not found', 400)
   }
 
@@ -448,8 +437,8 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
   const nowIso = now.toISOString()
   const leaseExpiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString()
 
-  const runStart = db.transaction(() => {
-    return createJob({
+  try {
+    const job = createJob({
       project_id: projectId,
       storage_target_id: targetId,
       triggered_by: 'self',
@@ -458,45 +447,15 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
       started_at: nowIso,
       lease_expires_at: leaseExpiresAt,
     })
-  })
-
-  try {
-    const job = runStart()
     return {
       job_id: job.id,
       storage_target_id: targetId,
       path_prefix: `${projectId}/${job.id}/`,
     }
   } catch (err) {
-    if (err instanceof Error && err.message.includes('UNIQUE constraint failed')) {
+    if (err instanceof Error && (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
       throw new AppError('A backup is already in progress for this Project', 409)
     }
     throw err
   }
-}
-
-export function selfReport(projectId: number, data: SelfReportData): BackupJob {
-  const target = db
-    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
-    .get(data.storage_target_id) as
-    { id: number; status: string; deleted_at: string | null } | undefined
-  if (!target || target.deleted_at !== null || target.status !== 'active') {
-    throw new AppError('Storage target not found or is inactive', 400)
-  }
-
-  const now = new Date().toISOString()
-  return createJob({
-    project_id: projectId,
-    storage_target_id: data.storage_target_id,
-    triggered_by: 'self',
-    status: data.status,
-    bytes_uploaded: data.bytes_uploaded ?? null,
-    duration_seconds: data.duration_seconds ?? null,
-    error_message: data.error_message ?? null,
-    file_name: data.file_name ?? null,
-    file_path: data.file_path ?? null,
-    triggered_at: now,
-    started_at: now,
-    completed_at: now,
-  })
 }

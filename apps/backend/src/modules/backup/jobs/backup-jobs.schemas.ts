@@ -92,30 +92,6 @@ export const startSelfBackupSchema = z.object({
   storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }).optional(),
 })
 
-export const selfReportBackupSchema = z
-  .object({
-    storage_target_id: z.number().int({ message: 'storage_target_id must be an integer' }),
-    status: z.enum(['success', 'failed'], {
-      message: "status must be either 'success' or 'failed'",
-    }),
-    bytes_uploaded: z.number().int().nonnegative().optional().nullable(),
-    duration_seconds: z.number().nonnegative().optional().nullable(),
-    error_message: z.string().trim().optional().nullable(),
-    file_name: z.string().trim().optional().nullable(),
-    file_path: z.string().trim().optional().nullable(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.status === 'failed') {
-      if (!data.error_message || data.error_message.trim() === '') {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'error_message is required when status is failed',
-          path: ['error_message'],
-        })
-      }
-    }
-  })
-
 export const resultCallbackSchema = z
   .object({
     status: z.enum(['success', 'failed'], {
