@@ -135,7 +135,7 @@ export function BackupConfigDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="backup-schedule">Backup Schedule (cron)</Label>
+              <Label htmlFor="backup-schedule">Backup Schedule (UTC)</Label>
               <Input
                 id="backup-schedule"
                 placeholder="0 2 * * *"
@@ -145,7 +145,7 @@ export function BackupConfigDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="verification-schedule">Verification Schedule (cron)</Label>
+              <Label htmlFor="verification-schedule">Verification Schedule (UTC)</Label>
               <Input
                 id="verification-schedule"
                 placeholder="0 4 * * *"

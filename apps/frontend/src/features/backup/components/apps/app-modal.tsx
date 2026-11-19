@@ -350,7 +350,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
         name="backupSchedule"
         children={(field) => (
           <CronScheduleField
-            label="Backup Schedule (Cron)"
+            label="Backup Schedule (UTC)"
             field={field}
             serverFieldErrors={serverFieldErrors}
             clearServerError={clearServerError}
@@ -362,7 +362,7 @@ function AppForm({ mode, app, onSuccess }: AppFormProps) {
         name="verificationSchedule"
         children={(field) => (
           <CronScheduleField
-            label="Verification Schedule (Cron)"
+            label="Verification Schedule (UTC)"
             field={field}
             serverFieldErrors={serverFieldErrors}
             clearServerError={clearServerError}

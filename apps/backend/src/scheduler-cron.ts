@@ -19,11 +19,11 @@ export function validate(expression: string): boolean {
 
 export function cronMatches(expression: string, date: Date): boolean {
   const fields = cron.parse(expression) as unknown as CronFields
-  const m = date.getMinutes()
-  const h = date.getHours()
-  const d = date.getDate()
-  const mo = date.getMonth() + 1
-  const dw = date.getDay()
+  const m = date.getUTCMinutes()
+  const h = date.getUTCHours()
+  const d = date.getUTCDate()
+  const mo = date.getUTCMonth() + 1
+  const dw = date.getUTCDay()
 
   return (
     fields.minute.includes(m) &&

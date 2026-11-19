@@ -90,4 +90,19 @@ describe('BackupConfigDialog', () => {
     expect(onSuccess).toHaveBeenCalled()
     expect(await screen.findByText('tok_first_time_123')).toBeInTheDocument()
   })
+
+  it('labels Backup Schedule and Verification Schedule fields with (UTC)', () => {
+    render(
+      <BackupConfigDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        project={makeProject()}
+        storageTargets={storageTargets}
+        onSuccess={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText('Backup Schedule (UTC)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Verification Schedule (UTC)')).toBeInTheDocument()
+  })
 })
