@@ -91,9 +91,9 @@ describe('Task & Project Manager DB Schema', () => {
 
     initDatabase()
 
-    const afterFirst = db
-      .prepare('SELECT project_id FROM backup_jobs WHERE id = ?')
-      .get(jobId) as { project_id: number | null }
+    const afterFirst = db.prepare('SELECT project_id FROM backup_jobs WHERE id = ?').get(jobId) as {
+      project_id: number | null
+    }
     expect(afterFirst.project_id).toBe(projectId)
 
     // Rerun is idempotent

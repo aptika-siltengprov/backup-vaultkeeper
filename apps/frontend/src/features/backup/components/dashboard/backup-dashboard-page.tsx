@@ -88,6 +88,20 @@ export function BackupDashboardPage({
             <>
               <DashboardSummaryCards stats={stats} />
 
+              {stats.overdueProjects && stats.overdueProjects.length > 0 && (
+                <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-destructive">Overdue Backup:</span>
+                  {stats.overdueProjects.map((p) => (
+                    <span
+                      key={p.id}
+                      className="inline-flex items-center rounded-md bg-destructive px-2 py-0.5 text-xs font-medium text-destructive-foreground"
+                    >
+                      {p.name} ({p.key})
+                    </span>
+                  ))}
+                </div>
+              )}
+
               <div className="grid gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-2 space-y-4">
                   <RecentJobsTable jobs={stats.recentJobs} />

@@ -2,6 +2,7 @@ import { getBaseKeyColumns } from '@/components/shared/app-key-columns'
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { DataTable } from '@/components/shared/data-table'
 import { EmptyState } from '@/components/shared/placeholder-states'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   BackupConfigDialog,
@@ -19,6 +20,8 @@ import { useProjectBackups } from '../hooks/use-project-backups'
 interface ProjectBackupsTabProps {
   project: ProjectDetails
   isArchived: boolean
+  overdue?: boolean
+  overdueSince?: string | null
   configOpen?: boolean
   onConfigOpenChange?: (open: boolean) => void
   triggerOpen?: boolean
@@ -28,6 +31,8 @@ interface ProjectBackupsTabProps {
 export function ProjectBackupsTab({
   project,
   isArchived,
+  overdue,
+  overdueSince,
   configOpen: controlledConfigOpen,
   onConfigOpenChange,
   triggerOpen: controlledTriggerOpen,
@@ -63,7 +68,17 @@ export function ProjectBackupsTab({
     <div className="space-y-6">
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">Keys</h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold">Keys</h3>
+            {overdue && (
+              <Badge
+                variant="destructive"
+                title={overdueSince ? `Overdue since ${overdueSince}` : undefined}
+              >
+                Overdue Backup
+              </Badge>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"

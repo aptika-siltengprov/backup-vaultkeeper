@@ -1,5 +1,4 @@
 import { PageWrapper } from '@/components/shared/page-wrapper'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ProjectDeleteDialog, ProjectModal, type Project } from '@/features/projects'
@@ -246,6 +245,8 @@ export function ProjectHubDetailContent({
           <ProjectBackupsTab
             project={project as never}
             isArchived={isArchived}
+            overdue={summary?.backup.overdue}
+            overdueSince={summary?.backup.overdue_since}
             configOpen={backupConfigOpen}
             onConfigOpenChange={setBackupConfigOpen}
             triggerOpen={backupTriggerOpen}

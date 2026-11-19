@@ -13,6 +13,7 @@ export interface Project {
   verificationSchedule: string | null
   tags: string[]
   taskSeq: number
+  expectedBackupIntervalHours?: number | null
   archivedAt: string | null
   createdAt: string
   updatedAt: string
@@ -37,6 +38,7 @@ export interface UpdateProjectInput {
   description?: string | null
   overviewMarkdown?: string
   tags?: string[]
+  expectedBackupIntervalHours?: number | null
   archived?: boolean
   clearLogo?: boolean
   logo?: File | null

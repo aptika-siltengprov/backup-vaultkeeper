@@ -101,6 +101,11 @@ export function ProjectCard({ project, actions }: ProjectCardProps) {
           summary={backupSummary}
           onClick={() => actions.onOpenDetail(project.id, 'backups')}
         />
+        {project.backup.overdue && (
+          <Badge variant="destructive" className="text-xs w-fit">
+            Overdue Backup
+          </Badge>
+        )}
         <StatusStrip
           icon={<RiPulseLine className="size-4 text-muted-foreground" />}
           label="Uptime"

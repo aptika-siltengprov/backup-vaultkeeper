@@ -16,7 +16,6 @@ import { db } from '../../../db.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
 import { auth } from '../../../platform/index.js'
 
-
 const app = await buildApp()
 
 describe('GET /api/backup-jobs/:id/download', () => {

@@ -51,6 +51,8 @@ export function listProjectHubSummaries(userId: string): ProjectHubSummaryItem[]
       lastJobAt: null,
       nextScheduleRun: null,
       defaultStorageTargetName: null,
+      overdue: false,
+      overdue_since: null,
     }
     const uptime = uptimeMap.get(project.id) ?? {
       configured: false,

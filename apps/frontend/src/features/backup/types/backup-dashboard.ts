@@ -12,6 +12,13 @@ export interface DashboardStats {
     in_progress: number
   }
   activeJobsCount: number
+  overdueProjects?: Array<{
+    id: number
+    name: string
+    key: string
+    overdue: boolean
+    overdue_since: string | null
+  }>
 }
 
 export interface DashboardStatsResponse {
@@ -25,6 +32,13 @@ export interface DashboardStatsResponse {
     in_progress: number
   }
   active_jobs_count: number
+  overdue_projects?: Array<{
+    id: number
+    name: string
+    key: string
+    overdue: boolean
+    overdue_since: string | null
+  }>
 }
 
 export function mapDashboardStatsResponse(res: DashboardStatsResponse): DashboardStats {
@@ -34,5 +48,6 @@ export function mapDashboardStatsResponse(res: DashboardStatsResponse): Dashboar
     recentJobs: res.recent_jobs.map(mapBackupJobResponse),
     jobsByStatus: res.jobs_by_status,
     activeJobsCount: res.active_jobs_count,
+    overdueProjects: res.overdue_projects ?? [],
   }
 }

@@ -19,6 +19,14 @@ export interface DashboardBackupJobResponse {
   storage_target_name: string
 }
 
+export interface OverdueProjectResponse {
+  id: number
+  name: string
+  key: string
+  overdue: boolean
+  overdue_since: string | null
+}
+
 export interface DashboardStatsResponse {
   apps_count: number
   storage_targets_count: number
@@ -30,4 +38,5 @@ export interface DashboardStatsResponse {
     in_progress: number
   }
   active_jobs_count: number
+  overdue_projects: OverdueProjectResponse[]
 }

@@ -24,6 +24,7 @@ export const createProjectSchema = z.object({
   url: nullableTrimmedString,
   defaultStorageTargetId: z.number().int().positive().nullable().optional(),
   backupSchedule: nullableTrimmedString,
+  expectedBackupIntervalHours: z.number().positive().nullable().optional(),
   verificationSchedule: nullableTrimmedString,
 })
 
@@ -39,6 +40,7 @@ export const updateProjectSchema = z
     url: nullableTrimmedString,
     defaultStorageTargetId: z.number().int().positive().nullable().optional(),
     backupSchedule: nullableTrimmedString,
+    expectedBackupIntervalHours: z.number().positive().nullable().optional(),
     verificationSchedule: nullableTrimmedString,
     key: z.unknown().optional(),
   })
@@ -62,6 +64,7 @@ export interface ProjectRecord {
   hasTriggerToken: boolean
   defaultStorageTargetId: number | null
   backupSchedule: string | null
+  expectedBackupIntervalHours: number | null
   verificationSchedule: string | null
   tags: string[]
   taskSeq: number

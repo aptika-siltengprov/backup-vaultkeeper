@@ -15,6 +15,8 @@ export interface BackupProjectSummary {
   lastJobAt: string | null
   nextScheduleRun: string | null
   defaultStorageTargetName: string | null
+  overdue?: boolean
+  overdue_since?: string | null
 }
 
 export interface UptimeProjectSummary {

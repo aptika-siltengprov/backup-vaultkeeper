@@ -269,6 +269,7 @@ export function initDatabase(): void {
       ['default_storage_target_id', 'INTEGER REFERENCES storage_targets(id)'],
       ['backup_schedule', 'TEXT'],
       ['verification_schedule', 'TEXT'],
+      ['expected_backup_interval_hours', 'REAL'],
     ]
     for (const [col, def] of projectNewCols) {
       if (!projectColNames.has(col)) {

@@ -84,6 +84,7 @@ describe('BackupConfigDialog', () => {
         defaultStorageTargetId: null,
         backupSchedule: '0 2 * * *',
         verificationSchedule: null,
+        expectedBackupIntervalHours: null,
       })
     })
 

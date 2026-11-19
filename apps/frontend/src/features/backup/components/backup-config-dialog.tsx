@@ -40,6 +40,7 @@ export function BackupConfigDialog({
   const [url, setUrl] = useState('')
   const [defaultStorageTargetId, setDefaultStorageTargetId] = useState<string>('none')
   const [backupSchedule, setBackupSchedule] = useState('')
+  const [expectedBackupIntervalHours, setExpectedBackupIntervalHours] = useState('')
   const [verificationSchedule, setVerificationSchedule] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +55,11 @@ export function BackupConfigDialog({
         project.defaultStorageTargetId ? String(project.defaultStorageTargetId) : 'none',
       )
       setBackupSchedule(project.backupSchedule ?? '')
+      setExpectedBackupIntervalHours(
+        project.expectedBackupIntervalHours != null
+          ? String(project.expectedBackupIntervalHours)
+          : '',
+      )
       setVerificationSchedule(project.verificationSchedule ?? '')
       setError(null)
     }
@@ -65,12 +71,17 @@ export function BackupConfigDialog({
     setSaving(true)
     setError(null)
 
+    const parsedInterval = expectedBackupIntervalHours.trim()
+      ? Number(expectedBackupIntervalHours.trim())
+      : null
+
     const result = await updateProjectBackupConfig(project.id, {
       url: url.trim() || null,
       defaultStorageTargetId:
         defaultStorageTargetId === 'none' ? null : Number(defaultStorageTargetId),
       backupSchedule: backupSchedule.trim() || null,
       verificationSchedule: verificationSchedule.trim() || null,
+      expectedBackupIntervalHours: parsedInterval,
     })
 
     setSaving(false)
@@ -141,6 +152,19 @@ export function BackupConfigDialog({
                 placeholder="0 2 * * *"
                 value={backupSchedule}
                 onChange={(e) => setBackupSchedule(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="expected-backup-interval">Expected Backup Interval (hours)</Label>
+              <Input
+                id="expected-backup-interval"
+                type="number"
+                min="0.1"
+                step="any"
+                placeholder="24"
+                value={expectedBackupIntervalHours}
+                onChange={(e) => setExpectedBackupIntervalHours(e.target.value)}
               />
             </div>
 

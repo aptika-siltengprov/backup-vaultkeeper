@@ -54,9 +54,7 @@ export function ServiceMonitorsTable({ monitors }: ServiceMonitorsTableProps) {
                     {monitor.name}
                   </Link>
                   {targetDisplay ? (
-                    <span className="text-muted-foreground truncate">
-                      {targetDisplay}
-                    </span>
+                    <span className="text-muted-foreground truncate">{targetDisplay}</span>
                   ) : null}
                 </div>
               </TableCell>

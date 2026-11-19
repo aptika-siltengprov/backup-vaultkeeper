@@ -31,6 +31,7 @@ interface ProjectRow {
   trigger_token_encrypted: string | null
   default_storage_target_id: number | null
   backup_schedule: string | null
+  expected_backup_interval_hours: number | null
   verification_schedule: string | null
   task_seq: number
   archived_at: string | null
@@ -51,6 +52,7 @@ function mapRow(row: ProjectRow): ProjectRecord {
     hasTriggerToken: Boolean(row.trigger_token_hash),
     defaultStorageTargetId: row.default_storage_target_id ?? null,
     backupSchedule: row.backup_schedule ?? null,
+    expectedBackupIntervalHours: row.expected_backup_interval_hours ?? null,
     verificationSchedule: row.verification_schedule ?? null,
     tags: getTagsForProject(row.id),
     taskSeq: row.task_seq,
@@ -122,9 +124,10 @@ export function createProject(
       INSERT INTO projects (
         name, key, emoji, description, overview_markdown, logo_path,
         url, default_storage_target_id, backup_schedule, verification_schedule,
+        expected_backup_interval_hours,
         task_seq, archived_at, created_at, updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
     `)
     const info = stmt.run(
       input.name,
@@ -137,6 +140,7 @@ export function createProject(
       input.defaultStorageTargetId ?? null,
       input.backupSchedule ?? null,
       input.verificationSchedule ?? null,
+      input.expectedBackupIntervalHours ?? null,
       now,
       now,
     )
@@ -174,7 +178,8 @@ export function updateProject(
     input.url !== undefined ||
     input.defaultStorageTargetId !== undefined ||
     input.backupSchedule !== undefined ||
-    input.verificationSchedule !== undefined
+    input.verificationSchedule !== undefined ||
+    input.expectedBackupIntervalHours !== undefined
 
   if (current.archived_at !== null && !isUnarchiving && hasFieldMutations) {
     throw new AppError('Cannot modify an archived project until it is restored', 400)
@@ -224,6 +229,10 @@ export function updateProject(
     input.verificationSchedule !== undefined
       ? input.verificationSchedule
       : current.verification_schedule
+  const nextExpectedBackupIntervalHours =
+    input.expectedBackupIntervalHours !== undefined
+      ? input.expectedBackupIntervalHours
+      : current.expected_backup_interval_hours
 
   let nextTriggerTokenHash = current.trigger_token_hash
   let nextTriggerTokenEncrypted = current.trigger_token_encrypted
@@ -243,6 +252,7 @@ export function updateProject(
       SET name = ?, emoji = ?, description = ?, overview_markdown = ?, logo_path = ?,
           url = ?, trigger_token_hash = ?, trigger_token_encrypted = ?,
           default_storage_target_id = ?, backup_schedule = ?, verification_schedule = ?,
+          expected_backup_interval_hours = ?,
           archived_at = ?, updated_at = ?
       WHERE id = ?
     `,
@@ -258,6 +268,7 @@ export function updateProject(
       nextDefaultStorageTargetId,
       nextBackupSchedule,
       nextVerificationSchedule,
+      nextExpectedBackupIntervalHours,
       archivedAt,
       now,
       projectId,

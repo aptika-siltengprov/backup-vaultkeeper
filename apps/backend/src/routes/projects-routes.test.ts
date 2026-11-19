@@ -490,4 +490,34 @@ describe('Projects API Endpoints', () => {
       expect(milestonesCount.c).toBe(0)
     })
   })
+
+  describe('expectedBackupIntervalHours', () => {
+    it('persists positive expectedBackupIntervalHours and rejects non-positive values', async () => {
+      const badCreate = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Bad Interval', key: 'BADI', expectedBackupIntervalHours: 0 })
+      expect(badCreate.status).toBe(400)
+
+      const createRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .send({ name: 'Good Interval', key: 'GOODI', expectedBackupIntervalHours: 12 })
+      expect(createRes.status).toBe(201)
+      expect(createRes.body.expectedBackupIntervalHours).toBe(12)
+
+      const badPatch = await request(app)
+        .patch(`/api/projects/${createRes.body.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ expectedBackupIntervalHours: -5 })
+      expect(badPatch.status).toBe(400)
+
+      const clearPatch = await request(app)
+        .patch(`/api/projects/${createRes.body.id}`)
+        .set('Cookie', sessionCookie)
+        .send({ expectedBackupIntervalHours: null })
+      expect(clearPatch.status).toBe(200)
+      expect(clearPatch.body.expectedBackupIntervalHours).toBeNull()
+    })
+  })
 })

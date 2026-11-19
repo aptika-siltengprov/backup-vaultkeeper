@@ -1,7 +1,9 @@
 import { db } from '../../../db.js'
+import { deriveBackupOverdue } from '../jobs/backup-overdue.domain.js'
 import type {
   DashboardStatsResponse,
   DashboardBackupJobResponse,
+  OverdueProjectResponse,
 } from './backup-dashboard.schemas.js'
 
 export function getDashboardStats(): DashboardStatsResponse {
@@ -73,11 +75,56 @@ export function getDashboardStats(): DashboardStatsResponse {
     }
   }
 
+  const activeProjects = db
+    .prepare(
+      `
+      SELECT p.id, p.name, p.key, p.backup_schedule, p.expected_backup_interval_hours, p.created_at,
+             (
+               SELECT MAX(bj.triggered_at)
+               FROM backup_jobs bj
+               WHERE bj.project_id = p.id AND bj.status = 'success'
+             ) AS last_success_at
+      FROM projects p
+      WHERE p.archived_at IS NULL
+        AND (p.backup_schedule IS NOT NULL OR p.expected_backup_interval_hours IS NOT NULL)
+      `,
+    )
+    .all() as Array<{
+    id: number
+    name: string
+    key: string
+    backup_schedule: string | null
+    expected_backup_interval_hours: number | null
+    created_at: string
+    last_success_at: string | null
+  }>
+
+  const overdue_projects: OverdueProjectResponse[] = []
+  for (const p of activeProjects) {
+    const status = deriveBackupOverdue({
+      archived: false,
+      backupSchedule: p.backup_schedule,
+      expectedBackupIntervalHours: p.expected_backup_interval_hours,
+      lastSuccessAt: p.last_success_at,
+      projectCreatedAt: p.created_at,
+    })
+    if (status.overdue) {
+      overdue_projects.push({
+        id: p.id,
+        name: p.name,
+        key: p.key,
+        overdue: status.overdue,
+        overdue_since: status.overdue_since,
+      })
+    }
+  }
+
   return {
     apps_count,
     storage_targets_count,
     recent_jobs,
     jobs_by_status,
     active_jobs_count,
+    overdue_projects,
   }
 }

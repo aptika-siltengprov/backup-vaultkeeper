@@ -11,6 +11,7 @@ export interface UpdateProjectBackupConfigInput {
   defaultStorageTargetId: number | null
   backupSchedule: string | null
   verificationSchedule: string | null
+  expectedBackupIntervalHours?: number | null
 }
 
 export type UpdateProjectBackupConfigResult =
