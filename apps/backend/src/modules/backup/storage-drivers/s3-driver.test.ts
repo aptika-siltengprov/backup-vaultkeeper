@@ -127,7 +127,7 @@ describe('S3StorageDriver', () => {
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
         ContentLength: 11,
         ChecksumSHA256: base64Digest,
-      } as any)
+      } as never)
 
       const driver = new S3StorageDriver(baseTarget)
       const stats = await driver.stat('backups/db.tar.gz', { computeSha256: true })
@@ -146,8 +146,8 @@ describe('S3StorageDriver', () => {
       const expectedHex = 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9'
       const sendSpy = vi
         .spyOn(S3Client.prototype, 'send')
-        .mockResolvedValueOnce({ ContentLength: payload.length } as any)
-        .mockResolvedValueOnce({ Body: Readable.from([payload]) } as any)
+        .mockResolvedValueOnce({ ContentLength: payload.length } as never)
+        .mockResolvedValueOnce({ Body: Readable.from([payload]) } as never)
 
       const driver = new S3StorageDriver(baseTarget)
       const stats = await driver.stat('backups/db.tar.gz', { computeSha256: true })

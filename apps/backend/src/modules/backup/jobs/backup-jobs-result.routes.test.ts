@@ -198,6 +198,23 @@ describe('POST /api/backup-jobs/:id/result', () => {
     expect(verifications[0].status).toBe('failed')
   })
 
+  it('rejects status success when sha256 is invalid with 400', async () => {
+    const jobId = `job-invalid-sha-${Date.now()}`
+    insertInProgressJob(jobId)
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'success',
+        bytes_uploaded: 11,
+        file_name: 'backup.tar.gz',
+        sha256: 'not-a-valid-sha256',
+      })
+
+    expect(res.status).toBe(400)
+  })
+
   it('downgrades to failed when local file size mismatches bytes_uploaded', async () => {
     const jobId = `job-verify-size-${Date.now()}`
     insertInProgressJob(jobId)
