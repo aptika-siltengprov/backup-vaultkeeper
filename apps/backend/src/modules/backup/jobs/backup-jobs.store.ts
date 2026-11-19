@@ -33,9 +33,11 @@ export function getJobById(
 }
 
 export function listBackupJobsForApp(
-  appId: number,
+  projectId: number,
 ): (BackupJob & { storage_target_name: string })[] {
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(appId)
+  const project = db
+    .prepare('SELECT id FROM projects WHERE id = ? AND archived_at IS NULL')
+    .get(projectId)
   if (!project) {
     throw new AppError('Project not found', 404)
   }
@@ -49,11 +51,11 @@ export function listBackupJobsForApp(
              COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
-      WHERE (bj.project_id = ? OR bj.app_id = ?)
+      WHERE bj.project_id = ?
       ORDER BY bj.triggered_at DESC
     `,
     )
-    .all(appId, appId) as (BackupJob & { storage_target_name: string })[]
+    .all(projectId) as (BackupJob & { storage_target_name: string })[]
 }
 
 export function expireStaleTriggeredJobs(projectOrAppId: number): number {

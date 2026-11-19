@@ -95,21 +95,22 @@ export async function verifyBackupFile(
 
 const SCHEDULED_VERIFICATION_LIMIT = 3
 
-export async function scheduleVerification(appId: number): Promise<BackupFileVerification[]> {
+export async function scheduleVerification(projectId: number): Promise<BackupFileVerification[]> {
   const jobs = db
     .prepare(
       `
-      SELECT id, triggered_at
-      FROM backup_jobs
-      WHERE app_id = ? AND status = 'success'
-      ORDER BY triggered_at DESC
+      SELECT bj.id, bj.triggered_at
+      FROM backup_jobs bj
+      INNER JOIN projects p ON bj.project_id = p.id
+      WHERE bj.project_id = ? AND bj.status = 'success' AND p.archived_at IS NULL
+      ORDER BY bj.triggered_at DESC
       LIMIT ?
     `,
     )
-    .all(appId, SCHEDULED_VERIFICATION_LIMIT) as { id: string; triggered_at: string }[]
+    .all(projectId, SCHEDULED_VERIFICATION_LIMIT) as { id: string; triggered_at: string }[]
 
   if (jobs.length === 0) {
-    logger.warn('No successful backup jobs found for app %d', appId)
+    logger.warn('No successful backup jobs found for project %d', projectId)
     return []
   }
 
@@ -121,7 +122,7 @@ export async function scheduleVerification(appId: number): Promise<BackupFileVer
   }
 
   if (results.length > 0 && results.every((r) => r.status === 'failed')) {
-    logger.warn('All scheduled verification attempts failed for app %d', appId)
+    logger.warn('All scheduled verification attempts failed for project %d', projectId)
   }
 
   return results

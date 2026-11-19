@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { db } from './db.js'
+import { initDatabase } from './db-init-service.js'
 
 describe('Task & Project Manager DB Schema', () => {
   it('creates task & project manager tables with foreign keys and unique constraints', () => {
@@ -65,5 +66,45 @@ describe('Task & Project Manager DB Schema', () => {
     ).toThrow()
 
     db.prepare('DELETE FROM projects WHERE key = ?').run('ALP')
+  })
+
+  it('idempotently backfills missing backup_jobs.project_id from app_id when matching project exists', () => {
+    const now = new Date().toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run('Backfill Proj', 'BFP', now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    const targetRes = db
+      .prepare(
+        `INSERT INTO storage_targets (name, type, created_at, updated_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run('Backfill Target', 'local', now, now)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    const jobId = 'job-backfill-test-1'
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, created_at, updated_at)
+       VALUES (?, ?, NULL, ?, 'manual', 'success', ?, ?, ?)`,
+    ).run(jobId, projectId, targetId, now, now, now)
+
+    initDatabase()
+
+    const afterFirst = db
+      .prepare('SELECT project_id FROM backup_jobs WHERE id = ?')
+      .get(jobId) as { project_id: number | null }
+    expect(afterFirst.project_id).toBe(projectId)
+
+    // Rerun is idempotent
+    initDatabase()
+    const afterSecond = db
+      .prepare('SELECT project_id FROM backup_jobs WHERE id = ?')
+      .get(jobId) as { project_id: number | null }
+    expect(afterSecond.project_id).toBe(projectId)
+
+    db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
+    db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
   })
 })

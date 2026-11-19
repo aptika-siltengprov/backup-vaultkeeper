@@ -260,6 +260,15 @@ export function initDatabase(): void {
       }
     }
 
+    // Backfill project_id from app_id wherever a matching project exists
+    db.exec(`
+      UPDATE backup_jobs
+      SET project_id = app_id
+      WHERE project_id IS NULL
+        AND app_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM projects WHERE projects.id = backup_jobs.app_id);
+    `)
+
     db.exec(`
 
       CREATE TABLE IF NOT EXISTS project_tags (
