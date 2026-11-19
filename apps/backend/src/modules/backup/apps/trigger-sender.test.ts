@@ -4,7 +4,7 @@ vi.mock('../../../platform/index.js', () => ({
   validateUrlNotSSRF: vi.fn().mockResolvedValue(undefined),
 }))
 
-import { sendTrigger } from './trigger-sender.js'
+const { sendTrigger } = await import('./trigger-sender.js')
 
 describe('sendTrigger', () => {
   beforeEach(() => {
