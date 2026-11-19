@@ -47,6 +47,7 @@ export {
   reportResult,
   selfReport,
   hasActiveJob,
+  sweepExpiredJobs,
 } from './jobs/backup-jobs.store.js'
 export { getDashboardStats } from './dashboard/backup-dashboard.store.js'
 

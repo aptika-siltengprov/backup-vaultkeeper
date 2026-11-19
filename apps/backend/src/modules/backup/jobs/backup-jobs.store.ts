@@ -6,7 +6,7 @@ import {
   updateBackupJobStatusSchema,
   type BackupJob,
 } from './backup-jobs.schemas.js'
-import { allowedTransitions } from './backup-jobs.domain.js'
+import { allowedTransitions, computeLeaseExpiresAt } from './backup-jobs.domain.js'
 import { parseOrThrow } from '../../../utils/validation.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
@@ -20,7 +20,7 @@ export function getJobById(
       SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
              bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
              bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
-             bj.file_name, bj.file_path, bj.callback_url, bj.created_at, bj.updated_at
+             bj.file_name, bj.file_path, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
       WHERE bj.id = ?
@@ -47,7 +47,7 @@ export function listBackupJobsForApp(
       `
       SELECT bj.id, bj.app_id, bj.project_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
              bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
-             bj.file_name, bj.file_path, bj.callback_url, bj.created_at, bj.updated_at,
+             bj.file_name, bj.file_path, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at,
              COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
       LEFT JOIN storage_targets st ON bj.storage_target_id = st.id
@@ -58,21 +58,51 @@ export function listBackupJobsForApp(
     .all(projectId) as (BackupJob & { storage_target_name: string })[]
 }
 
-export function expireStaleTriggeredJobs(projectOrAppId: number): number {
-  const cutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
+export function sweepExpiredJobs(projectOrAppId?: number): number {
   const now = new Date().toISOString()
-  const result = db
+  const triggeredCutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
+
+  if (projectOrAppId !== undefined) {
+    const r1 = db
+      .prepare(
+        `UPDATE backup_jobs
+         SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
+         WHERE (project_id = ? OR app_id = ?) AND status = 'triggered' AND triggered_at < ?`,
+      )
+      .run(now, now, projectOrAppId, projectOrAppId, triggeredCutoff)
+    const r2 = db
+      .prepare(
+        `UPDATE backup_jobs
+         SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
+         WHERE (project_id = ? OR app_id = ?) AND status = 'in_progress' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
+      )
+      .run(now, now, projectOrAppId, projectOrAppId, now)
+    return r1.changes + r2.changes
+  }
+
+  const r1 = db
     .prepare(
       `UPDATE backup_jobs
        SET status = 'rejected', error_message = 'Job timed out', completed_at = ?, updated_at = ?
-       WHERE (project_id = ? OR app_id = ?) AND status = 'triggered' AND triggered_at < ?`,
+       WHERE status = 'triggered' AND triggered_at < ?`,
     )
-    .run(now, now, projectOrAppId, projectOrAppId, cutoff)
-  return result.changes
+    .run(now, now, triggeredCutoff)
+  const r2 = db
+    .prepare(
+      `UPDATE backup_jobs
+       SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
+       WHERE status = 'in_progress' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
+    )
+    .run(now, now, now)
+  return r1.changes + r2.changes
+}
+
+export function expireStaleTriggeredJobs(projectOrAppId: number): number {
+  return sweepExpiredJobs(projectOrAppId)
 }
 
 export function hasActiveJob(projectOrAppId: number): boolean {
-  expireStaleTriggeredJobs(projectOrAppId)
+  sweepExpiredJobs(projectOrAppId)
 
   const row = db
     .prepare(
@@ -301,11 +331,43 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
     )
   }
   if (job.status === 'triggered') {
+    const startedAt = new Date().toISOString()
+    const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
+    db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+      leaseExpiresAt,
+      jobId,
+    )
     return updateStatus(jobId, 'in_progress', {
-      started_at: new Date().toISOString(),
+      started_at: startedAt,
     })
   }
   return job
+}
+
+export function renewJobLease(jobId: string, projectId: number): BackupJob {
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if ((job.project_id ?? job.app_id) !== projectId) {
+    throw new AppError('Backup job not found', 404)
+  }
+
+  sweepExpiredJobs(projectId)
+  const fresh = getJobById(jobId)!
+  if (fresh.status !== 'in_progress') {
+    throw new AppError(`Cannot renew lease for job in status '${fresh.status}'`, 409)
+  }
+
+  const nowIso = new Date().toISOString()
+  const startedAt = fresh.started_at ?? fresh.triggered_at
+  const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
+  db.prepare('UPDATE backup_jobs SET lease_expires_at = ?, updated_at = ? WHERE id = ?').run(
+    leaseExpiresAt,
+    nowIso,
+    jobId,
+  )
+  return getJobById(jobId)!
 }
 
 export interface ReportResultData {
@@ -324,6 +386,14 @@ export function reportResult(jobId: string, appId: number, data: ReportResultDat
   }
   if ((job.project_id ?? job.app_id) !== appId) {
     throw new AppError('Backup job not found', 404)
+  }
+  sweepExpiredJobs(appId)
+  const fresh = getJobById(jobId)!
+  if (['failed', 'rejected', 'success'].includes(fresh.status)) {
+    throw new AppError(
+      `Cannot report result for backup job in terminal state '${fresh.status}'`,
+      409,
+    )
   }
   return updateStatus(jobId, data.status, {
     completed_at: new Date().toISOString(),

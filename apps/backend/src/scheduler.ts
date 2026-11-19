@@ -5,6 +5,7 @@ import {
   triggerProjectBackup,
   listSchedulableProjects,
   scheduleVerification,
+  sweepExpiredJobs,
 } from './modules/backup/index.js'
 import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 
@@ -19,6 +20,7 @@ let uptimeTickInterval: ReturnType<typeof setInterval> | null = null
  * and triggers matching backups and verifications.
  */
 export async function executeTick(now: Date = new Date()): Promise<void> {
+  sweepExpiredJobs()
   const projects = listSchedulableProjects()
 
   for (const project of projects) {

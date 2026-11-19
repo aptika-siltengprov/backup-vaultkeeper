@@ -205,6 +205,11 @@ export function initDatabase(): void {
       logger.info('Adding file_path column to backup_jobs table...')
       db.exec('ALTER TABLE backup_jobs ADD COLUMN file_path TEXT;')
     }
+    const hasLeaseExpiresAt = backupJobsColumns.some((col) => col.name === 'lease_expires_at')
+    if (!hasLeaseExpiresAt) {
+      logger.info('Adding lease_expires_at column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN lease_expires_at TEXT;')
+    }
 
     // Create backup_file_verifications table
     db.exec(`

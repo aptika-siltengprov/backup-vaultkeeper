@@ -8,6 +8,7 @@ import {
   reportResult,
   selfReport,
   getJobById,
+  renewJobLease,
 } from './backup-jobs.store.js'
 import { getBackupFileStream } from './backup-download.service.js'
 import { verifyBackupFile, getVerificationsForJob } from './backup-verification.service.js'
@@ -78,6 +79,22 @@ router.post(
     const body = parseOrThrow(selfReportBackupSchema, req.body)
     const job = selfReport(req.projectId!, body)
     res.status(201).json(job)
+  }),
+)
+
+// POST /api/backup-jobs/:id/heartbeat
+router.post(
+  '/:id/heartbeat',
+  requireBackupKey,
+  wrap((req, res) => {
+    const jobId = req.params.id
+    if (typeof jobId !== 'string') {
+      throw new AppError('Invalid job ID', 400)
+    }
+
+    const updatedJob = renewJobLease(jobId, req.projectId!)
+
+    res.status(200).json(updatedJob)
   }),
 )
 
