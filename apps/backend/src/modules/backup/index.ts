@@ -45,7 +45,7 @@ export {
   cancelJob,
   markInProgress,
   reportResult,
-  selfReport,
+  startSelfBackup,
   hasActiveJob,
   sweepExpiredJobs,
 } from './jobs/backup-jobs.store.js'

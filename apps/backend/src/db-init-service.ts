@@ -211,6 +211,12 @@ export function initDatabase(): void {
       db.exec('ALTER TABLE backup_jobs ADD COLUMN lease_expires_at TEXT;')
     }
 
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_jobs_one_active_per_project
+      ON backup_jobs(project_id)
+      WHERE status IN ('triggered', 'in_progress') AND project_id IS NOT NULL;
+    `)
+
     // Create backup_file_verifications table
     db.exec(`
       CREATE TABLE IF NOT EXISTS backup_file_verifications (

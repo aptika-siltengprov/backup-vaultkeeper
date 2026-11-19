@@ -6,14 +6,14 @@ import {
   listBackupJobsForApp,
   cancelJob,
   reportResult,
-  selfReport,
+  startSelfBackup,
   getJobById,
   renewJobLease,
 } from './backup-jobs.store.js'
 import { getBackupFileStream } from './backup-download.service.js'
 import { verifyBackupFile, getVerificationsForJob } from './backup-verification.service.js'
 import {
-  selfReportBackupSchema,
+  startSelfBackupSchema,
   resultCallbackSchema,
   triggerBackupSchema,
 } from './backup-jobs.schemas.js'
@@ -71,16 +71,25 @@ router.post(
   }),
 )
 
-// POST /api/backup-jobs/report
+// POST /api/backup-jobs/start
 router.post(
-  '/report',
+  '/start',
   requireBackupKey,
   wrap((req, res) => {
-    const body = parseOrThrow(selfReportBackupSchema, req.body)
-    const job = selfReport(req.projectId!, body)
-    res.status(201).json(job)
+    const body = parseOrThrow(startSelfBackupSchema, req.body ?? {})
+    const result = startSelfBackup(req.projectId!, body.storage_target_id)
+    res.status(201).json(result)
   }),
 )
+
+// POST /api/backup-jobs/report (retired)
+router.post('/report', (_req, res) => {
+  res.status(410).json({
+    error: 'Gone',
+    message:
+      'POST /api/backup-jobs/report is retired. Use POST /api/backup-jobs/start to begin a backup and POST /api/backup-jobs/:id/result to report completion.',
+  })
+})
 
 // POST /api/backup-jobs/:id/heartbeat
 router.post(

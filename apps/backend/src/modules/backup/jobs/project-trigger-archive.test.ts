@@ -115,13 +115,12 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
       .send({ archived: false })
     expect(unarchiveRes.status).toBe(200)
 
-    const reportRes = await request(app)
-      .post('/api/backup-jobs/report')
+    const startRes = await request(app)
+      .post('/api/backup-jobs/start')
       .set('Authorization', `Bearer ${keyRes.body.key}`)
       .send({
         storage_target_id: targetRes.body.id,
-        status: 'success',
       })
-    expect(reportRes.status).toBe(201)
+    expect(startRes.status).toBe(201)
   })
 })
