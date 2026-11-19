@@ -101,4 +101,19 @@ describe('ProjectBackupsTab', () => {
     })
     expect(screen.getByRole('button', { name: /generate trigger token/i })).toBeDisabled()
   })
+
+  it('renders Overdue Backup indicator when overdue is true', async () => {
+    render(
+      <ProjectBackupsTab
+        project={sampleProject}
+        isArchived={false}
+        overdue={true}
+        overdueSince="2026-11-18T00:00:00.000Z"
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Overdue Backup')).toBeInTheDocument()
+    })
+  })
 })
