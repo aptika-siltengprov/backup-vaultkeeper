@@ -1,3 +1,4 @@
+import { config } from '../../../config/index.js'
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { computeLeaseExpiresAt } from './backup-jobs.domain.js'
@@ -9,6 +10,9 @@ const TRIGGERED_TIMEOUT_MS = 30_000
 export function sweepExpiredJobs(projectOrAppId?: number): number {
   const now = new Date().toISOString()
   const triggeredCutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
+  const maxRuntimeCutoff = new Date(
+    Date.now() - config.backupJobMaxRuntimeHours * 3_600_000,
+  ).toISOString()
   const scopeClause = projectOrAppId !== undefined ? '(project_id = ? OR app_id = ?) AND ' : ''
   const scopeParams = projectOrAppId !== undefined ? [projectOrAppId, projectOrAppId] : []
 
@@ -23,14 +27,12 @@ export function sweepExpiredJobs(projectOrAppId?: number): number {
     .prepare(
       `UPDATE backup_jobs
        SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
-       WHERE ${scopeClause}status = 'in_progress' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
+       WHERE ${scopeClause}status = 'in_progress'
+         AND ((lease_expires_at IS NOT NULL AND lease_expires_at < ?)
+           OR (started_at IS NOT NULL AND started_at < ?))`,
     )
-    .run(now, now, ...scopeParams, now)
+    .run(now, now, ...scopeParams, now, maxRuntimeCutoff)
   return r1.changes + r2.changes
-}
-
-export function expireStaleTriggeredJobs(projectOrAppId: number): number {
-  return sweepExpiredJobs(projectOrAppId)
 }
 
 export function renewJobLease(jobId: string, projectId: number): BackupJob {

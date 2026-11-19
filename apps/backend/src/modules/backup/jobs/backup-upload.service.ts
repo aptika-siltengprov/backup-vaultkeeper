@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, realpath, unlink } from 'node:fs/promises'
-import { basename, join, resolve, sep } from 'node:path'
+import { mkdir, unlink } from 'node:fs/promises'
+import { basename } from 'node:path'
 import type { Readable } from 'node:stream'
 import { AppError } from '../../../utils/app-error.js'
+import { safeJoin } from '../../../utils/path-validator.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { getJobById, markInProgress } from './backup-jobs.store.js'
 
@@ -62,17 +63,10 @@ export async function streamLocalBackupUpload(
     markInProgress(jobId, projectId, target.id)
   }
 
-  const basePath = resolve(target.local_path)
-  const relDir = join(String(projectId), jobId)
-  const targetDir = resolve(basePath, relDir)
+  const targetDir = safeJoin(target.local_path, `${projectId}/${jobId}`)
   await mkdir(targetDir, { recursive: true })
 
-  const [realBase, realDir] = await Promise.all([realpath(basePath), realpath(targetDir)])
-  if (realDir !== realBase && !realDir.startsWith(realBase + sep)) {
-    throw new AppError('Invalid upload path: outside storage target base path', 403)
-  }
-
-  const destPath = join(realDir, fileName)
+  const destPath = safeJoin(target.local_path, `${projectId}/${jobId}/${fileName}`)
   const hash = createHash('sha256')
   let bytesUploaded = 0
 

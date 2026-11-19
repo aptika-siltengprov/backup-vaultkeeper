@@ -1,5 +1,7 @@
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
+import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
+import { computeLeaseExpiresAt } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { sweepExpiredJobs } from './backup-jobs-lease.store.js'
 import { createJob, getJobById, updateStatus } from './backup-jobs.store.js'
@@ -92,8 +94,7 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
   const project = db
     .prepare('SELECT id, archived_at, default_storage_target_id FROM projects WHERE id = ?')
     .get(projectId) as
-    | { id: number; archived_at: string | null; default_storage_target_id: number | null }
-    | undefined
+    { id: number; archived_at: string | null; default_storage_target_id: number | null } | undefined
 
   if (!project) {
     throw new AppError('Project not found', 404)
@@ -120,28 +121,27 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
     throw new AppError('Storage target is inactive', 400)
   }
 
-  if (target.type === 'sftp') {
-    throw new AppError('SFTP storage target is disabled', 400)
-  }
+  assertStorageTargetTypeEnabled(target.type)
 
-  const now = new Date()
-  const nowIso = now.toISOString()
-  const leaseExpiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString()
+  const nowIso = new Date().toISOString()
+  const leaseExpiresAt = computeLeaseExpiresAt(nowIso)
 
   try {
-    const job = createJob({
-      project_id: projectId,
-      storage_target_id: targetId,
-      triggered_by: 'self',
-      status: 'in_progress',
-      triggered_at: nowIso,
-      started_at: nowIso,
-      lease_expires_at: leaseExpiresAt,
-    })
+    const job = db.transaction(() =>
+      createJob({
+        project_id: projectId,
+        storage_target_id: targetId,
+        triggered_by: 'self',
+        status: 'in_progress',
+        triggered_at: nowIso,
+        started_at: nowIso,
+        lease_expires_at: leaseExpiresAt,
+      }),
+    )()
     return {
       job_id: job.id,
       storage_target_id: targetId,
-      path_prefix: `${projectId}/${job.id}/`,
+      path_prefix: buildJobFilePrefix(projectId, job.id),
     }
   } catch (err) {
     if (err instanceof Error && (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {

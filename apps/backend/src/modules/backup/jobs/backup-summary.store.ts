@@ -26,6 +26,7 @@ interface LastJobRow {
   project_id: number
   status: string
   triggered_at: string
+  completed_at: string | null
 }
 
 export function getBackupSummariesByProjectIds(
@@ -68,7 +69,7 @@ export function getBackupSummariesByProjectIds(
   const jobRows = db
     .prepare(
       `
-      SELECT project_id, status, triggered_at
+      SELECT project_id, status, triggered_at, completed_at
       FROM backup_jobs
       WHERE project_id IN (${placeholders})
       ORDER BY triggered_at DESC
@@ -85,7 +86,7 @@ export function getBackupSummariesByProjectIds(
       entry.configured = true
     }
     if (row.status === 'success' && !lastSuccessMap.has(row.project_id)) {
-      lastSuccessMap.set(row.project_id, row.triggered_at)
+      lastSuccessMap.set(row.project_id, row.completed_at ?? row.triggered_at)
     }
   }
 

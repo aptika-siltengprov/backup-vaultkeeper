@@ -2,11 +2,7 @@ import { Router } from 'express'
 import { requireAuth } from '../../../platform/index.js'
 import { requireBackupKey } from '../backup-keys/require-backup-key.js'
 import { triggerBackup } from './backup-jobs.trigger.js'
-import {
-  listBackupJobsForApp,
-  cancelJob,
-  getJobById,
-} from './backup-jobs.store.js'
+import { listBackupJobsForApp, cancelJob, getJobById } from './backup-jobs.store.js'
 import { renewJobLease } from './backup-jobs-lease.store.js'
 import { reportResult, startSelfBackup } from './backup-jobs-lifecycle.store.js'
 import { getBackupFileStream } from './backup-download.service.js'
@@ -83,7 +79,7 @@ router.post(
 )
 
 // POST /api/backup-jobs/report (retired)
-router.post('/report', (_req, res) => {
+router.post('/report', requireBackupKey, (_req, res) => {
   res.status(410).json({
     error: 'Gone',
     message:
@@ -117,7 +113,8 @@ router.put(
       throw new AppError('Invalid job ID', 400)
     }
 
-    const result = await streamLocalBackupUpload(jobId, req.projectId!, req.query.file_name, req)
+    const fileName = req.query.file_name ?? req.get('x-file-name')
+    const result = await streamLocalBackupUpload(jobId, req.projectId!, fileName, req)
     res.status(200).json(result)
   }),
 )

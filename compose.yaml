@@ -32,6 +32,8 @@ services:
       AUTH_RATE_LIMIT_WINDOW_MS: ${AUTH_RATE_LIMIT_WINDOW_MS:-300000}
       AUTH_RATE_LIMIT_MAX_REQUESTS: ${AUTH_RATE_LIMIT_MAX_REQUESTS:-20}
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
+      BACKUP_JOB_LEASE_MINUTES: ${BACKUP_JOB_LEASE_MINUTES:-30}
+      BACKUP_JOB_MAX_RUNTIME_HOURS: ${BACKUP_JOB_MAX_RUNTIME_HOURS:-24}
     volumes:
       - meebackup-db:/app/data
       - meebackup-uploads:/app/uploads
@@ -69,6 +71,8 @@ services:
       AUTH_OWNER_PASSWORD: ${AUTH_OWNER_PASSWORD:-}
       DATABASE_PATH: /app/data/auth.db
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
+      BACKUP_JOB_LEASE_MINUTES: ${BACKUP_JOB_LEASE_MINUTES:-30}
+      BACKUP_JOB_MAX_RUNTIME_HOURS: ${BACKUP_JOB_MAX_RUNTIME_HOURS:-24}
     volumes:
       - meebackup-db:/app/data
       - meebackup-backups:/app/backups
@@ -96,6 +100,8 @@ services:
       AUTH_MODE: ${AUTH_MODE:-password}
       DATABASE_PATH: /app/data/auth.db
       SSRF_GUARD_ENABLED: ${SSRF_GUARD_ENABLED:-true}
+      BACKUP_JOB_LEASE_MINUTES: ${BACKUP_JOB_LEASE_MINUTES:-30}
+      BACKUP_JOB_MAX_RUNTIME_HOURS: ${BACKUP_JOB_MAX_RUNTIME_HOURS:-24}
     volumes:
       - meebackup-db:/app/data
       - meebackup-backups:/app/backups

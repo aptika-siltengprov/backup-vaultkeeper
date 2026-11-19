@@ -38,10 +38,10 @@ The manager sends an HTTP `POST` to your app's trigger endpoint (`/api/backup/tr
 
 Before fetching credentials or uploading, transition the job to `in_progress`:
 
-- **Manager-triggered job:** `POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/start`
-- **Self-initiated (client-scheduled) job:** `POST <BACKUP_MONITOR_URL>/api/backup-jobs/start` with `{ "storage_target_id": <id> }`
+- **Manager-triggered job:** The job starts in `triggered` status and automatically transitions to `in_progress` when you call `/credentials` (for S3) or `PUT /api/backup-jobs/<job_id>/upload` (for `local`).
+- **Self-initiated (client-scheduled) job:** `POST <BACKUP_MONITOR_URL>/api/backup-jobs/start` with `{ "storage_target_id": <id> }` (optional; uses Project default if omitted).
 
-> **Note:** The legacy `POST /api/backup-jobs/report` endpoint is retired (`410 Gone`). Use `/start` for both manager-triggered and self-initiated jobs.
+> **Note:** The legacy `POST /api/backup-jobs/report` endpoint is retired (`410 Gone`). Use `POST /api/backup-jobs/start` for self-initiated jobs and `POST /api/backup-jobs/<job_id>/result` to report completion.
 
 ### 3. Fetch Job-Bound Credentials (`/credentials`)
 
@@ -58,13 +58,14 @@ Credentials are **job-bound**: the job must belong to your Project, be in `in_pr
 
 Use the `<project_id>/<job_id>/` prefix when naming objects/files in remote storage:
 
-- **S3 / SFTP targets:** Upload directly to the target using the credentials returned in Step 3 under `<project_id>/<job_id>/<file_name>`.
+- **S3 targets:** Upload directly to the target using the credentials returned in Step 3 under `<project_id>/<job_id>/<file_name>`.
 - **Local targets:** Stream the archive directly to the manager:
   ```http
-  PUT <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload
+  PUT <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload?file_name=<filename>
   Authorization: Bearer <BACKUP_KEY>
   Content-Type: application/octet-stream
   ```
+  (You may also pass `X-File-Name: <filename>` instead of the `file_name` query parameter.)
 
 ### 5. Send Heartbeats (`/heartbeat`)
 
@@ -88,8 +89,7 @@ Content-Type: application/json
   "status": "success",
   "bytes_uploaded": 1048576,
   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "file_name": "backup.tar.gz",
-  "file_path": "<project_id>/<job_id>/backup.tar.gz"
+  "file_name": "backup.tar.gz"
 }
 ```
 

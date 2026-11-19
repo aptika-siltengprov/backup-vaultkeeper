@@ -80,7 +80,7 @@ export function getDashboardStats(): DashboardStatsResponse {
       `
       SELECT p.id, p.name, p.key, p.backup_schedule, p.expected_backup_interval_hours, p.created_at,
              (
-               SELECT MAX(bj.triggered_at)
+               SELECT MAX(COALESCE(bj.completed_at, bj.triggered_at))
                FROM backup_jobs bj
                WHERE bj.project_id = p.id AND bj.status = 'success'
              ) AS last_success_at
