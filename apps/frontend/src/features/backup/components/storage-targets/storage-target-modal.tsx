@@ -253,7 +253,9 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
               <SelectContent>
                 <SelectItem value="local">Local</SelectItem>
                 <SelectItem value="s3">S3</SelectItem>
-                <SelectItem value="sftp">SFTP</SelectItem>
+                <SelectItem value="sftp" disabled>
+                  SFTP (Disabled)
+                </SelectItem>
               </SelectContent>
             </Select>
           </FieldWrapper>

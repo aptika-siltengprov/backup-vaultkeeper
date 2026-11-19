@@ -1,4 +1,18 @@
 import type { StorageTargetResponse } from './storage-targets.schemas.js'
+import { AppError } from '../../../utils/app-error.js'
+
+export const ENABLED_STORAGE_TARGET_TYPES = ['s3', 'local'] as const
+export type EnabledStorageTargetType = (typeof ENABLED_STORAGE_TARGET_TYPES)[number]
+
+export function isStorageTargetTypeEnabled(type: string): type is EnabledStorageTargetType {
+  return (ENABLED_STORAGE_TARGET_TYPES as readonly string[]).includes(type)
+}
+
+export function assertStorageTargetTypeEnabled(type: string): void {
+  if (!isStorageTargetTypeEnabled(type)) {
+    throw new AppError(`Storage target type '${type}' is currently disabled`, 400)
+  }
+}
 
 export function maskSecret(
   value: string | null | undefined,

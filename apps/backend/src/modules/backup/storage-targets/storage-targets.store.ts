@@ -8,7 +8,10 @@ import {
   storageTargetValidationSchema,
   storageTargetUpdateSchema,
 } from './storage-targets.schemas.js'
-import { applyTypeConditionalMasks } from './storage-targets.domain.js'
+import {
+  applyTypeConditionalMasks,
+  assertStorageTargetTypeEnabled,
+} from './storage-targets.domain.js'
 import { testConnection, type TestResult } from '../storage-drivers/index.js'
 
 function encryptSecret(val: string | null | undefined): string | null {
@@ -116,6 +119,7 @@ export function getStorageTargetWithSecrets(id: number): StorageTargetResponse {
 
 export function createStorageTarget(body: Record<string, unknown>): StorageTargetResponse {
   const data = parseOrThrow(storageTargetValidationSchema, body)
+  assertStorageTargetTypeEnabled(data.type)
   const now = new Date().toISOString()
 
   const existing = db
@@ -214,6 +218,8 @@ export async function testStorageTargetConnection(id: number): Promise<TestResul
     throw new AppError('Storage target not found', 404)
   }
 
+  assertStorageTargetTypeEnabled(target.type)
+
   if (target.s3_access_key) target.s3_access_key = decryptSecret(target.s3_access_key)
   if (target.s3_secret_key) target.s3_secret_key = decryptSecret(target.s3_secret_key)
   if (target.sftp_private_key) target.sftp_private_key = decryptSecret(target.sftp_private_key)
@@ -249,6 +255,8 @@ export function updateStorageTarget(
   if (!current) {
     throw new AppError('Storage target not found', 404)
   }
+
+  assertStorageTargetTypeEnabled(current.type)
 
   if (body.type && body.type !== current.type) {
     throw new AppError('Storage target type cannot be changed', 400, true, {

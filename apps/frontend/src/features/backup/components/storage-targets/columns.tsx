@@ -28,13 +28,14 @@ function RowActions({
           key: 'test-connection',
           label: isTesting ? 'Testing Connection...' : 'Test Connection',
           icon: RiLinkUnlinkM,
-          disabled: isTesting,
+          disabled: isTesting || target.type === 'sftp',
           onClick: (item) => onTest(item),
         },
         {
           key: 'edit',
           label: 'Edit',
           icon: RiEditLine,
+          disabled: target.type === 'sftp',
           onClick: (item) => onEdit(item),
         },
         {
@@ -82,6 +83,9 @@ export const getColumns = (
     accessorKey: 'status',
     header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
     cell: ({ row }) => {
+      if (row.original.type === 'sftp') {
+        return <StatusBadge status="muted">Disabled</StatusBadge>
+      }
       const status = row.original.status
       const isActive = status === 'active'
       return (

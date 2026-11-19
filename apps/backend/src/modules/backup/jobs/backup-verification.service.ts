@@ -51,25 +51,30 @@ export async function verifyArtifactOnTarget(
     try {
       validateRelativePath(filePath)
       const target = getStorageTargetWithSecrets(storageTargetId)
-      const driver = getStorageDriver(target)
-      const computeSha256 = target.type === 'local' && Boolean(expectedSha256)
-      const fileStats = await driver.stat(filePath, { computeSha256 })
-      fileSizeOnTarget = fileStats.size
+      if (target.type === 'sftp') {
+        status = 'failed'
+        errorMessage = 'SFTP disabled'
+      } else {
+        const driver = getStorageDriver(target)
+        const computeSha256 = target.type === 'local' && Boolean(expectedSha256)
+        const fileStats = await driver.stat(filePath, { computeSha256 })
+        fileSizeOnTarget = fileStats.size
 
-      if (
-        expectedBytes !== null &&
-        fileSizeOnTarget !== null &&
-        fileSizeOnTarget !== expectedBytes
-      ) {
-        status = 'failed'
-        errorMessage = `Size mismatch: expected ${expectedBytes} bytes, found ${fileSizeOnTarget} bytes`
-      } else if (
-        computeSha256 &&
-        expectedSha256 &&
-        fileStats.sha256 !== expectedSha256.toLowerCase()
-      ) {
-        status = 'failed'
-        errorMessage = `Checksum mismatch: expected ${expectedSha256.toLowerCase()}, found ${fileStats.sha256}`
+        if (
+          expectedBytes !== null &&
+          fileSizeOnTarget !== null &&
+          fileSizeOnTarget !== expectedBytes
+        ) {
+          status = 'failed'
+          errorMessage = `Size mismatch: expected ${expectedBytes} bytes, found ${fileSizeOnTarget} bytes`
+        } else if (
+          computeSha256 &&
+          expectedSha256 &&
+          fileStats.sha256 !== expectedSha256.toLowerCase()
+        ) {
+          status = 'failed'
+          errorMessage = `Checksum mismatch: expected ${expectedSha256.toLowerCase()}, found ${fileStats.sha256}`
+        }
       }
     } catch (error: unknown) {
       status = 'failed'

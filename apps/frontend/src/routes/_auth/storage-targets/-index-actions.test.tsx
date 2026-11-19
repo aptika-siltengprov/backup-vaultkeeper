@@ -55,23 +55,14 @@ describe('Edit Storage Target Modal', () => {
     expect(secretKeyInput).toHaveValue('')
   })
 
-  it('shows masked placeholder for SFTP private key in edit mode', async () => {
+  it('disables edit and test connection actions for SFTP target while keeping delete enabled', async () => {
     renderStorageTargetsRoute({ targets: mockTargetsRaw })
 
     expect(await screen.findByText('Offsite SFTP')).toBeInTheDocument()
 
-    const editBtn = screen.getAllByRole('button', { name: 'Edit' })[2]
-    fireEvent.click(editBtn)
-
-    expect(screen.getByRole('heading', { name: 'Edit Target' })).toBeInTheDocument()
-
-    const privateKeyInput = screen.getByLabelText(/private key/i)
-    expect(privateKeyInput).toHaveAttribute('placeholder', '****PEM')
-    expect(privateKeyInput).toHaveValue('')
-
-    const passwordInput = screen.getByLabelText(/^password$/i)
-    expect(passwordInput).toHaveAttribute('placeholder', '••••••••')
-    expect(passwordInput).toHaveValue('')
+    expect(screen.getAllByRole('button', { name: 'Edit' })[2]).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Test Connection' })[2]).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Delete' })[2]).not.toBeDisabled()
   })
 
   it('submits edit with blank secrets preserving existing values', async () => {

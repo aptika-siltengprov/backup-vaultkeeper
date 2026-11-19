@@ -238,7 +238,8 @@ describe('Storage Targets Table and Columns', () => {
 
     // Check Badges for Status
     const activeBadges = screen.getAllByText('Active')
-    expect(activeBadges).toHaveLength(2)
+    expect(activeBadges).toHaveLength(1)
+    expect(screen.getByText('Disabled')).toBeInTheDocument()
     expect(screen.getByText('Inactive')).toBeInTheDocument()
 
     // Check Computed Locations
@@ -600,23 +601,12 @@ describe('Create Storage Target Modal', () => {
     const addTargetBtn = screen.getByRole('button', { name: /add target/i })
     fireEvent.click(addTargetBtn)
 
-    // Change type to SFTP
+    // Change type to SFTP is disabled
     const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
     fireEvent.click(typeSelectTrigger)
-    const sftpOption = await screen.findByRole('option', { name: 'SFTP' })
-    fireEvent.click(sftpOption)
-
-    // Submit form
-    const saveBtn = screen.getByRole('button', { name: /save target/i })
-    fireEvent.click(saveBtn)
-
-    // Should see SFTP validation errors
-    expect(await screen.findByText('Name is required')).toBeInTheDocument()
-    expect(screen.getByText('Host is required')).toBeInTheDocument()
-    expect(screen.getByText('Username is required')).toBeInTheDocument()
-    expect(
-      screen.getAllByText('At least one of password or private key is required')[0],
-    ).toBeInTheDocument()
+    const sftpOption = await screen.findByRole('option', { name: /sftp \(disabled\)/i })
+    expect(sftpOption).toHaveAttribute('aria-disabled', 'true')
+  })
     expect(screen.getByText('Path is required')).toBeInTheDocument()
 
     // Test invalid port validation
@@ -720,8 +710,9 @@ describe('Create Storage Target Modal', () => {
     // Change type to SFTP
     const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
     fireEvent.click(typeSelectTrigger)
-    const sftpOption = await screen.findByRole('option', { name: 'SFTP' })
-    fireEvent.click(sftpOption)
+    const sftpOption = await screen.findByRole('option', { name: /sftp \(disabled\)/i })
+    expect(sftpOption).toHaveAttribute('aria-disabled', 'true')
+  })
 
     // Fill the fields
     const nameInput = await screen.findByLabelText(/^name$/i)

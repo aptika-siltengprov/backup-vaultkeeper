@@ -184,6 +184,8 @@ services:
 
   # ── SFTP server (for SFTP storage targets) ─────────────────
   sftp:
+    profiles:
+      - sftp
     image: atmoz/sftp:latest
     restart: unless-stopped
     expose:

@@ -131,13 +131,8 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
         .set('Cookie', sessionCookie)
         .send({ name: 'Renamed SFTP', sftp_private_key: '', sftp_password: '   ' })
 
-      expect(sftpRes.status).toBe(200)
-      const sftpRow = db
-        .prepare('SELECT * FROM storage_targets WHERE id = ?')
-        .get(sftpTarget.id) as { sftp_private_key: string; sftp_password: string; name: string }
-      expect(sftpRow.sftp_private_key).toBe(encryptedPrivKey)
-      expect(sftpRow.sftp_password).toBe(encryptedPassword)
-      expect(sftpRow.name).toBe('Renamed SFTP')
+      expect(sftpRes.status).toBe(400)
+      expect(sftpRes.body.message).toMatch(/sftp/i)
     })
 
     it('overwrites secrets when new value provided', async () => {
@@ -209,14 +204,8 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
         .set('Cookie', sessionCookie)
         .send({ sftp_private_key: 'new-private-key', sftp_password: 'new-password' })
 
-      expect(sftpRes.status).toBe(200)
-      const sftpRow = db
-        .prepare('SELECT * FROM storage_targets WHERE id = ?')
-        .get(sftpTarget.id) as { sftp_private_key: string; sftp_password: string }
-      expect(sftpRow.sftp_private_key).not.toBe('new-private-key')
-      expect(sftpRow.sftp_password).not.toBe('new-password')
-      expect(decrypt(sftpRow.sftp_private_key, config.betterAuthSecret)).toBe('new-private-key')
-      expect(decrypt(sftpRow.sftp_password, config.betterAuthSecret)).toBe('new-password')
+      expect(sftpRes.status).toBe(400)
+      expect(sftpRes.body.message).toMatch(/sftp/i)
     })
 
     it('rejects type change with 400', async () => {

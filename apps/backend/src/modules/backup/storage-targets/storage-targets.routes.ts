@@ -12,6 +12,7 @@ import {
 } from './storage-targets.store.js'
 import { markInProgress } from '../jobs/backup-jobs.store.js'
 import { AppError } from '../../../utils/app-error.js'
+import { ENABLED_STORAGE_TARGET_TYPES } from './storage-targets.domain.js'
 import { parseId } from '../../../utils/validation.js'
 import { wrap } from '../../../utils/wrap.js'
 import { logger } from '../../../utils/logger.js'
@@ -56,6 +57,13 @@ router.get(
 )
 
 router.use(requireAuth)
+
+router.get(
+  '/enabled-types',
+  wrap((_req, res) => {
+    res.status(200).json({ enabledTypes: ENABLED_STORAGE_TARGET_TYPES })
+  }),
+)
 
 router.get(
   '/',

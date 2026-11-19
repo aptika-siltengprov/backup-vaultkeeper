@@ -88,7 +88,7 @@ describe('Storage Targets - Create (POST) API', () => {
       expect(decrypt(row.s3_secret_key, config.betterAuthSecret)).toBe('my-secret-key-456')
     })
 
-    it('creates an SFTP storage target with encrypted secrets', async () => {
+    it('rejects SFTP storage target creation with 400 when SFTP is disabled', async () => {
       const payload = {
         name: 'SFTP Target Test',
         type: 'sftp',
@@ -106,19 +106,17 @@ describe('Storage Targets - Create (POST) API', () => {
         .set('Cookie', sessionCookie)
         .send(payload)
 
-      expect(res.status).toBe(201)
-      expect(res.body.id).toBeDefined()
-      expect(res.body.name).toBe(payload.name)
-      expect(res.body.type).toBe('sftp')
+      expect(res.status).toBe(400)
+      expect(res.body.message).toMatch(/sftp/i)
+    })
 
-      expect(res.body.sftp_password).toBe('••••••••')
-      expect(res.body.sftp_private_key).toBeUndefined()
+    it('GET /api/storage-targets/enabled-types returns enabled types', async () => {
+      const res = await request(app)
+        .get('/api/storage-targets/enabled-types')
+        .set('Cookie', sessionCookie)
 
-      const row = db
-        .prepare('SELECT sftp_password FROM storage_targets WHERE id = ?')
-        .get(res.body.id) as { sftp_password: string }
-      expect(row.sftp_password).not.toBe('supersecretpassword')
-      expect(decrypt(row.sftp_password, config.betterAuthSecret)).toBe('supersecretpassword')
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ enabledTypes: ['s3', 'local'] })
     })
 
     it('returns 400 when name is missing', async () => {

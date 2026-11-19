@@ -1,6 +1,7 @@
 import type { Readable } from 'node:stream'
 import { buildJobFilePrefix, getJobById } from './backup-jobs.store.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
+import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import { getStorageDriver } from '../storage-drivers/index.js'
 import { AppError } from '../../../utils/app-error.js'
 import { validateRelativePath } from '../../../utils/path-validator.js'
@@ -26,6 +27,7 @@ export async function getBackupFileStream(jobId: string): Promise<DownloadResult
   }
 
   const target = getStorageTargetWithSecrets(job.storage_target_id)
+  assertStorageTargetTypeEnabled(target.type)
   const fileName = job.file_name || `backup-${jobId}`
 
   const driver = getStorageDriver(target)
