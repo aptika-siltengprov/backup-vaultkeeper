@@ -1,7 +1,11 @@
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
-import { buildJobFilePrefix, computeLeaseExpiresAt } from './backup-jobs.domain.js'
+import {
+  buildJobFilePrefix,
+  computeLeaseExpiresAt,
+  isIdempotentResultMatch,
+} from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { createJob, getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
@@ -46,13 +50,15 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   if (job.storage_target_id !== targetId) {
     throw new AppError('Job does not reference this storage target', 400)
   }
-  if (['rejected', 'failed', 'success'].includes(job.status)) {
+  sweepExpiredJobs(appId)
+  const fresh = getJobById(jobId)!
+  if (['rejected', 'failed', 'success'].includes(fresh.status)) {
     throw new AppError(
-      `Cannot mark job in progress: job is already in terminal state '${job.status}'`,
+      `Cannot mark job in progress: job is already in terminal state '${fresh.status}'`,
       400,
     )
   }
-  if (job.status === 'triggered') {
+  if (fresh.status === 'triggered') {
     const startedAt = new Date().toISOString()
     const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
     return db.transaction(() => {
@@ -65,7 +71,7 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
       })
     })()
   }
-  return job
+  return fresh
 }
 
 export async function reportResult(
@@ -83,6 +89,9 @@ export async function reportResult(
   sweepExpiredJobs(appId)
   const fresh = getJobById(jobId)!
   if (['failed', 'rejected', 'success'].includes(fresh.status)) {
+    if (isIdempotentResultMatch(fresh, data)) {
+      return fresh
+    }
     throw new AppError(
       `Cannot report result for backup job in terminal state '${fresh.status}'`,
       409,

@@ -159,4 +159,30 @@ describe('GET /api/storage-targets/:id/credentials', () => {
     expect(jobRow.lease_expires_at).not.toBeNull()
     expect(jobRow.started_at).not.toBeNull()
   })
+
+  it('sweeps and rejects expired triggered job when transitioning to in_progress', async () => {
+    const jobId = `job-expired-${Date.now()}`
+    const staleTriggeredAt = new Date(Date.now() - 60_000).toISOString()
+    db.prepare(
+      "UPDATE backup_jobs SET status = 'failed', updated_at = ? WHERE project_id = ? AND status IN ('triggered', 'in_progress')",
+    ).run(staleTriggeredAt, projectId)
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'triggered', 'manual', ?, ?, ?)`,
+    ).run(jobId, projectId, s3TargetId, staleTriggeredAt, staleTriggeredAt, staleTriggeredAt)
+
+    const res = await request(app)
+      .get(`/api/storage-targets/${s3TargetId}/credentials?job_id=${jobId}`)
+      .set('Authorization', `Bearer ${backupKey}`)
+
+    expect(res.status).toBe(400)
+    const jobRow = db
+      .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
+      .get(jobId) as {
+      status: string
+      error_message: string | null
+    }
+    expect(jobRow.status).toBe('failed')
+    expect(jobRow.error_message).toBe('Job timed out')
+  })
 })

@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, unlink } from 'node:fs/promises'
+import { mkdir, realpath, unlink } from 'node:fs/promises'
+import { join, sep } from 'node:path'
 import type { Readable } from 'node:stream'
 import { AppError } from '../../../utils/app-error.js'
 import { safeJoin } from '../../../utils/path-validator.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
-import { getJobById } from './backup-jobs.store.js'
+import { getJobById, sweepExpiredJobs } from './backup-jobs.store.js'
 
 export interface LocalUploadResult {
   file_path: string
@@ -30,11 +31,13 @@ export async function streamLocalBackupUpload(
   if (job.project_id !== projectId) {
     throw new AppError('Backup job does not belong to this project', 403)
   }
-  if (job.status !== 'triggered' && job.status !== 'in_progress') {
-    throw new AppError(`Cannot upload for job in ${job.status} state`, 409)
+  sweepExpiredJobs(projectId)
+  const fresh = getJobById(jobId)!
+  if (fresh.status !== 'triggered' && fresh.status !== 'in_progress') {
+    throw new AppError(`Cannot upload for job in ${fresh.status} state`, 409)
   }
 
-  const target = getStorageTargetWithSecrets(job.storage_target_id)
+  const target = getStorageTargetWithSecrets(fresh.storage_target_id)
   if (target.status !== 'active') {
     throw new AppError('Storage target is not active', 403)
   }
@@ -42,7 +45,7 @@ export async function streamLocalBackupUpload(
     throw new AppError('Upload endpoint is only supported for local storage targets', 400)
   }
 
-  if (job.status === 'triggered') {
+  if (fresh.status === 'triggered') {
     markInProgress(jobId, projectId, target.id)
   }
 
@@ -50,8 +53,16 @@ export async function streamLocalBackupUpload(
   const targetDir = safeJoin(target.local_path, jobPrefix.slice(0, -1))
   await mkdir(targetDir, { recursive: true })
 
+  const [realBase, realTargetDir] = await Promise.all([
+    realpath(target.local_path),
+    realpath(targetDir),
+  ])
+  if (realTargetDir !== realBase && !realTargetDir.startsWith(realBase + sep)) {
+    throw new AppError('Path escapes storage target base directory', 403)
+  }
+
   const relativePath = `${jobPrefix}${fileName}`
-  const destPath = safeJoin(target.local_path, relativePath)
+  const destPath = join(realTargetDir, fileName)
   const hash = createHash('sha256')
   let bytesUploaded = 0
 

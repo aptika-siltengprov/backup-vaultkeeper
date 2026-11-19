@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -242,5 +243,134 @@ describe('POST /api/backup-jobs/:id/result', () => {
       .prepare('SELECT id FROM backup_file_verifications WHERE backup_job_id = ?')
       .all(jobId)
     expect(verifications).toHaveLength(0)
+  })
+
+  it('returns 200 OK with existing job on identical retry of terminal success or failed job', async () => {
+    // 1. Terminal success job
+    const jobId = `job-idem-success-${Date.now()}`
+    insertInProgressJob(jobId)
+    const dir = join(localDir, String(projectId), jobId)
+    mkdirSync(dir, { recursive: true })
+    const content = 'idempotent-backup-content'
+    writeFileSync(join(dir, 'backup.tar.gz'), content)
+    const sha256 = createHash('sha256').update(content).digest('hex')
+
+    const first = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'success',
+        bytes_uploaded: content.length,
+        file_name: 'backup.tar.gz',
+        sha256,
+      })
+    expect(first.status).toBe(200)
+    expect(first.body.status).toBe('success')
+
+    const retry = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'success',
+        bytes_uploaded: content.length,
+        file_name: 'backup.tar.gz',
+        sha256: sha256.toUpperCase(),
+      })
+    expect(retry.status).toBe(200)
+    expect(retry.body).toEqual(first.body)
+
+    // 2. Terminal failed job
+    const failedJobId = `job-idem-failed-${Date.now()}`
+    insertInProgressJob(failedJobId)
+    const firstFailed = await request(app)
+      .post(`/api/backup-jobs/${failedJobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'failed',
+        error_message: 'pg_dump exited with code 1',
+      })
+    expect(firstFailed.status).toBe(200)
+
+    const retryFailed = await request(app)
+      .post(`/api/backup-jobs/${failedJobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'failed',
+        error_message: 'pg_dump exited with code 1',
+      })
+    expect(retryFailed.status).toBe(200)
+    expect(retryFailed.body).toEqual(firstFailed.body)
+  })
+
+  it('returns 409 Conflict without modifying persisted record on conflicting retry of terminal job', async () => {
+    const jobId = `job-conflict-retry-${Date.now()}`
+    insertInProgressJob(jobId)
+    const dir = join(localDir, String(projectId), jobId)
+    mkdirSync(dir, { recursive: true })
+    const content = 'conflict-backup-content'
+    writeFileSync(join(dir, 'backup.tar.gz'), content)
+    const sha256 = createHash('sha256').update(content).digest('hex')
+
+    const first = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'success',
+        bytes_uploaded: content.length,
+        file_name: 'backup.tar.gz',
+        sha256,
+      })
+    expect(first.status).toBe(200)
+
+    const conflicts = [
+      { status: 'failed', error_message: 'late failure' },
+      { status: 'success', bytes_uploaded: content.length + 1, file_name: 'backup.tar.gz', sha256 },
+      { status: 'success', bytes_uploaded: content.length, file_name: 'other.tar.gz', sha256 },
+      {
+        status: 'success',
+        bytes_uploaded: content.length,
+        file_name: 'backup.tar.gz',
+        sha256: '0'.repeat(64),
+      },
+      {
+        status: 'success',
+        bytes_uploaded: content.length,
+        file_name: 'backup.tar.gz',
+        sha256,
+        error_message: 'unexpected',
+      },
+    ]
+
+    for (const payload of conflicts) {
+      const res = await request(app)
+        .post(`/api/backup-jobs/${jobId}/result`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send(payload)
+      expect(res.status).toBe(409)
+    }
+
+    const persisted = db.prepare('SELECT * FROM backup_jobs WHERE id = ?').get(jobId) as Record<
+      string,
+      unknown
+    >
+    expect(persisted.status).toBe('success')
+    expect(persisted.bytes_uploaded).toBe(content.length)
+    expect(persisted.file_name).toBe('backup.tar.gz')
+    expect(persisted.sha256).toBe(sha256)
+    expect(persisted.error_message).toBeNull()
+
+    // Also reject any result on a rejected job with 409
+    const rejectedJobId = `job-rejected-retry-${Date.now()}`
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, status, triggered_by, triggered_at, completed_at, error_message, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'rejected', 'manual', ?, ?, 'Cancelled by user', ?, ?)`,
+    ).run(rejectedJobId, projectId, projectId, targetId, now, now, now, now)
+
+    const resRejected = await request(app)
+      .post(`/api/backup-jobs/${rejectedJobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({ status: 'failed', error_message: 'Cancelled by user' })
+    expect(resRejected.status).toBe(409)
   })
 })

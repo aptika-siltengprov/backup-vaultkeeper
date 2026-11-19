@@ -46,3 +46,29 @@ export function validateFileName(raw: unknown): string {
   }
   return trimmed
 }
+
+export function isIdempotentResultMatch(
+  job: {
+    status: string
+    file_name?: string | null
+    bytes_uploaded?: number | null
+    sha256?: string | null
+    error_message?: string | null
+  },
+  data: {
+    status: 'success' | 'failed'
+    file_name?: string | null
+    bytes_uploaded?: number | null
+    sha256?: string | null
+    error_message?: string | null
+  },
+): boolean {
+  const normalizedSha256 = data.sha256 ? data.sha256.toLowerCase() : null
+  return (
+    job.status === data.status &&
+    (job.file_name ?? null) === (data.file_name ?? null) &&
+    (job.bytes_uploaded ?? null) === (data.bytes_uploaded ?? null) &&
+    (job.sha256 ?? null) === normalizedSha256 &&
+    (job.error_message ?? null) === (data.error_message ?? null)
+  )
+}

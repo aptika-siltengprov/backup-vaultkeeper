@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -235,6 +235,82 @@ describe('PUT /api/backup-jobs/:id/upload', () => {
       expect(existsSync(partialPath)).toBe(false)
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+
+  it('sweeps expired triggered and in_progress jobs before checking status and rejects with 409', async () => {
+    const expiredTriggeredId = `job-upload-exp-trig-${Date.now()}`
+    const staleTriggeredAt = new Date(Date.now() - 60_000).toISOString()
+    db.prepare(
+      "UPDATE backup_jobs SET status = 'failed', updated_at = ? WHERE project_id = ? AND status IN ('triggered', 'in_progress')",
+    ).run(staleTriggeredAt, projectId)
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'triggered', 'manual', ?, ?, ?)`,
+    ).run(
+      expiredTriggeredId,
+      projectId,
+      localTargetId,
+      staleTriggeredAt,
+      staleTriggeredAt,
+      staleTriggeredAt,
+    )
+
+    const resTrig = await request(app)
+      .put(`/api/backup-jobs/${expiredTriggeredId}/upload?file_name=backup.tar.gz`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send(Buffer.from('data'))
+    expect(resTrig.status).toBe(409)
+
+    const trigRow = db
+      .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
+      .get(expiredTriggeredId) as { status: string; error_message: string | null }
+    expect(trigRow.status).toBe('failed')
+    expect(trigRow.error_message).toBe('Job timed out')
+
+    const expiredInProgressId = `job-upload-exp-prog-${Date.now()}`
+    const now = new Date().toISOString()
+    const pastLease = new Date(Date.now() - 60_000).toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, started_at, lease_expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'in_progress', 'manual', ?, ?, ?, ?, ?)`,
+    ).run(expiredInProgressId, projectId, localTargetId, now, now, pastLease, now, now)
+
+    const resProg = await request(app)
+      .put(`/api/backup-jobs/${expiredInProgressId}/upload?file_name=backup.tar.gz`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send(Buffer.from('data'))
+    expect(resProg.status).toBe(409)
+
+    const progRow = db
+      .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
+      .get(expiredInProgressId) as { status: string; error_message: string | null }
+    expect(progRow.status).toBe('failed')
+    expect(progRow.error_message).toBe('Job lease expired')
+  })
+
+  it('rejects upload with 403 when a symlink in destination directory escapes storage target base directory', async () => {
+    const outsideDir = mkdtempSync(join(tmpdir(), 'backup-upload-outside-'))
+    const projDir = join(rootDir, String(projectId))
+    mkdirSync(projDir, { recursive: true })
+    const jobId = `job-upload-symlink-${Date.now()}`
+    const symlinkJobDir = join(projDir, jobId)
+    symlinkSync(outsideDir, symlinkJobDir)
+
+    try {
+      insertJob({ id: jobId, projectId, targetId: localTargetId, status: 'triggered' })
+
+      const res = await request(app)
+        .put(`/api/backup-jobs/${jobId}/upload?file_name=escape.tar.gz`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .set('Content-Type', 'application/octet-stream')
+        .send(Buffer.from('escaped-data'))
+
+      expect(res.status).toBe(403)
+      expect(existsSync(join(outsideDir, 'escape.tar.gz'))).toBe(false)
+    } finally {
+      rmSync(symlinkJobDir, { recursive: true, force: true })
+      rmSync(outsideDir, { recursive: true, force: true })
     }
   })
 })
