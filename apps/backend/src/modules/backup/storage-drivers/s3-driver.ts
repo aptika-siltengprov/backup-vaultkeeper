@@ -5,6 +5,7 @@ import {
   GetObjectCommand,
 } from '@aws-sdk/client-s3'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { validateRelativePath } from '../../../utils/path-validator.js'
@@ -70,7 +71,7 @@ export class S3StorageDriver implements StorageDriver {
     }
   }
 
-  async stat(filePath: string): Promise<FileStats> {
+  async stat(filePath: string, options?: { computeSha256?: boolean }): Promise<FileStats> {
     if (!this.target.s3_bucket) {
       throw new AppError('S3 bucket is not configured', 400)
     }
@@ -81,9 +82,31 @@ export class S3StorageDriver implements StorageDriver {
         new HeadObjectCommand({
           Bucket: this.target.s3_bucket,
           Key: key,
+          ChecksumMode: 'ENABLED',
         }),
       )
-      return { size: response.ContentLength ?? 0 }
+      const size = response.ContentLength ?? 0
+      if (!options?.computeSha256) {
+        return { size }
+      }
+      if (response.ChecksumSHA256) {
+        const sha256 = Buffer.from(response.ChecksumSHA256, 'base64').toString('hex').toLowerCase()
+        return { size, sha256 }
+      }
+      const getResponse = await client.send(
+        new GetObjectCommand({
+          Bucket: this.target.s3_bucket,
+          Key: key,
+        }),
+      )
+      const stream = getResponse.Body as Readable
+      const sha256 = await new Promise<string>((resolve, reject) => {
+        const hash = createHash('sha256')
+        stream.on('data', (chunk: Buffer | string) => hash.update(chunk))
+        stream.on('end', () => resolve(hash.digest('hex')))
+        stream.on('error', reject)
+      })
+      return { size, sha256 }
     } finally {
       client.destroy()
     }

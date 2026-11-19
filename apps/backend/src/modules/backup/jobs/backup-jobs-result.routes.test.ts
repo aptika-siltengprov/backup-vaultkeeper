@@ -80,6 +80,7 @@ describe('POST /api/backup-jobs/:id/result', () => {
         bytes_uploaded: 1024,
         file_name: 'backup-2026.tar.gz',
         file_path: 'attacker/override/evil.tar.gz',
+        sha256: 'a'.repeat(64),
       })
 
     expect(res.status).toBe(200)
@@ -118,6 +119,22 @@ describe('POST /api/backup-jobs/:id/result', () => {
         bytes_uploaded: 11,
         file_name: 'backup.tar.gz',
         sha256: 'not-a-valid-sha256',
+      })
+
+    expect(res.status).toBe(400)
+  })
+
+  it('rejects status success when sha256 is omitted with 400', async () => {
+    const jobId = `job-sha-missing-${Date.now()}`
+    insertInProgressJob(jobId)
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'success',
+        bytes_uploaded: 11,
+        file_name: 'backup.tar.gz',
       })
 
     expect(res.status).toBe(400)
@@ -165,6 +182,7 @@ describe('POST /api/backup-jobs/:id/result', () => {
         status: 'success',
         bytes_uploaded: 11,
         file_name: 'missing.tar.gz',
+        sha256: 'a'.repeat(64),
       })
 
     expect(res.status).toBe(200)
@@ -194,6 +212,7 @@ describe('POST /api/backup-jobs/:id/result', () => {
         status: 'success',
         bytes_uploaded: 999,
         file_name: 'backup.tar.gz',
+        sha256: 'a'.repeat(64),
       })
 
     expect(res.status).toBe(200)

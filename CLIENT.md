@@ -100,7 +100,7 @@ Content-Type: application/json
 ```
 
 - `bytes_uploaded` is **required** on completion.
-- `sha256` is **optional** (verified server-side when provided).
+- `sha256` is **required** when `status` is `"success"` (64-character hex string, verified server-side).
 - On failure, send `"status": "failed"` with `"error_message"`.
 - **Idempotent retries:** Retrying `POST /api/backup-jobs/:id/result` for an already-terminal job (`success`, `failed`, or `rejected`) returns `200 OK` with the existing job record if `status`, `file_name`, `bytes_uploaded`, `sha256`, and `error_message` match the persisted job; conflicting payloads return `409 Conflict` without modifying the record.
 

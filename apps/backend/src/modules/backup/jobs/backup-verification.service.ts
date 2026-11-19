@@ -57,7 +57,8 @@ export async function verifyArtifactOnTarget(
         errorMessage = `${target.type.toUpperCase()} disabled`
       } else {
         const driver = getStorageDriver(target)
-        const computeSha256 = target.type === 'local' && Boolean(expectedSha256)
+        const computeSha256 =
+          (target.type === 'local' || target.type === 's3') && Boolean(expectedSha256)
         const fileStats = await driver.stat(filePath, { computeSha256 })
         fileSizeOnTarget = fileStats.size
 

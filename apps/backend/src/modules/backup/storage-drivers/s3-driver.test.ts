@@ -120,6 +120,41 @@ describe('S3StorageDriver', () => {
       const driver = new S3StorageDriver(baseTarget)
       await expect(driver.stat('../../etc/passwd')).rejects.toThrowError(/traversal/i)
     })
+
+    it('requests ChecksumMode ENABLED on HeadObject and converts base64 ChecksumSHA256 to lowercase hex without GetObject', async () => {
+      const hexDigest = 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9'
+      const base64Digest = Buffer.from(hexDigest, 'hex').toString('base64')
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
+        ContentLength: 11,
+        ChecksumSHA256: base64Digest,
+      } as any)
+
+      const driver = new S3StorageDriver(baseTarget)
+      const stats = await driver.stat('backups/db.tar.gz', { computeSha256: true })
+
+      expect(sendSpy).toHaveBeenCalledTimes(1)
+      expect(sendSpy.mock.calls[0][0].input).toMatchObject({
+        Bucket: 'test-bucket',
+        Key: 'backups/db.tar.gz',
+        ChecksumMode: 'ENABLED',
+      })
+      expect(stats).toEqual({ size: 11, sha256: hexDigest })
+    })
+
+    it('falls back to streaming GetObject and hashing SHA-256 when ChecksumSHA256 is absent', async () => {
+      const payload = 'hello world'
+      const expectedHex = 'b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9'
+      const sendSpy = vi
+        .spyOn(S3Client.prototype, 'send')
+        .mockResolvedValueOnce({ ContentLength: payload.length } as any)
+        .mockResolvedValueOnce({ Body: Readable.from([payload]) } as any)
+
+      const driver = new S3StorageDriver(baseTarget)
+      const stats = await driver.stat('backups/db.tar.gz', { computeSha256: true })
+
+      expect(sendSpy).toHaveBeenCalledTimes(2)
+      expect(stats).toEqual({ size: payload.length, sha256: expectedHex })
+    })
   })
 
   describe('openStream()', () => {

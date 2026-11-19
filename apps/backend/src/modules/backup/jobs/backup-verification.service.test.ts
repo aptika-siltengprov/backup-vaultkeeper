@@ -9,7 +9,7 @@ vi.mock('../storage-drivers/index.js', () => ({
   }),
 }))
 
-const { scheduleVerification } = await import('./backup-verification.service.js')
+const { scheduleVerification, verifyBackupFile } = await import('./backup-verification.service.js')
 
 describe('scheduleVerification', () => {
   beforeEach(() => {
@@ -76,6 +76,75 @@ describe('scheduleVerification', () => {
       const results = await scheduleVerification(projectId)
       expect(results).toEqual([])
       expect(mockStat).not.toHaveBeenCalled()
+    } finally {
+      db.prepare('DELETE FROM backup_file_verifications WHERE backup_job_id = ?').run(jobId)
+      db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
+      db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+    }
+  })
+
+  it('verifies S3 backup job sha256 and fails on checksum mismatch', async () => {
+    const now = new Date().toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run('Verify S3 Proj', 'VSP', now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    const targetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, s3_bucket, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run('Verify S3 Target', 's3', 'test-bucket', now, now)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    const jobId = 'job-verify-s3-mismatch-1'
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, file_name, file_path, bytes_uploaded, sha256, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, 'manual', 'success', ?, 'backup.tar.gz', 'backups/backup.tar.gz', 1234, ?, ?, ?)`,
+    ).run(jobId, projectId, targetId, now, 'a'.repeat(64), now, now)
+
+    mockStat.mockResolvedValue({ size: 1234, sha256: 'b'.repeat(64) })
+
+    try {
+      const result = await verifyBackupFile(jobId, 'user')
+      expect(mockStat).toHaveBeenCalledWith('backups/backup.tar.gz', { computeSha256: true })
+      expect(result.status).toBe('failed')
+      expect(result.error_message).toMatch(/checksum mismatch/i)
+    } finally {
+      db.prepare('DELETE FROM backup_file_verifications WHERE backup_job_id = ?').run(jobId)
+      db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
+      db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+    }
+  })
+
+  it('verifies legacy sha256 = NULL success backup job by existence and size', async () => {
+    const now = new Date().toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run('Verify Legacy Proj', 'VLP', now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    const targetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, s3_bucket, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run('Verify Legacy S3 Target', 's3', 'test-bucket', now, now)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    const jobId = 'job-verify-legacy-null-1'
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, file_name, file_path, bytes_uploaded, sha256, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, 'manual', 'success', ?, 'backup.tar.gz', 'backups/backup.tar.gz', 1234, NULL, ?, ?)`,
+    ).run(jobId, projectId, targetId, now, now, now)
+
+    mockStat.mockResolvedValue({ size: 1234 })
+
+    try {
+      const result = await verifyBackupFile(jobId, 'user')
+      expect(mockStat).toHaveBeenCalledWith('backups/backup.tar.gz', { computeSha256: false })
+      expect(result.status).toBe('success')
     } finally {
       db.prepare('DELETE FROM backup_file_verifications WHERE backup_job_id = ?').run(jobId)
       db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
