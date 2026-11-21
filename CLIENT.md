@@ -1,6 +1,6 @@
 # Client App Integration Guide
 
-This guide explains how client applications integrate with **MeeAtWork** to receive backup triggers, request short-lived S3 Upload Grants, upload backup archives, send heartbeats, and report completion.
+This guide explains how client applications integrate with **MeeAtWork** to receive backup triggers or self-initiate Backup Jobs, upload backup archives (via short-lived S3 Upload Grants or direct local streaming), maintain job leases with heartbeats, and report completion for server-side verification.
 
 ---
 
@@ -10,19 +10,87 @@ Client apps must construct **all** manager API URLs exclusively from a configure
 
 ```env
 BACKUP_MONITOR_URL=https://manager.example.com
-BACKUP_KEY=bk_live_...
+BACKUP_KEY=mw_...
 TRIGGER_TOKEN=trig_...
 ```
+
+- `BACKUP_MONITOR_URL`: Base URL of the MeeAtWork backend.
+- `BACKUP_KEY`: Project-scoped secret token (`mw_...`) sent as `Authorization: Bearer <BACKUP_KEY>` on all client-to-manager API requests.
+- `TRIGGER_TOKEN`: Project-scoped secret token (`trig_...`) used to authenticate inbound trigger requests from the manager.
 
 > **Important:** Outbound triggers from the manager do **not** include a `callback_url`. Always build API URLs from `BACKUP_MONITOR_URL`.
 
 ---
 
-## Trigger & Job Lifecycle
+## Backup Flow Overview
 
-### 1. Receive Outbound Trigger
+Every Backup Job belongs to a single **Project** and **Storage Target**, and only **one active Backup Job** (`triggered` or `in_progress`) is allowed per Project at a time.
 
-The manager sends an HTTP `POST` to your app's trigger endpoint (`/api/backup/trigger`):
+### Job State Machine
+
+```
+[Manager Trigger] ──▶ triggered ──(heartbeat / upload-url / upload within 30s)──▶ in_progress ──▶ success
+                          │                                                            │
+                          ├──(trigger HTTP error / cancel)──▶ rejected                 ├──(failure / lease expired / verification failed)──▶ failed
+                          └──(30s timeout)──▶ failed
+
+[Self-Initiated /start] ────────────────────────────────────────────────────────▶ in_progress ──▶ success | failed
+```
+
+### End-to-End Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant M as MeeAtWork Manager
+    participant C as Client App
+    participant S as S3 Storage Target
+
+    alt Manager-Triggered Backup
+        M->>C: POST /api/backup/trigger (Bearer TRIGGER_TOKEN)
+        C-->>M: 202 Accepted
+        Note over M,C: Job is "triggered" (must transition within 30s)
+        C->>M: POST /api/backup-jobs/:id/heartbeat (Bearer BACKUP_KEY)
+        Note over M: Transitions triggered -> in_progress & starts lease
+        M-->>C: 200 OK (job in_progress with active lease)
+    else Self-Initiated Backup
+        C->>M: POST /api/backup-jobs/start (Bearer BACKUP_KEY)
+        M-->>C: 201 Created { job_id, storage_target_id, path_prefix }
+        Note over M,C: Job is "in_progress" with active lease
+    end
+
+    Note over C: Create archive & compute byte size + SHA-256
+
+    opt Long-running backup (before or during upload)
+        C->>M: POST /api/backup-jobs/:id/heartbeat (Bearer BACKUP_KEY)
+        M-->>C: 200 OK (lease extended)
+    end
+
+    alt S3 Storage Target
+        C->>M: POST /api/backup-jobs/:id/upload-url (Bearer BACKUP_KEY)
+        M-->>C: 200 OK { upload_url, method, file_path, expires_at, required_headers }
+        C->>S: PUT upload_url (with required_headers, no BACKUP_KEY)
+        S-->>C: 200 OK
+    else Local Storage Target
+        C->>M: PUT /api/backup-jobs/:id/upload?file_name=... (Bearer BACKUP_KEY)
+        Note over M: Streams archive to disk
+        M-->>C: 200 OK { file_path, bytes_uploaded, sha256 }
+    end
+
+    C->>M: POST /api/backup-jobs/:id/result (Bearer BACKUP_KEY)
+    Note over M: Verifies file existence, size, and SHA-256 on target
+    M-->>C: 200 OK (job status: success or failed)
+```
+
+---
+
+## Step-by-Step Integration
+
+### 1. Initiate or Receive a Backup Job
+
+#### Option A: Manager-Triggered Backup (Manual or Scheduled)
+
+When an operator or Backup Schedule triggers a backup, the manager sends an HTTP `POST` to your app's trigger endpoint (`<project_url>/api/backup/trigger`):
 
 ```json
 {
@@ -32,20 +100,53 @@ The manager sends an HTTP `POST` to your app's trigger endpoint (`/api/backup/tr
 ```
 
 - Verify the `Authorization: Bearer <TRIGGER_TOKEN>` header against your configured `TRIGGER_TOKEN`.
-- Return `202 Accepted` quickly and run the backup asynchronously.
+- Return `202 Accepted` (or any `2xx`) within **10 seconds** and do **not** return a `3xx` redirect (redirects are treated as trigger failures).
+- Run the backup asynchronously.
+- **30-second startup window:** The job starts in `triggered` status and **must** transition to `in_progress` within **30 seconds** by calling `POST /api/backup-jobs/<job_id>/heartbeat` before creating the archive (or by calling `/upload-url` / `/upload` directly if streaming or finishing within 30s). If 30 seconds elapse without any of these calls, the manager sweeps the job to `failed` (`Job timed out`).
 
-### 2. Start the Job (`/start`)
+#### Option B: Self-Initiated Backup (Client-Scheduled)
 
-Before requesting an Upload Grant or uploading, transition the job to `in_progress`:
+When your client app initiates a backup on its own schedule, call `/start`:
 
-- **Manager-triggered job:** The job starts in `triggered` status and automatically transitions to `in_progress` when you call `POST /api/backup-jobs/<job_id>/upload-url` (for S3) or `PUT /api/backup-jobs/<job_id>/upload` (for `local`).
-- **Self-initiated (client-scheduled) job:** `POST <BACKUP_MONITOR_URL>/api/backup-jobs/start` with `{ "storage_target_id": <id> }` (optional; uses Project default if omitted).
+```http
+POST <BACKUP_MONITOR_URL>/api/backup-jobs/start
+Authorization: Bearer <BACKUP_KEY>
+Content-Type: application/json
 
-> **Note:** The legacy `POST /api/backup-jobs/report` and `GET /api/storage-targets/<id>/credentials` endpoints are retired (`410 Gone`).
+{
+  "storage_target_id": 3
+}
+```
 
-### 3. Request an S3 Upload Grant (`/upload-url`)
+- `storage_target_id` is optional; if omitted, the Project's **Default Storage Target** is used.
+- Returns `201 Created`:
+  ```json
+  {
+    "job_id": "bk_8ea2f35a1b2c3d4e5f6a7b8c9d0e1f2a",
+    "storage_target_id": 3,
+    "path_prefix": "12/bk_8ea2f35a1b2c3d4e5f6a7b8c9d0e1f2a/"
+  }
+  ```
+- The job is created directly in `in_progress` status with an initial lease.
+- Returns `409 Conflict` if the Project already has an active (`triggered` or `in_progress`) Backup Job.
 
-For **S3 targets**, request a short-lived, job-scoped presigned `PUT` URL instead of raw credentials:
+---
+
+### 2. Prepare the Archive & File Name
+
+- `file_name` must be a valid basename (no `/`, `\`, `..`, `.`, or null bytes).
+- For **S3 targets**, compute the archive's exact byte size (`bytes_uploaded`) and 64-character hex **SHA-256** digest (`sha256`) before reporting completion.
+- For **local targets**, you can compute the SHA-256 locally or read `bytes_uploaded` and `sha256` from the `/upload` response.
+
+---
+
+### 3. Upload the Backup Archive
+
+> **Note:** Currently supported Storage Target types are `s3` and `local`. `sftp` targets are disabled.
+
+#### Path A: S3 Storage Targets (Upload Grant)
+
+Client apps never receive raw S3 credentials. Instead, request a short-lived, job-scoped **Upload Grant** (`PUT` presigned URL):
 
 ```http
 POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload-url
@@ -60,31 +161,70 @@ Content-Type: application/json
 }
 ```
 
-The response returns `{ upload_url, method: "PUT", file_path, expires_at, required_headers }`. `content_type`, `content_length`, and `sha256` are optional; when provided, they are bound into the signed request and echoed in `required_headers` (with `sha256` encoded as base64 `x-amz-checksum-sha256`).
-
-### 4. Upload the Backup Archive
-
-- **S3 targets:** `PUT` the archive directly to `upload_url` returned in Step 3, including all headers from `required_headers`. The object is scoped to `<s3_path>/<project_id>/<job_id>/<file_name>`.
-- **Local targets:** Stream the archive directly to the manager:
-  ```http
-  PUT <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload?file_name=<filename>
-  Authorization: Bearer <BACKUP_KEY>
-  Content-Type: application/octet-stream
+- `file_name` is **required**. `content_type`, `content_length`, and `sha256` are **optional**; when provided, they are bound into the presigned request and returned in `required_headers` (with `sha256` base64-encoded as `x-amz-checksum-sha256`).
+- If the job was in `triggered` status, this call transitions it to `in_progress` and starts the job lease.
+- Response (`200 OK`):
+  ```json
+  {
+    "upload_url": "https://s3.example.com/...",
+    "method": "PUT",
+    "file_path": "12/bk_8ea2f35a1b2c3d4e5f6a7b8c9d0e1f2a/backup.tar.gz",
+    "expires_at": "2026-11-20T00:35:00.000Z",
+    "required_headers": {
+      "Content-Type": "application/gzip",
+      "Content-Length": "1048576",
+      "x-amz-checksum-sha256": "..."
+    }
+  }
   ```
-  (You may also pass `X-File-Name: <filename>` instead of the `file_name` query parameter.)
+- **TTL:** The presigned URL expires at `min(BACKUP_PRESIGNED_URL_TTL_SECONDS, remaining_lease_seconds)` (default max `900` seconds / 15 minutes). If it expires before the upload starts, call `/upload-url` again while the job lease is active.
+- **Upload:** Send an HTTP `PUT` with the archive body directly to `upload_url`, including every header in `required_headers`. Do **not** include `Authorization: Bearer <BACKUP_KEY>` on the S3 request.
+- The object is stored at `<s3_path>/<project_id>/<job_id>/<file_name>` (or `<project_id>/<job_id>/<file_name>` if `s3_path` is empty).
 
-### 5. Send Heartbeats (`/heartbeat`)
+#### Path B: Local Storage Targets (Direct Stream)
 
-For long-running backups, renew the job lease periodically:
+For `local` targets, stream the archive body directly to the manager:
+
+```http
+PUT <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload?file_name=backup.tar.gz
+Authorization: Bearer <BACKUP_KEY>
+Content-Type: application/octet-stream
+```
+
+- You may pass the file name via the `file_name` query parameter or the `X-File-Name: <filename>` header.
+- If the job was in `triggered` status, this call transitions it to `in_progress` and starts the job lease.
+- The manager streams the payload to `<local_path>/<project_id>/<job_id>/<file_name>` while computing its size and SHA-256 digest.
+- Response (`200 OK`):
+  ```json
+  {
+    "file_path": "12/bk_8ea2f35a1b2c3d4e5f6a7b8c9d0e1f2a/backup.tar.gz",
+    "bytes_uploaded": 1048576,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+  ```
+
+---
+
+### 4. Renew the Lease with Heartbeats (`/heartbeat`)
+
+Every `in_progress` job has a lease (`BACKUP_JOB_LEASE_MINUTES`, default **30 minutes**) and a hard runtime cap (`BACKUP_JOB_MAX_RUNTIME_HOURS`, default **24 hours** from `started_at`). For long-running backups, renew the lease periodically (e.g., every 5–10 minutes):
 
 ```http
 POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/heartbeat
 Authorization: Bearer <BACKUP_KEY>
 ```
 
-### 6. Report Completion (`/result`)
+- Returns `200 OK` with the updated Backup Job record. If the job was in `triggered` status (within the 30-second startup window), this call transitions it to `in_progress` and initializes its lease.
+- Returns `409 Conflict` if the job is in a terminal state (`success`, `failed`, or `rejected`), or if its 30-second startup window or lease has already expired.
+- If a lease expires or max runtime is exceeded, the manager sweeps the job to `failed` (`Job lease expired`).
 
-When the backup finishes, report the outcome:
+---
+
+### 5. Report Completion (`/result`)
+
+When the backup finishes (or fails at any point after starting), report the outcome:
+
+#### Success Payload
 
 ```http
 POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/result
@@ -95,14 +235,60 @@ Content-Type: application/json
   "status": "success",
   "bytes_uploaded": 1048576,
   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-  "file_name": "backup.tar.gz"
+  "file_name": "backup.tar.gz",
+  "duration_seconds": 12.4
 }
 ```
 
-- `bytes_uploaded` is **required** on completion.
-- `sha256` is **required** when `status` is `"success"` (64-character hex string, verified server-side).
-- On failure, send `"status": "failed"` with `"error_message"`.
-- **Idempotent retries:** Retrying `POST /api/backup-jobs/:id/result` for an already-terminal job (`success`, `failed`, or `rejected`) returns `200 OK` with the existing job record if `status`, `file_name`, `bytes_uploaded`, `sha256`, and `error_message` match the persisted job; conflicting payloads return `409 Conflict` without modifying the record.
+- `bytes_uploaded`: **Required** (integer > 0).
+- `sha256`: **Required** (64-character hex string).
+- `file_name`: Valid basename of the uploaded file. Required so the manager can locate `<project_id>/<job_id>/<file_name>` on the Storage Target.
+- `duration_seconds`: Optional non-negative number.
+- **Server-side verification:** Before marking the job `success`, the manager verifies the artifact on the Storage Target:
+  1. Confirms the file exists at `<project_id>/<job_id>/<file_name>`.
+  2. Verifies the stored file size equals `bytes_uploaded`.
+  3. Verifies the stored file's SHA-256 digest matches `sha256` (for both `local` and `s3` targets).
+  - If any check fails, the job is marked `failed` with the verification error message.
+
+#### Failure Payload
+
+```http
+POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/result
+Authorization: Bearer <BACKUP_KEY>
+Content-Type: application/json
+
+{
+  "status": "failed",
+  "error_message": "pg_dump exited with code 1",
+  "duration_seconds": 3.1
+}
+```
+
+- `error_message` is **required** (non-empty string) when `status` is `"failed"`.
+
+#### Idempotent Retries
+
+Retrying `POST /api/backup-jobs/<job_id>/result` for an already-terminal job (`success`, `failed`, or `rejected`) returns `200 OK` with the existing job record if `status`, `file_name`, `bytes_uploaded`, `sha256` (case-insensitive), and `error_message` match the persisted job. Conflicting payloads return `409 Conflict` without modifying the record.
+
+---
+
+## Retired Endpoints & Error Reference
+
+### Retired Endpoints (`410 Gone`)
+
+- `POST /api/backup-jobs/report` — Use `POST /api/backup-jobs/start` and `POST /api/backup-jobs/:id/result`.
+- `GET /api/storage-targets/:id/credentials` — Use `POST /api/backup-jobs/:id/upload-url` (`s3`) or `PUT /api/backup-jobs/:id/upload` (`local`).
+
+### Common Error Responses
+
+| Status | Meaning |
+| ------ | ------- |
+| `400`  | Invalid request body/file name, or upload endpoint mismatched with Storage Target type (e.g. `/upload-url` on `local`, `/upload` on `s3`). |
+| `401`  | Missing, invalid, or revoked `BACKUP_KEY`. |
+| `403`  | Project is archived, job belongs to another Project, or Storage Target is inactive. |
+| `404`  | Backup Job not found. |
+| `409`  | Active job already exists (`/start`), job lease expired or invalid state transition (`/heartbeat`, `/upload-url`, `/upload`), or conflicting `/result` retry. |
+| `410`  | Retired endpoint called. |
 
 ---
 

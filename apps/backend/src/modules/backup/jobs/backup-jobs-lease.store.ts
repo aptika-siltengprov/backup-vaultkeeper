@@ -2,7 +2,7 @@ import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { computeLeaseExpiresAt } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
-import { getJobById, sweepExpiredJobs } from './backup-jobs.store.js'
+import { getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
 
 export function renewJobLease(jobId: string, projectId: number): BackupJob {
   const job = getJobById(jobId)
@@ -15,6 +15,19 @@ export function renewJobLease(jobId: string, projectId: number): BackupJob {
 
   sweepExpiredJobs(projectId)
   const fresh = getJobById(jobId)!
+  if (fresh.status === 'triggered') {
+    const startedAt = new Date().toISOString()
+    const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
+    return db.transaction(() => {
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+        leaseExpiresAt,
+        jobId,
+      )
+      return updateStatus(jobId, 'in_progress', {
+        started_at: startedAt,
+      })
+    })()
+  }
   if (fresh.status !== 'in_progress') {
     throw new AppError(`Cannot renew lease for job in status '${fresh.status}'`, 409)
   }

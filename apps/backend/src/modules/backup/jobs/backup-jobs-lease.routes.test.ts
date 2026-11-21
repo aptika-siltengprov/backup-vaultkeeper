@@ -58,6 +58,49 @@ describe('Backup Job lease, heartbeat, and sweeper', () => {
     db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
   })
 
+  it('POST /api/backup-jobs/:id/heartbeat transitions triggered job within 30s window to in_progress with initial lease', async () => {
+    const jobId = 'job-heartbeat-triggered-1'
+    const nowIso = new Date().toISOString()
+
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, triggered_by, status, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'manual', 'triggered', ?, ?, ?)`,
+    ).run(jobId, projectId, targetId, nowIso, nowIso, nowIso)
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/heartbeat`)
+      .set('Authorization', `Bearer ${rawKey}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.status).toBe('in_progress')
+    expect(res.body.started_at).toEqual(expect.any(String))
+    expect(res.body.lease_expires_at).toEqual(expect.any(String))
+    db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
+  })
+
+  it('POST /api/backup-jobs/:id/heartbeat returns 409 when triggered job has exceeded 30s startup window', async () => {
+    const jobId = 'job-heartbeat-triggered-expired-1'
+    const expiredTriggeredAt = new Date(Date.now() - 35_000).toISOString()
+
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, triggered_by, status, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, 'manual', 'triggered', ?, ?, ?)`,
+    ).run(jobId, projectId, targetId, expiredTriggeredAt, expiredTriggeredAt, expiredTriggeredAt)
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/heartbeat`)
+      .set('Authorization', `Bearer ${rawKey}`)
+
+    expect(res.status).toBe(409)
+
+    const row = db
+      .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
+      .get(jobId) as { status: string; error_message: string }
+    expect(row.status).toBe('failed')
+    expect(row.error_message).toBe('Job timed out')
+    db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
+  })
+
   it('POST /api/backup-jobs/:id/result returns 409 on expired or failed job and keeps failed terminal', async () => {
     const jobId = 'job-late-result-1'
     const now = Date.now()
