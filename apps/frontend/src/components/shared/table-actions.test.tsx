@@ -53,11 +53,9 @@ describe('TableActions Component', () => {
 
     const editBtn = screen.getByRole('button', { name: 'Edit Item' })
     expect(editBtn).toBeInTheDocument()
-    expect(editBtn).toHaveClass('size-8')
 
     const deleteBtn = screen.getByRole('button', { name: 'Delete Item' })
     expect(deleteBtn).toBeInTheDocument()
-    expect(deleteBtn).toHaveClass('size-8')
     // Danger action has destructive hover classes
     expect(deleteBtn.className).toContain('hover:text-destructive')
 

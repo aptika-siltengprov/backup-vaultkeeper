@@ -1,3 +1,5 @@
+import { fetchProjectHubSummaries } from '@/features/project-hub'
+import { fetchProjectMilestones } from '@/features/tasks'
 import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails, TaskRecord } from '@/types'
@@ -68,7 +70,7 @@ function makeTask(overrides: Partial<TaskRecord> & { id: number; taskNumber: num
   }
 }
 
-function renderBoardApp(initialRoute = '/projects/1') {
+function renderBoardApp(initialRoute = '/projects/1?tab=board') {
   const rootRoute = createRootRoute({ component: Outlet })
 
   const authRoute = createRoute({
@@ -104,6 +106,8 @@ function renderBoardApp(initialRoute = '/projects/1') {
     loader: async ({ params }: { params: { projectId: string } }) => ({
       projectPromise: fetchProject(Number(params.projectId)),
       tasksPromise: fetchProjectTasks(Number(params.projectId)),
+      milestonesPromise: fetchProjectMilestones(Number(params.projectId)).catch(() => []),
+      summariesPromise: fetchProjectHubSummaries().catch(() => []),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,
@@ -171,6 +175,13 @@ describe('Project Board View', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input.toString()
+
+        if (url === '/api/project-hub/summaries') {
+          return new Response(JSON.stringify({ projects: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
         const method = init?.method ?? 'GET'
 
         if (url === '/api/projects' && method === 'GET') {
@@ -282,7 +293,7 @@ describe('Project Board View', () => {
   })
 
   it('renders all five fixed columns in order and displays card metadata rules', async () => {
-    renderBoardApp('/projects/1')
+    renderBoardApp('/projects/1?tab=board')
 
     const columns = await screen.findAllByTestId(/^board-column-/, {}, { timeout: 3000 })
     expect(columns.map((c) => c.getAttribute('data-testid'))).toEqual([
@@ -319,7 +330,7 @@ describe('Project Board View', () => {
     expect(doneDate.className).not.toMatch(/red|destructive/)
   })
   it('quick-adds a task in a specific column with that column status and appends to the bottom', async () => {
-    renderBoardApp('/projects/1')
+    renderBoardApp('/projects/1?tab=board')
 
     const inProgressCol = await screen.findByTestId('board-column-in_progress')
     const quickAddInput = within(inProgressCol).getByLabelText('Add task to In progress')
@@ -340,7 +351,7 @@ describe('Project Board View', () => {
   })
 
   it('invokes reorder API when dragging a card to another column via keyboard', async () => {
-    renderBoardApp('/projects/1')
+    renderBoardApp('/projects/1?tab=board')
 
     const todoCol = await screen.findByTestId('board-column-todo')
     const inProgressCol = screen.getByTestId('board-column-in_progress')
@@ -436,7 +447,7 @@ describe('Project Board View', () => {
   })
 
   it('archives all Done tasks via Archive all Done button and hides button when Done is empty', async () => {
-    renderBoardApp('/projects/1')
+    renderBoardApp('/projects/1?tab=board')
 
     const doneCol = await screen.findByTestId('board-column-done')
     expect(within(doneCol).getByTestId('task-card-TM-3')).toBeInTheDocument()

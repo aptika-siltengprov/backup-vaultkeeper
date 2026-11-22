@@ -77,6 +77,7 @@ describe('fetchDashboardStats', () => {
         in_progress: 1,
       },
       activeJobsCount: 1,
+      overdueProjects: [],
     })
   })
 

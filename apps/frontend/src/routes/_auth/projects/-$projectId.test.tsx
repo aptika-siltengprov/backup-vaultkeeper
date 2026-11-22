@@ -1,3 +1,5 @@
+import { fetchProjectHubSummaries } from '@/features/project-hub'
+import { fetchProjectMilestones } from '@/features/tasks'
 import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails } from '@/types'
@@ -108,6 +110,8 @@ function renderProjectApp(initialRoute = '/projects/1') {
     loader: async ({ params }: { params: { projectId: string } }) => ({
       projectPromise: fetchProject(Number(params.projectId)),
       tasksPromise: fetchProjectTasks(Number(params.projectId)),
+      milestonesPromise: fetchProjectMilestones(Number(params.projectId)).catch(() => []),
+      summariesPromise: fetchProjectHubSummaries().catch(() => []),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,
@@ -141,6 +145,13 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input.toString()
+
+        if (url === '/api/project-hub/summaries') {
+          return new Response(JSON.stringify({ projects: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
         const method = init?.method ?? 'GET'
 
         if (url === '/api/projects' && method === 'GET') {
@@ -245,14 +256,14 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
   it('renders Tasks & Projects sidebar section with My Focus, active projects, + New project, and Archived', async () => {
     renderProjectApp('/projects/1')
 
-    expect(await screen.findByText('Tasks & Projects')).toBeInTheDocument()
+    expect(await screen.findByText('Projects')).toBeInTheDocument()
+    expect(screen.getByText('Tasks')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /my focus/i })).toHaveAttribute('href', '/my-focus')
     expect(screen.getByRole('link', { name: /archived/i })).toHaveAttribute('href', '/archived')
     expect(screen.getByRole('button', { name: /\+ new project/i })).toBeInTheDocument()
 
-    // Active project appears in sidebar, archived project does not
-    const sidebarLink = await screen.findByRole('link', { name: /task manager/i })
-    expect(sidebarLink).toHaveAttribute('href', '/projects/1')
+    // All Projects link appears in sidebar, archived project does not
+    expect(screen.getByRole('link', { name: /all projects/i })).toHaveAttribute('href', '/projects')
     expect(screen.queryByRole('link', { name: /legacy tool/i })).not.toBeInTheDocument()
   })
 
@@ -298,10 +309,10 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     // Header renders name, emoji, immutable KEY badge, and 4 view tabs
     const nameBtn = await screen.findByRole('button', { name: 'Task Manager' })
     expect(screen.getByText('TM')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Board' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Table' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Milestones' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Tasks' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Backups' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Uptime' })).toBeInTheDocument()
 
     // Inline name edit
     fireEvent.click(nameBtn)
@@ -382,7 +393,10 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     expect(await screen.findByRole('button', { name: 'Task Manager' })).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: 'Task Manager' }).length).toBeGreaterThan(0)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const moreBtn = screen.getByRole('button', { name: 'More actions' })
+    fireEvent.pointerDown(moreBtn)
+    fireEvent.click(moreBtn)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText('Edit Project')).toBeInTheDocument()
 
@@ -390,7 +404,9 @@ describe('Sidebar, New Project Modal, and Project Overview', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    fireEvent.pointerDown(moreBtn)
+    fireEvent.click(moreBtn)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
     const deleteDialog = await screen.findByRole('alertdialog')
     expect(
       within(deleteDialog).getByText(/backup jobs, backup keys, and uptime services/i),

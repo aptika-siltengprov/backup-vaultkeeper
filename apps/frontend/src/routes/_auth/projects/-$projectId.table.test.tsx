@@ -1,3 +1,5 @@
+import { fetchProjectHubSummaries } from '@/features/project-hub'
+import { fetchProjectMilestones } from '@/features/tasks'
 import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type { ProjectDetails, TaskRecord } from '@/types'
@@ -104,6 +106,8 @@ function renderTableApp(initialRoute = '/projects/1?tab=table') {
     loader: async ({ params }: { params: { projectId: string } }) => ({
       projectPromise: fetchProject(Number(params.projectId)),
       tasksPromise: fetchProjectTasks(Number(params.projectId)),
+      milestonesPromise: fetchProjectMilestones(Number(params.projectId)).catch(() => []),
+      summariesPromise: fetchProjectHubSummaries().catch(() => []),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,
@@ -195,6 +199,13 @@ describe('Project Table View', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input.toString()
+
+        if (url === '/api/project-hub/summaries') {
+          return new Response(JSON.stringify({ projects: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
         const method = init?.method ?? 'GET'
 
         if (url === '/api/projects' && method === 'GET') {
@@ -278,7 +289,7 @@ describe('Project Table View', () => {
   })
 
   it('displays all unarchived tasks with 8 columns sorted newest-first by default and supports domain-aware column sorting', async () => {
-    renderTableApp('/projects/1')
+    renderTableApp('/projects/1?tab=table')
 
     const tableTab = await screen.findByRole('tab', { name: 'Table' }, { timeout: 4000 })
     expect(tableTab).toBeInTheDocument()

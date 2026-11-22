@@ -44,6 +44,11 @@ vi.mock('@/services/fetch-project', () => ({
   fetchProject: vi.fn(),
 }))
 
+vi.mock('@/features/project-hub', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/project-hub')>()
+  return { ...actual, fetchProjectHubSummaries: vi.fn().mockResolvedValue([]) }
+})
+
 vi.mock('@/services/fetch-projects', () => ({
   fetchProjects: vi.fn().mockResolvedValue([]),
 }))
@@ -119,6 +124,7 @@ function renderProjectMilestones(initialRoute = '/projects/1?tab=milestones') {
       projectPromise: fetchProject(Number(params.projectId)),
       tasksPromise: fetchProjectTasks(Number(params.projectId)),
       milestonesPromise: fetchProjectMilestones(Number(params.projectId)),
+      summariesPromise: Promise.resolve([]),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,

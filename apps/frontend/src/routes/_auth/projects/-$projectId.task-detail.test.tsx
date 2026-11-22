@@ -1,3 +1,5 @@
+import { fetchProjectHubSummaries } from '@/features/project-hub'
+import { fetchProjectMilestones } from '@/features/tasks'
 import { fetchProject } from '@/services/fetch-project'
 import { fetchProjectTasks } from '@/services/fetch-tasks'
 import type {
@@ -76,7 +78,7 @@ function makeTask(overrides: Partial<TaskRecord> & { id: number; taskNumber: num
   }
 }
 
-function renderTaskDetailApp(initialRoute = '/projects/1') {
+function renderTaskDetailApp(initialRoute = '/projects/1?tab=board') {
   const rootRoute = createRootRoute({ component: Outlet })
 
   const authRoute = createRoute({
@@ -112,6 +114,8 @@ function renderTaskDetailApp(initialRoute = '/projects/1') {
     loader: async ({ params }: { params: { projectId: string } }) => ({
       projectPromise: fetchProject(Number(params.projectId)),
       tasksPromise: fetchProjectTasks(Number(params.projectId)),
+      milestonesPromise: fetchProjectMilestones(Number(params.projectId)).catch(() => []),
+      summariesPromise: fetchProjectHubSummaries().catch(() => []),
     }),
     component: projectRouteConfig.options.component,
     errorComponent: projectRouteConfig.options.errorComponent,
@@ -227,6 +231,13 @@ describe('Task Detail Side Panel & Full Page', () => {
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input.toString()
+
+        if (url === '/api/project-hub/summaries') {
+          return new Response(JSON.stringify({ projects: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
         const method = init?.method ?? 'GET'
 
         if (url === '/api/projects?includeArchived=false') {
@@ -456,7 +467,7 @@ describe('Task Detail Side Panel & Full Page', () => {
   })
 
   it('opens Task Detail side panel when clicking a Board card and expands to full page', async () => {
-    const { router } = renderTaskDetailApp('/projects/1')
+    const { router } = renderTaskDetailApp('/projects/1?tab=board')
     const card = await screen.findByTestId('task-card-TM-1', {}, { timeout: 3000 })
     fireEvent.click(card)
 
@@ -486,7 +497,7 @@ describe('Task Detail Side Panel & Full Page', () => {
   })
 
   it('opens Task Detail side panel directly from ?task=KEY-number search param', async () => {
-    renderTaskDetailApp('/projects/1?task=TM-2')
+    renderTaskDetailApp('/projects/1?tab=board&task=TM-2')
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('TM-2')).toBeInTheDocument()
