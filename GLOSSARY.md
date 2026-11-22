@@ -190,9 +190,9 @@ system should automatically run a Backup File Verification check.
 _Avoid_: Health check schedule, automatic check schedule, file check cron
 
 **Backup File Verification**:
-A check that validates the actual existence and size/integrity of a specific
-successful Backup Job's file on its associated Storage Target, initiated
-manually by the operator or automatically by the system.
+A check that validates the actual existence, size, and integrity of a Backup
+Job's file on its associated Storage Target, run automatically when a job
+reports completion, on a Verification Schedule, or manually by the operator.
 _Avoid_: Backup health check, file check, connection test
 
 **Expected Backup Interval**:
