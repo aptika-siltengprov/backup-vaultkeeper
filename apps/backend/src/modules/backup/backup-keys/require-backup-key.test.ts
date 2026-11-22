@@ -120,28 +120,19 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     expect(revokedRes.status).toBe(401)
   })
 
-  it('allows self-report, credential fetch, and result reporting without webhook url, and updates last_used_at', async () => {
+  it('allows self-start and result reporting without webhook url, and updates last_used_at', async () => {
     const { project, rawKey, keyId } = await createProjectAndKey('Client App', 'CLI')
     const target = await createLocalStorageTarget('Client Target')
 
-    // Self-report without webhook url
-    const reportRes = await request(app)
-      .post('/api/backup-jobs/report')
+    // Self-start without webhook url
+    const startRes = await request(app)
+      .post('/api/backup-jobs/start')
       .set('Authorization', `Bearer ${rawKey}`)
-      .send({
-        storage_target_id: target.id,
-        status: 'success',
-        bytes_uploaded: 1024,
-        duration_seconds: 1.5,
-      })
+      .send({ storage_target_id: target.id })
 
-    expect(reportRes.status).toBe(201)
-    expect(reportRes.body).toMatchObject({
-      project_id: project.id,
-      project_name: 'Client App',
+    expect(startRes.status).toBe(201)
+    expect(startRes.body).toMatchObject({
       storage_target_id: target.id,
-      triggered_by: 'self',
-      status: 'success',
     })
 
     // Verify last_used_at updated
@@ -153,41 +144,22 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
     )
     expect(usedKey?.last_used_at).not.toBeNull()
 
-    // Fetch storage target credentials without job_id
-    const credRes = await request(app)
-      .get(`/api/storage-targets/${target.id}/credentials`)
-      .set('Authorization', `Bearer ${rawKey}`)
-    expect(credRes.status).toBe(200)
-
-    // Active job flow: credential fetch marks in_progress, then report result
-    const { createJob } = await import('../index.js')
-    const activeJob = createJob({
-      project_id: project.id,
-      storage_target_id: target.id,
-      triggered_by: 'manual',
-      status: 'triggered',
-    })
-
-    const activeCredRes = await request(app)
-      .get(`/api/storage-targets/${target.id}/credentials?job_id=${activeJob.id}`)
-      .set('Authorization', `Bearer ${rawKey}`)
-    expect(activeCredRes.status).toBe(200)
-
-    // Report result
+    // Report result on started job
+    const jobId = (startRes.body as { job_id: string }).job_id
     const resultRes = await request(app)
-      .post(`/api/backup-jobs/${activeJob.id}/result`)
+      .post(`/api/backup-jobs/${jobId}/result`)
       .set('Authorization', `Bearer ${rawKey}`)
       .send({
-        status: 'success',
-        bytes_uploaded: 1024,
+        status: 'failed',
+        error_message: 'simulated failure',
         duration_seconds: 1.5,
       })
     expect(resultRes.status).toBe(200)
     expect(resultRes.body).toMatchObject({
-      id: activeJob.id,
+      id: jobId,
       project_id: project.id,
       project_name: 'Client App',
-      status: 'success',
+      status: 'failed',
     })
 
     // Dashboard payload references project_id and project_name

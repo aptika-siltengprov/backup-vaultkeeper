@@ -11,7 +11,95 @@ import type { Readable } from 'node:stream'
 import { validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
-import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
+import {
+  StorageArtifactNotFoundError,
+  StorageInfrastructureError,
+  type FileStats,
+  type FileStreamResult,
+  type StatOptions,
+  type StorageDriver,
+  type TestResult,
+} from './types.js'
+
+const MAX_STAT_ATTEMPTS = 3
+const STAT_RETRY_DELAYS_MS = [50, 150]
+
+const RETRYABLE_S3_ERROR_NAMES = new Set([
+  'SlowDown',
+  'RequestTimeout',
+  'RequestTimeoutException',
+  'ThrottlingException',
+  'InternalError',
+  'ServiceUnavailable',
+  'TimeoutError',
+  'NetworkingError',
+])
+
+const RETRYABLE_NETWORK_CODES = new Set([
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+])
+
+const NON_RETRYABLE_S3_ERROR_NAMES = new Set(['NoSuchBucket', 'Forbidden', 'AccessDenied'])
+
+interface S3ErrorShape {
+  name?: string
+  code?: string
+  message?: string
+  $metadata?: { httpStatusCode?: number }
+  cause?: { code?: string; name?: string }
+}
+
+class GetObjectStreamError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause })
+    this.name = 'GetObjectStreamError'
+  }
+}
+
+function isDefinitiveS3NotFound(err: S3ErrorShape): boolean {
+  if (err.name === 'NoSuchBucket') {
+    return false
+  }
+  return (
+    err.name === 'NotFound' || err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404
+  )
+}
+
+function isNonRetryableS3Error(err: S3ErrorShape): boolean {
+  const status = err.$metadata?.httpStatusCode
+  if (err.name && NON_RETRYABLE_S3_ERROR_NAMES.has(err.name)) {
+    return true
+  }
+  return status === 400 || status === 403
+}
+
+function isTransientS3Error(err: unknown): boolean {
+  if (err instanceof GetObjectStreamError) {
+    return true
+  }
+  const shape = err as S3ErrorShape
+  if (isDefinitiveS3NotFound(shape) || isNonRetryableS3Error(shape)) {
+    return false
+  }
+  const status = shape.$metadata?.httpStatusCode
+  if (status !== undefined && (status >= 500 || status === 429)) {
+    return true
+  }
+  if (shape.name && RETRYABLE_S3_ERROR_NAMES.has(shape.name)) {
+    return true
+  }
+  const code = shape.code ?? shape.cause?.code
+  return Boolean(code && RETRYABLE_NETWORK_CODES.has(code))
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
 
 export class S3StorageDriver implements StorageDriver {
   constructor(private readonly target: StorageTargetResponse) {}
@@ -71,42 +159,74 @@ export class S3StorageDriver implements StorageDriver {
     }
   }
 
-  async stat(filePath: string, options?: { computeSha256?: boolean }): Promise<FileStats> {
-    if (!this.target.s3_bucket) {
+  private async statOnce(
+    client: S3Client,
+    bucket: string,
+    key: string,
+    options?: StatOptions,
+  ): Promise<FileStats> {
+    const response = await client.send(
+      new HeadObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        ChecksumMode: 'ENABLED',
+      }),
+    )
+    const size = response.ContentLength ?? 0
+    if (!options?.computeSha256) {
+      return { size }
+    }
+    if (response.ChecksumSHA256) {
+      const sha256 = Buffer.from(response.ChecksumSHA256, 'base64').toString('hex').toLowerCase()
+      return { size, sha256 }
+    }
+    const getResponse = await client.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }),
+    )
+    const stream = getResponse.Body as Readable
+    const sha256 = await new Promise<string>((resolve, reject) => {
+      const hash = createHash('sha256')
+      stream.on('data', (chunk: Buffer | string) => hash.update(chunk))
+      stream.on('end', () => resolve(hash.digest('hex')))
+      stream.on('error', (streamErr) => reject(new GetObjectStreamError(streamErr)))
+    })
+    return { size, sha256 }
+  }
+
+  async stat(filePath: string, options?: StatOptions): Promise<FileStats> {
+    const bucket = this.target.s3_bucket
+    if (!bucket) {
       throw new AppError('S3 bucket is not configured', 400)
     }
     const key = this.resolveKey(filePath)
     const client = this.createClient()
     try {
-      const response = await client.send(
-        new HeadObjectCommand({
-          Bucket: this.target.s3_bucket,
-          Key: key,
-          ChecksumMode: 'ENABLED',
-        }),
-      )
-      const size = response.ContentLength ?? 0
-      if (!options?.computeSha256) {
-        return { size }
+      for (let attempt = 1; attempt <= MAX_STAT_ATTEMPTS; attempt++) {
+        try {
+          return await this.statOnce(client, bucket, key, options)
+        } catch (err: unknown) {
+          if (err instanceof AppError) {
+            throw err
+          }
+          const shape = err as S3ErrorShape
+          if (isDefinitiveS3NotFound(shape)) {
+            throw new StorageArtifactNotFoundError(shape.message || 'S3 object not found', {
+              cause: err,
+            })
+          }
+          if (attempt < MAX_STAT_ATTEMPTS && isTransientS3Error(err)) {
+            await sleep(STAT_RETRY_DELAYS_MS[attempt - 1] ?? 150)
+            continue
+          }
+          const underlying = err instanceof GetObjectStreamError ? err.cause : err
+          const message = underlying instanceof Error ? underlying.message : String(underlying)
+          throw new StorageInfrastructureError(message, { cause: underlying })
+        }
       }
-      if (response.ChecksumSHA256) {
-        const sha256 = Buffer.from(response.ChecksumSHA256, 'base64').toString('hex').toLowerCase()
-        return { size, sha256 }
-      }
-      const getResponse = await client.send(
-        new GetObjectCommand({
-          Bucket: this.target.s3_bucket,
-          Key: key,
-        }),
-      )
-      const stream = getResponse.Body as Readable
-      const sha256 = await new Promise<string>((resolve, reject) => {
-        const hash = createHash('sha256')
-        stream.on('data', (chunk: Buffer | string) => hash.update(chunk))
-        stream.on('end', () => resolve(hash.digest('hex')))
-        stream.on('error', reject)
-      })
-      return { size, sha256 }
+      throw new StorageInfrastructureError('S3 stat failed after maximum retry attempts')
     } finally {
       client.destroy()
     }

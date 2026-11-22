@@ -54,15 +54,24 @@ describe('scheduler executeTick', () => {
     const now = new Date()
     const nowIso = now.toISOString()
     const pastIso = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString()
-    const projName = `sched-sweep-${Date.now()}`
+    const projName1 = `sched-sweep-1-${Date.now()}`
+    const projName2 = `sched-sweep-2-${Date.now()}`
 
-    const projRes = db
+    const projRes1 = db
       .prepare(
         `INSERT INTO projects (name, key, created_at, updated_at)
          VALUES (?, ?, ?, ?)`,
       )
-      .run(projName, projName, nowIso, nowIso)
-    const projId = Number(projRes.lastInsertRowid)
+      .run(projName1, projName1, nowIso, nowIso)
+    const projId1 = Number(projRes1.lastInsertRowid)
+
+    const projRes2 = db
+      .prepare(
+        `INSERT INTO projects (name, key, created_at, updated_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(projName2, projName2, nowIso, nowIso)
+    const projId2 = Number(projRes2.lastInsertRowid)
 
     const targetRes = db
       .prepare(
@@ -78,12 +87,12 @@ describe('scheduler executeTick', () => {
     db.prepare(
       `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at)
        VALUES (?, ?, ?, 'triggered', 'manual', ?, ?, ?)`,
-    ).run(trigJobId, projId, targetId, pastIso, pastIso, pastIso)
+    ).run(trigJobId, projId1, targetId, pastIso, pastIso, pastIso)
 
     db.prepare(
       `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, started_at, lease_expires_at, created_at, updated_at)
        VALUES (?, ?, ?, 'in_progress', 'manual', ?, ?, ?, ?, ?)`,
-    ).run(progJobId, projId, targetId, pastIso, pastIso, pastIso, pastIso, pastIso)
+    ).run(progJobId, projId2, targetId, pastIso, pastIso, pastIso, pastIso, pastIso)
 
     try {
       await executeTick(now)
@@ -102,7 +111,7 @@ describe('scheduler executeTick', () => {
     } finally {
       db.prepare('DELETE FROM backup_jobs WHERE id IN (?, ?)').run(trigJobId, progJobId)
       db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
-      db.prepare('DELETE FROM projects WHERE id = ?').run(projId)
+      db.prepare('DELETE FROM projects WHERE id IN (?, ?)').run(projId1, projId2)
     }
   })
 })

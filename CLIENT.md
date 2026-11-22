@@ -248,7 +248,8 @@ Content-Type: application/json
   1. Confirms the file exists at `<project_id>/<job_id>/<file_name>`.
   2. Verifies the stored file size equals `bytes_uploaded`.
   3. Verifies the stored file's SHA-256 digest matches `sha256` (for both `local` and `s3` targets).
-  - If any check fails, the job is marked `failed` with the verification error message.
+  - If the artifact is definitively missing, truncated, or corrupted, the job is marked `failed` with the verification error message (`200 OK` with `status: "failed"`).
+  - If the Storage Target is temporarily unreachable or returns a transient/infrastructure error during verification, the manager keeps the job `in_progress`, refreshes its lease, and responds with `503 Service Unavailable`. Clients **should retry** `POST /api/backup-jobs/<job_id>/result` with backoff when receiving `503` or network errors.
 
 #### Failure Payload
 
@@ -289,6 +290,7 @@ Retrying `POST /api/backup-jobs/<job_id>/result` for an already-terminal job (`s
 | `404`  | Backup Job not found. |
 | `409`  | Active job already exists (`/start`), job lease expired or invalid state transition (`/heartbeat`, `/upload-url`, `/upload`), or conflicting `/result` retry. |
 | `410`  | Retired endpoint called. |
+| `503`  | Storage Target temporarily unavailable during `/result` verification (job remains `in_progress` with refreshed lease; retry with backoff). |
 
 ---
 

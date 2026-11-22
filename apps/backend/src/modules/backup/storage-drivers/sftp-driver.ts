@@ -6,7 +6,14 @@ import { PassThrough } from 'node:stream'
 import { validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
-import type { FileStats, FileStreamResult, StorageDriver, TestResult } from './types.js'
+import {
+  StorageArtifactNotFoundError,
+  StorageInfrastructureError,
+  type FileStats,
+  type FileStreamResult,
+  type StorageDriver,
+  type TestResult,
+} from './types.js'
 
 export class SftpStorageDriver implements StorageDriver {
   constructor(private readonly target: StorageTargetResponse) {}
@@ -155,7 +162,20 @@ export class SftpStorageDriver implements StorageDriver {
               // ignore
             }
             if (statErr) {
-              cleanupAndReject(statErr)
+              const sftpCode = (statErr as { code?: number }).code
+              if (sftpCode === 2) {
+                cleanupAndReject(
+                  new StorageArtifactNotFoundError(statErr.message || 'SFTP file not found', {
+                    cause: statErr,
+                  }),
+                )
+              } else {
+                cleanupAndReject(
+                  new StorageInfrastructureError(statErr.message || 'SFTP stat failed', {
+                    cause: statErr,
+                  }),
+                )
+              }
             } else {
               settled = true
               resolve({ size: stats.size })
@@ -165,17 +185,21 @@ export class SftpStorageDriver implements StorageDriver {
       })
 
       client.on('error', (err: Error) => {
-        cleanupAndReject(err)
+        cleanupAndReject(new StorageInfrastructureError(err.message, { cause: err }))
       })
 
       client.on('timeout', () => {
-        cleanupAndReject(new Error('SFTP connection timeout'))
+        cleanupAndReject(new StorageInfrastructureError('SFTP connection timeout'))
       })
 
       try {
         client.connect(connectConfig)
       } catch (err) {
-        cleanupAndReject(err as Error)
+        cleanupAndReject(
+          new StorageInfrastructureError(err instanceof Error ? err.message : String(err), {
+            cause: err,
+          }),
+        )
       }
     })
   }

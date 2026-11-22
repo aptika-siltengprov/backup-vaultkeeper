@@ -9,6 +9,7 @@ import {
 } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { createJob, getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
+import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
 
 export interface ReportResultData {
@@ -119,14 +120,22 @@ export async function reportResult(
     })
   }
 
-  const verification = await verifyArtifactOnTarget({
-    jobId,
-    storageTargetId: fresh.storage_target_id,
-    filePath: canonicalFilePath,
-    expectedBytes: data.bytes_uploaded ?? null,
-    expectedSha256: normalizedSha256,
-    verifiedBy: 'system',
-  })
+  let verification
+  try {
+    verification = await verifyArtifactOnTarget({
+      jobId,
+      storageTargetId: fresh.storage_target_id,
+      filePath: canonicalFilePath,
+      expectedBytes: data.bytes_uploaded ?? null,
+      expectedSha256: normalizedSha256,
+      verifiedBy: 'system',
+    })
+  } catch (error: unknown) {
+    if (error instanceof AppError && error.statusCode === 503) {
+      refreshActiveJobLease(fresh)
+    }
+    throw error
+  }
 
   if (verification.status === 'failed') {
     return updateStatus(jobId, 'failed', {

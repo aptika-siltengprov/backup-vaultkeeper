@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { db } from '../../../db.js'
+import { logger } from '../../../utils/logger.js'
+import { StorageInfrastructureError } from '../storage-drivers/types.js'
 
 const mockStat = vi.fn()
 
@@ -148,6 +150,61 @@ describe('scheduleVerification', () => {
     } finally {
       db.prepare('DELETE FROM backup_file_verifications WHERE backup_job_id = ?').run(jobId)
       db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
+      db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+    }
+  })
+
+  it('aborts scheduleVerification on 503 storage error without recording failed rows or cascading', async () => {
+    const now = new Date().toISOString()
+    const earlier = new Date(Date.now() - 60_000).toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run('Verify 503 Proj', 'V503P', now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    const targetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, s3_bucket, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run('Verify 503 S3 Target', 's3', 'test-bucket', now, now)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    const latestJobId = 'job-verify-503-latest'
+    const olderJobId = 'job-verify-503-older'
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, file_name, file_path, bytes_uploaded, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, 'manual', 'success', ?, 'latest.tar.gz', 'backups/latest.tar.gz', 1234, ?, ?)`,
+    ).run(latestJobId, projectId, targetId, now, now, now)
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, file_name, file_path, bytes_uploaded, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, 'manual', 'success', ?, 'older.tar.gz', 'backups/older.tar.gz', 1234, ?, ?)`,
+    ).run(olderJobId, projectId, targetId, earlier, earlier, earlier)
+
+    mockStat.mockRejectedValue(new StorageInfrastructureError('S3 upstream 503'))
+    const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => logger)
+
+    try {
+      const results = await scheduleVerification(projectId)
+      expect(results).toEqual([])
+      expect(mockStat).toHaveBeenCalledTimes(1)
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Scheduled verification aborted'),
+        projectId,
+        latestJobId,
+        expect.stringContaining('S3 upstream 503'),
+      )
+
+      const rows = db
+        .prepare('SELECT id FROM backup_file_verifications WHERE backup_job_id IN (?, ?)')
+        .all(latestJobId, olderJobId)
+      expect(rows).toEqual([])
+    } finally {
+      db.prepare('DELETE FROM backup_file_verifications WHERE backup_job_id IN (?, ?)').run(
+        latestJobId,
+        olderJobId,
+      )
+      db.prepare('DELETE FROM backup_jobs WHERE id IN (?, ?)').run(latestJobId, olderJobId)
       db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
       db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
     }

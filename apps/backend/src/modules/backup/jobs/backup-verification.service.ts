@@ -5,6 +5,7 @@ import { getJobById } from './backup-jobs.store.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { isStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import { getStorageDriver } from '../storage-drivers/index.js'
+import { StorageArtifactNotFoundError } from '../storage-drivers/types.js'
 import type { BackupFileVerification } from './backup-file-verifications.schemas.js'
 import { validateRelativePath } from '../../../utils/path-validator.js'
 
@@ -51,14 +52,22 @@ export async function verifyArtifactOnTarget(
   } else {
     try {
       validateRelativePath(filePath)
+    } catch (error: unknown) {
+      status = 'failed'
+      errorMessage = error instanceof Error ? error.message : String(error)
+    }
+
+    if (status === 'success') {
       const target = getStorageTargetWithSecrets(storageTargetId)
       if (!isStorageTargetTypeEnabled(target.type)) {
-        status = 'failed'
-        errorMessage = `${target.type.toUpperCase()} disabled`
-      } else {
-        const driver = getStorageDriver(target)
-        const computeSha256 =
-          (target.type === 'local' || target.type === 's3') && Boolean(expectedSha256)
+        throw new AppError(`${target.type.toUpperCase()} storage targets are disabled`, 503)
+      }
+
+      const driver = getStorageDriver(target)
+      const computeSha256 =
+        (target.type === 'local' || target.type === 's3') && Boolean(expectedSha256)
+
+      try {
         const fileStats = await driver.stat(filePath, { computeSha256 })
         fileSizeOnTarget = fileStats.size
 
@@ -77,10 +86,20 @@ export async function verifyArtifactOnTarget(
           status = 'failed'
           errorMessage = `Checksum mismatch: expected ${expectedSha256.toLowerCase()}, found ${fileStats.sha256}`
         }
+      } catch (error: unknown) {
+        if (
+          error instanceof StorageArtifactNotFoundError ||
+          (error instanceof AppError && error.statusCode === 403)
+        ) {
+          status = 'failed'
+          errorMessage = error.message
+        } else if (error instanceof AppError && error.statusCode === 503) {
+          throw error
+        } else {
+          const message = error instanceof Error ? error.message : String(error)
+          throw new AppError(`Storage target unavailable during verification: ${message}`, 503)
+        }
       }
-    } catch (error: unknown) {
-      status = 'failed'
-      errorMessage = error instanceof Error ? error.message : String(error)
     }
   }
 
@@ -162,9 +181,22 @@ export async function scheduleVerification(projectId: number): Promise<BackupFil
 
   const results: BackupFileVerification[] = []
   for (const job of jobs) {
-    const result = await verifyBackupFile(job.id, 'system')
-    results.push(result)
-    if (result.status === 'success') break
+    try {
+      const result = await verifyBackupFile(job.id, 'system')
+      results.push(result)
+      if (result.status === 'success') break
+    } catch (error: unknown) {
+      if (error instanceof AppError && error.statusCode === 503) {
+        logger.warn(
+          'Scheduled verification aborted for project %d on job %s due to storage unavailability: %s',
+          projectId,
+          job.id,
+          error.message,
+        )
+        break
+      }
+      throw error
+    }
   }
 
   if (results.length > 0 && results.every((r) => r.status === 'failed')) {

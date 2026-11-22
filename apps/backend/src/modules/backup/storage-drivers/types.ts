@@ -22,3 +22,17 @@ export interface StorageDriver {
   stat(filePath: string, options?: StatOptions): Promise<FileStats>
   openStream(filePath: string): Promise<FileStreamResult>
 }
+
+export class StorageArtifactNotFoundError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'StorageArtifactNotFoundError'
+  }
+}
+
+export class StorageInfrastructureError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'StorageInfrastructureError'
+  }
+}

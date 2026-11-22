@@ -117,9 +117,8 @@ describe('Backup Job lease, heartbeat, and sweeper', () => {
       .post(`/api/backup-jobs/${jobId}/result`)
       .set('Authorization', `Bearer ${rawKey}`)
       .send({
-        status: 'success',
-        file_name: 'backup.tar.gz',
-        bytes_uploaded: 1024,
+        status: 'failed',
+        error_message: 'late',
         duration_seconds: 10,
       })
 

@@ -5,13 +5,28 @@ import { sep } from 'node:path'
 import { safeJoin, validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
-import type {
-  FileStats,
-  FileStreamResult,
-  StatOptions,
-  StorageDriver,
-  TestResult,
+import {
+  StorageArtifactNotFoundError,
+  StorageInfrastructureError,
+  type FileStats,
+  type FileStreamResult,
+  type StatOptions,
+  type StorageDriver,
+  type TestResult,
 } from './types.js'
+
+function throwLocalFileError(err: unknown, action: string): never {
+  const code = (err as NodeJS.ErrnoException).code
+  const message = err instanceof Error ? err.message : String(err)
+  if (code === 'ENOENT' || code === 'ENOTDIR') {
+    throw new StorageArtifactNotFoundError(`Local backup file not found: ${message}`, {
+      cause: err,
+    })
+  }
+  throw new StorageInfrastructureError(`Failed to ${action} local backup file: ${message}`, {
+    cause: err,
+  })
+}
 
 export class LocalStorageDriver implements StorageDriver {
   constructor(private readonly target: StorageTargetResponse) {}
@@ -51,7 +66,25 @@ export class LocalStorageDriver implements StorageDriver {
   private async resolveRealPath(basePath: string, filePath: string): Promise<string> {
     validateRelativePath(filePath)
     const resolvedPath = safeJoin(basePath, filePath)
-    const [realBase, realFile] = await Promise.all([realpath(basePath), realpath(resolvedPath)])
+
+    let realBase: string
+    try {
+      realBase = await realpath(basePath)
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      throw new StorageInfrastructureError(
+        `Local storage base path '${basePath}' is unavailable: ${message}`,
+        { cause: err },
+      )
+    }
+
+    let realFile: string
+    try {
+      realFile = await realpath(resolvedPath)
+    } catch (err: unknown) {
+      throwLocalFileError(err, 'access')
+    }
+
     if (realFile !== realBase && !realFile.startsWith(realBase + sep)) {
       throw new AppError('Path escapes storage target base directory', 403)
     }
@@ -64,18 +97,22 @@ export class LocalStorageDriver implements StorageDriver {
       throw new AppError('Local storage path is not configured', 400)
     }
     const realFile = await this.resolveRealPath(basePath, filePath)
-    const fileStats = await stat(realFile)
-    if (!options?.computeSha256) {
-      return { size: fileStats.size }
+    try {
+      const fileStats = await stat(realFile)
+      if (!options?.computeSha256) {
+        return { size: fileStats.size }
+      }
+      const sha256 = await new Promise<string>((resolve, reject) => {
+        const hash = createHash('sha256')
+        const stream = createReadStream(realFile)
+        stream.on('data', (chunk) => hash.update(chunk))
+        stream.on('end', () => resolve(hash.digest('hex')))
+        stream.on('error', reject)
+      })
+      return { size: fileStats.size, sha256 }
+    } catch (err: unknown) {
+      throwLocalFileError(err, 'read')
     }
-    const sha256 = await new Promise<string>((resolve, reject) => {
-      const hash = createHash('sha256')
-      const stream = createReadStream(realFile)
-      stream.on('data', (chunk) => hash.update(chunk))
-      stream.on('end', () => resolve(hash.digest('hex')))
-      stream.on('error', reject)
-    })
-    return { size: fileStats.size, sha256 }
   }
 
   async openStream(filePath: string): Promise<FileStreamResult> {
