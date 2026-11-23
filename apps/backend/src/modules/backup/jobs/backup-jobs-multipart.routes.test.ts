@@ -96,8 +96,7 @@ describe('Backup job S3 multipart upload endpoints', () => {
         ContentType: 'application/gzip',
       })
 
-      const updated = getJobById(job.id) as
-        { status: string; lease_expires_at?: string | null } | undefined
+      const updated = getJobById(job.id)
       expect(updated?.status).toBe('in_progress')
       expect(updated?.lease_expires_at).toBeTruthy()
     })

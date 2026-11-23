@@ -167,16 +167,23 @@ router.post(
   }),
 )
 
+function requireMultipartIds(params: Record<string, string | string[] | undefined>): {
+  jobId: string
+  uploadId: string
+} {
+  const { id: jobId, uploadId } = params
+  if (typeof jobId !== 'string' || typeof uploadId !== 'string') {
+    throw new AppError('Invalid job or upload ID', 400)
+  }
+  return { jobId, uploadId }
+}
+
 // POST /api/backup-jobs/:id/multipart-uploads/:uploadId/parts
 router.post(
   '/:id/multipart-uploads/:uploadId/parts',
   requireBackupKey,
   wrap(async (req, res) => {
-    const jobId = req.params.id
-    const uploadId = req.params.uploadId
-    if (typeof jobId !== 'string' || typeof uploadId !== 'string') {
-      throw new AppError('Invalid job or upload ID', 400)
-    }
+    const { jobId, uploadId } = requireMultipartIds(req.params)
     const body = parseOrThrow(signMultipartPartsSchema, req.body)
     const result = await signMultipartUploadParts(jobId, req.projectId!, uploadId, body)
     res.status(200).json(result)
@@ -188,11 +195,7 @@ router.post(
   '/:id/multipart-uploads/:uploadId/complete',
   requireBackupKey,
   wrap(async (req, res) => {
-    const jobId = req.params.id
-    const uploadId = req.params.uploadId
-    if (typeof jobId !== 'string' || typeof uploadId !== 'string') {
-      throw new AppError('Invalid job or upload ID', 400)
-    }
+    const { jobId, uploadId } = requireMultipartIds(req.params)
     const body = parseOrThrow(completeMultipartUploadSchema, req.body)
     const result = await completeMultipartUpload(jobId, req.projectId!, uploadId, body)
     res.status(200).json(result)
@@ -204,11 +207,7 @@ router.post(
   '/:id/multipart-uploads/:uploadId/abort',
   requireBackupKey,
   wrap(async (req, res) => {
-    const jobId = req.params.id
-    const uploadId = req.params.uploadId
-    if (typeof jobId !== 'string' || typeof uploadId !== 'string') {
-      throw new AppError('Invalid job or upload ID', 400)
-    }
+    const { jobId, uploadId } = requireMultipartIds(req.params)
     const result = await abortMultipartUpload(jobId, req.projectId!, uploadId)
     res.status(200).json(result)
   }),

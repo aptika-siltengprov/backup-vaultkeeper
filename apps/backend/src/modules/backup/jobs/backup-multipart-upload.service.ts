@@ -1,22 +1,18 @@
 import { randomUUID } from 'node:crypto'
-import {
-  S3Client,
-  CreateMultipartUploadCommand,
-  UploadPartCommand,
-  CompleteMultipartUploadCommand,
-  HeadObjectCommand,
-  AbortMultipartUploadCommand,
-} from '@aws-sdk/client-s3'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { config } from '../../../config/index.js'
 import { AppError } from '../../../utils/app-error.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
-
-type StorageTargetWithSecrets = ReturnType<typeof getStorageTargetWithSecrets>
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
 import { getJobById, sweepExpiredJobs } from './backup-jobs.store.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
+import {
+  abortS3MultipartUpload,
+  completeAndHeadS3MultipartUpload,
+  createS3MultipartUpload,
+  presignS3UploadParts,
+  type StorageTargetWithSecrets,
+} from './backup-multipart-s3.adapter.js'
 import type {
   AbortMultipartUploadResponse,
   CompleteMultipartUploadInput,
@@ -34,22 +30,6 @@ import {
   markMultipartUploadAborted,
   markMultipartUploadCompleted,
 } from './backup-multipart-upload.store.js'
-
-function createS3Client(target: StorageTargetWithSecrets): S3Client {
-  return new S3Client({
-    region: target.s3_region || 'us-east-1',
-    endpoint: target.s3_endpoint || undefined,
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: target.s3_access_key!,
-      secretAccessKey: target.s3_secret_key!,
-    },
-  })
-}
-
-function normalizeEtag(raw: string | undefined): string {
-  return (raw ?? '').replace(/^"+|"+$/g, '')
-}
 
 function loadAndValidateS3Job(
   jobId: string,
@@ -88,12 +68,17 @@ function loadUploadForJob(jobId: string, uploadId: string): MultipartUploadRecor
   return upload
 }
 
+function assertOpenUpload(upload: MultipartUploadRecord, actionLabel: string): void {
+  if (upload.status !== 'open') {
+    throw new AppError(`Cannot ${actionLabel} multipart upload in '${upload.status}' state`, 409)
+  }
+}
+
 function assertActiveLease(job: BackupJob): number {
-  const leaseExpiresAt = (job as { lease_expires_at?: string | null }).lease_expires_at
-  if (!leaseExpiresAt) {
+  if (!job.lease_expires_at) {
     throw new AppError('Backup job has no active lease', 409)
   }
-  const remainingLeaseSeconds = Math.floor((Date.parse(leaseExpiresAt) - Date.now()) / 1000)
+  const remainingLeaseSeconds = Math.floor((Date.parse(job.lease_expires_at) - Date.now()) / 1000)
   if (remainingLeaseSeconds <= 0) {
     throw new AppError('Backup job lease has expired', 409)
   }
@@ -133,24 +118,7 @@ export async function initiateMultipartUpload(
   const basePath = (target.s3_path ?? '').replace(/^\/+|\/+$/g, '')
   const objectKey = basePath ? `${basePath}/${relativeFilePath}` : relativeFilePath
 
-  const client = createS3Client(target)
-  let s3UploadId: string | undefined
-  try {
-    const response = await client.send(
-      new CreateMultipartUploadCommand({
-        Bucket: target.s3_bucket!,
-        Key: objectKey,
-        ...(input.content_type ? { ContentType: input.content_type } : {}),
-      }),
-    )
-    s3UploadId = response.UploadId
-  } finally {
-    client.destroy()
-  }
-
-  if (!s3UploadId) {
-    throw new AppError('S3 failed to return an UploadId for multipart upload', 502)
-  }
+  const s3UploadId = await createS3MultipartUpload(target, objectKey, input.content_type)
 
   const record = createMultipartUploadRecord({
     id: randomUUID(),
@@ -180,40 +148,23 @@ export async function signMultipartUploadParts(
 ): Promise<SignMultipartPartsResponse> {
   const { job, target } = loadAndValidateS3Job(jobId, projectId, 'sign multipart upload parts')
   const upload = loadUploadForJob(jobId, uploadId)
-
-  if (upload.status !== 'open') {
-    throw new AppError(`Cannot sign parts for multipart upload in '${upload.status}' state`, 409)
-  }
+  assertOpenUpload(upload, 'sign parts for')
 
   const remainingLeaseSeconds = assertActiveLease(job)
   const ttlSeconds = Math.min(config.backupPresignedUrlTtlSeconds, remainingLeaseSeconds)
 
-  const client = createS3Client(target)
-  try {
-    const parts = await Promise.all(
-      input.part_numbers.map(async (partNumber) => {
-        const command = new UploadPartCommand({
-          Bucket: target.s3_bucket!,
-          Key: upload.object_key,
-          UploadId: upload.s3_upload_id,
-          PartNumber: partNumber,
-        })
-        const uploadUrl = await getSignedUrl(client, command, { expiresIn: ttlSeconds })
-        return {
-          part_number: partNumber,
-          upload_url: uploadUrl,
-          method: 'PUT' as const,
-        }
-      }),
-    )
+  const parts = await presignS3UploadParts(
+    target,
+    upload.object_key,
+    upload.s3_upload_id,
+    input.part_numbers,
+    ttlSeconds,
+  )
 
-    return {
-      upload_id: upload.id,
-      expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
-      parts,
-    }
-  } finally {
-    client.destroy()
+  return {
+    upload_id: upload.id,
+    expires_at: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
+    parts,
   }
 }
 
@@ -225,10 +176,7 @@ export async function completeMultipartUpload(
 ): Promise<CompleteMultipartUploadResponse> {
   const { job, target } = loadAndValidateS3Job(jobId, projectId, 'complete multipart upload')
   const upload = loadUploadForJob(jobId, uploadId)
-
-  if (upload.status !== 'open') {
-    throw new AppError(`Cannot complete multipart upload in '${upload.status}' state`, 409)
-  }
+  assertOpenUpload(upload, 'complete')
 
   assertActiveLease(job)
 
@@ -236,31 +184,12 @@ export async function completeMultipartUpload(
     .sort((a, b) => a.part_number - b.part_number)
     .map((p) => ({ PartNumber: p.part_number, ETag: p.etag }))
 
-  const client = createS3Client(target)
-  let etag: string
-  let bytesUploaded: number
-  try {
-    const completeRes = await client.send(
-      new CompleteMultipartUploadCommand({
-        Bucket: target.s3_bucket!,
-        Key: upload.object_key,
-        UploadId: upload.s3_upload_id,
-        MultipartUpload: { Parts: sortedParts },
-      }),
-    )
-
-    const headRes = await client.send(
-      new HeadObjectCommand({
-        Bucket: target.s3_bucket!,
-        Key: upload.object_key,
-      }),
-    )
-
-    etag = normalizeEtag(headRes.ETag ?? completeRes.ETag)
-    bytesUploaded = headRes.ContentLength ?? 0
-  } finally {
-    client.destroy()
-  }
+  const { etag, bytesUploaded } = await completeAndHeadS3MultipartUpload(
+    target,
+    upload.object_key,
+    upload.s3_upload_id,
+    sortedParts,
+  )
 
   markMultipartUploadCompleted(upload.id, etag, bytesUploaded, new Date().toISOString())
 
@@ -287,18 +216,7 @@ export async function abortMultipartUpload(
     throw new AppError('Cannot abort a completed multipart upload', 409)
   }
 
-  const client = createS3Client(target)
-  try {
-    await client.send(
-      new AbortMultipartUploadCommand({
-        Bucket: target.s3_bucket!,
-        Key: upload.object_key,
-        UploadId: upload.s3_upload_id,
-      }),
-    )
-  } finally {
-    client.destroy()
-  }
+  await abortS3MultipartUpload(target, upload.object_key, upload.s3_upload_id)
 
   markMultipartUploadAborted(upload.id, new Date().toISOString())
 
