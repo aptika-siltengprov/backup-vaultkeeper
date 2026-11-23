@@ -50,6 +50,7 @@ export async function cancelJob(jobId: string, appId: number): Promise<BackupJob
   const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
   const updated = updateStatus(jobId, targetStatus, {
     error_message: 'Cancelled by user',
+    failure_reason: 'cancelled',
     completed_at: new Date().toISOString(),
   })
   await abortOpenMultipartUploadForJob(jobId, job.storage_target_id)
@@ -132,6 +133,7 @@ export async function reportResult(
     const updated = updateStatus(jobId, 'failed', {
       ...baseMetadata,
       error_message: data.error_message ?? null,
+      failure_reason: 'client_reported',
     })
     await abortOpenMultipartUploadForJob(jobId, fresh.storage_target_id)
     return updated
@@ -171,12 +173,14 @@ export async function reportResult(
     return updateStatus(jobId, 'failed', {
       ...baseMetadata,
       error_message: verification.error_message ?? 'Backup verification failed',
+      failure_reason: 'verification_failed',
     })
   }
 
   return updateStatus(jobId, 'success', {
     ...baseMetadata,
     error_message: null,
+    failure_reason: null,
   })
 }
 

@@ -11,6 +11,7 @@ import {
   RiCloseCircleLine,
 } from '@remixicon/react'
 import type { BackupJob, BackupFileVerification } from '@/types'
+import { formatFailureReason } from '@/features/backup/types/backup-job'
 import { verifyBackupFile } from '@/services/verify-backup-file'
 import { listBackupVerifications } from '@/services/list-backup-verifications'
 import { toast } from 'sonner'
@@ -131,6 +132,16 @@ export function BackupDetailDialog({ job, open, onOpenChange }: BackupDetailDial
           )}
           <DetailRow label="Duration">{formatDuration(job.durationSeconds)}</DetailRow>
           <DetailRow label="Size">{formatBytes(job.bytesUploaded)}</DetailRow>
+          {job.failureReason && (
+            <DetailRow label="Failure Reason">
+              <span>
+                {formatFailureReason(job.failureReason)}{' '}
+                <code className="text-xs font-mono text-muted-foreground">
+                  ({job.failureReason})
+                </code>
+              </span>
+            </DetailRow>
+          )}
           {job.errorMessage && (
             <DetailRow label="Error">
               <span className="text-destructive">{job.errorMessage}</span>

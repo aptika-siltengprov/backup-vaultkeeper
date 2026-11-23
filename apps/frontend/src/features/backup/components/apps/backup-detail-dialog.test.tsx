@@ -33,6 +33,7 @@ describe('BackupDetailDialog', () => {
     bytesUploaded: 1048576, // 1MB
     durationSeconds: 9,
     errorMessage: null,
+    failureReason: null,
     callbackUrl: null,
     createdAt: '2026-06-26T12:00:00Z',
     updatedAt: '2026-06-26T12:00:10Z',
@@ -68,5 +69,28 @@ describe('BackupDetailDialog', () => {
 
     expect(openSpy).toHaveBeenCalledWith('/api/backup-jobs/bk_456/download', '_blank')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('renders Failure Reason when failureReason is present and omits it when null', () => {
+    const { rerender } = render(
+      <BackupDetailDialog job={mockJob} open={true} onOpenChange={vi.fn()} />,
+    )
+    expect(screen.queryByText('Failure Reason')).not.toBeInTheDocument()
+
+    rerender(
+      <BackupDetailDialog
+        job={{
+          ...mockJob,
+          status: 'failed',
+          failureReason: 'verification_failed',
+          errorMessage: 'Checksum mismatch',
+        }}
+        open={true}
+        onOpenChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('Failure Reason')).toBeInTheDocument()
+    expect(screen.getByText('Verification failed')).toBeInTheDocument()
+    expect(screen.getByText('(verification_failed)')).toBeInTheDocument()
   })
 })

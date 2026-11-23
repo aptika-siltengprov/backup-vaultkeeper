@@ -94,10 +94,11 @@ describe('Backup Job lease, heartbeat, and sweeper', () => {
     expect(res.status).toBe(409)
 
     const row = db
-      .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
-      .get(jobId) as { status: string; error_message: string }
+      .prepare('SELECT status, error_message, failure_reason FROM backup_jobs WHERE id = ?')
+      .get(jobId) as { status: string; error_message: string; failure_reason: string | null }
     expect(row.status).toBe('failed')
     expect(row.error_message).toBe('Job timed out')
+    expect(row.failure_reason).toBe('startup_timeout')
     db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(jobId)
   })
 
@@ -146,9 +147,10 @@ describe('Backup Job lease, heartbeat, and sweeper', () => {
     expect(hasActiveJob(projectId)).toBe(false)
 
     const row = db
-      .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
-      .get(jobId) as { status: string; error_message: string }
+      .prepare('SELECT status, error_message, failure_reason FROM backup_jobs WHERE id = ?')
+      .get(jobId) as { status: string; error_message: string; failure_reason: string | null }
     expect(row.status).toBe('failed')
     expect(row.error_message).toBe('Job lease expired')
+    expect(row.failure_reason).toBe('lease_expired')
   })
 })

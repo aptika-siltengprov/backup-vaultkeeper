@@ -46,6 +46,7 @@ async function dispatchTrigger(ctx: {
     })
     updateStatus(ctx.job.id, 'rejected', {
       error_message: result.error || `${ctx.entityLabel} returned ${result.status}`,
+      failure_reason: 'trigger_rejected',
     })
   } else {
     logger.info('Backup trigger accepted by target, awaiting start', {

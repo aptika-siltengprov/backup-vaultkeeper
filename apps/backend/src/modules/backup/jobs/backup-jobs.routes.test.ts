@@ -1,8 +1,18 @@
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
 import { db } from '../../../db.js'
 import { buildApp } from '../../../test-utils/build-app.js'
+import { config } from '../../../config/index.js'
+import { encrypt } from '../../../utils/encryption.js'
+
+vi.mock('../apps/trigger-sender.js', () => ({
+  sendTrigger: vi.fn().mockResolvedValue({
+    success: false,
+    status: 502,
+    error: 'Upstream returned 502',
+  }),
+}))
 
 describe('GET /api/backup-jobs', () => {
   let app: Express
@@ -85,6 +95,59 @@ describe('GET /api/backup-jobs', () => {
       )
       db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
       db.prepare('DELETE FROM projects WHERE id IN (?, ?)').run(activeId, archivedId)
+    }
+  })
+
+  it('sets failure_reason=cancelled when cancelling an active job and trigger_rejected when trigger fails', async () => {
+    const now = new Date().toISOString()
+    const encryptedToken = encrypt('trig_test_secret', config.betterAuthSecret)
+    const projRes = db
+      .prepare(
+        'INSERT INTO projects (name, key, url, trigger_token_encrypted, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run('Failure Reason Proj', 'FRP', 'https://example.com/backup', encryptedToken, now, now)
+    const projId = Number(projRes.lastInsertRowid)
+
+    const targetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      )
+      .run('FRP Target', 'local', now, now)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    const cancelJobId = `job-cancel-reason-${Date.now()}`
+    let triggeredJobId: string | undefined
+
+    try {
+      db.prepare(
+        `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, started_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'manual', 'in_progress', ?, ?, ?, ?)`,
+      ).run(cancelJobId, projId, projId, targetId, now, now, now, now)
+
+      const cancelRes = await request(app)
+        .post(`/api/backup-jobs/${cancelJobId}/cancel?app_id=${projId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+      expect(cancelRes.status).toBe(200)
+      expect(cancelRes.body.status).toBe('failed')
+      expect(cancelRes.body.failure_reason).toBe('cancelled')
+
+      const triggerRes = await request(app)
+        .post('/api/backup-jobs/trigger')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ app_id: projId, storage_target_id: targetId })
+      expect(triggerRes.status).toBe(502)
+      triggeredJobId = triggerRes.body.id
+      expect(triggerRes.body.status).toBe('rejected')
+      expect(triggerRes.body.failure_reason).toBe('trigger_rejected')
+    } finally {
+      if (triggeredJobId) {
+        db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(triggeredJobId)
+      }
+      db.prepare('DELETE FROM backup_jobs WHERE id = ?').run(cancelJobId)
+      db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projId)
     }
   })
 })

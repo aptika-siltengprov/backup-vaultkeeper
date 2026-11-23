@@ -116,6 +116,7 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
       .set('Cookie', sessionCookie)
     expect(jobRes.status).toBe(200)
     expect(jobRes.body.status).toBe('rejected')
+    expect(jobRes.body.failure_reason).toBe('cancelled')
 
     // Backup key is intact (not revoked), and unarchiving restores auth
     const unarchiveRes = await request(app)

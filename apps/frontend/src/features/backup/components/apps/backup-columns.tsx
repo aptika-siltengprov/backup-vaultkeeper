@@ -2,6 +2,7 @@ import { DataTableColumnHeader } from '@/components/shared/data-table-column-hea
 import { StatusBadge } from '@/components/shared/status-badge'
 import { TriggerBadge } from '@/components/shared/trigger-badge'
 import type { BackupJob } from '@/types'
+import { formatFailureReason } from '@/features/backup/types/backup-job'
 import {
   RiDownload2Line,
   RiInformationLine,
@@ -231,11 +232,15 @@ export const getBackupColumns = (appId: number, onSuccess?: () => void): ColumnD
     header: ({ column }) => <DataTableColumnHeader column={column} title="Error" />,
     cell: ({ row }) => {
       const error = row.original.errorMessage
-      if (!error) return <span className="text-muted-foreground">-</span>
-      const truncated = error.length > 50 ? `${error.substring(0, 50)}...` : error
+      const reason = row.original.failureReason
+      if (!error && !reason) return <span className="text-muted-foreground">-</span>
+      const reasonLabel = reason ? formatFailureReason(reason) : null
+      const display =
+        reasonLabel && error ? `${reasonLabel}: ${error}` : (reasonLabel ?? error ?? '')
+      const truncated = display.length > 50 ? `${display.substring(0, 50)}...` : display
       return (
         <span
-          title={error}
+          title={display}
           className="text-destructive truncate max-w-[250px] inline-block cursor-help"
         >
           {truncated}

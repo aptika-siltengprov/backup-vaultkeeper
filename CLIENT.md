@@ -102,7 +102,7 @@ When an operator or Backup Schedule triggers a backup, the manager sends an HTTP
 - Verify the `Authorization: Bearer <TRIGGER_TOKEN>` header against your configured `TRIGGER_TOKEN`.
 - Return `202 Accepted` (or any `2xx`) within **10 seconds** and do **not** return a `3xx` redirect (redirects are treated as trigger failures).
 - Run the backup asynchronously.
-- **30-second startup window:** The job starts in `triggered` status and **must** transition to `in_progress` within **30 seconds** by calling `POST /api/backup-jobs/<job_id>/heartbeat` before creating the archive (or by calling `/upload-url` / `/upload` directly if streaming or finishing within 30s). If 30 seconds elapse without any of these calls, the manager sweeps the job to `failed` (`Job timed out`).
+- **30-second startup window:** The job starts in `triggered` status and **must** transition to `in_progress` within **30 seconds** by calling `POST /api/backup-jobs/<job_id>/heartbeat` before creating the archive (or by calling `/upload-url` / `/upload` directly if streaming or finishing within 30s). If 30 seconds elapse without any of these calls, the manager sweeps the job to `failed` (`Job timed out`, `failure_reason: "startup_timeout"`).
 
 #### Option B: Self-Initiated Backup (Client-Scheduled)
 
@@ -358,9 +358,9 @@ POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/heartbeat
 Authorization: Bearer <BACKUP_KEY>
 ```
 
-- Returns `200 OK` with the updated Backup Job record. If the job was in `triggered` status (within the 30-second startup window), this call transitions it to `in_progress` and initializes its lease.
+- Returns `200 OK` with the updated Backup Job record (including `lease_expires_at`). If the job was in `triggered` status (within the 30-second startup window), this call transitions it to `in_progress` and initializes its lease.
 - Returns `409 Conflict` if the job is in a terminal state (`success`, `failed`, or `rejected`), or if its 30-second startup window or lease has already expired.
-- If a lease expires or max runtime is exceeded, the manager sweeps the job to `failed` (`Job lease expired`).
+- If a lease expires or max runtime is exceeded, the manager sweeps the job to `failed` (`Job lease expired`, `failure_reason: "lease_expired"`).
 
 ---
 
@@ -393,7 +393,7 @@ Content-Type: application/json
   1. Confirms the file exists at `<project_id>/<job_id>/<file_name>`.
   2. Verifies the stored file size equals `bytes_uploaded`.
   3. For multipart S3 jobs, verifies the S3 `ETag` in O(1) via `HeadObject` without downloading the object; for single-PUT S3 and `local` jobs, verifies the SHA-256 digest matches `sha256`.
-  - If the artifact is definitively missing, truncated, or corrupted, the job is marked `failed` with the verification error message (`200 OK` with `status: "failed"`).
+  - If the artifact is definitively missing, truncated, or corrupted, the job is marked `failed` with the verification error message (`200 OK` with `status: "failed"` and `failure_reason: "verification_failed"`).
   - If the Storage Target is temporarily unreachable or returns a transient/infrastructure error during verification, the manager keeps the job `in_progress`, refreshes its lease, and responds with `503 Service Unavailable`. Clients **should retry** `POST /api/backup-jobs/<job_id>/result` with backoff when receiving `503` or network errors.
 
 #### Failure Payload
@@ -412,6 +412,19 @@ Content-Type: application/json
 
 - `error_message` is **required** (non-empty string) when `status` is `"failed"`. `bytes_uploaded`, `sha256`, and `file_name` are optional and stored as metadata if supplied.
 - **Client abort / early failure:** Sending `{ "status": "failed", "error_message": "..." }` is valid on **both** `triggered` and `in_progress` jobs and immediately transitions the job to `failed`, releasing the Project lock. (Sending `{ "status": "success" }` on a `triggered` job is rejected with `409 Conflict`.)
+
+#### Structured `failure_reason` Codes
+
+Failed and rejected Backup Jobs include a machine-readable `failure_reason` field (`null` for active or successful jobs):
+
+| Value | Meaning |
+| :--- | :--- |
+| `startup_timeout` | `triggered` job did not transition to `in_progress` within 30 seconds |
+| `lease_expired` | `in_progress` job exceeded its lease or max runtime cap |
+| `verification_failed` | Server-side artifact verification failed on `/result` |
+| `client_reported` | Client reported `status: "failed"` to `POST /:id/result` |
+| `trigger_rejected` | Outbound trigger webhook failed (HTTP error, network error, redirect, timeout) |
+| `cancelled` | Cancelled by operator (`POST /:id/cancel`) or rejected on Project archive |
 
 #### Idempotent Retries
 

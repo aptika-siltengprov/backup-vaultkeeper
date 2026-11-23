@@ -20,7 +20,7 @@ export function getJobById(
       `
       SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
              bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
-             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message, bj.failure_reason,
              bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
@@ -47,7 +47,7 @@ export function listBackupJobsForApp(
     .prepare(
       `
       SELECT bj.id, bj.app_id, bj.project_id, bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
-             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message, bj.failure_reason,
              bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at,
              COALESCE(st.name, 'Unknown Target') as storage_target_name
       FROM backup_jobs bj
@@ -73,7 +73,7 @@ export function sweepExpiredJobsReturning(
   const expired1 = db
     .prepare(
       `UPDATE backup_jobs
-       SET status = 'failed', error_message = 'Job timed out', completed_at = ?, updated_at = ?
+       SET status = 'failed', error_message = 'Job timed out', failure_reason = 'startup_timeout', completed_at = ?, updated_at = ?
        WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?
        RETURNING id, storage_target_id`,
     )
@@ -84,7 +84,7 @@ export function sweepExpiredJobsReturning(
   const expired2 = db
     .prepare(
       `UPDATE backup_jobs
-       SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
+       SET status = 'failed', error_message = 'Job lease expired', failure_reason = 'lease_expired', completed_at = ?, updated_at = ?
        WHERE ${scopeClause}status = 'in_progress'
          AND ((lease_expires_at IS NOT NULL AND lease_expires_at < ?)
            OR (started_at IS NOT NULL AND started_at < ?))
@@ -112,7 +112,7 @@ export function getActiveJobForProject(
       `
       SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
              bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
-             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message, bj.failure_reason,
              bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
@@ -135,7 +135,7 @@ export function getJobByIdempotencyKey(
       `
       SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
              bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
-             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message, bj.failure_reason,
              bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
       FROM backup_jobs bj
       LEFT JOIN projects p ON bj.project_id = p.id
@@ -158,7 +158,7 @@ export function rejectInFlightJobsForProject(projectId: number): number {
   const result = db
     .prepare(
       `UPDATE backup_jobs
-       SET status = 'rejected', error_message = 'Project archived', completed_at = ?, updated_at = ?
+       SET status = 'rejected', error_message = 'Project archived', failure_reason = 'cancelled', completed_at = ?, updated_at = ?
        WHERE project_id = ? AND status IN ('triggered', 'in_progress')`,
     )
     .run(now, now, projectId)
@@ -215,12 +215,12 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     INSERT INTO backup_jobs (
       id, app_id, project_id, storage_target_id, triggered_by, status,
       triggered_at, started_at, completed_at, bytes_uploaded,
-      duration_seconds, error_message, file_name, file_path,
+      duration_seconds, error_message, failure_reason, file_name, file_path,
       callback_url, lease_expires_at, idempotency_key, created_at, updated_at
     ) VALUES (
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
-      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?
     )
   `,
@@ -237,6 +237,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     data.bytes_uploaded ?? null,
     data.duration_seconds ?? null,
     data.error_message ?? null,
+    data.failure_reason ?? null,
     data.file_name ?? null,
     data.file_path ?? null,
     data.callback_url ?? null,
@@ -298,6 +299,10 @@ export function updateStatus(
       setClauses.push('error_message = ?')
       values.push(payload.error_message ?? null)
     }
+    if ('failure_reason' in metadata) {
+      setClauses.push('failure_reason = ?')
+      values.push(payload.failure_reason ?? null)
+    }
     if ('file_name' in metadata) {
       setClauses.push('file_name = ?')
       values.push(payload.file_name ?? null)
@@ -332,7 +337,7 @@ export function rejectActiveForApp(appId: number): number {
   const result = db
     .prepare(
       `UPDATE backup_jobs
-     SET status = 'rejected', error_message = 'App was deleted', updated_at = ?
+     SET status = 'rejected', error_message = 'App was deleted', failure_reason = 'cancelled', updated_at = ?
      WHERE app_id = ? AND status IN ('triggered', 'in_progress')`,
     )
     .run(now, appId)

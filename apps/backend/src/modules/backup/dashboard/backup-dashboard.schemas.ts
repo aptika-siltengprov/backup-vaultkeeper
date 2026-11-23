@@ -1,3 +1,5 @@
+import type { BackupFailureReason } from '../jobs/backup-jobs.schemas.js'
+
 export interface DashboardBackupJobResponse {
   id: string
   app_id: number
@@ -10,6 +12,7 @@ export interface DashboardBackupJobResponse {
   bytes_uploaded: number | null
   duration_seconds: number | null
   error_message: string | null
+  failure_reason: BackupFailureReason | null
   file_name: string | null
   file_path: string | null
   callback_url: string | null

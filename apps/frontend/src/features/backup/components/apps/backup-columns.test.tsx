@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { BackupRowActions } from './backup-columns'
+import { BackupRowActions, getBackupColumns } from './backup-columns'
 import type { BackupJob } from '@/types'
 
 // Mock the services that BackupRowActions imports
@@ -39,6 +39,7 @@ describe('BackupRowActions', () => {
     bytesUploaded: 1048576, // 1MB
     durationSeconds: 9,
     errorMessage: null,
+    failureReason: null,
     callbackUrl: null,
     createdAt: '2026-06-26T12:00:00Z',
     updatedAt: '2026-06-26T12:00:10Z',
@@ -75,5 +76,22 @@ describe('BackupRowActions', () => {
 
     expect(openSpy).toHaveBeenCalledWith('/api/backup-jobs/bk_123/download', '_blank')
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('displays formatted failureReason in the Error column', () => {
+    const columns = getBackupColumns(1)
+    const errorCol = columns.find(
+      (col) => 'accessorKey' in col && col.accessorKey === 'errorMessage',
+    )
+    expect(errorCol).toBeDefined()
+    const cellFn = errorCol!.cell as (ctx: { row: { original: BackupJob } }) => React.ReactNode
+    const failedJob: BackupJob = {
+      ...mockJob,
+      status: 'failed',
+      failureReason: 'lease_expired',
+      errorMessage: 'Job lease expired',
+    }
+    render(<>{cellFn({ row: { original: failedJob } })}</>)
+    expect(screen.getByText('Lease expired: Job lease expired')).toBeInTheDocument()
   })
 })

@@ -220,6 +220,11 @@ export function initDatabase(): void {
       logger.info('Adding idempotency_key column to backup_jobs table...')
       db.exec('ALTER TABLE backup_jobs ADD COLUMN idempotency_key TEXT;')
     }
+    const hasFailureReason = backupJobsColumns.some((col) => col.name === 'failure_reason')
+    if (!hasFailureReason) {
+      logger.info('Adding failure_reason column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN failure_reason TEXT;')
+    }
 
     db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_jobs_one_active_per_project

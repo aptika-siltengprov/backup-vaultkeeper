@@ -1,3 +1,24 @@
+export type BackupFailureReason =
+  | 'startup_timeout'
+  | 'lease_expired'
+  | 'verification_failed'
+  | 'client_reported'
+  | 'trigger_rejected'
+  | 'cancelled'
+
+const FAILURE_REASON_LABELS: Record<BackupFailureReason, string> = {
+  startup_timeout: 'Startup timeout',
+  lease_expired: 'Lease expired',
+  verification_failed: 'Verification failed',
+  client_reported: 'Client reported failure',
+  trigger_rejected: 'Trigger rejected',
+  cancelled: 'Cancelled',
+}
+
+export function formatFailureReason(reason: BackupFailureReason): string {
+  return FAILURE_REASON_LABELS[reason] ?? reason
+}
+
 export interface BackupJob {
   id: string
   appId: number
@@ -11,6 +32,7 @@ export interface BackupJob {
   bytesUploaded: number | null
   durationSeconds: number | null
   errorMessage: string | null
+  failureReason: BackupFailureReason | null
   fileName: string | null
   filePath: string | null
   callbackUrl: string | null
@@ -31,6 +53,7 @@ export interface BackupJobResponse {
   bytes_uploaded: number | null
   duration_seconds: number | null
   error_message: string | null
+  failure_reason?: BackupFailureReason | null
   file_name: string | null
   file_path: string | null
   callback_url: string | null
@@ -55,6 +78,7 @@ export function mapBackupJobResponse(job: BackupJobResponse): BackupJob {
     bytesUploaded: job.bytes_uploaded,
     durationSeconds: job.duration_seconds,
     errorMessage: job.error_message,
+    failureReason: job.failure_reason ?? null,
     fileName: job.file_name,
     filePath: job.file_path,
     callbackUrl: job.callback_url,

@@ -161,6 +161,7 @@ describe('POST /api/backup-jobs/:id/result', () => {
     expect(res.status).toBe(200)
     expect(res.body.status).toBe('success')
     expect(res.body.sha256).toBe(validSha256)
+    expect(res.body.failure_reason).toBeNull()
 
     const verifications = db
       .prepare(
@@ -188,6 +189,7 @@ describe('POST /api/backup-jobs/:id/result', () => {
     expect(res.status).toBe(200)
     expect(res.body.status).toBe('failed')
     expect(res.body.error_message).toBeTruthy()
+    expect(res.body.failure_reason).toBe('verification_failed')
 
     const verifications = db
       .prepare(
@@ -326,6 +328,7 @@ describe('POST /api/backup-jobs/:id/result', () => {
         error_message: 'pg_dump exited with code 1',
       })
     expect(firstFailed.status).toBe(200)
+    expect(firstFailed.body.failure_reason).toBe('client_reported')
 
     const retryFailed = await request(app)
       .post(`/api/backup-jobs/${failedJobId}/result`)

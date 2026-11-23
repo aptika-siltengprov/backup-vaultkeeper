@@ -98,16 +98,26 @@ describe('scheduler executeTick', () => {
       await executeTick(now)
 
       const trigRow = db
-        .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
-        .get(trigJobId) as { status: string; error_message: string | null }
+        .prepare('SELECT status, error_message, failure_reason FROM backup_jobs WHERE id = ?')
+        .get(trigJobId) as {
+        status: string
+        error_message: string | null
+        failure_reason: string | null
+      }
       const progRow = db
-        .prepare('SELECT status, error_message FROM backup_jobs WHERE id = ?')
-        .get(progJobId) as { status: string; error_message: string | null }
+        .prepare('SELECT status, error_message, failure_reason FROM backup_jobs WHERE id = ?')
+        .get(progJobId) as {
+        status: string
+        error_message: string | null
+        failure_reason: string | null
+      }
 
       expect(trigRow.status).toBe('failed')
       expect(trigRow.error_message).toBe('Job timed out')
+      expect(trigRow.failure_reason).toBe('startup_timeout')
       expect(progRow.status).toBe('failed')
       expect(progRow.error_message).toBe('Job lease expired')
+      expect(progRow.failure_reason).toBe('lease_expired')
     } finally {
       db.prepare('DELETE FROM backup_jobs WHERE id IN (?, ?)').run(trigJobId, progJobId)
       db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)

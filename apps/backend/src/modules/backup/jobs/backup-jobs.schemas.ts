@@ -1,5 +1,17 @@
 import { z } from 'zod'
 
+export const BACKUP_FAILURE_REASONS = [
+  'startup_timeout',
+  'lease_expired',
+  'verification_failed',
+  'client_reported',
+  'trigger_rejected',
+  'cancelled',
+] as const
+
+export const backupFailureReasonSchema = z.enum(BACKUP_FAILURE_REASONS)
+export type BackupFailureReason = z.infer<typeof backupFailureReasonSchema>
+
 export const backupJobSchema = z.object({
   id: z.string().trim().min(1, 'ID is required'),
   app_id: z.number().int({ message: 'app_id must be an integer' }),
@@ -16,6 +28,7 @@ export const backupJobSchema = z.object({
   bytes_uploaded: z.number().int().nonnegative().nullable().optional(),
   duration_seconds: z.number().nonnegative().nullable().optional(),
   error_message: z.string().trim().nullable().optional(),
+  failure_reason: backupFailureReasonSchema.nullable().optional(),
   file_name: z.string().trim().nullable().optional(),
   file_path: z.string().trim().nullable().optional(),
   sha256: z.string().trim().nullable().optional(),
@@ -54,6 +67,7 @@ export const createBackupJobSchema = z.object({
   bytes_uploaded: z.number().int().nonnegative().nullable().optional(),
   duration_seconds: z.number().nonnegative().nullable().optional(),
   error_message: z.string().trim().nullable().optional(),
+  failure_reason: backupFailureReasonSchema.nullable().optional(),
   file_name: z.string().trim().nullable().optional(),
   file_path: z.string().trim().nullable().optional(),
   sha256: z.string().trim().nullable().optional(),
@@ -77,6 +91,7 @@ export const updateBackupJobStatusSchema = z.object({
   bytes_uploaded: z.number().int().nonnegative().nullable().optional(),
   duration_seconds: z.number().nonnegative().nullable().optional(),
   error_message: z.string().trim().nullable().optional(),
+  failure_reason: backupFailureReasonSchema.nullable().optional(),
   file_name: z.string().trim().nullable().optional(),
   file_path: z.string().trim().nullable().optional(),
   sha256: z.string().trim().nullable().optional(),
