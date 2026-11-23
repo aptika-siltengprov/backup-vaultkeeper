@@ -208,6 +208,123 @@ Content-Type: application/json
 - **Upload:** Send an HTTP `PUT` with the archive body directly to `upload_url`, including every header in `required_headers`. Do **not** include `Authorization: Bearer <BACKUP_KEY>` on the S3 request.
 - The object is stored at `<s3_path>/<project_id>/<job_id>/<file_name>` (or `<project_id>/<job_id>/<file_name>` if `s3_path` is empty).
 
+#### Path A2: S3 Storage Targets (Multipart Upload & Streaming)
+
+Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`PUT` limit, streaming unknown-length pipes (`pg_dump | gzip`) without staging to local disk, or needing per-part retries on unreliable networks.
+
+> **5 MiB Minimum Part Size:** S3 requires every part **except the final part** to be at least **5 MiB (`5,242,880` bytes)**. Buffer at least 8–64 MiB per part when streaming.
+
+1. **Initiate Multipart Upload** (at most one `open` upload per job; transitions `triggered` → `in_progress` and starts lease; idempotent `200 OK` if re-initiated with the same `file_name`, `409 Conflict` if a different `file_name` is already `open`):
+   ```http
+   POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/multipart-uploads
+   Authorization: Bearer <BACKUP_KEY>
+   Content-Type: application/json
+
+   {
+     "file_name": "db.sql.gz",
+     "content_type": "application/gzip"
+   }
+   ```
+   Response (`201 Created` or `200 OK`): `{ "upload_id": "mpu_...", "file_path": "...", "status": "open" }`.
+
+2. **Request Per-Part Upload Grants** (1–100 unique part numbers in `1..10000`; TTL is clamped to `min(BACKUP_PRESIGNED_URL_TTL_SECONDS, remaining_lease_seconds)`):
+   ```http
+   POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/multipart-uploads/<upload_id>/parts
+   Authorization: Bearer <BACKUP_KEY>
+   Content-Type: application/json
+
+   {
+     "part_numbers": [1]
+   }
+   ```
+   Response (`200 OK`): `{ "upload_id": "mpu_...", "expires_at": "...", "parts": [{ "part_number": 1, "upload_url": "https://...", "method": "PUT" }] }`.
+   Upload each part with `PUT <upload_url>` (no `BACKUP_KEY` header) and capture the `ETag` response header. If a part fails or its URL expires, renew the job lease with `/heartbeat` if needed and re-request the same `part_number` to retry only that part.
+
+3. **Complete Multipart Upload** (submits all `{ part_number, etag }` pairs):
+   ```http
+   POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/multipart-uploads/<upload_id>/complete
+   Authorization: Bearer <BACKUP_KEY>
+   Content-Type: application/json
+
+   {
+     "parts": [
+       { "part_number": 1, "etag": "\"abc123...\"" },
+       { "part_number": 2, "etag": "\"def456...\"" }
+     ]
+   }
+   ```
+   Response (`200 OK`): `{ "upload_id": "mpu_...", "file_path": "...", "etag": "...", "bytes_uploaded": 16777216 }`.
+
+4. **Explicit Abort on Local Failure** (discards S3 parts immediately; idempotent on `aborted`, `409 Conflict` on `completed`):
+   ```http
+   POST <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/multipart-uploads/<upload_id>/abort
+   Authorization: Bearer <BACKUP_KEY>
+   ```
+   Cancelling a job, reporting `status: "failed"` to `/result`, or letting the job lease expire also triggers best-effort server-side `AbortMultipartUpload` cleanup.
+
+5. **Report Completion (`/result`):** Call `POST /api/backup-jobs/<job_id>/result` with `status: "success"`, `file_name`, and `bytes_uploaded`. `sha256` is **optional** for completed multipart S3 jobs (if supplied, it is stored as metadata without triggering a full-object download). The manager verifies multipart S3 backups in **O(1)** via `HeadObject` (`ContentLength` + `ETag`).
+
+##### Streaming `pg_dump | gzip` Example
+
+```python
+import os, subprocess, requests
+
+BASE = os.environ["BACKUP_MONITOR_URL"]
+HEADERS = {"Authorization": f"Bearer {os.environ['BACKUP_KEY']}"}
+PART_SIZE = 16 * 1024 * 1024  # 16 MiB (>= 5 MiB S3 minimum for non-final parts)
+
+job = requests.post(f"{BASE}/api/backup-jobs/start", headers=HEADERS, json={}).json()
+job_id = job["job_id"]
+mpu = requests.post(
+    f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads",
+    headers=HEADERS,
+    json={"file_name": "db.sql.gz", "content_type": "application/gzip"},
+).json()
+upload_id = mpu["upload_id"]
+
+proc = subprocess.Popen("pg_dump \"$DATABASE_URL\" | gzip -c", shell=True, stdout=subprocess.PIPE)
+parts, total_bytes, part_num = [], 0, 1
+
+try:
+    while True:
+        chunk = proc.stdout.read(PART_SIZE)
+        if not chunk:
+            break
+        requests.post(f"{BASE}/api/backup-jobs/{job_id}/heartbeat", headers=HEADERS).raise_for_status()
+        grant = requests.post(
+            f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/parts",
+            headers=HEADERS,
+            json={"part_numbers": [part_num]},
+        ).json()["parts"][0]
+        put_res = requests.put(grant["upload_url"], data=chunk)
+        put_res.raise_for_status()
+        parts.append({"part_number": part_num, "etag": put_res.headers["ETag"]})
+        total_bytes += len(chunk)
+        part_num += 1
+
+    if proc.wait() != 0 or not parts:
+        raise RuntimeError("pg_dump | gzip failed or produced empty output")
+
+    requests.post(
+        f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/complete",
+        headers=HEADERS,
+        json={"parts": parts},
+    ).raise_for_status()
+    requests.post(
+        f"{BASE}/api/backup-jobs/{job_id}/result",
+        headers=HEADERS,
+        json={"status": "success", "file_name": "db.sql.gz", "bytes_uploaded": total_bytes},
+    ).raise_for_status()
+except Exception as exc:
+    requests.post(f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/abort", headers=HEADERS)
+    requests.post(
+        f"{BASE}/api/backup-jobs/{job_id}/result",
+        headers=HEADERS,
+        json={"status": "failed", "error_message": str(exc)},
+    )
+    raise
+```
+
 #### Path B: Local Storage Targets (Direct Stream)
 
 For `local` targets, stream the archive body directly to the manager:
@@ -268,13 +385,13 @@ Content-Type: application/json
 ```
 
 - `bytes_uploaded`: **Required** (integer > 0).
-- `sha256`: **Required** (64-character hex string).
+- `sha256`: **Required** (64-character hex string) for single-PUT S3 and `local` Backup Jobs. **Optional** for Backup Jobs with a `completed` S3 Multipart Upload matching `file_name` (stored as metadata when provided).
 - `file_name`: Valid basename of the uploaded file. Required so the manager can locate `<project_id>/<job_id>/<file_name>` on the Storage Target.
 - `duration_seconds`: Optional non-negative number.
 - **Server-side verification:** Before marking the job `success`, the manager verifies the artifact on the Storage Target:
   1. Confirms the file exists at `<project_id>/<job_id>/<file_name>`.
   2. Verifies the stored file size equals `bytes_uploaded`.
-  3. Verifies the stored file's SHA-256 digest matches `sha256` (for both `local` and `s3` targets).
+  3. For multipart S3 jobs, verifies the S3 `ETag` in O(1) via `HeadObject` without downloading the object; for single-PUT S3 and `local` jobs, verifies the SHA-256 digest matches `sha256`.
   - If the artifact is definitively missing, truncated, or corrupted, the job is marked `failed` with the verification error message (`200 OK` with `status: "failed"`).
   - If the Storage Target is temporarily unreachable or returns a transient/infrastructure error during verification, the manager keeps the job `in_progress`, refreshes its lease, and responds with `503 Service Unavailable`. Clients **should retry** `POST /api/backup-jobs/<job_id>/result` with backoff when receiving `503` or network errors.
 

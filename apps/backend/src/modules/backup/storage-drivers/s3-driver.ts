@@ -173,12 +173,15 @@ export class S3StorageDriver implements StorageDriver {
       }),
     )
     const size = response.ContentLength ?? 0
+    const rawEtag = response.ETag?.replace(/^"+|"+$/g, '')
+    const etag = rawEtag ? rawEtag : undefined
+    const baseStats: FileStats = etag ? { size, etag } : { size }
     if (!options?.computeSha256) {
-      return { size }
+      return baseStats
     }
     if (response.ChecksumSHA256) {
       const sha256 = Buffer.from(response.ChecksumSHA256, 'base64').toString('hex').toLowerCase()
-      return { size, sha256 }
+      return { ...baseStats, sha256 }
     }
     const getResponse = await client.send(
       new GetObjectCommand({
@@ -193,7 +196,7 @@ export class S3StorageDriver implements StorageDriver {
       stream.on('end', () => resolve(hash.digest('hex')))
       stream.on('error', (streamErr) => reject(new GetObjectStreamError(streamErr)))
     })
-    return { size, sha256 }
+    return { ...baseStats, sha256 }
   }
 
   async stat(filePath: string, options?: StatOptions): Promise<FileStats> {

@@ -5,6 +5,7 @@ export type TestResult = { success: true; message: string } | { success: false; 
 export interface FileStats {
   size: number
   sha256?: string
+  etag?: string
 }
 
 export interface StatOptions {

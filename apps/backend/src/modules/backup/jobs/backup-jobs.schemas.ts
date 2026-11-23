@@ -137,13 +137,6 @@ export const resultCallbackSchema = z
           path: ['bytes_uploaded'],
         })
       }
-      if (!data.sha256) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'sha256 is required when status is success',
-          path: ['sha256'],
-        })
-      }
     }
     if (data.status === 'failed') {
       if (!data.error_message || data.error_message.trim() === '') {

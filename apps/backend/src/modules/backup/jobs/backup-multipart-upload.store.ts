@@ -16,6 +16,31 @@ export function getOpenMultipartUploadForJob(
     .get(backupJobId) as MultipartUploadRecord | undefined
 }
 
+export function getCompletedMultipartUploadForJob(
+  backupJobId: string,
+  match: { fileName?: string | null; filePath?: string | null },
+): MultipartUploadRecord | undefined {
+  if (match.fileName) {
+    return db
+      .prepare(
+        `SELECT * FROM backup_job_multipart_uploads
+         WHERE backup_job_id = ? AND status = 'completed' AND file_name = ?
+         ORDER BY completed_at DESC LIMIT 1`,
+      )
+      .get(backupJobId, match.fileName) as MultipartUploadRecord | undefined
+  }
+  if (match.filePath) {
+    return db
+      .prepare(
+        `SELECT * FROM backup_job_multipart_uploads
+         WHERE backup_job_id = ? AND status = 'completed' AND file_path = ?
+         ORDER BY completed_at DESC LIMIT 1`,
+      )
+      .get(backupJobId, match.filePath) as MultipartUploadRecord | undefined
+  }
+  return undefined
+}
+
 export function createMultipartUploadRecord(input: {
   id: string
   backup_job_id: string

@@ -74,14 +74,14 @@ router.post(
 router.post(
   '/:id/cancel',
   requireAuth,
-  wrap((req, res) => {
+  wrap(async (req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {
       throw new AppError('Invalid job ID', 400)
     }
     const appId = parseId(req.query.app_id, 'app_id')
 
-    const job = cancelJob(jobId, appId)
+    const job = await cancelJob(jobId, appId)
     res.status(200).json(job)
   }),
 )

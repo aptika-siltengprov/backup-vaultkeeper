@@ -2,6 +2,7 @@ import { db } from '../../../db.js'
 import { logger } from '../../../utils/logger.js'
 import { AppError } from '../../../utils/app-error.js'
 import { getJobById } from './backup-jobs.store.js'
+import { getCompletedMultipartUploadForJob } from './backup-multipart-upload.store.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { isStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import { getStorageDriver } from '../storage-drivers/index.js'
@@ -33,13 +34,22 @@ export interface VerifyArtifactParams {
   filePath: string | null
   expectedBytes: number | null
   expectedSha256?: string | null
+  expectedEtag?: string | null
   verifiedBy: 'user' | 'system'
 }
 
 export async function verifyArtifactOnTarget(
   params: VerifyArtifactParams,
 ): Promise<BackupFileVerification> {
-  const { jobId, storageTargetId, filePath, expectedBytes, expectedSha256, verifiedBy } = params
+  const {
+    jobId,
+    storageTargetId,
+    filePath,
+    expectedBytes,
+    expectedSha256,
+    expectedEtag,
+    verifiedBy,
+  } = params
   const now = new Date().toISOString()
 
   let status: 'success' | 'failed' = 'success'
@@ -64,8 +74,11 @@ export async function verifyArtifactOnTarget(
       }
 
       const driver = getStorageDriver(target)
+      const isMultipartEtagCheck = target.type === 's3' && Boolean(expectedEtag)
       const computeSha256 =
-        (target.type === 'local' || target.type === 's3') && Boolean(expectedSha256)
+        !isMultipartEtagCheck &&
+        (target.type === 'local' || target.type === 's3') &&
+        Boolean(expectedSha256)
 
       try {
         const fileStats = await driver.stat(filePath, { computeSha256 })
@@ -78,6 +91,11 @@ export async function verifyArtifactOnTarget(
         ) {
           status = 'failed'
           errorMessage = `Size mismatch: expected ${expectedBytes} bytes, found ${fileSizeOnTarget} bytes`
+        } else if (isMultipartEtagCheck && expectedEtag) {
+          if ((fileStats.etag ?? '') !== expectedEtag) {
+            status = 'failed'
+            errorMessage = `ETag mismatch: expected ${expectedEtag}, found ${fileStats.etag ?? 'none'}`
+          }
         } else if (
           computeSha256 &&
           expectedSha256 &&
@@ -148,12 +166,17 @@ export async function verifyBackupFile(
 
   validateRelativePath(job.file_path)
 
+  const completedMultipart = getCompletedMultipartUploadForJob(jobId, {
+    filePath: job.file_path,
+  })
+
   return verifyArtifactOnTarget({
     jobId,
     storageTargetId: job.storage_target_id,
     filePath: job.file_path,
     expectedBytes: job.bytes_uploaded ?? null,
     expectedSha256: job.sha256 ?? null,
+    expectedEtag: completedMultipart?.etag ?? null,
     verifiedBy,
   })
 }

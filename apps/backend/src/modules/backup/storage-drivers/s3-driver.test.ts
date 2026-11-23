@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { S3Client } from '@aws-sdk/client-s3'
+import { S3Client, HeadObjectCommand } from '@aws-sdk/client-s3'
 import { S3StorageDriver } from './s3-driver.js'
 import { createMockTarget } from './test-fixtures.js'
 import { Readable } from 'node:stream'
@@ -154,6 +154,20 @@ describe('S3StorageDriver', () => {
 
       expect(sendSpy).toHaveBeenCalledTimes(2)
       expect(stats).toEqual({ size: payload.length, sha256: expectedHex })
+    })
+
+    it('returns normalized etag alongside size from HeadObject and never invokes GetObject when computeSha256 is false', async () => {
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
+        ContentLength: 10485760,
+        ETag: '"abc123def456-2"',
+      } as never)
+
+      const driver = new S3StorageDriver(baseTarget)
+      const stats = await driver.stat('backups/db.tar.gz', { computeSha256: false })
+
+      expect(sendSpy).toHaveBeenCalledTimes(1)
+      expect(sendSpy.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand)
+      expect(stats).toEqual({ size: 10485760, etag: 'abc123def456-2' })
     })
   })
 

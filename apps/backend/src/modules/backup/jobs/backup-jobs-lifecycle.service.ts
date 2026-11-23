@@ -18,6 +18,8 @@ import {
   updateStatus,
 } from './backup-jobs.store.js'
 import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
+import { abortOpenMultipartUploadForJob } from './backup-multipart-cleanup.js'
+import { getCompletedMultipartUploadForJob } from './backup-multipart-upload.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
 
 export interface ReportResultData {
@@ -30,7 +32,7 @@ export interface ReportResultData {
   sha256?: string | null
 }
 
-export function cancelJob(jobId: string, appId: number): BackupJob {
+export async function cancelJob(jobId: string, appId: number): Promise<BackupJob> {
   const job = getJobById(jobId)
   if (!job) {
     throw new AppError('Backup job not found', 404)
@@ -43,10 +45,12 @@ export function cancelJob(jobId: string, appId: number): BackupJob {
   }
 
   const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
-  return updateStatus(jobId, targetStatus, {
+  const updated = updateStatus(jobId, targetStatus, {
     error_message: 'Cancelled by user',
     completed_at: new Date().toISOString(),
   })
+  await abortOpenMultipartUploadForJob(jobId, job.storage_target_id)
+  return updated
 }
 
 export function markInProgress(jobId: string, appId: number, targetId: number): BackupJob {
@@ -122,14 +126,24 @@ export async function reportResult(
   }
 
   if (data.status === 'failed') {
-    return updateStatus(jobId, 'failed', {
+    const updated = updateStatus(jobId, 'failed', {
       ...baseMetadata,
       error_message: data.error_message ?? null,
     })
+    await abortOpenMultipartUploadForJob(jobId, fresh.storage_target_id)
+    return updated
   }
 
   if (fresh.status === 'triggered') {
     validateStateTransition(fresh.status, 'success')
+  }
+
+  const completedMultipart = data.file_name
+    ? getCompletedMultipartUploadForJob(jobId, { fileName: data.file_name })
+    : undefined
+
+  if (!normalizedSha256 && !completedMultipart) {
+    throw new AppError('sha256 is required when status is success', 400)
   }
 
   let verification
@@ -140,6 +154,7 @@ export async function reportResult(
       filePath: canonicalFilePath,
       expectedBytes: data.bytes_uploaded ?? null,
       expectedSha256: normalizedSha256,
+      expectedEtag: completedMultipart?.etag ?? null,
       verifiedBy: 'system',
     })
   } catch (error: unknown) {

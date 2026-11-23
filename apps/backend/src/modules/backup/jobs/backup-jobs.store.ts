@@ -8,6 +8,8 @@ import {
   type BackupJob,
 } from './backup-jobs.schemas.js'
 import { allowedTransitions } from './backup-jobs.domain.js'
+import { abortOpenMultipartUploadForJob } from './backup-multipart-cleanup.js'
+import { getOpenMultipartUploadForJob } from './backup-multipart-upload.store.js'
 import { parseOrThrow } from '../../../utils/validation.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
@@ -68,23 +70,38 @@ export function sweepExpiredJobs(projectOrAppId?: number): number {
   const scopeClause = projectOrAppId !== undefined ? '(project_id = ? OR app_id = ?) AND ' : ''
   const scopeParams = projectOrAppId !== undefined ? [projectOrAppId, projectOrAppId] : []
 
-  const r1 = db
+  const expired1 = db
     .prepare(
       `UPDATE backup_jobs
        SET status = 'failed', error_message = 'Job timed out', completed_at = ?, updated_at = ?
-       WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?`,
+       WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?
+       RETURNING id, storage_target_id`,
     )
-    .run(now, now, ...scopeParams, triggeredCutoff)
-  const r2 = db
+    .all(now, now, ...scopeParams, triggeredCutoff) as Array<{
+    id: string
+    storage_target_id: number
+  }>
+  const expired2 = db
     .prepare(
       `UPDATE backup_jobs
        SET status = 'failed', error_message = 'Job lease expired', completed_at = ?, updated_at = ?
        WHERE ${scopeClause}status = 'in_progress'
          AND ((lease_expires_at IS NOT NULL AND lease_expires_at < ?)
-           OR (started_at IS NOT NULL AND started_at < ?))`,
+           OR (started_at IS NOT NULL AND started_at < ?))
+       RETURNING id, storage_target_id`,
     )
-    .run(now, now, ...scopeParams, now, maxRuntimeCutoff)
-  return r1.changes + r2.changes
+    .all(now, now, ...scopeParams, now, maxRuntimeCutoff) as Array<{
+    id: string
+    storage_target_id: number
+  }>
+
+  const expired = [...expired1, ...expired2]
+  for (const row of expired) {
+    if (getOpenMultipartUploadForJob(row.id)) {
+      void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
+    }
+  }
+  return expired.length
 }
 
 export function getActiveJobForProject(
