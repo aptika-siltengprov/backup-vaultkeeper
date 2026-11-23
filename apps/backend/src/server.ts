@@ -17,6 +17,8 @@ async function startServer() {
     server = app.listen(config.port, () => {
       logger.info(`Server running on port ${config.port} in ${config.nodeEnv} mode`)
     })
+    // Allow long-running streaming backup uploads/downloads; bounded by Nginx 30m timeout and job leases
+    server.requestTimeout = 0
   } catch (error) {
     logger.error('Failed to start server during initialization', error)
     process.exit(1)
