@@ -78,7 +78,11 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
   return applyTypeConditionalMasks(row, row.type)
 }
 
-export function getStorageTargetWithSecrets(id: number): StorageTargetResponse {
+export function getStorageTargetWithSecrets(
+  id: number,
+  options?: { includeDeleted?: boolean },
+): StorageTargetResponse {
+  const deletedFilter = options?.includeDeleted ? '' : ' AND deleted_at IS NULL'
   const row = db
     .prepare(
       `
@@ -87,7 +91,7 @@ export function getStorageTargetWithSecrets(id: number): StorageTargetResponse {
         s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
         local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
       FROM storage_targets
-      WHERE id = ? AND deleted_at IS NULL
+      WHERE id = ?${deletedFilter}
       `,
     )
     .get(id) as StorageTargetResponse | undefined
@@ -237,12 +241,29 @@ export function deleteStorageTarget(id: number): void {
     throw new AppError('Storage target not found', 404)
   }
 
+  const activeJob = db
+    .prepare(
+      `SELECT id FROM backup_jobs
+       WHERE storage_target_id = ? AND status IN ('triggered', 'in_progress')
+       LIMIT 1`,
+    )
+    .get(id) as { id: string } | undefined
+
+  if (activeJob) {
+    throw new AppError('Cannot delete storage target while active backup jobs are running', 409)
+  }
+
   const now = new Date().toISOString()
-  db.prepare('UPDATE storage_targets SET deleted_at = ?, status = ? WHERE id = ?').run(
-    now,
-    'inactive',
-    id,
-  )
+  db.transaction(() => {
+    db.prepare('UPDATE storage_targets SET deleted_at = ?, status = ? WHERE id = ?').run(
+      now,
+      'inactive',
+      id,
+    )
+    db.prepare(
+      'UPDATE projects SET default_storage_target_id = NULL WHERE default_storage_target_id = ?',
+    ).run(id)
+  })()
 }
 
 export function updateStorageTarget(

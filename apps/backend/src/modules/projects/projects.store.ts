@@ -101,7 +101,7 @@ export function getProjectById(projectId: number): ProjectDetails {
 
 export function createProject(
   input: CreateProjectInput & { logoPath?: string | null },
-): ProjectRecord {
+): ProjectRecord & { trigger_token?: string } {
   const existingKey = db.prepare('SELECT id FROM projects WHERE key = ?').get(input.key)
   if (existingKey) {
     throw new AppError(`Project key '${input.key}' already in use`, 409)
@@ -119,15 +119,27 @@ export function createProject(
   const description = input.description ?? null
   const overviewMarkdown = input.overviewMarkdown ?? ''
 
+  let triggerTokenHash: string | null = null
+  let triggerTokenEncrypted: string | null = null
+  let generatedPlainToken: string | undefined
+
+  if (input.url) {
+    const token = createEncryptedTriggerToken()
+    generatedPlainToken = token.plainToken
+    triggerTokenHash = token.hash
+    triggerTokenEncrypted = token.encrypted
+  }
+
   const created = db.transaction(() => {
     const stmt = db.prepare(`
       INSERT INTO projects (
         name, key, emoji, description, overview_markdown, logo_path,
-        url, default_storage_target_id, backup_schedule, verification_schedule,
+        url, trigger_token_hash, trigger_token_encrypted,
+        default_storage_target_id, backup_schedule, verification_schedule,
         expected_backup_interval_hours,
         task_seq, archived_at, created_at, updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
     `)
     const info = stmt.run(
       input.name,
@@ -137,6 +149,8 @@ export function createProject(
       overviewMarkdown,
       input.logoPath ?? null,
       input.url ?? null,
+      triggerTokenHash,
+      triggerTokenEncrypted,
       input.defaultStorageTargetId ?? null,
       input.backupSchedule ?? null,
       input.verificationSchedule ?? null,
@@ -151,7 +165,8 @@ export function createProject(
     return db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as ProjectRow
   })()
 
-  return mapRow(created)
+  const record = mapRow(created)
+  return generatedPlainToken ? { ...record, trigger_token: generatedPlainToken } : record
 }
 
 export function updateProject(

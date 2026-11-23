@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { validateCron } from '@/lib/cron-validate'
 import type { Project } from '@/features/projects'
 import type { StorageTarget } from '../types'
 import { updateProjectBackupConfig } from '../api/project-backup-api'
@@ -68,6 +69,19 @@ export function BackupConfigDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!project) return
+
+    const trimmedBackupSchedule = backupSchedule.trim()
+    if (trimmedBackupSchedule && !validateCron(trimmedBackupSchedule)) {
+      setError('Backup Schedule must be a valid 5-field UTC cron expression (e.g. 0 2 * * *)')
+      return
+    }
+
+    const trimmedVerificationSchedule = verificationSchedule.trim()
+    if (trimmedVerificationSchedule && !validateCron(trimmedVerificationSchedule)) {
+      setError('Verification Schedule must be a valid 5-field UTC cron expression (e.g. 0 4 * * *)')
+      return
+    }
+
     setSaving(true)
     setError(null)
 
@@ -79,8 +93,8 @@ export function BackupConfigDialog({
       url: url.trim() || null,
       defaultStorageTargetId:
         defaultStorageTargetId === 'none' ? null : Number(defaultStorageTargetId),
-      backupSchedule: backupSchedule.trim() || null,
-      verificationSchedule: verificationSchedule.trim() || null,
+      backupSchedule: trimmedBackupSchedule || null,
+      verificationSchedule: trimmedVerificationSchedule || null,
       expectedBackupIntervalHours: parsedInterval,
     })
 
@@ -122,10 +136,13 @@ export function BackupConfigDialog({
               <Input
                 id="backup-webhook-url"
                 type="url"
-                placeholder="https://example.com/api/backup/trigger"
+                placeholder="https://example.com"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                Base URL only — <code>/api/backup/trigger</code> is appended automatically.
+              </p>
             </div>
 
             <div className="space-y-2">

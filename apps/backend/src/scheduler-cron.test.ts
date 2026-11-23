@@ -112,6 +112,22 @@ describe('validate', () => {
   it('returns false for too few fields', () => {
     expect(validate('* * *')).toBe(false)
   })
+
+  it('returns false for 6-field cron expressions', () => {
+    expect(validate('0 0 2 * * *')).toBe(false)
+  })
+
+  it('supports day-of-week 7 and named days in both cronMatches and getNextCronRun', () => {
+    expect(validate('0 2 * * 7')).toBe(true)
+    expect(validate('0 2 * * SUN')).toBe(true)
+
+    // 2026-11-22 is Sunday; 2026-11-23 is Monday
+    expect(cronMatches('0 2 * * 7', new Date('2026-11-22T02:00:00.000Z'))).toBe(true)
+    expect(cronMatches('0 2 * * 7', new Date('2026-11-23T02:00:00.000Z'))).toBe(false)
+
+    const nextSun = getNextCronRun('0 2 * * SUN', new Date('2026-11-23T00:00:00.000Z'))
+    expect(nextSun).toBe('2026-11-29T02:00:00.000Z')
+  })
 })
 
 describe('UTC consistency under non-UTC process TZ', () => {

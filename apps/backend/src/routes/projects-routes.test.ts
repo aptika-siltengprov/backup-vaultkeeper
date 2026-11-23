@@ -571,4 +571,59 @@ describe('Projects API Endpoints', () => {
       expect(clearPatch.body.expectedBackupIntervalHours).toBeNull()
     })
   })
+
+  describe('Backup URL & Cron Validation and Trigger Token on Create', () => {
+    it('generates trigger_token and strips trailing slashes when creating a project with url', async () => {
+      const res = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'With Webhook',
+          key: 'WHK',
+          url: 'https://example.com///',
+          backupSchedule: '0 2 * * *',
+        })
+
+      expect(res.status).toBe(201)
+      expect(res.body.url).toBe('https://example.com')
+      expect(res.body.hasTriggerToken).toBe(true)
+      expect(res.body.trigger_token).toMatch(/^tr_/)
+    })
+
+    it('rejects url ending with /api/backup/trigger and invalid/6-field cron expressions', async () => {
+      const badUrlRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'Bad URL',
+          key: 'BURL',
+          url: 'https://example.com/api/backup/trigger/',
+        })
+      expect(badUrlRes.status).toBe(400)
+
+      const badCronRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'Bad Cron',
+          key: 'BCRN',
+          backupSchedule: 'invalid-cron',
+        })
+      expect(badCronRes.status).toBe(400)
+
+      const sixFieldCronRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'Six Field Cron',
+          key: 'SIX',
+          verificationSchedule: '0 0 2 * * *',
+        })
+      expect(sixFieldCronRes.status).toBe(400)
+    })
+  })
 })

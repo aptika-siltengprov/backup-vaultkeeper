@@ -16,7 +16,7 @@ export async function abortOpenMultipartUploadForJob(
 
   const now = new Date().toISOString()
   try {
-    const target = getStorageTargetWithSecrets(storageTargetId)
+    const target = getStorageTargetWithSecrets(storageTargetId, { includeDeleted: true })
     if (target.type === 's3') {
       await abortS3MultipartUpload(target, openUpload.object_key, openUpload.s3_upload_id)
     }

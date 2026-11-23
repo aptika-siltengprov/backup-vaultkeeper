@@ -28,29 +28,55 @@ describe('deriveBackupOverdue', () => {
     expect(result).toEqual({ overdue: false, overdue_since: null })
   })
 
-  it('uses cron-derived interval (1h) + max(15m, 25% = 15m) = 75m grace boundary', () => {
-    // 1h interval -> grace = 15m -> deadline = 75m after lastSuccessAt
-    const atExactBoundary = deriveBackupOverdue({
+  it('uses next scheduled run + max(15m, min(6h, 25% of gap)) for cron schedules', () => {
+    // Hourly schedule (0 * * * *): lastSuccessAt = 10:45:00Z -> nextRun = 11:00:00Z (gap = 15m -> grace = 15m -> deadline = 11:15:00Z)
+    const beforeDeadline = deriveBackupOverdue({
       archived: false,
       backupSchedule: '0 * * * *',
       expectedBackupIntervalHours: 24, // ignored because backupSchedule is set
-      lastSuccessAt: '2026-11-19T10:45:00.000Z', // 75m before 12:00:00Z
+      lastSuccessAt: '2026-11-19T10:45:00.000Z',
       projectCreatedAt: '2026-11-01T00:00:00.000Z',
-      now,
+      now: new Date('2026-11-19T11:15:00.000Z'),
     })
-    expect(atExactBoundary).toEqual({ overdue: false, overdue_since: null })
+    expect(beforeDeadline).toEqual({ overdue: false, overdue_since: null })
 
-    const pastBoundary = deriveBackupOverdue({
+    const pastDeadline = deriveBackupOverdue({
       archived: false,
       backupSchedule: '0 * * * *',
       expectedBackupIntervalHours: 24,
-      lastSuccessAt: '2026-11-19T10:44:59.000Z', // 75m 1s before 12:00:00Z
+      lastSuccessAt: '2026-11-19T10:45:00.000Z',
       projectCreatedAt: '2026-11-01T00:00:00.000Z',
-      now,
+      now: new Date('2026-11-19T11:15:01.000Z'),
     })
-    expect(pastBoundary).toEqual({
+    expect(pastDeadline).toEqual({
       overdue: true,
-      overdue_since: '2026-11-19T11:59:59.000Z',
+      overdue_since: '2026-11-19T11:15:00.000Z',
+    })
+  })
+
+  it('does not falsely flag weekday schedules (0 2 * * 1-5) as overdue over the weekend', () => {
+    // Friday 2026-11-20T02:00:00Z -> next run is Monday 2026-11-23T02:00:00Z (72h gap -> grace capped at 6h -> deadline Monday 08:00Z)
+    const onSaturday = deriveBackupOverdue({
+      archived: false,
+      backupSchedule: '0 2 * * 1-5',
+      expectedBackupIntervalHours: null,
+      lastSuccessAt: '2026-11-20T02:00:00.000Z',
+      projectCreatedAt: '2026-11-01T00:00:00.000Z',
+      now: new Date('2026-11-21T12:00:00.000Z'),
+    })
+    expect(onSaturday).toEqual({ overdue: false, overdue_since: null })
+
+    const pastMondayGrace = deriveBackupOverdue({
+      archived: false,
+      backupSchedule: '0 2 * * 1-5',
+      expectedBackupIntervalHours: null,
+      lastSuccessAt: '2026-11-20T02:00:00.000Z',
+      projectCreatedAt: '2026-11-01T00:00:00.000Z',
+      now: new Date('2026-11-23T08:00:01.000Z'),
+    })
+    expect(pastMondayGrace).toEqual({
+      overdue: true,
+      overdue_since: '2026-11-23T08:00:00.000Z',
     })
   })
 

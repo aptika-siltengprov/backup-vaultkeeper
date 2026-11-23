@@ -68,7 +68,7 @@ export async function verifyArtifactOnTarget(
     }
 
     if (status === 'success') {
-      const target = getStorageTargetWithSecrets(storageTargetId)
+      const target = getStorageTargetWithSecrets(storageTargetId, { includeDeleted: true })
       if (!isStorageTargetTypeEnabled(target.type)) {
         throw new AppError(`${target.type.toUpperCase()} storage targets are disabled`, 503)
       }
@@ -190,7 +190,8 @@ export async function scheduleVerification(projectId: number): Promise<BackupFil
       SELECT bj.id, bj.triggered_at
       FROM backup_jobs bj
       INNER JOIN projects p ON bj.project_id = p.id
-      WHERE bj.project_id = ? AND bj.status = 'success' AND p.archived_at IS NULL
+      INNER JOIN storage_targets st ON bj.storage_target_id = st.id
+      WHERE bj.project_id = ? AND bj.status = 'success' AND p.archived_at IS NULL AND st.deleted_at IS NULL
       ORDER BY bj.triggered_at DESC
       LIMIT ?
     `,
@@ -217,6 +218,14 @@ export async function scheduleVerification(projectId: number): Promise<BackupFil
           error.message,
         )
         break
+      }
+      if (error instanceof AppError && error.statusCode === 404) {
+        logger.warn(
+          'Scheduled verification skipped job %s for project %d because target or job was not found',
+          job.id,
+          projectId,
+        )
+        continue
       }
       throw error
     }

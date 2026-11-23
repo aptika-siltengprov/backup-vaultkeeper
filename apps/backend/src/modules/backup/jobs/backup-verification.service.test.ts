@@ -209,4 +209,64 @@ describe('scheduleVerification', () => {
       db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
     }
   })
+
+  it('allows manual verifyBackupFile on soft-deleted targets, while scheduleVerification skips them', async () => {
+    const now = new Date().toISOString()
+    const earlier = new Date(Date.now() - 60_000).toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run('Verify SoftDel Proj', 'VSDP', now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    const deletedTargetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, status, deleted_at, s3_bucket, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run('Deleted S3 Target', 's3', 'inactive', now, 'deleted-bucket', now, now)
+    const deletedTargetId = Number(deletedTargetRes.lastInsertRowid)
+
+    const activeTargetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, status, s3_bucket, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run('Active S3 Target', 's3', 'active', 'active-bucket', now, now)
+    const activeTargetId = Number(activeTargetRes.lastInsertRowid)
+
+    const deletedTargetJobId = 'job-verify-deleted-target'
+    const activeTargetJobId = 'job-verify-active-target'
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, file_name, file_path, bytes_uploaded, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, 'manual', 'success', ?, 'del.tar.gz', 'backups/del.tar.gz', 1234, ?, ?)`,
+    ).run(deletedTargetJobId, projectId, deletedTargetId, now, now, now)
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, file_name, file_path, bytes_uploaded, created_at, updated_at)
+       VALUES (?, NULL, ?, ?, 'manual', 'success', ?, 'act.tar.gz', 'backups/act.tar.gz', 1234, ?, ?)`,
+    ).run(activeTargetJobId, projectId, activeTargetId, earlier, earlier, earlier)
+
+    mockStat.mockResolvedValue({ size: 1234 })
+
+    try {
+      const manualResult = await verifyBackupFile(deletedTargetJobId, 'user')
+      expect(manualResult.status).toBe('success')
+
+      const scheduledResults = await scheduleVerification(projectId)
+      expect(scheduledResults).toHaveLength(1)
+      expect(scheduledResults[0].backup_job_id).toBe(activeTargetJobId)
+      expect(scheduledResults[0].status).toBe('success')
+    } finally {
+      db.prepare('DELETE FROM backup_file_verifications WHERE backup_job_id IN (?, ?)').run(
+        deletedTargetJobId,
+        activeTargetJobId,
+      )
+      db.prepare('DELETE FROM backup_jobs WHERE id IN (?, ?)').run(
+        deletedTargetJobId,
+        activeTargetJobId,
+      )
+      db.prepare('DELETE FROM storage_targets WHERE id IN (?, ?)').run(
+        deletedTargetId,
+        activeTargetId,
+      )
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+    }
+  })
 })

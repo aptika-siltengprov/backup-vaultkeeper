@@ -29,4 +29,14 @@ describe('sendTrigger', () => {
     })
     expect(body).not.toHaveProperty('callback_url')
   })
+
+  it('strips trailing slashes from appUrl before appending /api/backup/trigger', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await sendTrigger('https://client.example.com///', 'trig_secret', 'bk_123', 7)
+
+    expect(result).toEqual({ success: true, status: 202 })
+    expect(fetchMock.mock.calls[0][0]).toBe('https://client.example.com/api/backup/trigger')
+  })
 })

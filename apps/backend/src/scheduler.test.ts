@@ -50,6 +50,37 @@ describe('scheduler executeTick', () => {
     }
   })
 
+  it('continues processing other projects when one project has a malformed cron expression', async () => {
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const badName = `sched-bad-${Date.now()}`
+    const goodName = `sched-good-${Date.now()}`
+
+    const badRes = db
+      .prepare(
+        `INSERT INTO projects (name, key, verification_schedule, created_at, updated_at)
+         VALUES (?, ?, 'not-a-cron', ?, ?)`,
+      )
+      .run(badName, `B${Date.now() % 10000}`, nowIso, nowIso)
+    const badId = Number(badRes.lastInsertRowid)
+
+    const goodRes = db
+      .prepare(
+        `INSERT INTO projects (name, key, verification_schedule, created_at, updated_at)
+         VALUES (?, ?, '* * * * *', ?, ?)`,
+      )
+      .run(goodName, `G${Date.now() % 10000}`, nowIso, nowIso)
+    const goodId = Number(goodRes.lastInsertRowid)
+
+    try {
+      await expect(executeTick(now)).resolves.toBeUndefined()
+      expect(scheduleVerification).toHaveBeenCalledWith(goodId)
+      expect(scheduleVerification).not.toHaveBeenCalledWith(badId)
+    } finally {
+      db.prepare('DELETE FROM projects WHERE id IN (?, ?)').run(badId, goodId)
+    }
+  })
+
   it('sweeps expired triggered and in_progress jobs to failed on tick', async () => {
     const now = new Date()
     const nowIso = now.toISOString()

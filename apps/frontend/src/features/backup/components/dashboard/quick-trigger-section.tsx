@@ -2,15 +2,21 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { RiPlayLine } from '@remixicon/react'
 import { Link } from '@tanstack/react-router'
-import type { App } from '../../types'
+import type { App, StorageTarget } from '../../types'
 
 export interface QuickTriggerSectionProps {
   apps: App[]
+  storageTargets?: StorageTarget[]
   onTrigger: (app: App) => void
 }
 
-export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProps) {
+export function QuickTriggerSection({
+  apps,
+  storageTargets = [],
+  onTrigger,
+}: QuickTriggerSectionProps) {
   const appsWithDefault = apps.filter((app) => app.defaultStorageTargetId !== null)
+  const targetById = new Map(storageTargets.map((target) => [target.id, target]))
 
   return (
     <div className="space-y-4">
@@ -25,6 +31,10 @@ export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProp
           ) : (
             <div className="divide-y">
               {appsWithDefault.map((app) => {
+                const resolvedTarget =
+                  app.defaultStorageTargetId !== null
+                    ? (targetById.get(app.defaultStorageTargetId) ?? app.defaultStorageTarget)
+                    : app.defaultStorageTarget
                 const logoUrl = app.logoPath
                   ? app.logoPath.startsWith('http')
                     ? app.logoPath
@@ -50,7 +60,7 @@ export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProp
                         </Link>
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 min-w-0">
                           <span className="truncate">
-                            Default: {app.defaultStorageTarget?.name}
+                            Default: {resolvedTarget?.name ?? 'Unknown Target'}
                           </span>
                         </div>
                       </div>
@@ -59,7 +69,7 @@ export function QuickTriggerSection({ apps, onTrigger }: QuickTriggerSectionProp
                       size="sm"
                       variant="outline"
                       onClick={() => onTrigger(app)}
-                      disabled={app.defaultStorageTarget?.status !== 'active'}
+                      disabled={resolvedTarget?.status !== 'active'}
                       className="ml-2"
                     >
                       <RiPlayLine className="h-4 w-4" />

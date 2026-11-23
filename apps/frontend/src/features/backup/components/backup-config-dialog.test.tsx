@@ -105,5 +105,28 @@ describe('BackupConfigDialog', () => {
 
     expect(screen.getByLabelText('Backup Schedule (UTC)')).toBeInTheDocument()
     expect(screen.getByLabelText('Verification Schedule (UTC)')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('https://example.com')).toBeInTheDocument()
+  })
+
+  it('rejects invalid cron expressions before submitting', async () => {
+    render(
+      <BackupConfigDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        project={makeProject()}
+        storageTargets={storageTargets}
+        onSuccess={vi.fn()}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText(/backup schedule/i), {
+      target: { value: 'invalid-cron' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save/i }))
+
+    expect(
+      await screen.findByText(/Backup Schedule must be a valid 5-field UTC cron expression/i),
+    ).toBeInTheDocument()
+    expect(updateProjectBackupConfigMock).not.toHaveBeenCalled()
   })
 })

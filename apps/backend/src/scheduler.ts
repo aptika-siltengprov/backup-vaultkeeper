@@ -24,21 +24,18 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
   const projects = listSchedulableProjects()
 
   for (const project of projects) {
-    if (
-      project.backup_schedule &&
-      project.url &&
-      project.trigger_token_encrypted &&
-      cronMatches(project.backup_schedule, now)
-    ) {
+    if (project.backup_schedule && project.url && project.trigger_token_encrypted) {
       try {
-        const job = await triggerProjectBackup(project.id, { mode: 'scheduled' })
-        logger.info(
-          'Scheduled backup for project %s (%d): job %s status %s',
-          project.name,
-          project.id,
-          job.id,
-          job.status,
-        )
+        if (cronMatches(project.backup_schedule, now)) {
+          const job = await triggerProjectBackup(project.id, { mode: 'scheduled' })
+          logger.info(
+            'Scheduled backup for project %s (%d): job %s status %s',
+            project.name,
+            project.id,
+            job.id,
+            job.status,
+          )
+        }
       } catch (err) {
         logger.error(
           'Failed to schedule backup for project %s (%d): %s',
@@ -49,15 +46,17 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
       }
     }
 
-    if (project.verification_schedule && cronMatches(project.verification_schedule, now)) {
+    if (project.verification_schedule) {
       try {
-        const verifications = await scheduleVerification(project.id)
-        logger.info(
-          'Scheduled verification for project %s (%d): %d files checked',
-          project.name,
-          project.id,
-          verifications.length,
-        )
+        if (cronMatches(project.verification_schedule, now)) {
+          const verifications = await scheduleVerification(project.id)
+          logger.info(
+            'Scheduled verification for project %s (%d): %d files checked',
+            project.name,
+            project.id,
+            verifications.length,
+          )
+        }
       } catch (err) {
         logger.error(
           'Failed to schedule verification for project %s (%d): %s',

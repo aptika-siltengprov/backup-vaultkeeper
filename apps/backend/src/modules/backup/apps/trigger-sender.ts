@@ -27,7 +27,8 @@ export async function sendTrigger(
     }
   }
 
-  const triggerEndpoint = `${appUrl}/api/backup/trigger`
+  const baseUrl = appUrl.replace(/\/+$/, '')
+  const triggerEndpoint = `${baseUrl}/api/backup/trigger`
   logger.debug('Sending trigger HTTP request', {
     jobId,
     triggerEndpoint,

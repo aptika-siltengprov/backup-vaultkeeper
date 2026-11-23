@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validateFiveFieldCron } from '../../utils/cron.js'
 
 export const projectKeySchema = z
   .string()
@@ -14,6 +15,29 @@ const nullableTrimmedString = z
   .nullable()
   .optional()
 
+const nullableBackupUrl = z
+  .string()
+  .trim()
+  .transform((val) => {
+    if (val === '') return null
+    return val.replace(/\/+$/, '')
+  })
+  .refine((val) => val === null || !/\/api\/backup\/trigger$/i.test(val), {
+    message: 'Enter the base URL only — /api/backup/trigger is appended automatically',
+  })
+  .nullable()
+  .optional()
+
+const nullableCronSchedule = z
+  .string()
+  .trim()
+  .transform((val) => (val === '' ? null : val))
+  .refine((val) => val === null || validateFiveFieldCron(val), {
+    message: 'Must be a valid 5-field UTC cron expression',
+  })
+  .nullable()
+  .optional()
+
 export const createProjectSchema = z.object({
   name: z.string().trim().min(1, 'Project name is required').max(100),
   key: projectKeySchema,
@@ -21,11 +45,11 @@ export const createProjectSchema = z.object({
   description: nullableTrimmedString,
   overviewMarkdown: z.string().optional(),
   tags: z.array(z.string().trim().min(1).max(50)).optional(),
-  url: nullableTrimmedString,
+  url: nullableBackupUrl,
   defaultStorageTargetId: z.number().int().positive().nullable().optional(),
-  backupSchedule: nullableTrimmedString,
+  backupSchedule: nullableCronSchedule,
   expectedBackupIntervalHours: z.number().positive().nullable().optional(),
-  verificationSchedule: nullableTrimmedString,
+  verificationSchedule: nullableCronSchedule,
 })
 
 export const updateProjectSchema = z
@@ -37,11 +61,11 @@ export const updateProjectSchema = z
     tags: z.array(z.string().trim().min(1).max(50)).optional(),
     archived: z.boolean().optional(),
     clearLogo: z.boolean().optional(),
-    url: nullableTrimmedString,
+    url: nullableBackupUrl,
     defaultStorageTargetId: z.number().int().positive().nullable().optional(),
-    backupSchedule: nullableTrimmedString,
+    backupSchedule: nullableCronSchedule,
     expectedBackupIntervalHours: z.number().positive().nullable().optional(),
-    verificationSchedule: nullableTrimmedString,
+    verificationSchedule: nullableCronSchedule,
     key: z.unknown().optional(),
   })
   .refine((data) => data.key === undefined, {

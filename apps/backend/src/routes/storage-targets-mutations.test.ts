@@ -454,5 +454,50 @@ describe('Storage Targets - Mutation (PUT/DELETE) API', () => {
       expect(createRes.status).toBe(201)
       expect(createRes.body.name).toBe('Reusable Name')
     })
+
+    it('blocks delete with 409 when active backup jobs exist, and clears project default_storage_target_id when deleted', async () => {
+      const now = new Date().toISOString()
+      const targetRes = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, status, created_at, updated_at, local_path)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('Active Job Target', 'local', 'active', now, now, '/tmp/active-job')
+      const targetId = Number(targetRes.lastInsertRowid)
+
+      const projRes = db
+        .prepare(
+          `INSERT INTO projects (name, key, default_storage_target_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run('Default Target Proj', 'DTP', targetId, now, now)
+      const projectId = Number(projRes.lastInsertRowid)
+
+      const jobId = `bk_active_${Date.now()}`
+      db.prepare(
+        `INSERT INTO backup_jobs (id, project_id, storage_target_id, triggered_by, status, triggered_at, created_at, updated_at)
+         VALUES (?, ?, ?, 'manual', 'in_progress', ?, ?, ?)`,
+      ).run(jobId, projectId, targetId, now, now, now)
+
+      const blockedRes = await request(app)
+        .delete(`/api/storage-targets/${targetId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+      expect(blockedRes.status).toBe(409)
+
+      // Mark job terminal and retry delete
+      db.prepare("UPDATE backup_jobs SET status = 'success' WHERE id = ?").run(jobId)
+
+      const deleteRes = await request(app)
+        .delete(`/api/storage-targets/${targetId}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+      expect(deleteRes.status).toBe(204)
+
+      const projectRow = db
+        .prepare('SELECT default_storage_target_id FROM projects WHERE id = ?')
+        .get(projectId) as { default_storage_target_id: number | null }
+      expect(projectRow.default_storage_target_id).toBeNull()
+    })
   })
 })

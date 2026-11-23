@@ -108,6 +108,7 @@ export function BackupDashboardPage({
                 </div>
                 <QuickTriggerSection
                   apps={apps}
+                  storageTargets={storageTargets}
                   onTrigger={(app) => {
                     setTriggerApp(app)
                     setTriggerOpen(true)

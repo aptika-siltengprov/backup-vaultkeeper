@@ -43,7 +43,8 @@ export interface BackupJob {
 
 export interface BackupJobResponse {
   id: string
-  app_id: number
+  app_id: number | null
+  project_id?: number | null
   storage_target_id: number
   triggered_by: 'manual' | 'self' | 'scheduled'
   status: 'triggered' | 'in_progress' | 'success' | 'failed' | 'rejected'
@@ -66,7 +67,7 @@ export interface BackupJobResponse {
 export function mapBackupJobResponse(job: BackupJobResponse): BackupJob {
   return {
     id: job.id,
-    appId: job.app_id,
+    appId: job.project_id ?? job.app_id ?? 0,
     storageTargetId: job.storage_target_id,
     storageTargetName: job.storage_target_name || 'Unknown Target',
     appName: job.app_name,

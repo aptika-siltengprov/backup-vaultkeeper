@@ -27,7 +27,7 @@ export async function getBackupFileStream(jobId: string): Promise<DownloadResult
     throw new AppError('Backup file path is outside project job scope', 403)
   }
 
-  const target = getStorageTargetWithSecrets(job.storage_target_id)
+  const target = getStorageTargetWithSecrets(job.storage_target_id, { includeDeleted: true })
   assertStorageTargetTypeEnabled(target.type)
   const fileName = job.file_name || `backup-${jobId}`
 

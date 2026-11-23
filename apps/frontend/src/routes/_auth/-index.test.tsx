@@ -34,15 +34,11 @@ const mockAppsRaw: AppResponse[] = [
     url: 'http://appone.com',
     description: 'First description',
     status: 'active',
-    logo_path: null,
+    logoPath: null,
     tags: ['tag1'],
-    created_at: '2026-06-16T12:00:00.000Z',
-    updated_at: '2026-06-16T12:00:00.000Z',
-    default_storage_target_id: 101,
-    default_storage_target: {
-      name: 'Target A',
-      status: 'active',
-    },
+    createdAt: '2026-06-16T12:00:00.000Z',
+    updatedAt: '2026-06-16T12:00:00.000Z',
+    defaultStorageTargetId: 101,
   },
   {
     id: 2,
@@ -50,12 +46,11 @@ const mockAppsRaw: AppResponse[] = [
     url: 'https://apptwo.org',
     description: 'Second description',
     status: 'inactive',
-    logo_path: null,
+    logoPath: null,
     tags: ['tag2'],
-    created_at: '2026-06-16T13:00:00.000Z',
-    updated_at: '2026-06-16T13:00:00.000Z',
-    default_storage_target_id: null,
-    default_storage_target: null,
+    createdAt: '2026-06-16T13:00:00.000Z',
+    updatedAt: '2026-06-16T13:00:00.000Z',
+    defaultStorageTargetId: null,
   },
 ]
 
@@ -78,7 +73,8 @@ const mockStatsRaw = {
   recent_jobs: [
     {
       id: 'bk_123',
-      app_id: 1,
+      app_id: null,
+      project_id: 1,
       storage_target_id: 101,
       triggered_by: 'manual',
       status: 'success',
@@ -192,13 +188,25 @@ function renderDashboardRoute({
     errorComponent: DashboardErrorComponent,
   })
 
+  const projectDetailRoute = createRoute({
+    getParentRoute: () => authRoute,
+    path: '/projects/$projectId',
+    component: () => {
+      const { projectId } = projectDetailRoute.useParams()
+      return <div>Project Detail {projectId}</div>
+    },
+  })
+
   const loginRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/login',
     component: () => <div>Login Page</div>,
   })
 
-  const routeTree = rootRoute.addChildren([authRoute.addChildren([dashboardTestRoute]), loginRoute])
+  const routeTree = rootRoute.addChildren([
+    authRoute.addChildren([dashboardTestRoute, projectDetailRoute]),
+    loginRoute,
+  ])
 
   const history = createMemoryHistory({
     initialEntries: ['/'],
@@ -256,7 +264,17 @@ describe('Dashboard Route', () => {
     // Quick Trigger section
     expect(screen.getByRole('heading', { name: 'Quick Trigger' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'App One' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Trigger' })).toBeInTheDocument()
+    expect(screen.getByText('Default: Target A')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Trigger' })).toBeEnabled()
+  })
+
+  it('navigates to project backups tab when clicking a recent job row', async () => {
+    renderDashboardRoute()
+
+    expect(await screen.findByRole('heading', { name: 'Recent Backup Jobs' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('bk_123...'))
+
+    expect(await screen.findByText('Project Detail 1')).toBeInTheDocument()
   })
 
   it('renders empty state when no apps exist at all', async () => {

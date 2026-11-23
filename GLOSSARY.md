@@ -145,8 +145,10 @@ _Avoid_: Redaction, credential obfuscation, secret hiding
 
 **Soft-delete**:
 The deletion policy for Storage Targets where records are marked deleted
-and `inactive` rather than physically removed so historical Backup Job
-references remain intact.
+and `inactive` rather than physically removed, blocked while active Backup
+Jobs exist and clearing any Project's Default Storage Target. Historical
+Backup Jobs remain downloadable and manually verifiable, while scheduled
+verifications skip soft-deleted targets.
 _Avoid_: Archive, deactivate, remove
 
 **Trigger Token**:
@@ -182,12 +184,12 @@ when triggering a backup but overridable by the operator.
 _Avoid_: Primary target, assigned target, preferred target
 
 **Backup Schedule**:
-A cron expression configured per Project that defines when the monitoring
+A five-field UTC cron expression configured per Project that defines when the monitoring
 system should automatically trigger a backup.
 _Avoid_: Trigger schedule, automatic trigger schedule, cron trigger
 
 **Verification Schedule**:
-A cron expression configured per Project that defines when the monitoring
+A five-field UTC cron expression configured per Project that defines when the monitoring
 system should automatically run a Backup File Verification check.
 _Avoid_: Health check schedule, automatic check schedule, file check cron
 
@@ -202,7 +204,7 @@ An optional per-Project duration declaring how often a successful Backup Job sho
 _Avoid_: Backup frequency, heartbeat interval, SLA
 
 **Overdue Backup**:
-A derived Backup state, never stored, in which a Project has no successful Backup Job within its expected interval plus a grace period.
+A derived Backup state, never stored, in which a Project has no successful Backup Job by its next scheduled run (for a Backup Schedule) or within its Expected Backup Interval, plus a grace period.
 _Avoid_: Missed backup, stale backup, dead-man's-switch
 
 ### Task & Project Management
