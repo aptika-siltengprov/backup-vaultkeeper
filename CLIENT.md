@@ -388,6 +388,7 @@ Content-Type: application/json
 - `sha256`: **Required** (64-character hex string) for single-PUT S3 and `local` Backup Jobs. **Optional** for Backup Jobs with a `completed` S3 Multipart Upload matching `file_name` (stored as metadata when provided).
 - `file_name`: Valid basename of the uploaded file. Required so the manager can locate `<project_id>/<job_id>/<file_name>` on the Storage Target.
 - `duration_seconds`: Optional non-negative number.
+- Any `file_path` field is ignored; the manager always derives the path as `<project_id>/<job_id>/<file_name>`.
 - **Server-side verification:** Before marking the job `success`, the manager verifies the artifact on the Storage Target:
   1. Confirms the file exists at `<project_id>/<job_id>/<file_name>`.
   2. Verifies the stored file size equals `bytes_uploaded`.
@@ -409,7 +410,7 @@ Content-Type: application/json
 }
 ```
 
-- `error_message` is **required** (non-empty string) when `status` is `"failed"`.
+- `error_message` is **required** (non-empty string) when `status` is `"failed"`. `bytes_uploaded`, `sha256`, and `file_name` are optional and stored as metadata if supplied.
 - **Client abort / early failure:** Sending `{ "status": "failed", "error_message": "..." }` is valid on **both** `triggered` and `in_progress` jobs and immediately transitions the job to `failed`, releasing the Project lock. (Sending `{ "status": "success" }` on a `triggered` job is rejected with `409 Conflict`.)
 
 #### Idempotent Retries
@@ -427,11 +428,13 @@ Retrying `POST /api/backup-jobs/<job_id>/result` for an already-terminal job (`s
 
 ### Common Error Responses
 
+> Error body shapes: `401`/`403` from `BACKUP_KEY` authentication return `{ "error": "<message>" }` (e.g. `Unauthorized`, `Project is archived`). Other errors return `{ "status": "error", "message": "<message>" }`, plus `job_id` on some `409` responses. Clients should rely on the HTTP status code rather than parsing the body.
+
 | Status | Meaning |
 | ------ | ------- |
-| `400`  | Invalid request body/file name, or upload endpoint mismatched with Storage Target type (e.g. `/upload-url` on `local`, `/upload` on `s3`). |
+| `400`  | Invalid request body/file name; upload endpoint mismatched with Storage Target type (e.g. `/upload-url` on `local`, `/upload` on `s3`); or, on `/start`, the Project is archived, no Storage Target is specified/configured, or the Storage Target is missing, inactive, or of a disabled type (e.g. `sftp`). |
 | `401`  | Missing, invalid, or revoked `BACKUP_KEY`. |
-| `403`  | Project is archived, job belongs to another Project, or Storage Target is inactive. |
+| `403`  | Any request with a `BACKUP_KEY` of an archived Project, job belongs to another Project, or Storage Target is inactive (`/upload-url`, `/upload`, multipart). |
 | `404`  | Backup Job not found. |
 | `409`  | Active job already exists (`/start`), job lease expired or invalid state transition (`/heartbeat`, `/upload-url`, `/upload`), or conflicting `/result` retry. |
 | `410`  | Retired endpoint called. |
