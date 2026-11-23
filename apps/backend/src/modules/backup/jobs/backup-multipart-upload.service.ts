@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { config } from '../../../config/index.js'
 import { AppError } from '../../../utils/app-error.js'
+import { logger } from '../../../utils/logger.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
 import {
@@ -55,6 +56,30 @@ function assertOpenUpload(upload: MultipartUploadRecord, actionLabel: string): v
   }
 }
 
+function resolveExistingOpenUpload(
+  existingOpen: MultipartUploadRecord,
+  fileName: string,
+): { created: boolean; upload: InitiateMultipartUploadResponse } {
+  if (existingOpen.file_name === fileName) {
+    return {
+      created: false,
+      upload: {
+        upload_id: existingOpen.id,
+        file_path: existingOpen.file_path,
+        status: existingOpen.status,
+      },
+    }
+  }
+  throw new AppError(
+    `Backup job already has an open multipart upload for '${existingOpen.file_name}'`,
+    409,
+  )
+}
+
+function isSqliteUniqueConstraintError(err: unknown): boolean {
+  return err instanceof Error && (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE'
+}
+
 export async function initiateMultipartUpload(
   jobId: string,
   projectId: number,
@@ -68,20 +93,7 @@ export async function initiateMultipartUpload(
 
   const existingOpen = getOpenMultipartUploadForJob(jobId)
   if (existingOpen) {
-    if (existingOpen.file_name === fileName) {
-      return {
-        created: false,
-        upload: {
-          upload_id: existingOpen.id,
-          file_path: existingOpen.file_path,
-          status: existingOpen.status,
-        },
-      }
-    }
-    throw new AppError(
-      `Backup job already has an open multipart upload for '${existingOpen.file_name}'`,
-      409,
-    )
+    return resolveExistingOpenUpload(existingOpen, fileName)
   }
 
   const relativeFilePath = `${buildJobFilePrefix(projectId, jobId)}${fileName}`
@@ -89,15 +101,33 @@ export async function initiateMultipartUpload(
 
   const s3UploadId = await createS3MultipartUpload(target, objectKey, input.content_type)
 
-  const record = createMultipartUploadRecord({
-    id: randomUUID(),
-    backup_job_id: jobId,
-    s3_upload_id: s3UploadId,
-    file_name: fileName,
-    file_path: relativeFilePath,
-    object_key: objectKey,
-    now: new Date().toISOString(),
-  })
+  let record: MultipartUploadRecord
+  try {
+    record = createMultipartUploadRecord({
+      id: randomUUID(),
+      backup_job_id: jobId,
+      s3_upload_id: s3UploadId,
+      file_name: fileName,
+      file_path: relativeFilePath,
+      object_key: objectKey,
+      now: new Date().toISOString(),
+    })
+  } catch (err: unknown) {
+    if (isSqliteUniqueConstraintError(err)) {
+      await abortS3MultipartUpload(target, objectKey, s3UploadId).catch((abortErr: unknown) => {
+        logger.warn(
+          'Best-effort S3 AbortMultipartUpload failed after concurrent initiate race for job %s: %s',
+          jobId,
+          abortErr instanceof Error ? abortErr.message : String(abortErr),
+        )
+      })
+      const winner = getOpenMultipartUploadForJob(jobId)
+      if (winner) {
+        return resolveExistingOpenUpload(winner, fileName)
+      }
+    }
+    throw err
+  }
 
   return {
     created: true,

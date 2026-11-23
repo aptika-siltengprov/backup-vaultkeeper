@@ -7,25 +7,14 @@ import {
   CompleteMultipartUploadCommand,
   HeadObjectCommand,
   GetObjectCommand,
-  AbortMultipartUploadCommand,
 } from '@aws-sdk/client-s3'
 import { buildApp } from '../../../test-utils/build-app.js'
-import { db } from '../../../db.js'
 import { createProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
-import {
-  createJob,
-  getActiveJobForProject,
-  getJobById,
-  sweepExpiredJobs,
-} from './backup-jobs.store.js'
-import {
-  getOpenMultipartUploadForJob,
-  getMultipartUploadById,
-} from './backup-multipart-upload.store.js'
+import { createJob } from './backup-jobs.store.js'
 
-describe('Backup job S3 multipart O(1) verification and orphan cleanup', () => {
+describe('Backup job S3 multipart O(1) verification', () => {
   let app: Express
   let sessionCookie: string
   let projectId: number
@@ -88,9 +77,6 @@ describe('Backup job S3 multipart O(1) verification and orphan cleanup', () => {
       }
       if (command instanceof HeadObjectCommand) {
         return { ContentLength: 10485760, ETag: '"abc123def456-2"' }
-      }
-      if (command instanceof AbortMultipartUploadCommand) {
-        return {}
       }
       return {}
     }) as never)
@@ -282,123 +268,6 @@ describe('Backup job S3 multipart O(1) verification and orphan cleanup', () => {
       const sentCommands = sendSpy.mock.calls.map((call) => call[0])
       expect(sentCommands.some((c) => c instanceof HeadObjectCommand)).toBe(true)
       expect(sentCommands.some((c) => c instanceof GetObjectCommand)).toBe(false)
-    })
-  })
-
-  describe('Orphan multipart upload cleanup', () => {
-    it('aborts open multipart upload on job cancel and tolerates S3 abort failure', async () => {
-      const sendSpy = spyS3Send()
-      const job = createJob({
-        project_id: projectId,
-        storage_target_id: s3TargetId,
-        status: 'triggered',
-        triggered_by: 'manual',
-      })
-
-      const uploadId = await initiateMultipartForJob(job.id, 'db.sql.gz')
-      sendSpy.mockRestore()
-
-      const abortSpy = spyS3Send((command) => {
-        if (command instanceof AbortMultipartUploadCommand) {
-          throw new Error('S3 network outage')
-        }
-        return {}
-      })
-
-      const cancelRes = await request(app)
-        .post(`/api/backup-jobs/${job.id}/cancel?app_id=${projectId}`)
-        .set('Cookie', sessionCookie)
-        .set('Origin', 'http://localhost:5173')
-
-      expect(cancelRes.status).toBe(200)
-      expect(cancelRes.body.status).toBe('failed')
-      expect(
-        abortSpy.mock.calls.some((call) => call[0] instanceof AbortMultipartUploadCommand),
-      ).toBe(true)
-      expect(getOpenMultipartUploadForJob(job.id)).toBeUndefined()
-      expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
-    })
-
-    it('aborts open multipart upload when /result reports status failed', async () => {
-      const sendSpy = spyS3Send()
-      const job = createJob({
-        project_id: projectId,
-        storage_target_id: s3TargetId,
-        status: 'triggered',
-        triggered_by: 'manual',
-      })
-
-      const uploadId = await initiateMultipartForJob(job.id, 'db.sql.gz')
-      sendSpy.mockClear()
-
-      const res = await request(app)
-        .post(`/api/backup-jobs/${job.id}/result`)
-        .set('Authorization', `Bearer ${backupKey}`)
-        .send({
-          status: 'failed',
-          error_message: 'pg_dump exited 1',
-        })
-
-      expect(res.status).toBe(200)
-      expect(res.body.status).toBe('failed')
-      expect(
-        sendSpy.mock.calls.some((call) => call[0] instanceof AbortMultipartUploadCommand),
-      ).toBe(true)
-      expect(getOpenMultipartUploadForJob(job.id)).toBeUndefined()
-      expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
-    })
-
-    it('aborts open multipart upload when expired job lease is swept', async () => {
-      const sendSpy = spyS3Send()
-      const job = createJob({
-        project_id: projectId,
-        storage_target_id: s3TargetId,
-        status: 'triggered',
-        triggered_by: 'manual',
-      })
-
-      const uploadId = await initiateMultipartForJob(job.id, 'db.sql.gz')
-      sendSpy.mockClear()
-
-      const pastIso = new Date(Date.now() - 60_000).toISOString()
-      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(pastIso, job.id)
-
-      const swept = sweepExpiredJobs(projectId)
-      expect(swept).toBe(1)
-      expect(getJobById(job.id)?.status).toBe('failed')
-
-      await vi.waitFor(() => {
-        expect(
-          sendSpy.mock.calls.some((call) => call[0] instanceof AbortMultipartUploadCommand),
-        ).toBe(true)
-        expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
-      })
-    })
-
-    it('aborts open multipart upload when internal active-job lookup sweeps expired lease', async () => {
-      const sendSpy = spyS3Send()
-      const job = createJob({
-        project_id: projectId,
-        storage_target_id: s3TargetId,
-        status: 'triggered',
-        triggered_by: 'manual',
-      })
-
-      const uploadId = await initiateMultipartForJob(job.id, 'db.sql.gz')
-      sendSpy.mockClear()
-
-      const pastIso = new Date(Date.now() - 60_000).toISOString()
-      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(pastIso, job.id)
-
-      expect(getActiveJobForProject(projectId)).toBeNull()
-      expect(getJobById(job.id)?.status).toBe('failed')
-
-      await vi.waitFor(() => {
-        expect(
-          sendSpy.mock.calls.some((call) => call[0] instanceof AbortMultipartUploadCommand),
-        ).toBe(true)
-        expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
-      })
     })
   })
 })

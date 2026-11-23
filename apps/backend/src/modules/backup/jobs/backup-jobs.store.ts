@@ -9,7 +9,6 @@ import {
 } from './backup-jobs.schemas.js'
 import { allowedTransitions } from './backup-jobs.domain.js'
 import { parseOrThrow } from '../../../utils/validation.js'
-import { abortOpenMultipartUploadForJob } from './backup-multipart-cleanup.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
 
@@ -60,7 +59,7 @@ export function listBackupJobsForApp(
     .all(projectId) as (BackupJob & { storage_target_name: string })[]
 }
 
-function sweepExpiredJobsWithIds(
+export function sweepExpiredJobsReturning(
   projectOrAppId?: number,
 ): Array<{ id: string; storage_target_id: number }> {
   const now = new Date().toISOString()
@@ -100,11 +99,7 @@ function sweepExpiredJobsWithIds(
 }
 
 export function sweepExpiredJobs(projectOrAppId?: number): number {
-  const expired = sweepExpiredJobsWithIds(projectOrAppId)
-  for (const row of expired) {
-    void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
-  }
-  return expired.length
+  return sweepExpiredJobsReturning(projectOrAppId).length
 }
 
 export function getActiveJobForProject(

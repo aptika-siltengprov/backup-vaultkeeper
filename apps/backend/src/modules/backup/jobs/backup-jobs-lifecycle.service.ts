@@ -14,11 +14,14 @@ import {
   getActiveJobForProject,
   getJobById,
   getJobByIdempotencyKey,
-  sweepExpiredJobs,
   updateStatus,
 } from './backup-jobs.store.js'
 import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
-import { abortOpenMultipartUploadForJob } from './backup-multipart-cleanup.js'
+import {
+  abortOpenMultipartUploadForJob,
+  sweepExpiredJobsAndCleanup,
+  sweepExpiredJobsWithBestEffortCleanup,
+} from './backup-multipart-cleanup.js'
 import { getCompletedMultipartUploadForJob } from './backup-multipart-upload.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
 
@@ -64,7 +67,7 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   if (job.storage_target_id !== targetId) {
     throw new AppError('Job does not reference this storage target', 400)
   }
-  sweepExpiredJobs(appId)
+  sweepExpiredJobsWithBestEffortCleanup(appId)
   const fresh = getJobById(jobId)!
   if (isTerminalStatus(fresh.status)) {
     throw new AppError(
@@ -100,7 +103,7 @@ export async function reportResult(
   if ((job.project_id ?? job.app_id) !== appId) {
     throw new AppError('Backup job not found', 404)
   }
-  sweepExpiredJobs(appId)
+  await sweepExpiredJobsAndCleanup(appId)
   const fresh = getJobById(jobId)!
   if (isTerminalStatus(fresh.status)) {
     if (isIdempotentResultMatch(fresh, data)) {
@@ -283,7 +286,7 @@ export function startSelfBackup(
   assertStorageTargetTypeEnabled(target.type)
 
   if (idempotencyKey) {
-    sweepExpiredJobs(projectId)
+    sweepExpiredJobsWithBestEffortCleanup(projectId)
     const replay = resolveExistingIdempotentStart(projectId, targetId, idempotencyKey)
     if (replay) {
       return replay

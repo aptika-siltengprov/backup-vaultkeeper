@@ -8,6 +8,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { AppError } from '../../../utils/app-error.js'
+import { normalizeEtag } from '../storage-drivers/s3-driver.js'
 import type { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 
 export type StorageTargetWithSecrets = ReturnType<typeof getStorageTargetWithSecrets>
@@ -36,9 +37,7 @@ export async function withS3Client<T>(
   }
 }
 
-export function normalizeEtag(raw: string | undefined): string {
-  return (raw ?? '').replace(/^"+|"+$/g, '')
-}
+export { normalizeEtag }
 
 export async function createS3MultipartUpload(
   target: StorageTargetWithSecrets,

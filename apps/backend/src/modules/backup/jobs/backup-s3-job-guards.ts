@@ -1,7 +1,8 @@
 import { AppError } from '../../../utils/app-error.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
-import { getJobById, sweepExpiredJobs } from './backup-jobs.store.js'
+import { getJobById } from './backup-jobs.store.js'
+import { sweepExpiredJobsWithBestEffortCleanup } from './backup-multipart-cleanup.js'
 import type { StorageTargetWithSecrets } from './backup-multipart-s3.adapter.js'
 
 /** Loads a Backup Job, verifies project ownership, non-terminal state, and active S3 target. */
@@ -11,7 +12,7 @@ export function loadAndValidateS3Job(
   actionLabel: string,
   nonS3Message: string,
 ): { job: BackupJob; target: StorageTargetWithSecrets } {
-  sweepExpiredJobs(projectId)
+  sweepExpiredJobsWithBestEffortCleanup(projectId)
 
   const job = getJobById(jobId)
   if (!job) {

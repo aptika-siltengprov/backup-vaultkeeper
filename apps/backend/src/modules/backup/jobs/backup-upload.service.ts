@@ -8,7 +8,8 @@ import { safeJoin } from '../../../utils/path-validator.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
-import { getJobById, sweepExpiredJobs } from './backup-jobs.store.js'
+import { getJobById } from './backup-jobs.store.js'
+import { sweepExpiredJobsWithBestEffortCleanup } from './backup-multipart-cleanup.js'
 
 export interface LocalUploadResult {
   file_path: string
@@ -31,7 +32,7 @@ export async function streamLocalBackupUpload(
   if (job.project_id !== projectId) {
     throw new AppError('Backup job does not belong to this project', 403)
   }
-  sweepExpiredJobs(projectId)
+  sweepExpiredJobsWithBestEffortCleanup(projectId)
   const fresh = getJobById(jobId)!
   if (fresh.status !== 'triggered' && fresh.status !== 'in_progress') {
     throw new AppError(`Cannot upload for job in ${fresh.status} state`, 409)

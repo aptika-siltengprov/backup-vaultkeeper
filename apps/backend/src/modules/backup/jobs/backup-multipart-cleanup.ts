@@ -1,5 +1,6 @@
 import { logger } from '../../../utils/logger.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
+import { sweepExpiredJobsReturning } from './backup-jobs.store.js'
 import { abortS3MultipartUpload } from './backup-multipart-s3.adapter.js'
 import {
   getOpenMultipartUploadForJob,
@@ -29,4 +30,22 @@ export async function abortOpenMultipartUploadForJob(
   } finally {
     markMultipartUploadAborted(openUpload.id, now)
   }
+}
+
+/** Sweeps expired jobs and awaits best-effort S3 multipart abort cleanup for each. */
+export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promise<number> {
+  const expired = sweepExpiredJobsReturning(projectOrAppId)
+  await Promise.allSettled(
+    expired.map((row) => abortOpenMultipartUploadForJob(row.id, row.storage_target_id)),
+  )
+  return expired.length
+}
+
+/** Sweeps expired jobs and schedules best-effort S3 multipart abort cleanup in the background. */
+export function sweepExpiredJobsWithBestEffortCleanup(projectOrAppId?: number): number {
+  const expired = sweepExpiredJobsReturning(projectOrAppId)
+  for (const row of expired) {
+    void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
+  }
+  return expired.length
 }

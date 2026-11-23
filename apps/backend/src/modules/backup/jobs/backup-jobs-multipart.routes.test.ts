@@ -319,5 +319,78 @@ describe('Backup job S3 multipart upload endpoints', () => {
         .set('Authorization', `Bearer ${backupKey}`)
       expect(abortCompletedRes.status).toBe(409)
     })
+
+    it('handles concurrent initiate race idempotently for same file_name and 409 for different file_name', async () => {
+      let createCount = 0
+      const sendSpy = spyS3Send(async (command) => {
+        if (command instanceof CreateMultipartUploadCommand) {
+          createCount += 1
+          const id = `s3-race-${createCount}`
+          await new Promise((resolve) => setTimeout(resolve, 10))
+          return { UploadId: id }
+        }
+        if (command instanceof AbortMultipartUploadCommand) {
+          return {}
+        }
+        return {}
+      })
+
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const [r1, r2] = await Promise.all([
+        request(app)
+          .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+          .set('Authorization', `Bearer ${backupKey}`)
+          .send({ file_name: 'race.tar.gz' }),
+        request(app)
+          .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+          .set('Authorization', `Bearer ${backupKey}`)
+          .send({ file_name: 'race.tar.gz' }),
+      ])
+
+      const statuses = [r1.status, r2.status].sort()
+      expect(statuses).toEqual([200, 201])
+      expect(r1.body.upload_id).toBe(r2.body.upload_id)
+      const abortCmds = sendSpy.mock.calls
+        .map((c: unknown[]) => c[0])
+        .filter((c): c is AbortMultipartUploadCommand => c instanceof AbortMultipartUploadCommand)
+      expect(abortCmds).toHaveLength(1)
+
+      // Race with different file_name on a second project: one wins (201), the other gets 409 and aborts its orphan S3 upload
+      const project2 = createProject({
+        name: `Proj MP Race ${Date.now()}`,
+        key: `PMPR${Date.now().toString().slice(-4)}`,
+      })
+      const backupKey2 = createBackupKey(project2.id, 'Key MP Race').key
+      const job2 = createJob({
+        project_id: project2.id,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+      sendSpy.mockClear()
+
+      const [d1, d2] = await Promise.all([
+        request(app)
+          .post(`/api/backup-jobs/${job2.id}/multipart-uploads`)
+          .set('Authorization', `Bearer ${backupKey2}`)
+          .send({ file_name: 'first.tar.gz' }),
+        request(app)
+          .post(`/api/backup-jobs/${job2.id}/multipart-uploads`)
+          .set('Authorization', `Bearer ${backupKey2}`)
+          .send({ file_name: 'second.tar.gz' }),
+      ])
+
+      expect([d1.status, d2.status].sort()).toEqual([201, 409])
+      const abortCmds2 = sendSpy.mock.calls
+        .map((c: unknown[]) => c[0])
+        .filter((c): c is AbortMultipartUploadCommand => c instanceof AbortMultipartUploadCommand)
+      expect(abortCmds2).toHaveLength(1)
+    })
   })
 })

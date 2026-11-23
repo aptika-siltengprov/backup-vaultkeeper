@@ -21,6 +21,10 @@ import {
   type TestResult,
 } from './types.js'
 
+export function normalizeEtag(raw: string | undefined): string {
+  return (raw ?? '').replace(/^"+|"+$/g, '')
+}
+
 const MAX_STAT_ATTEMPTS = 3
 const STAT_RETRY_DELAYS_MS = [50, 150]
 
@@ -173,7 +177,7 @@ export class S3StorageDriver implements StorageDriver {
       }),
     )
     const size = response.ContentLength ?? 0
-    const rawEtag = response.ETag?.replace(/^"+|"+$/g, '')
+    const rawEtag = normalizeEtag(response.ETag)
     const etag = rawEtag ? rawEtag : undefined
     const baseStats: FileStats = etag ? { size, etag } : { size }
     if (!options?.computeSha256) {
