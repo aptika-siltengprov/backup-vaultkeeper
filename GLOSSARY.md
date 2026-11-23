@@ -169,10 +169,12 @@ through `triggered` → `in_progress` → `success`, `failed`, or `rejected`.
 _Avoid_: Backup event, backup run, backup task, backup log
 
 **Upload Grant**:
-A short-lived, Backup Job-scoped authorization issued to a Project to upload a
-single backup archive directly to a Storage Target under its isolated job prefix
-without receiving Storage Target credentials.
+A short-lived, Backup Job-scoped authorization issued to a Project to upload a backup archive (or an individual part of a Multipart Upload) directly to a Storage Target under its isolated job prefix without receiving Storage Target credentials.
 _Avoid_: Presigned URL, upload token, temporary credentials, upload ticket
+
+**Multipart Upload**:
+A stateful, Backup Job-scoped upload session (`open` → `completed` or `aborted`) that transfers a backup archive to a Storage Target in independent parts under the job's isolated prefix, supporting large archives, streaming, and per-part retry.
+_Avoid_: Chunked upload, resumable session, part upload session, MPU
 
 **Default Storage Target**:
 The pre-assigned Storage Target for a Project's backups, pre-selected
