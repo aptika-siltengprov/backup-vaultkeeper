@@ -14,17 +14,7 @@ import { parseIdempotencyKey } from './backup-jobs.domain.js'
 import { getBackupFileStream } from './backup-download.service.js'
 import { streamLocalBackupUpload } from './backup-upload.service.js'
 import { issueS3UploadGrant } from './backup-upload-grant.service.js'
-import {
-  abortMultipartUpload,
-  completeMultipartUpload,
-  initiateMultipartUpload,
-  signMultipartUploadParts,
-} from './backup-multipart-upload.service.js'
-import {
-  completeMultipartUploadSchema,
-  initiateMultipartUploadSchema,
-  signMultipartPartsSchema,
-} from './backup-multipart-upload.schemas.js'
+import { registerMultipartUploadRoutes } from './backup-multipart.routes.js'
 import { verifyBackupFile, getVerificationsForJob } from './backup-verification.service.js'
 import {
   startSelfBackupSchema,
@@ -152,66 +142,7 @@ router.post(
   }),
 )
 
-// POST /api/backup-jobs/:id/multipart-uploads
-router.post(
-  '/:id/multipart-uploads',
-  requireBackupKey,
-  wrap(async (req, res) => {
-    const jobId = req.params.id
-    if (typeof jobId !== 'string') {
-      throw new AppError('Invalid job ID', 400)
-    }
-    const body = parseOrThrow(initiateMultipartUploadSchema, req.body)
-    const result = await initiateMultipartUpload(jobId, req.projectId!, body)
-    res.status(result.created ? 201 : 200).json(result.upload)
-  }),
-)
-
-function requireMultipartIds(params: Record<string, string | string[] | undefined>): {
-  jobId: string
-  uploadId: string
-} {
-  const { id: jobId, uploadId } = params
-  if (typeof jobId !== 'string' || typeof uploadId !== 'string') {
-    throw new AppError('Invalid job or upload ID', 400)
-  }
-  return { jobId, uploadId }
-}
-
-// POST /api/backup-jobs/:id/multipart-uploads/:uploadId/parts
-router.post(
-  '/:id/multipart-uploads/:uploadId/parts',
-  requireBackupKey,
-  wrap(async (req, res) => {
-    const { jobId, uploadId } = requireMultipartIds(req.params)
-    const body = parseOrThrow(signMultipartPartsSchema, req.body)
-    const result = await signMultipartUploadParts(jobId, req.projectId!, uploadId, body)
-    res.status(200).json(result)
-  }),
-)
-
-// POST /api/backup-jobs/:id/multipart-uploads/:uploadId/complete
-router.post(
-  '/:id/multipart-uploads/:uploadId/complete',
-  requireBackupKey,
-  wrap(async (req, res) => {
-    const { jobId, uploadId } = requireMultipartIds(req.params)
-    const body = parseOrThrow(completeMultipartUploadSchema, req.body)
-    const result = await completeMultipartUpload(jobId, req.projectId!, uploadId, body)
-    res.status(200).json(result)
-  }),
-)
-
-// POST /api/backup-jobs/:id/multipart-uploads/:uploadId/abort
-router.post(
-  '/:id/multipart-uploads/:uploadId/abort',
-  requireBackupKey,
-  wrap(async (req, res) => {
-    const { jobId, uploadId } = requireMultipartIds(req.params)
-    const result = await abortMultipartUpload(jobId, req.projectId!, uploadId)
-    res.status(200).json(result)
-  }),
-)
+registerMultipartUploadRoutes(router)
 
 // PUT /api/backup-jobs/:id/upload
 router.put(

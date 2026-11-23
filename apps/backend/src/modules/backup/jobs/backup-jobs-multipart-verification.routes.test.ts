@@ -14,8 +14,12 @@ import { db } from '../../../db.js'
 import { createProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
-import { createJob, getJobById } from './backup-jobs.store.js'
-import { sweepAndAbortExpiredMultipartUploads } from './backup-multipart-cleanup.js'
+import {
+  createJob,
+  getActiveJobForProject,
+  getJobById,
+  sweepExpiredJobs,
+} from './backup-jobs.store.js'
 import {
   getOpenMultipartUploadForJob,
   getMultipartUploadById,
@@ -359,8 +363,34 @@ describe('Backup job S3 multipart O(1) verification and orphan cleanup', () => {
       const pastIso = new Date(Date.now() - 60_000).toISOString()
       db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(pastIso, job.id)
 
-      const swept = sweepAndAbortExpiredMultipartUploads(projectId)
+      const swept = sweepExpiredJobs(projectId)
       expect(swept).toBe(1)
+      expect(getJobById(job.id)?.status).toBe('failed')
+
+      await vi.waitFor(() => {
+        expect(
+          sendSpy.mock.calls.some((call) => call[0] instanceof AbortMultipartUploadCommand),
+        ).toBe(true)
+        expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
+      })
+    })
+
+    it('aborts open multipart upload when internal active-job lookup sweeps expired lease', async () => {
+      const sendSpy = spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const uploadId = await initiateMultipartForJob(job.id, 'db.sql.gz')
+      sendSpy.mockClear()
+
+      const pastIso = new Date(Date.now() - 60_000).toISOString()
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(pastIso, job.id)
+
+      expect(getActiveJobForProject(projectId)).toBeNull()
       expect(getJobById(job.id)?.status).toBe('failed')
 
       await vi.waitFor(() => {

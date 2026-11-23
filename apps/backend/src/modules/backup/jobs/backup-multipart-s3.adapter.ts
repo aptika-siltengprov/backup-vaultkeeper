@@ -24,7 +24,7 @@ function createS3Client(target: StorageTargetWithSecrets): S3Client {
   })
 }
 
-async function withS3Client<T>(
+export async function withS3Client<T>(
   target: StorageTargetWithSecrets,
   fn: (client: S3Client) => Promise<T>,
 ): Promise<T> {
@@ -36,7 +36,7 @@ async function withS3Client<T>(
   }
 }
 
-function normalizeEtag(raw: string | undefined): string {
+export function normalizeEtag(raw: string | undefined): string {
   return (raw ?? '').replace(/^"+|"+$/g, '')
 }
 

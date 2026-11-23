@@ -225,7 +225,7 @@ Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`P
      "content_type": "application/gzip"
    }
    ```
-   Response (`201 Created` or `200 OK`): `{ "upload_id": "mpu_...", "file_path": "...", "status": "open" }`.
+   Response (`201 Created` or `200 OK`): `{ "upload_id": "550e8400-e29b-41d4-a716-446655440000", "file_path": "...", "status": "open" }`.
 
 2. **Request Per-Part Upload Grants** (1–100 unique part numbers in `1..10000`; TTL is clamped to `min(BACKUP_PRESIGNED_URL_TTL_SECONDS, remaining_lease_seconds)`):
    ```http
@@ -237,7 +237,7 @@ Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`P
      "part_numbers": [1]
    }
    ```
-   Response (`200 OK`): `{ "upload_id": "mpu_...", "expires_at": "...", "parts": [{ "part_number": 1, "upload_url": "https://...", "method": "PUT" }] }`.
+   Response (`200 OK`): `{ "upload_id": "550e8400-e29b-41d4-a716-446655440000", "expires_at": "...", "parts": [{ "part_number": 1, "upload_url": "https://...", "method": "PUT" }] }`.
    Upload each part with `PUT <upload_url>` (no `BACKUP_KEY` header) and capture the `ETag` response header. If a part fails or its URL expires, renew the job lease with `/heartbeat` if needed and re-request the same `part_number` to retry only that part.
 
 3. **Complete Multipart Upload** (submits all `{ part_number, etag }` pairs):
@@ -253,7 +253,7 @@ Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`P
      ]
    }
    ```
-   Response (`200 OK`): `{ "upload_id": "mpu_...", "file_path": "...", "etag": "...", "bytes_uploaded": 16777216 }`.
+   Response (`200 OK`): `{ "upload_id": "550e8400-e29b-41d4-a716-446655440000", "file_path": "...", "etag": "...", "bytes_uploaded": 16777216 }`.
 
 4. **Explicit Abort on Local Failure** (discards S3 parts immediately; idempotent on `aborted`, `409 Conflict` on `completed`):
    ```http

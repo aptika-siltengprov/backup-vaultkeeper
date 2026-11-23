@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (S3 Multipart Upload lifecycle).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Reporting `status: 'success'` to `POST /api/backup-jobs/:id/result` allows `sha256` to be omitted when the Backup Job has a `completed` Multipart Upload matching `file_name`, while keeping `sha256` mandatory for single-PUT S3 and local Backup Jobs.
 - [x] When a Project supplies an optional `sha256` on `/result` for a multipart S3 Backup Job, it is stored as metadata without triggering a full-object `GetObject` download during verification.

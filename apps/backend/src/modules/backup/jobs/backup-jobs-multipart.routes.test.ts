@@ -9,6 +9,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { buildApp } from '../../../test-utils/build-app.js'
 import { db } from '../../../db.js'
+import { createProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
 import { createJob, getJobById } from './backup-jobs.store.js'
@@ -22,12 +23,7 @@ describe('Backup job S3 multipart upload endpoints', () => {
 
   beforeEach(() => {
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    const now = new Date().toISOString()
-
-    const p1 = db
-      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(`Proj A ${suffix}`, `PA-${suffix}`, now, now)
-    projectId = Number(p1.lastInsertRowid)
+    projectId = createProject({ name: `Proj A ${suffix}`, key: `PA-${suffix}` }).id
 
     backupKey = createBackupKey(projectId, 'Key A').key
 

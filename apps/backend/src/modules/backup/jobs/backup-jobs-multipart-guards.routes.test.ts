@@ -3,6 +3,7 @@ import request from 'supertest'
 import { S3Client, CreateMultipartUploadCommand } from '@aws-sdk/client-s3'
 import { buildApp } from '../../../test-utils/build-app.js'
 import { db } from '../../../db.js'
+import { createProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
 import { createJob } from './backup-jobs.store.js'
@@ -19,17 +20,8 @@ describe('Backup job S3 multipart upload guards', () => {
 
   beforeEach(() => {
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    const now = new Date().toISOString()
-
-    const p1 = db
-      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(`Proj G1 ${suffix}`, `PG1-${suffix}`, now, now)
-    projectId = Number(p1.lastInsertRowid)
-
-    const p2 = db
-      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(`Proj G2 ${suffix}`, `PG2-${suffix}`, now, now)
-    otherProjectId = Number(p2.lastInsertRowid)
+    projectId = createProject({ name: `Proj G1 ${suffix}`, key: `PG1-${suffix}` }).id
+    otherProjectId = createProject({ name: `Proj G2 ${suffix}`, key: `PG2-${suffix}` }).id
 
     backupKey = createBackupKey(projectId, 'Key A').key
     otherBackupKey = createBackupKey(otherProjectId, 'Key B').key

@@ -44,7 +44,7 @@ export {
   createJob,
   hasActiveJob,
 } from './jobs/backup-jobs.store.js'
-export { sweepAndAbortExpiredMultipartUploads as sweepExpiredJobs } from './jobs/backup-multipart-cleanup.js'
+export { sweepExpiredJobs } from './jobs/backup-jobs.store.js'
 export {
   cancelJob,
   markInProgress,
