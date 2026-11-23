@@ -1,0 +1,328 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import request from 'supertest'
+import {
+  S3Client,
+  CreateMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  HeadObjectCommand,
+  AbortMultipartUploadCommand,
+} from '@aws-sdk/client-s3'
+import { buildApp } from '../../../test-utils/build-app.js'
+import { db } from '../../../db.js'
+import { createBackupKey } from '../backup-keys/backup-keys.store.js'
+import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
+import { createJob, getJobById } from './backup-jobs.store.js'
+
+const app = await buildApp()
+
+describe('Backup job S3 multipart upload endpoints', () => {
+  let projectId: number
+  let backupKey: string
+  let s3TargetId: number
+
+  beforeEach(() => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const now = new Date().toISOString()
+
+    const p1 = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(`Proj A ${suffix}`, `PA-${suffix}`, now, now)
+    projectId = Number(p1.lastInsertRowid)
+
+    backupKey = createBackupKey(projectId, 'Key A').key
+
+    s3TargetId = createStorageTarget({
+      name: `S3 ${suffix}`,
+      type: 's3',
+      status: 'active',
+      s3_bucket: 'my-bucket',
+      s3_region: 'us-east-1',
+      s3_endpoint: 'https://s3.example.com',
+      s3_access_key: 'AKIAEXAMPLE',
+      s3_secret_key: 'super-secret-key',
+      s3_path: 'backups',
+    }).id
+  })
+
+  function spyS3Send(handler?: (command: unknown) => unknown) {
+    return vi.spyOn(S3Client.prototype, 'send').mockImplementation((async (command: unknown) => {
+      if (handler) {
+        return handler(command)
+      }
+      if (command instanceof CreateMultipartUploadCommand) {
+        return { UploadId: 's3-upload-123' }
+      }
+      if (command instanceof CompleteMultipartUploadCommand) {
+        return { ETag: '"abc123def456-2"' }
+      }
+      if (command instanceof HeadObjectCommand) {
+        return { ContentLength: 10485760, ETag: '"abc123def456-2"' }
+      }
+      if (command instanceof AbortMultipartUploadCommand) {
+        return {}
+      }
+      return {}
+    }) as never)
+  }
+
+  describe('POST /api/backup-jobs/:id/multipart-uploads', () => {
+    it('initiates an S3 multipart upload, transitions triggered job to in_progress with lease, and returns 201', async () => {
+      const sendSpy = spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const res = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'archive.tar.gz', content_type: 'application/gzip' })
+
+      expect(res.status).toBe(201)
+      expect(res.body).toEqual({
+        upload_id: expect.any(String),
+        file_path: `${projectId}/${job.id}/archive.tar.gz`,
+        status: 'open',
+      })
+
+      expect(sendSpy).toHaveBeenCalledTimes(1)
+      const cmd = sendSpy.mock.calls[0]?.[0] as CreateMultipartUploadCommand
+      expect(cmd).toBeInstanceOf(CreateMultipartUploadCommand)
+      expect(cmd.input).toEqual({
+        Bucket: 'my-bucket',
+        Key: `backups/${projectId}/${job.id}/archive.tar.gz`,
+        ContentType: 'application/gzip',
+      })
+
+      const updated = getJobById(job.id) as
+        { status: string; lease_expires_at?: string | null } | undefined
+      expect(updated?.status).toBe('in_progress')
+      expect(updated?.lease_expires_at).toBeTruthy()
+    })
+
+    it('returns 200 idempotently when re-initiated with the same file_name while open', async () => {
+      const sendSpy = spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const first = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'archive.tar.gz' })
+
+      expect(first.status).toBe(201)
+
+      const second = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'archive.tar.gz' })
+
+      expect(second.status).toBe(200)
+      expect(second.body).toEqual(first.body)
+      expect(sendSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns 409 when initiating a second open multipart upload with a different file_name', async () => {
+      spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const first = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'first.tar.gz' })
+      expect(first.status).toBe(201)
+
+      const second = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'second.tar.gz' })
+
+      expect(second.status).toBe(409)
+    })
+  })
+
+  describe('POST /api/backup-jobs/:id/multipart-uploads/:uploadId/parts', () => {
+    it('signs UploadPart grants with real SigV4 params, clamps TTL to remaining lease, and allows re-signing on retry', async () => {
+      spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const initRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'stream.tar.gz' })
+      const uploadId = initRes.body.upload_id as string
+
+      const shortLease = new Date(Date.now() + 120 * 1000).toISOString()
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(shortLease, job.id)
+
+      const signRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId}/parts`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ part_numbers: [1, 2] })
+
+      expect(signRes.status).toBe(200)
+      expect(signRes.body.upload_id).toBe(uploadId)
+      expect(typeof signRes.body.expires_at).toBe('string')
+      expect(signRes.body.parts).toHaveLength(2)
+
+      for (const [idx, expectedPart] of [1, 2].entries()) {
+        const part = signRes.body.parts[idx]
+        expect(part.part_number).toBe(expectedPart)
+        expect(part.method).toBe('PUT')
+        const parsed = new URL(part.upload_url)
+        expect(parsed.pathname).toContain(`/my-bucket/backups/${projectId}/${job.id}/stream.tar.gz`)
+        expect(parsed.searchParams.get('X-Amz-Algorithm')).toBe('AWS4-HMAC-SHA256')
+        expect(parsed.searchParams.get('partNumber')).toBe(String(expectedPart))
+        expect(parsed.searchParams.get('uploadId')).toBe('s3-upload-123')
+        const expiresParam = Number(parsed.searchParams.get('X-Amz-Expires'))
+        expect(expiresParam).toBeGreaterThan(0)
+        expect(expiresParam).toBeLessThanOrEqual(120)
+      }
+
+      // Re-signing part 2 on retry succeeds while lease is active
+      const retryRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId}/parts`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ part_numbers: [2] })
+      expect(retryRes.status).toBe(200)
+      expect(retryRes.body.parts).toHaveLength(1)
+      expect(retryRes.body.parts[0].part_number).toBe(2)
+    })
+  })
+
+  describe('POST /api/backup-jobs/:id/multipart-uploads/:uploadId/complete', () => {
+    it('sorts parts ascending, completes S3 upload, records normalized etag and bytes_uploaded, and leaves job in_progress', async () => {
+      const sendSpy = spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const initRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'big.tar.gz' })
+      const uploadId = initRes.body.upload_id as string
+
+      const completeRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId}/complete`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({
+          parts: [
+            { part_number: 2, etag: '"etag-2"' },
+            { part_number: 1, etag: '"etag-1"' },
+          ],
+        })
+
+      expect(completeRes.status).toBe(200)
+      expect(completeRes.body).toEqual({
+        upload_id: uploadId,
+        file_path: `${projectId}/${job.id}/big.tar.gz`,
+        etag: 'abc123def456-2',
+        bytes_uploaded: 10485760,
+      })
+
+      const sentCommands = sendSpy.mock.calls.map((c: unknown[]) => c[0])
+      const completeCmd = sentCommands.find(
+        (c): c is CompleteMultipartUploadCommand => c instanceof CompleteMultipartUploadCommand,
+      )!
+      expect(completeCmd).toBeDefined()
+      expect(completeCmd.input).toEqual({
+        Bucket: 'my-bucket',
+        Key: `backups/${projectId}/${job.id}/big.tar.gz`,
+        UploadId: 's3-upload-123',
+        MultipartUpload: {
+          Parts: [
+            { PartNumber: 1, ETag: '"etag-1"' },
+            { PartNumber: 2, ETag: '"etag-2"' },
+          ],
+        },
+      })
+
+      const headCmd = sentCommands.find(
+        (c): c is HeadObjectCommand => c instanceof HeadObjectCommand,
+      )!
+      expect(headCmd).toBeDefined()
+      expect(headCmd.input).toEqual({
+        Bucket: 'my-bucket',
+        Key: `backups/${projectId}/${job.id}/big.tar.gz`,
+      })
+
+      const jobAfter = getJobById(job.id)
+      expect(jobAfter?.status).toBe('in_progress')
+    })
+  })
+
+  describe('POST /api/backup-jobs/:id/multipart-uploads/:uploadId/abort', () => {
+    it('aborts an open multipart upload, handles re-abort idempotently, and rejects abort on completed upload with 409', async () => {
+      const sendSpy = spyS3Send()
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: s3TargetId,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const initRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'aborted.tar.gz' })
+      const uploadId = initRes.body.upload_id as string
+
+      const abortRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId}/abort`)
+        .set('Authorization', `Bearer ${backupKey}`)
+      expect(abortRes.status).toBe(200)
+      expect(abortRes.body).toEqual({ upload_id: uploadId, status: 'aborted' })
+
+      const abortCmds = sendSpy.mock.calls
+        .map((c: unknown[]) => c[0])
+        .filter((c): c is AbortMultipartUploadCommand => c instanceof AbortMultipartUploadCommand)
+      expect(abortCmds).toHaveLength(1)
+
+      // Idempotent re-abort does not call S3 again
+      const reAbortRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId}/abort`)
+        .set('Authorization', `Bearer ${backupKey}`)
+      expect(reAbortRes.status).toBe(200)
+      expect(reAbortRes.body).toEqual({ upload_id: uploadId, status: 'aborted' })
+
+      // Initiate a new upload on the same job (now that the previous one is aborted), complete it, then abort -> 409
+      const init2 = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'done.tar.gz' })
+      expect(init2.status).toBe(201)
+      const uploadId2 = init2.body.upload_id as string
+
+      const completeRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId2}/complete`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ parts: [{ part_number: 1, etag: '"etag-1"' }] })
+      expect(completeRes.status).toBe(200)
+
+      const abortCompletedRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId2}/abort`)
+        .set('Authorization', `Bearer ${backupKey}`)
+      expect(abortCompletedRes.status).toBe(409)
+    })
+  })
+})

@@ -566,6 +566,27 @@ export function initDatabase(): void {
       );
 
       CREATE INDEX IF NOT EXISTS idx_project_pins_user_id ON project_pins(user_id);
+
+      CREATE TABLE IF NOT EXISTS backup_job_multipart_uploads (
+        id TEXT PRIMARY KEY,
+        backup_job_id TEXT NOT NULL,
+        s3_upload_id TEXT NOT NULL,
+        file_name TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        object_key TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('open', 'completed', 'aborted')),
+        etag TEXT,
+        bytes_uploaded INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        completed_at TEXT,
+        aborted_at TEXT,
+        FOREIGN KEY (backup_job_id) REFERENCES backup_jobs(id) ON DELETE CASCADE
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_job_multipart_uploads_one_open_per_job
+      ON backup_job_multipart_uploads(backup_job_id)
+      WHERE status = 'open';
     `)
 
     logger.info('SQLite database schema initialized successfully')
