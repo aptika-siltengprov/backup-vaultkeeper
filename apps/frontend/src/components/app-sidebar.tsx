@@ -24,6 +24,7 @@ import {
   RiApps2AddFill,
   RiArchiveLine,
   RiCalendarLine,
+  RiBookOpenLine,
   RiBroadcastLine,
   RiDashboard2Line,
   RiFocus3Line,
@@ -57,6 +58,11 @@ const data: {
       title: 'Storage Targets',
       url: '/storage-targets',
       icon: <RiServerLine />,
+    },
+    {
+      title: 'Client Docs',
+      url: '/client-docs',
+      icon: <RiBookOpenLine />,
     },
     {
       title: 'Manage User',
