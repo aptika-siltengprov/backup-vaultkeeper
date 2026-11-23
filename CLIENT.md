@@ -275,12 +275,12 @@ PART_SIZE = 16 * 1024 * 1024  # 16 MiB (>= 5 MiB S3 minimum for non-final parts)
 
 job = requests.post(f"{BASE}/api/backup-jobs/start", headers=HEADERS, json={}).json()
 job_id = job["job_id"]
-mpu = requests.post(
+multipart_upload = requests.post(
     f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads",
     headers=HEADERS,
     json={"file_name": "db.sql.gz", "content_type": "application/gzip"},
 ).json()
-upload_id = mpu["upload_id"]
+upload_id = multipart_upload["upload_id"]
 
 proc = subprocess.Popen("pg_dump \"$DATABASE_URL\" | gzip -c", shell=True, stdout=subprocess.PIPE)
 parts, total_bytes, part_num = [], 0, 1

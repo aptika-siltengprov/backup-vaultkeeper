@@ -20,25 +20,17 @@ export function getCompletedMultipartUploadForJob(
   backupJobId: string,
   match: { fileName?: string | null; filePath?: string | null },
 ): MultipartUploadRecord | undefined {
-  if (match.fileName) {
-    return db
-      .prepare(
-        `SELECT * FROM backup_job_multipart_uploads
-         WHERE backup_job_id = ? AND status = 'completed' AND file_name = ?
-         ORDER BY completed_at DESC LIMIT 1`,
-      )
-      .get(backupJobId, match.fileName) as MultipartUploadRecord | undefined
-  }
-  if (match.filePath) {
-    return db
-      .prepare(
-        `SELECT * FROM backup_job_multipart_uploads
-         WHERE backup_job_id = ? AND status = 'completed' AND file_path = ?
-         ORDER BY completed_at DESC LIMIT 1`,
-      )
-      .get(backupJobId, match.filePath) as MultipartUploadRecord | undefined
-  }
-  return undefined
+  const column = match.fileName ? 'file_name' : match.filePath ? 'file_path' : null
+  const value = match.fileName ?? match.filePath
+  if (!column || !value) return undefined
+
+  return db
+    .prepare(
+      `SELECT * FROM backup_job_multipart_uploads
+       WHERE backup_job_id = ? AND status = 'completed' AND ${column} = ?
+       ORDER BY completed_at DESC LIMIT 1`,
+    )
+    .get(backupJobId, value) as MultipartUploadRecord | undefined
 }
 
 export function createMultipartUploadRecord(input: {

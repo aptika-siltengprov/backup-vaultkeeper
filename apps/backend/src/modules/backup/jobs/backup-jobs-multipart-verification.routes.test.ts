@@ -11,9 +11,11 @@ import {
 } from '@aws-sdk/client-s3'
 import { buildApp } from '../../../test-utils/build-app.js'
 import { db } from '../../../db.js'
+import { createProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
-import { createJob, getJobById, sweepExpiredJobs } from './backup-jobs.store.js'
+import { createJob, getJobById } from './backup-jobs.store.js'
+import { sweepAndAbortExpiredMultipartUploads } from './backup-multipart-cleanup.js'
 import {
   getOpenMultipartUploadForJob,
   getMultipartUploadById,
@@ -42,14 +44,17 @@ describe('Backup job S3 multipart O(1) verification and orphan cleanup', () => {
     sessionCookie = Array.isArray(cookies) ? cookies.join('; ') : cookies
   })
 
+  let projectCounter = 0
+
   beforeEach(() => {
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    const now = new Date().toISOString()
+    projectCounter += 1
 
-    const p1 = db
-      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(`Proj MV ${suffix}`, `PMV-${suffix}`, now, now)
-    projectId = Number(p1.lastInsertRowid)
+    const project = createProject({
+      name: `Proj MV ${suffix}`,
+      key: `PMV${projectCounter}`,
+    })
+    projectId = project.id
 
     backupKey = createBackupKey(projectId, 'Key MV').key
 
@@ -354,7 +359,7 @@ describe('Backup job S3 multipart O(1) verification and orphan cleanup', () => {
       const pastIso = new Date(Date.now() - 60_000).toISOString()
       db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(pastIso, job.id)
 
-      const swept = sweepExpiredJobs(projectId)
+      const swept = sweepAndAbortExpiredMultipartUploads(projectId)
       expect(swept).toBe(1)
       expect(getJobById(job.id)?.status).toBe('failed')
 
