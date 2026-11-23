@@ -87,20 +87,55 @@ export function sweepExpiredJobs(projectOrAppId?: number): number {
   return r1.changes + r2.changes
 }
 
-export function hasActiveJob(projectOrAppId: number): boolean {
+export function getActiveJobForProject(
+  projectOrAppId: number,
+): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
   sweepExpiredJobs(projectOrAppId)
 
   const row = db
     .prepare(
       `
-      SELECT id FROM backup_jobs
-      WHERE (project_id = ? OR app_id = ?) AND status IN ('triggered', 'in_progress')
+      SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
+             bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
+      FROM backup_jobs bj
+      LEFT JOIN projects p ON bj.project_id = p.id
+      WHERE (bj.project_id = ? OR bj.app_id = ?) AND bj.status IN ('triggered', 'in_progress')
       LIMIT 1
     `,
     )
-    .get(projectOrAppId, projectOrAppId)
+    .get(projectOrAppId, projectOrAppId) as
+    (BackupJob & { project_id?: number | null; project_name?: string | null }) | undefined
 
-  return !!row
+  return row ?? null
+}
+
+export function getJobByIdempotencyKey(
+  projectId: number,
+  idempotencyKey: string,
+): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
+  const row = db
+    .prepare(
+      `
+      SELECT bj.id, bj.app_id, bj.project_id, p.name as project_name,
+             bj.storage_target_id, bj.triggered_by, bj.status, bj.triggered_at,
+             bj.started_at, bj.completed_at, bj.bytes_uploaded, bj.duration_seconds, bj.error_message,
+             bj.file_name, bj.file_path, bj.sha256, bj.callback_url, bj.lease_expires_at, bj.created_at, bj.updated_at
+      FROM backup_jobs bj
+      LEFT JOIN projects p ON bj.project_id = p.id
+      WHERE bj.project_id = ? AND bj.idempotency_key = ?
+      LIMIT 1
+    `,
+    )
+    .get(projectId, idempotencyKey) as
+    (BackupJob & { project_id?: number | null; project_name?: string | null }) | undefined
+
+  return row ?? null
+}
+
+export function hasActiveJob(projectOrAppId: number): boolean {
+  return getActiveJobForProject(projectOrAppId) !== null
 }
 
 export function rejectInFlightJobsForProject(projectId: number): number {
@@ -150,8 +185,11 @@ export function createJob(input: Record<string, unknown>): BackupJob {
 
   if (['triggered', 'in_progress'].includes(data.status)) {
     const activeCheckId = data.project_id ?? data.app_id!
-    if (hasActiveJob(activeCheckId)) {
-      throw new AppError('A backup is already in progress for this Project', 409)
+    const activeJob = getActiveJobForProject(activeCheckId)
+    if (activeJob) {
+      throw new AppError('A backup is already in progress for this Project', 409, true, undefined, {
+        job_id: activeJob.id,
+      })
     }
   }
 
@@ -163,12 +201,12 @@ export function createJob(input: Record<string, unknown>): BackupJob {
       id, app_id, project_id, storage_target_id, triggered_by, status,
       triggered_at, started_at, completed_at, bytes_uploaded,
       duration_seconds, error_message, file_name, file_path,
-      callback_url, lease_expires_at, created_at, updated_at
+      callback_url, lease_expires_at, idempotency_key, created_at, updated_at
     ) VALUES (
       ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?,
       ?, ?, ?, ?,
-      ?, ?, ?, ?
+      ?, ?, ?, ?, ?
     )
   `,
   ).run(
@@ -188,6 +226,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     data.file_path ?? null,
     data.callback_url ?? null,
     data.lease_expires_at ?? null,
+    data.idempotency_key ?? null,
     now,
     now,
   )

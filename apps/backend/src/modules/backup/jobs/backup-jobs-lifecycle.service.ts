@@ -6,9 +6,17 @@ import {
   computeLeaseExpiresAt,
   isIdempotentResultMatch,
   isTerminalStatus,
+  validateStateTransition,
 } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
-import { createJob, getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
+import {
+  createJob,
+  getActiveJobForProject,
+  getJobById,
+  getJobByIdempotencyKey,
+  sweepExpiredJobs,
+  updateStatus,
+} from './backup-jobs.store.js'
 import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
 
@@ -120,6 +128,10 @@ export async function reportResult(
     })
   }
 
+  if (fresh.status === 'triggered') {
+    validateStateTransition(fresh.status, 'success')
+  }
+
   let verification
   try {
     verification = await verifyArtifactOnTarget({
@@ -156,7 +168,73 @@ export interface StartBackupResult {
   path_prefix: string
 }
 
-export function startSelfBackup(projectId: number, storageTargetId?: number): StartBackupResult {
+export interface ActiveBackupJobResponse {
+  job_id: string
+  status: 'triggered' | 'in_progress'
+  storage_target_id: number
+  path_prefix: string
+  triggered_by: 'manual' | 'self' | 'scheduled'
+  triggered_at: string
+  started_at: string | null
+  lease_expires_at: string | null
+}
+
+function resolveExistingIdempotentStart(
+  projectId: number,
+  targetId: number,
+  idempotencyKey: string,
+): StartBackupResult | null {
+  const existing = getJobByIdempotencyKey(projectId, idempotencyKey)
+  if (!existing) {
+    return null
+  }
+  if (isTerminalStatus(existing.status) || existing.status !== 'in_progress') {
+    throw new AppError(
+      'Idempotency-Key already used by a completed or non-active backup job',
+      409,
+      true,
+      undefined,
+      { job_id: existing.id },
+    )
+  }
+  if (existing.storage_target_id !== targetId) {
+    throw new AppError(
+      'Idempotency-Key was already used with a different storage_target_id',
+      409,
+      true,
+      undefined,
+      { job_id: existing.id },
+    )
+  }
+  return {
+    job_id: existing.id,
+    storage_target_id: existing.storage_target_id,
+    path_prefix: buildJobFilePrefix(projectId, existing.id),
+  }
+}
+
+export function getActiveBackupJob(projectId: number): ActiveBackupJobResponse | null {
+  const job = getActiveJobForProject(projectId)
+  if (!job) {
+    return null
+  }
+  return {
+    job_id: job.id,
+    status: job.status as 'triggered' | 'in_progress',
+    storage_target_id: job.storage_target_id,
+    path_prefix: buildJobFilePrefix(projectId, job.id),
+    triggered_by: job.triggered_by,
+    triggered_at: job.triggered_at,
+    started_at: job.started_at ?? null,
+    lease_expires_at: job.lease_expires_at ?? null,
+  }
+}
+
+export function startSelfBackup(
+  projectId: number,
+  storageTargetId?: number,
+  idempotencyKey?: string,
+): StartBackupResult {
   const project = db
     .prepare('SELECT id, archived_at, default_storage_target_id FROM projects WHERE id = ?')
     .get(projectId) as
@@ -189,6 +267,14 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
 
   assertStorageTargetTypeEnabled(target.type)
 
+  if (idempotencyKey) {
+    sweepExpiredJobs(projectId)
+    const replay = resolveExistingIdempotentStart(projectId, targetId, idempotencyKey)
+    if (replay) {
+      return replay
+    }
+  }
+
   const nowIso = new Date().toISOString()
   const leaseExpiresAt = computeLeaseExpiresAt(nowIso)
 
@@ -202,6 +288,7 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
         triggered_at: nowIso,
         started_at: nowIso,
         lease_expires_at: leaseExpiresAt,
+        idempotency_key: idempotencyKey ?? null,
       }),
     )()
     return {
@@ -211,7 +298,20 @@ export function startSelfBackup(projectId: number, storageTargetId?: number): St
     }
   } catch (err) {
     if (err instanceof Error && (err as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
-      throw new AppError('A backup is already in progress for this Project', 409)
+      if (idempotencyKey) {
+        const replay = resolveExistingIdempotentStart(projectId, targetId, idempotencyKey)
+        if (replay) {
+          return replay
+        }
+      }
+      const activeJob = getActiveJobForProject(projectId)
+      throw new AppError(
+        'A backup is already in progress for this Project',
+        409,
+        true,
+        undefined,
+        activeJob ? { job_id: activeJob.id } : undefined,
+      )
     }
     throw err
   }

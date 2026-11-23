@@ -4,7 +4,13 @@ import { requireBackupKey } from '../backup-keys/require-backup-key.js'
 import { triggerBackup } from './backup-jobs.trigger.js'
 import { listBackupJobsForApp, getJobById } from './backup-jobs.store.js'
 import { renewJobLease } from './backup-jobs-lease.store.js'
-import { cancelJob, reportResult, startSelfBackup } from './backup-jobs-lifecycle.service.js'
+import {
+  cancelJob,
+  getActiveBackupJob,
+  reportResult,
+  startSelfBackup,
+} from './backup-jobs-lifecycle.service.js'
+import { parseIdempotencyKey } from './backup-jobs.domain.js'
 import { getBackupFileStream } from './backup-download.service.js'
 import { streamLocalBackupUpload } from './backup-upload.service.js'
 import { issueS3UploadGrant } from './backup-upload-grant.service.js'
@@ -75,8 +81,23 @@ router.post(
   requireBackupKey,
   wrap((req, res) => {
     const body = parseOrThrow(startSelfBackupSchema, req.body ?? {})
-    const result = startSelfBackup(req.projectId!, body.storage_target_id)
+    const idempotencyKey = parseIdempotencyKey(req.headers['idempotency-key'])
+    const result = startSelfBackup(req.projectId!, body.storage_target_id, idempotencyKey)
     res.status(201).json(result)
+  }),
+)
+
+// GET /api/backup-jobs/active
+router.get(
+  '/active',
+  requireBackupKey,
+  wrap((req, res) => {
+    const active = getActiveBackupJob(req.projectId!)
+    if (!active) {
+      res.status(204).send()
+      return
+    }
+    res.status(200).json(active)
   }),
 )
 

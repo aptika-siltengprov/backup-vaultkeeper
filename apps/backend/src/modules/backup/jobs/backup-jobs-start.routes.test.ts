@@ -78,7 +78,7 @@ describe('POST /api/backup-jobs/start and retired /report', () => {
     expect(res.body.path_prefix).toBe(`${projectId}/${res.body.job_id}/`)
   })
 
-  it('POST /api/backup-jobs/start returns 409 Conflict when project already has an active job', async () => {
+  it('POST /api/backup-jobs/start returns 409 Conflict with blocking job_id when project already has an active job', async () => {
     const first = await request(app)
       .post('/api/backup-jobs/start')
       .set('Authorization', `Bearer ${rawKey}`)
@@ -90,6 +90,118 @@ describe('POST /api/backup-jobs/start and retired /report', () => {
       .set('Authorization', `Bearer ${rawKey}`)
       .send({})
     expect(second.status).toBe(409)
+    expect(second.body.job_id).toBe(first.body.job_id)
+  })
+
+  it('POST /api/backup-jobs/start replays 201 on matching Idempotency-Key while job is active', async () => {
+    const key = 'start-idem-123'
+    const first = await request(app)
+      .post('/api/backup-jobs/start')
+      .set('Authorization', `Bearer ${rawKey}`)
+      .set('Idempotency-Key', key)
+      .send({})
+    expect(first.status).toBe(201)
+
+    // Retry with explicit default targetId resolves to the same targetId and replays 201
+    const retry = await request(app)
+      .post('/api/backup-jobs/start')
+      .set('Authorization', `Bearer ${rawKey}`)
+      .set('Idempotency-Key', key)
+      .send({ storage_target_id: targetId })
+    expect(retry.status).toBe(201)
+    expect(retry.body).toEqual(first.body)
+  })
+
+  it('POST /api/backup-jobs/start returns 409 with job_id when Idempotency-Key is reused with different target or after job finishes', async () => {
+    const now = new Date().toISOString()
+    const otherTargetRes = db
+      .prepare(
+        'INSERT INTO storage_targets (name, type, created_at, updated_at) VALUES (?, ?, ?, ?)',
+      )
+      .run('Other Start Target', 'local', now, now)
+    const otherTargetId = Number(otherTargetRes.lastInsertRowid)
+
+    const key = 'start-idem-mismatch'
+    const first = await request(app)
+      .post('/api/backup-jobs/start')
+      .set('Authorization', `Bearer ${rawKey}`)
+      .set('Idempotency-Key', key)
+      .send({ storage_target_id: targetId })
+    expect(first.status).toBe(201)
+
+    const mismatch = await request(app)
+      .post('/api/backup-jobs/start')
+      .set('Authorization', `Bearer ${rawKey}`)
+      .set('Idempotency-Key', key)
+      .send({ storage_target_id: otherTargetId })
+    expect(mismatch.status).toBe(409)
+    expect(mismatch.body.job_id).toBe(first.body.job_id)
+
+    // Mark job failed (terminal) and retry with same key
+    db.prepare("UPDATE backup_jobs SET status = 'failed', completed_at = ? WHERE id = ?").run(
+      now,
+      first.body.job_id,
+    )
+    const afterTerminal = await request(app)
+      .post('/api/backup-jobs/start')
+      .set('Authorization', `Bearer ${rawKey}`)
+      .set('Idempotency-Key', key)
+      .send({ storage_target_id: targetId })
+    expect(afterTerminal.status).toBe(409)
+    expect(afterTerminal.body.job_id).toBe(first.body.job_id)
+  })
+
+  it.each(['', '   ', 'a'.repeat(129), 'bad key with spaces'])(
+    'POST /api/backup-jobs/start rejects invalid Idempotency-Key %j with 400',
+    async (badKey) => {
+      const res = await request(app)
+        .post('/api/backup-jobs/start')
+        .set('Authorization', `Bearer ${rawKey}`)
+        .set('Idempotency-Key', badKey)
+        .send({})
+      expect(res.status).toBe(400)
+    },
+  )
+
+  it('GET /api/backup-jobs/active returns 204 when idle and 200 with active job details when active', async () => {
+    const emptyRes = await request(app)
+      .get('/api/backup-jobs/active')
+      .set('Authorization', `Bearer ${rawKey}`)
+    expect(emptyRes.status).toBe(204)
+
+    const startRes = await request(app)
+      .post('/api/backup-jobs/start')
+      .set('Authorization', `Bearer ${rawKey}`)
+      .send({})
+    expect(startRes.status).toBe(201)
+
+    const activeRes = await request(app)
+      .get('/api/backup-jobs/active')
+      .set('Authorization', `Bearer ${rawKey}`)
+    expect(activeRes.status).toBe(200)
+    expect(activeRes.body).toEqual({
+      job_id: startRes.body.job_id,
+      status: 'in_progress',
+      storage_target_id: targetId,
+      path_prefix: startRes.body.path_prefix,
+      triggered_by: 'self',
+      triggered_at: expect.any(String),
+      started_at: expect.any(String),
+      lease_expires_at: expect.any(String),
+    })
+    expect(activeRes.body).not.toHaveProperty('callback_url')
+    expect(activeRes.body).not.toHaveProperty('app_id')
+
+    // Sweeps expired jobs before checking
+    const pastIso = new Date(Date.now() - 60_000).toISOString()
+    db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+      pastIso,
+      startRes.body.job_id,
+    )
+    const afterExpiry = await request(app)
+      .get('/api/backup-jobs/active')
+      .set('Authorization', `Bearer ${rawKey}`)
+    expect(afterExpiry.status).toBe(204)
   })
 
   it('POST /api/backup-jobs/start returns 4xx for archived project, inactive/missing target, disabled sftp target, or unconfigured default target', async () => {

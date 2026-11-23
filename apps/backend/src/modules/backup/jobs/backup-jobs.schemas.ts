@@ -26,6 +26,7 @@ export const backupJobSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal('')),
+  lease_expires_at: z.string().trim().nullable().optional(),
   created_at: z.string().trim().min(1, 'created_at is required'),
   updated_at: z.string().trim().min(1, 'updated_at is required'),
 })
@@ -64,6 +65,7 @@ export const createBackupJobSchema = z.object({
     .optional()
     .or(z.literal('')),
   lease_expires_at: z.string().trim().nullable().optional(),
+  idempotency_key: z.string().trim().min(1).max(128).nullable().optional(),
 })
 
 export const updateBackupJobStatusSchema = z.object({

@@ -4,7 +4,7 @@ import { AppError } from '../../../utils/app-error.js'
 import { config } from '../../../config/index.js'
 import { sendTrigger } from '../apps/trigger-sender.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
-import { createJob, getJobById, hasActiveJob, updateStatus } from './backup-jobs.store.js'
+import { createJob, getActiveJobForProject, getJobById, updateStatus } from './backup-jobs.store.js'
 import { decrypt } from '../../../utils/encryption.js'
 import { logger } from '../../../utils/logger.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
@@ -124,8 +124,15 @@ export async function triggerProjectBackup(
       }
       assertStorageTargetTypeEnabled(target.type)
 
-      if (hasActiveJob(projectId)) {
-        throw new AppError('A backup is already in progress for this Project', 409)
+      const activeJob = getActiveJobForProject(projectId)
+      if (activeJob) {
+        throw new AppError(
+          'A backup is already in progress for this Project',
+          409,
+          true,
+          undefined,
+          { job_id: activeJob.id },
+        )
       }
 
       const jobId = `bk_${crypto.randomBytes(16).toString('hex')}`

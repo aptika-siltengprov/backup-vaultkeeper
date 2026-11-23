@@ -215,11 +215,22 @@ export function initDatabase(): void {
       logger.info('Adding sha256 column to backup_jobs table...')
       db.exec('ALTER TABLE backup_jobs ADD COLUMN sha256 TEXT;')
     }
+    const hasIdempotencyKey = backupJobsColumns.some((col) => col.name === 'idempotency_key')
+    if (!hasIdempotencyKey) {
+      logger.info('Adding idempotency_key column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN idempotency_key TEXT;')
+    }
 
     db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_jobs_one_active_per_project
       ON backup_jobs(project_id)
       WHERE status IN ('triggered', 'in_progress') AND project_id IS NOT NULL;
+    `)
+
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_jobs_project_idempotency_key
+      ON backup_jobs(project_id, idempotency_key)
+      WHERE idempotency_key IS NOT NULL AND project_id IS NOT NULL;
     `)
 
     // Create backup_file_verifications table

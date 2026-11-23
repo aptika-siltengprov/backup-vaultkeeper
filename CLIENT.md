@@ -32,7 +32,7 @@ Every Backup Job belongs to a single **Project** and **Storage Target**, and onl
 [Manager Trigger] ──▶ triggered ──(heartbeat / upload-url / upload within 30s)──▶ in_progress ──▶ success
                           │                                                            │
                           ├──(trigger HTTP error / cancel)──▶ rejected                 ├──(failure / lease expired / verification failed)──▶ failed
-                          └──(30s timeout)──▶ failed
+                          └──(30s timeout or /result failed)──▶ failed
 
 [Self-Initiated /start] ────────────────────────────────────────────────────────▶ in_progress ──▶ success | failed
 ```
@@ -112,6 +112,7 @@ When your client app initiates a backup on its own schedule, call `/start`:
 POST <BACKUP_MONITOR_URL>/api/backup-jobs/start
 Authorization: Bearer <BACKUP_KEY>
 Content-Type: application/json
+Idempotency-Key: <optional-key>
 
 {
   "storage_target_id": 3
@@ -119,6 +120,7 @@ Content-Type: application/json
 ```
 
 - `storage_target_id` is optional; if omitted, the Project's **Default Storage Target** is used.
+- `Idempotency-Key` (optional header, 1–128 printable ASCII characters): If a network error drops the `201` response, retrying `/start` with the same `Idempotency-Key` and resolved `storage_target_id` while the job is still `in_progress` replays `201 Created` with the existing job payload. Reusing the key with a different `storage_target_id` or after the job reaches a terminal state returns `409 Conflict` with `{ "job_id": "..." }`.
 - Returns `201 Created`:
   ```json
   {
@@ -128,7 +130,32 @@ Content-Type: application/json
   }
   ```
 - The job is created directly in `in_progress` status with an initial lease.
-- Returns `409 Conflict` if the Project already has an active (`triggered` or `in_progress`) Backup Job.
+- Returns `409 Conflict` with `{ "status": "error", "message": "...", "job_id": "<active_job_id>" }` if the Project already has an active (`triggered` or `in_progress`) Backup Job.
+
+#### Option C: Discover an Active Backup Job (`/active`)
+
+If a client restarts after a crash or lost response, it can query whether the Project currently has an active (`triggered` or `in_progress`) Backup Job:
+
+```http
+GET <BACKUP_MONITOR_URL>/api/backup-jobs/active
+Authorization: Bearer <BACKUP_KEY>
+```
+
+- Sweeps any expired jobs first, then returns:
+  - `200 OK` if an active job exists:
+    ```json
+    {
+      "job_id": "bk_8ea2f35a1b2c3d4e5f6a7b8c9d0e1f2a",
+      "status": "in_progress",
+      "storage_target_id": 3,
+      "path_prefix": "12/bk_8ea2f35a1b2c3d4e5f6a7b8c9d0e1f2a/",
+      "triggered_by": "self",
+      "triggered_at": "2026-11-20T00:05:00.000Z",
+      "started_at": "2026-11-20T00:05:00.000Z",
+      "lease_expires_at": "2026-11-20T00:35:00.000Z"
+    }
+    ```
+  - `204 No Content` if no active job exists.
 
 ---
 
@@ -266,6 +293,7 @@ Content-Type: application/json
 ```
 
 - `error_message` is **required** (non-empty string) when `status` is `"failed"`.
+- **Client abort / early failure:** Sending `{ "status": "failed", "error_message": "..." }` is valid on **both** `triggered` and `in_progress` jobs and immediately transitions the job to `failed`, releasing the Project lock. (Sending `{ "status": "success" }` on a `triggered` job is rejected with `409 Conflict`.)
 
 #### Idempotent Retries
 

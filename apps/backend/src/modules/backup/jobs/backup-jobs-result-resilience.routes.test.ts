@@ -249,24 +249,13 @@ describe('Backup verification transient error resilience (HTTP)', () => {
     expect(getVerifications(jobId)).toEqual([{ status: 'success', error_message: null }])
   })
 
-  it('transitions triggered job to in_progress with active lease before returning 503', async () => {
-    const jobId = `job-triggered-503-${Date.now()}`
+  it('rejects triggered job reporting success with 409 before attempting storage verification', async () => {
+    const jobId = `job-triggered-409-${Date.now()}`
     insertJob(jobId, s3TargetId, { status: 'triggered' })
 
-    const err503 = Object.assign(new Error('SlowDown'), {
-      name: 'SlowDown',
-      $metadata: { httpStatusCode: 503 },
-    })
-    vi.spyOn(S3Client.prototype, 'send')
-      .mockRejectedValueOnce(err503)
-      .mockRejectedValueOnce(err503)
-      .mockRejectedValueOnce(err503)
-      .mockResolvedValueOnce({
-        ContentLength: PAYLOAD_BYTES,
-        ChecksumSHA256: PAYLOAD_SHA256_B64,
-      } as never)
+    const sendSpy = vi.spyOn(S3Client.prototype, 'send')
 
-    const firstRes = await request(app)
+    const res = await request(app)
       .post(`/api/backup-jobs/${jobId}/result`)
       .set('Authorization', `Bearer ${backupKey}`)
       .send({
@@ -276,25 +265,11 @@ describe('Backup verification transient error resilience (HTTP)', () => {
         sha256: PAYLOAD_SHA256,
       })
 
-    expect(firstRes.status).toBe(503)
-    const afterFirst = getJobRow(jobId)
-    expect(afterFirst.status).toBe('in_progress')
-    expect(afterFirst.started_at).not.toBeNull()
-    expect(afterFirst.lease_expires_at).not.toBeNull()
+    expect(res.status).toBe(409)
+    expect(sendSpy).not.toHaveBeenCalled()
+    const after = getJobRow(jobId)
+    expect(after.status).toBe('triggered')
     expect(getVerifications(jobId)).toHaveLength(0)
-
-    const retryRes = await request(app)
-      .post(`/api/backup-jobs/${jobId}/result`)
-      .set('Authorization', `Bearer ${backupKey}`)
-      .send({
-        status: 'success',
-        bytes_uploaded: PAYLOAD_BYTES,
-        file_name: 'backup.tar.gz',
-        sha256: PAYLOAD_SHA256,
-      })
-
-    expect(retryRes.status).toBe(200)
-    expect(retryRes.body.status).toBe('success')
   })
 
   it('treats S3 NoSuchBucket (404) as 503 infrastructure error without retrying or failing job', async () => {

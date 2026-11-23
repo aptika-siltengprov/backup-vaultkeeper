@@ -47,6 +47,22 @@ export function validateFileName(raw: unknown): string {
   return trimmed
 }
 
+const IDEMPOTENCY_KEY_REGEX = /^[\x21-\x7E]{1,128}$/
+
+export function parseIdempotencyKey(raw: string | string[] | undefined): string | undefined {
+  if (raw === undefined) {
+    return undefined
+  }
+  if (Array.isArray(raw)) {
+    throw new AppError('Duplicate Idempotency-Key header is not allowed', 400)
+  }
+  const trimmed = raw.trim()
+  if (!IDEMPOTENCY_KEY_REGEX.test(trimmed)) {
+    throw new AppError('Idempotency-Key must be 1 to 128 printable ASCII characters', 400)
+  }
+  return trimmed
+}
+
 export function isTerminalStatus(status: string): boolean {
   return status === 'success' || status === 'failed' || status === 'rejected'
 }

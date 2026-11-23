@@ -409,4 +409,47 @@ describe('POST /api/backup-jobs/:id/result', () => {
       .send({ status: 'failed', error_message: 'Cancelled by user' })
     expect(resRejected.status).toBe(409)
   })
+
+  it('allows status=failed on a triggered job and frees the project lock', async () => {
+    const jobId = `job-triggered-fail-${Date.now()}`
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'triggered', 'manual', ?, ?, ?)`,
+    ).run(jobId, projectId, projectId, targetId, now, now, now)
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({ status: 'failed', error_message: 'Aborted before starting' })
+
+    expect(res.status).toBe(200)
+    expect(res.body.status).toBe('failed')
+    expect(res.body.error_message).toBe('Aborted before starting')
+  })
+
+  it('rejects status=success on a triggered job with 409 without running verification', async () => {
+    const jobId = `job-triggered-success-${Date.now()}`
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'triggered', 'manual', ?, ?, ?)`,
+    ).run(jobId, projectId, projectId, targetId, now, now, now)
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({
+        status: 'success',
+        bytes_uploaded: 11,
+        file_name: 'backup.tar.gz',
+        sha256: 'a'.repeat(64),
+      })
+
+    expect(res.status).toBe(409)
+    const verifications = db
+      .prepare('SELECT id FROM backup_file_verifications WHERE backup_job_id = ?')
+      .all(jobId)
+    expect(verifications).toHaveLength(0)
+  })
 })
