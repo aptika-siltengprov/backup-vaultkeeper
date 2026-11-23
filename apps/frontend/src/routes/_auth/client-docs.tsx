@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ClientDocsPage, fetchApps } from '@/features/backup'
+import { ClientDocsPage } from '@/features/backup'
+import { listProjects } from '@/features/projects'
 
 export const Route = createFileRoute('/_auth/client-docs')({
   staticData: {
@@ -10,7 +11,7 @@ export const Route = createFileRoute('/_auth/client-docs')({
   },
   loader: async ({ abortController }) => {
     try {
-      const apps = await fetchApps(abortController.signal)
+      const apps = await listProjects(false, abortController.signal)
       return { apps }
     } catch {
       return { apps: [] }

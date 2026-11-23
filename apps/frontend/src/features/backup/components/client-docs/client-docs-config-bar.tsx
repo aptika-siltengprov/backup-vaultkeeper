@@ -7,11 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { App } from '../../types'
-import type { SnippetConfig } from './client-docs-snippets'
+import type { ClientDocsProjectOption, SnippetConfig } from './client-docs-snippets'
 
 interface ClientDocsConfigBarProps {
-  apps: App[]
+  apps: ClientDocsProjectOption[]
   selectedAppId: string
   onSelectApp: (appId: string) => void
   config: SnippetConfig
@@ -33,12 +32,12 @@ export function ClientDocsConfigBar({
           Optionally select an App or customize values below to pre-fill the code examples.
         </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="space-y-2">
-          <Label htmlFor="docs-app-select">App (Optional)</Label>
+          <Label htmlFor="docs-app-select">Project (Optional)</Label>
           <Select value={selectedAppId} onValueChange={onSelectApp}>
             <SelectTrigger id="docs-app-select">
-              <SelectValue placeholder="Select an app..." />
+              <SelectValue placeholder="Select a project..." />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None (use placeholders)</SelectItem>
@@ -78,6 +77,18 @@ export function ClientDocsConfigBar({
             value={config.triggerToken}
             onChange={(e) => onChangeConfig({ triggerToken: e.target.value })}
             placeholder="<YOUR_TRIGGER_TOKEN>"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="docs-storage-target-id">Storage Target ID</Label>
+          <Input
+            id="docs-storage-target-id"
+            type="number"
+            min={1}
+            value={config.storageTargetId}
+            onChange={(e) => onChangeConfig({ storageTargetId: e.target.value })}
+            placeholder="1"
           />
         </div>
       </div>

@@ -455,4 +455,41 @@ describe('POST /api/backup-jobs/:id/result', () => {
       .all(jobId)
     expect(verifications).toHaveLength(0)
   })
+
+  it('rejects status=success with omitted, null, or empty file_name with 400 and leaves job in_progress', async () => {
+    const jobId = `job-missing-filename-${Date.now()}`
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, status, triggered_by, triggered_at, started_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'in_progress', 'manual', ?, ?, ?, ?)`,
+    ).run(jobId, projectId, projectId, targetId, now, now, now, now)
+
+    for (const fileNameVariant of [undefined, null, '', '   ']) {
+      const payload: Record<string, unknown> = {
+        status: 'success',
+        bytes_uploaded: 1024,
+        sha256: 'a'.repeat(64),
+      }
+      if (fileNameVariant !== undefined) {
+        payload.file_name = fileNameVariant
+      }
+
+      const res = await request(app)
+        .post(`/api/backup-jobs/${jobId}/result`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send(payload)
+
+      expect(res.status).toBe(400)
+    }
+
+    const persisted = db.prepare('SELECT status FROM backup_jobs WHERE id = ?').get(jobId) as {
+      status: string
+    }
+    expect(persisted.status).toBe('in_progress')
+
+    const verifications = db
+      .prepare('SELECT id FROM backup_file_verifications WHERE backup_job_id = ?')
+      .all(jobId)
+    expect(verifications).toHaveLength(0)
+  })
 })

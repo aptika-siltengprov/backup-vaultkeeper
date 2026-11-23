@@ -145,6 +145,13 @@ export const resultCallbackSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.status === 'success') {
+      if (!data.file_name || data.file_name.trim() === '') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'file_name is required when status is success',
+          path: ['file_name'],
+        })
+      }
       if (typeof data.bytes_uploaded !== 'number' || data.bytes_uploaded <= 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

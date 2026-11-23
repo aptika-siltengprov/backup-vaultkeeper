@@ -1,3 +1,9 @@
+export interface ClientDocsProjectOption {
+  id: number
+  name: string
+  defaultStorageTargetId: number | null
+}
+
 export interface SnippetConfig {
   baseUrl: string
   backupKey: string
@@ -11,20 +17,26 @@ export interface CodeSnippets {
   python: string
 }
 
+export function resolveStorageTargetId(value: number | string): number {
+  const parsed = typeof value === 'number' ? value : Number.parseInt(value, 10)
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : 1
+}
+
 export function getStartJobSnippets(cfg: SnippetConfig): CodeSnippets {
   const url = `${cfg.baseUrl}/api/backup-jobs/start`
+  const targetId = resolveStorageTargetId(cfg.storageTargetId)
   return {
     curl: `curl -X POST "${url}" \\
   -H "Authorization: Bearer ${cfg.backupKey}" \\
   -H "Content-Type: application/json" \\
-  -d '{"storage_target_id": ${cfg.storageTargetId}}'`,
+  -d '{"storage_target_id": ${targetId}}'`,
     typescript: `const res = await fetch("${url}", {
   method: "POST",
   headers: {
     "Authorization": "Bearer ${cfg.backupKey}",
     "Content-Type": "application/json",
   },
-  body: JSON.stringify({ storage_target_id: ${cfg.storageTargetId} }),
+  body: JSON.stringify({ storage_target_id: ${targetId} }),
 })
 const data = await res.json()`,
     python: `import requests
@@ -32,9 +44,30 @@ const data = await res.json()`,
 res = requests.post(
     "${url}",
     headers={"Authorization": "Bearer ${cfg.backupKey}"},
-    json={"storage_target_id": ${cfg.storageTargetId}},
+    json={"storage_target_id": ${targetId}},
 )
 data = res.json()`,
+  }
+}
+
+export function getActiveJobSnippets(cfg: SnippetConfig): CodeSnippets {
+  const url = `${cfg.baseUrl}/api/backup-jobs/active`
+  return {
+    curl: `curl "${url}" \\
+  -H "Authorization: Bearer ${cfg.backupKey}"`,
+    typescript: `const res = await fetch("${url}", {
+  headers: {
+    "Authorization": "Bearer ${cfg.backupKey}",
+  },
+})
+const active = res.status === 204 ? null : await res.json()`,
+    python: `import requests
+
+res = requests.get(
+    "${url}",
+    headers={"Authorization": "Bearer ${cfg.backupKey}"},
+)
+active = None if res.status_code == 204 else res.json()`,
   }
 }
 
@@ -130,8 +163,8 @@ export function getResultSnippets(cfg: SnippetConfig): CodeSnippets {
   -H "Content-Type: application/json" \\
   -d '{
     "status": "success",
-    "file_path": "<file_path_from_upload>",
-    "file_size_bytes": 1048576,
+    "file_name": "backup-2026-11-23.tar.gz",
+    "bytes_uploaded": 1048576,
     "sha256": "<64_char_hex_sha256>"
   }'`,
     typescript: `const res = await fetch("${url}", {
@@ -142,8 +175,8 @@ export function getResultSnippets(cfg: SnippetConfig): CodeSnippets {
   },
   body: JSON.stringify({
     status: "success",
-    file_path: filePath,
-    file_size_bytes: fileSizeBytes,
+    file_name: "backup-2026-11-23.tar.gz",
+    bytes_uploaded: bytesUploaded,
     sha256,
   }),
 })`,
@@ -154,8 +187,8 @@ res = requests.post(
     headers={"Authorization": "Bearer ${cfg.backupKey}"},
     json={
         "status": "success",
-        "file_path": file_path,
-        "file_size_bytes": file_size_bytes,
+        "file_name": "backup-2026-11-23.tar.gz",
+        "bytes_uploaded": bytes_uploaded,
         "sha256": sha256,
     },
 )`,
