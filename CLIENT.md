@@ -238,7 +238,7 @@ Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`P
    }
    ```
    Response (`200 OK`): `{ "upload_id": "550e8400-e29b-41d4-a716-446655440000", "expires_at": "...", "parts": [{ "part_number": 1, "upload_url": "https://...", "method": "PUT" }] }`.
-   Upload each part with `PUT <upload_url>` (no `BACKUP_KEY` header) and capture the `ETag` response header. If a part fails or its URL expires, renew the job lease with `/heartbeat` if needed and re-request the same `part_number` to retry only that part.
+   Upload each part with `PUT <upload_url>` (no `BACKUP_KEY` header) and capture the `ETag` response header. If a part fails or its URL expires, renew the job lease with `/heartbeat` if needed and re-request the same `part_number` to retry only that part. For high-throughput or very large uploads, batch `part_numbers` (up to 100 per call) to minimize API round-trips and stay well within per-Project rate limits.
 
 3. **Complete Multipart Upload** (submits all `{ part_number, etag }` pairs):
    ```http
@@ -522,6 +522,7 @@ Retrying `POST /api/backup-jobs/<job_id>/result` for an already-terminal job (`s
 | `404`  | Backup Job not found. |
 | `409`  | Active job already exists (`/start`), job lease expired or invalid state transition (`/heartbeat`, `/upload-url`, `/upload`), or conflicting `/result` retry. |
 | `410`  | Retired endpoint called. |
+| `429`  | Rate limit exceeded (pre-auth IP limit on repeated `401`/`403` attempts, or per-Project backup-client quota). Honor `Retry-After` / `RateLimit-Reset` headers and retry with exponential backoff. |
 | `503`  | Storage Target temporarily unavailable during `/result` verification (job remains `in_progress` with refreshed lease; retry with backoff). |
 
 ---

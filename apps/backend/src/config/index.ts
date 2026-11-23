@@ -35,6 +35,8 @@ interface Config {
   rateLimitMaxRequests: number
   authRateLimitWindowMs: number
   authRateLimitMaxRequests: number
+  backupClientRateLimitWindowMs: number
+  backupClientRateLimitMaxRequests: number
   isDev: boolean
   isProd: boolean
   isTest: boolean
@@ -92,6 +94,10 @@ export const config: Config = {
   rateLimitMaxRequests: Number(getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100')),
   authRateLimitWindowMs: Number(getEnvVar('AUTH_RATE_LIMIT_WINDOW_MS', '300000')),
   authRateLimitMaxRequests: Number(getEnvVar('AUTH_RATE_LIMIT_MAX_REQUESTS', '20')),
+  backupClientRateLimitWindowMs: Number(getEnvVar('BACKUP_CLIENT_RATE_LIMIT_WINDOW_MS', '900000')),
+  backupClientRateLimitMaxRequests: Number(
+    getEnvVar('BACKUP_CLIENT_RATE_LIMIT_MAX_REQUESTS', '2000'),
+  ),
   isDev: nodeEnv === 'development',
   isProd: nodeEnv === 'production',
   isTest: nodeEnv === 'test',

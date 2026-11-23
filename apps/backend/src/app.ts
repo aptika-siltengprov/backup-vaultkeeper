@@ -65,13 +65,16 @@ app.use(express.urlencoded({ extended: true, limit: '256kb' }))
 
 app.use(requestLogger)
 
+const BACKUP_CLIENT_PATHS =
+  /^\/api\/backup-jobs\/(?:start|active|report|[^/]+\/(?:heartbeat|upload-url|upload|result|multipart-uploads(?:\/.*)?))$/
+
 const limiter = rateLimit({
   windowMs: config.rateLimitWindowMs,
   max: config.rateLimitMaxRequests,
   standardHeaders: true,
   legacyHeaders: false,
-  // Auth routes have their own dedicated limiter — skip them here to avoid double-counting.
-  skip: (req) => req.path.startsWith('/api/auth/ba'),
+  // Auth routes and Backup Key client routes have their own dedicated limiters.
+  skip: (req) => req.path.startsWith('/api/auth/ba') || BACKUP_CLIENT_PATHS.test(req.path),
 })
 app.use(limiter)
 

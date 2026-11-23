@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { requireAuth } from '../../../platform/index.js'
-import { requireBackupKey } from '../backup-keys/require-backup-key.js'
+import { backupClientAuth } from './backup-client-auth.js'
 import { triggerBackup } from './backup-jobs.trigger.js'
 import { listBackupJobsForApp, getJobById } from './backup-jobs.store.js'
 import { renewJobLease } from './backup-jobs-lease.store.js'
@@ -79,7 +79,7 @@ router.post(
 // POST /api/backup-jobs/start
 router.post(
   '/start',
-  requireBackupKey,
+  ...backupClientAuth,
   wrap((req, res) => {
     const body = parseOrThrow(startSelfBackupSchema, req.body ?? {})
     const idempotencyKey = parseIdempotencyKey(req.headers['idempotency-key'])
@@ -91,7 +91,7 @@ router.post(
 // GET /api/backup-jobs/active
 router.get(
   '/active',
-  requireBackupKey,
+  ...backupClientAuth,
   wrap((req, res) => {
     const active = getActiveBackupJob(req.projectId!)
     if (!active) {
@@ -103,7 +103,7 @@ router.get(
 )
 
 // POST /api/backup-jobs/report (retired)
-router.post('/report', requireBackupKey, (_req, res) => {
+router.post('/report', ...backupClientAuth, (_req, res) => {
   res.status(410).json({
     error: 'Gone',
     message:
@@ -114,7 +114,7 @@ router.post('/report', requireBackupKey, (_req, res) => {
 // POST /api/backup-jobs/:id/heartbeat
 router.post(
   '/:id/heartbeat',
-  requireBackupKey,
+  ...backupClientAuth,
   wrap((req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {
@@ -130,7 +130,7 @@ router.post(
 // POST /api/backup-jobs/:id/upload-url
 router.post(
   '/:id/upload-url',
-  requireBackupKey,
+  ...backupClientAuth,
   wrap(async (req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {
@@ -147,7 +147,7 @@ registerMultipartUploadRoutes(router)
 // PUT /api/backup-jobs/:id/upload
 router.put(
   '/:id/upload',
-  requireBackupKey,
+  ...backupClientAuth,
   wrap(async (req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {
@@ -170,7 +170,7 @@ router.put(
 // POST /api/backup-jobs/:id/result
 router.post(
   '/:id/result',
-  requireBackupKey,
+  ...backupClientAuth,
   wrap(async (req, res) => {
     const jobId = req.params.id
     if (typeof jobId !== 'string') {

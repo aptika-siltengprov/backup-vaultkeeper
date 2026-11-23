@@ -2,7 +2,7 @@ import type { Router } from 'express'
 import { AppError } from '../../../utils/app-error.js'
 import { parseOrThrow } from '../../../utils/validation.js'
 import { wrap } from '../../../utils/wrap.js'
-import { requireBackupKey } from '../backup-keys/require-backup-key.js'
+import { backupClientAuth } from './backup-client-auth.js'
 import {
   completeMultipartUploadSchema,
   initiateMultipartUploadSchema,
@@ -30,7 +30,7 @@ function requireMultipartIds(params: Record<string, string | string[] | undefine
 export function registerMultipartUploadRoutes(router: Router): void {
   router.post(
     '/:id/multipart-uploads',
-    requireBackupKey,
+    ...backupClientAuth,
     wrap(async (req, res) => {
       const jobId = req.params.id
       if (typeof jobId !== 'string') {
@@ -44,7 +44,7 @@ export function registerMultipartUploadRoutes(router: Router): void {
 
   router.post(
     '/:id/multipart-uploads/:uploadId/parts',
-    requireBackupKey,
+    ...backupClientAuth,
     wrap(async (req, res) => {
       const { jobId, uploadId } = requireMultipartIds(req.params)
       const body = parseOrThrow(signMultipartPartsSchema, req.body)
@@ -55,7 +55,7 @@ export function registerMultipartUploadRoutes(router: Router): void {
 
   router.post(
     '/:id/multipart-uploads/:uploadId/complete',
-    requireBackupKey,
+    ...backupClientAuth,
     wrap(async (req, res) => {
       const { jobId, uploadId } = requireMultipartIds(req.params)
       const body = parseOrThrow(completeMultipartUploadSchema, req.body)
@@ -66,7 +66,7 @@ export function registerMultipartUploadRoutes(router: Router): void {
 
   router.post(
     '/:id/multipart-uploads/:uploadId/abort',
-    requireBackupKey,
+    ...backupClientAuth,
     wrap(async (req, res) => {
       const { jobId, uploadId } = requireMultipartIds(req.params)
       const result = await abortMultipartUpload(jobId, req.projectId!, uploadId)
