@@ -30,3 +30,10 @@ const perProjectLimiter = rateLimit({
 })
 
 export const backupClientAuth = [preAuthIpLimiter, requireBackupKey, perProjectLimiter] as const
+
+const BACKUP_CLIENT_PATHS =
+  /^\/api\/backup-jobs\/(?:start|active|report|[^/]+\/(?:heartbeat|upload-url|upload|result|multipart-uploads(?:\/.*)?))$/
+
+export function isBackupClientPath(path: string): boolean {
+  return BACKUP_CLIENT_PATHS.test(path)
+}

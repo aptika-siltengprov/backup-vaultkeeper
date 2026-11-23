@@ -1,42 +1,21 @@
 import { render, screen, fireEvent } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { ClientDocsPage } from '@/features/backup'
-import type { App } from '@/features/backup'
 
 vi.mock('@/hooks/use-page-header', () => ({
   usePageHeader: vi.fn(),
 }))
 
-const mockApps: App[] = [
+const mockProjects = [
   {
     id: 1,
     name: 'Billing Service',
-    description: null,
-    url: 'https://billing.example.com',
-    status: 'active',
-    logoPath: null,
     defaultStorageTargetId: 7,
-    defaultStorageTarget: null,
-    backupSchedule: '0 2 * * *',
-    verificationSchedule: null,
-    tags: [],
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
   },
   {
     id: 2,
     name: 'No Target Service',
-    description: null,
-    url: 'https://notarget.example.com',
-    status: 'active',
-    logoPath: null,
     defaultStorageTargetId: null,
-    defaultStorageTarget: null,
-    backupSchedule: null,
-    verificationSchedule: null,
-    tags: [],
-    createdAt: '2026-01-01T00:00:00Z',
-    updatedAt: '2026-01-01T00:00:00Z',
   },
 ]
 
@@ -50,7 +29,7 @@ describe('ClientDocsPage', () => {
   })
 
   it('renders all client integration endpoints including /active and multipart uploads', () => {
-    render(<ClientDocsPage apps={mockApps} />)
+    render(<ClientDocsPage projects={mockProjects} />)
 
     expect(screen.getByText('Snippet Configuration')).toBeInTheDocument()
     expect(screen.getByText('/api/backup/trigger')).toBeInTheDocument()
@@ -73,7 +52,7 @@ describe('ClientDocsPage', () => {
   })
 
   it('updates snippets when BACKUP_KEY is edited', () => {
-    render(<ClientDocsPage apps={mockApps} />)
+    render(<ClientDocsPage projects={mockProjects} />)
 
     const keyInput = screen.getByLabelText('Backup Key (BACKUP_KEY)')
     fireEvent.change(keyInput, { target: { value: 'mw_custom_secret_123' } })
@@ -83,7 +62,7 @@ describe('ClientDocsPage', () => {
   })
 
   it('populates storage_target_id when selecting a Project and allows manual override', () => {
-    render(<ClientDocsPage apps={mockApps} />)
+    render(<ClientDocsPage projects={mockProjects} />)
 
     const selectTrigger = screen.getByRole('combobox')
     fireEvent.click(selectTrigger)
@@ -105,7 +84,7 @@ describe('ClientDocsPage', () => {
   })
 
   it('emits file_name and bytes_uploaded (not file_size_bytes or file_path) in /result snippets', () => {
-    render(<ClientDocsPage apps={mockApps} />)
+    render(<ClientDocsPage projects={mockProjects} />)
 
     const copyButtons = screen.getAllByRole('button', { name: /copy snippet/i })
     const lastCopyButton = copyButtons[copyButtons.length - 1]
@@ -120,7 +99,7 @@ describe('ClientDocsPage', () => {
   })
 
   it('copies active snippet to clipboard when Copy is clicked', () => {
-    render(<ClientDocsPage apps={mockApps} />)
+    render(<ClientDocsPage projects={mockProjects} />)
 
     const copyButtons = screen.getAllByRole('button', { name: /copy snippet/i })
     fireEvent.click(copyButtons[0])

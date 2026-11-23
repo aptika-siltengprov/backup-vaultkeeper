@@ -7,20 +7,20 @@ export const Route = createFileRoute('/_auth/client-docs')({
     breadcrumb: 'Client Docs',
     title: 'Client Integration Docs',
     description:
-      'Reference guide and copyable snippets for integrating client apps with MeeAtWork.',
+      'Reference guide and copyable snippets for integrating client projects with MeeAtWork.',
   },
   loader: async ({ abortController }) => {
     try {
-      const apps = await listProjects(false, abortController.signal)
-      return { apps }
+      const projects = await listProjects(false, abortController.signal)
+      return { projects }
     } catch {
-      return { apps: [] }
+      return { projects: [] }
     }
   },
   component: ClientDocsRouteComponent,
 })
 
 function ClientDocsRouteComponent() {
-  const { apps } = Route.useLoaderData()
-  return <ClientDocsPage apps={apps} />
+  const { projects } = Route.useLoaderData()
+  return <ClientDocsPage projects={projects} />
 }

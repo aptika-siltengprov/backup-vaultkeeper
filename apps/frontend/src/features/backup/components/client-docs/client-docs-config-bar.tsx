@@ -10,17 +10,17 @@ import {
 import type { ClientDocsProjectOption, SnippetConfig } from './client-docs-snippets'
 
 interface ClientDocsConfigBarProps {
-  apps: ClientDocsProjectOption[]
-  selectedAppId: string
-  onSelectApp: (appId: string) => void
+  projects: ClientDocsProjectOption[]
+  selectedProjectId: string
+  onSelectProject: (projectId: string) => void
   config: SnippetConfig
   onChangeConfig: (patch: Partial<SnippetConfig>) => void
 }
 
 export function ClientDocsConfigBar({
-  apps,
-  selectedAppId,
-  onSelectApp,
+  projects,
+  selectedProjectId,
+  onSelectProject,
   config,
   onChangeConfig,
 }: ClientDocsConfigBarProps) {
@@ -29,21 +29,21 @@ export function ClientDocsConfigBar({
       <div className="space-y-1">
         <h2 className="text-lg font-semibold tracking-tight">Snippet Configuration</h2>
         <p className="text-sm text-muted-foreground">
-          Optionally select an App or customize values below to pre-fill the code examples.
+          Optionally select a Project or customize values below to pre-fill the code examples.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="space-y-2">
-          <Label htmlFor="docs-app-select">Project (Optional)</Label>
-          <Select value={selectedAppId} onValueChange={onSelectApp}>
-            <SelectTrigger id="docs-app-select">
+          <Label htmlFor="docs-project-select">Project (Optional)</Label>
+          <Select value={selectedProjectId} onValueChange={onSelectProject}>
+            <SelectTrigger id="docs-project-select">
               <SelectValue placeholder="Select a project..." />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None (use placeholders)</SelectItem>
-              {apps.map((app) => (
-                <SelectItem key={app.id} value={String(app.id)}>
-                  {app.name}
+              {projects.map((project) => (
+                <SelectItem key={project.id} value={String(project.id)}>
+                  {project.name}
                 </SelectItem>
               ))}
             </SelectContent>

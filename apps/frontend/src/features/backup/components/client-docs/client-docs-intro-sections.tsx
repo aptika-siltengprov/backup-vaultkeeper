@@ -14,7 +14,7 @@ export function ClientDocsIntroSections({ config }: ClientDocsIntroSectionsProps
         <div className="space-y-1">
           <h2 className="text-lg font-semibold tracking-tight">Authentication &amp; Environment</h2>
           <p className="text-sm text-muted-foreground">
-            Client apps must construct <strong>all</strong> manager API URLs from{' '}
+            Clients must construct <strong>all</strong> manager API URLs from{' '}
             <code className="font-mono text-xs">BACKUP_MONITOR_URL</code>. Outbound triggers from
             the manager do <strong>not</strong> include a{' '}
             <code className="font-mono text-xs">callback_url</code>. Only{' '}

@@ -8,6 +8,7 @@ import { errorHandler } from './middlewares/error-handler.js'
 import { notFoundHandler } from './middlewares/not-found-handler.js'
 import { requestLogger } from './middlewares/request-logger.js'
 import { authHandler as handler } from './platform/index.js'
+import { isBackupClientPath } from './modules/backup/index.js'
 import { signUpGuard } from './middlewares/signup-guard.js'
 import path from 'node:path'
 
@@ -65,16 +66,13 @@ app.use(express.urlencoded({ extended: true, limit: '256kb' }))
 
 app.use(requestLogger)
 
-const BACKUP_CLIENT_PATHS =
-  /^\/api\/backup-jobs\/(?:start|active|report|[^/]+\/(?:heartbeat|upload-url|upload|result|multipart-uploads(?:\/.*)?))$/
-
 const limiter = rateLimit({
   windowMs: config.rateLimitWindowMs,
   max: config.rateLimitMaxRequests,
   standardHeaders: true,
   legacyHeaders: false,
   // Auth routes and Backup Key client routes have their own dedicated limiters.
-  skip: (req) => req.path.startsWith('/api/auth/ba') || BACKUP_CLIENT_PATHS.test(req.path),
+  skip: (req) => req.path.startsWith('/api/auth/ba') || isBackupClientPath(req.path),
 })
 app.use(limiter)
 
