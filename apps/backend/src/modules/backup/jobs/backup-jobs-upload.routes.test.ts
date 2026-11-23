@@ -313,4 +313,44 @@ describe('PUT /api/backup-jobs/:id/upload', () => {
       rmSync(outsideDir, { recursive: true, force: true })
     }
   })
+
+  it('verifies optional X-Content-SHA256 header and rejects malformed or mismatched digests with 400', async () => {
+    const payload = Buffer.from('verified-local-upload-payload')
+    const expectedSha = createHash('sha256').update(payload).digest('hex')
+
+    const badFormatJobId = `job-upload-bad-sha-fmt-${Date.now()}`
+    insertJob({ id: badFormatJobId, projectId, targetId: localTargetId, status: 'triggered' })
+    const badFormatRes = await request(app)
+      .put(`/api/backup-jobs/${badFormatJobId}/upload?file_name=badfmt.tar.gz`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .set('X-Content-SHA256', 'not-a-sha256')
+      .send(payload)
+    expect(badFormatRes.status).toBe(400)
+    expect(existsSync(join(rootDir, String(projectId), badFormatJobId, 'badfmt.tar.gz'))).toBe(
+      false,
+    )
+
+    const mismatchJobId = `job-upload-bad-sha-val-${Date.now()}`
+    insertJob({ id: mismatchJobId, projectId, targetId: localTargetId, status: 'triggered' })
+    const mismatchRes = await request(app)
+      .put(`/api/backup-jobs/${mismatchJobId}/upload?file_name=mismatch.tar.gz`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .set('X-Content-SHA256', '0'.repeat(64))
+      .send(payload)
+    expect(mismatchRes.status).toBe(400)
+    expect(existsSync(join(rootDir, String(projectId), mismatchJobId, 'mismatch.tar.gz'))).toBe(
+      false,
+    )
+
+    const okJobId = `job-upload-ok-sha-${Date.now()}`
+    insertJob({ id: okJobId, projectId, targetId: localTargetId, status: 'triggered' })
+    const okRes = await request(app)
+      .put(`/api/backup-jobs/${okJobId}/upload?file_name=ok.tar.gz`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .set('X-Content-SHA256', expectedSha.toUpperCase())
+      .send(payload)
+    expect(okRes.status).toBe(200)
+    expect(okRes.body.sha256).toBe(expectedSha)
+    expect(existsSync(join(rootDir, String(projectId), okJobId, 'ok.tar.gz'))).toBe(true)
+  })
 })

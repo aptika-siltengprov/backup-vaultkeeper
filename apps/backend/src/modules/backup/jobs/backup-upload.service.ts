@@ -17,13 +17,25 @@ export interface LocalUploadResult {
   sha256: string
 }
 
+const SHA256_HEX_REGEX = /^[0-9a-fA-F]{64}$/
+
 export async function streamLocalBackupUpload(
   jobId: string,
   projectId: number,
   rawFileName: unknown,
   stream: Readable,
+  rawExpectedSha256?: string,
 ): Promise<LocalUploadResult> {
   const fileName = validateFileName(rawFileName)
+
+  let expectedSha256: string | null = null
+  if (rawExpectedSha256 !== undefined) {
+    const trimmedSha = rawExpectedSha256.trim()
+    if (!SHA256_HEX_REGEX.test(trimmedSha)) {
+      throw new AppError('X-Content-SHA256 must be a 64-character hex string', 400)
+    }
+    expectedSha256 = trimmedSha.toLowerCase()
+  }
 
   const job = getJobById(jobId)
   if (!job) {
@@ -137,9 +149,15 @@ export async function streamLocalBackupUpload(
     stream.pipe(out)
   })
 
+  const actualSha256 = hash.digest('hex')
+  if (expectedSha256 && actualSha256 !== expectedSha256) {
+    await unlink(destPath).catch(() => {})
+    throw new AppError('Uploaded content SHA-256 does not match X-Content-SHA256 header', 400)
+  }
+
   return {
     file_path: relativePath,
     bytes_uploaded: bytesUploaded,
-    sha256: hash.digest('hex'),
+    sha256: actualSha256,
   }
 }

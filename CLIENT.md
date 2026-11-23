@@ -163,7 +163,7 @@ Authorization: Bearer <BACKUP_KEY>
 
 - `file_name` must be a valid basename (no `/`, `\`, `..`, `.`, or null bytes).
 - For **S3 targets**, compute the archive's exact byte size (`bytes_uploaded`) and 64-character hex **SHA-256** digest (`sha256`) before reporting completion.
-- For **local targets**, you can compute the SHA-256 locally or read `bytes_uploaded` and `sha256` from the `/upload` response.
+- For **local targets**, compute the SHA-256 locally and send it in the `X-Content-SHA256` header on `PUT /api/backup-jobs/:id/upload` so the manager verifies transfer integrity immediately (avoid relying solely on reading `sha256` back from the `/upload` response).
 
 ---
 
@@ -188,7 +188,7 @@ Content-Type: application/json
 }
 ```
 
-- `file_name` is **required**. `content_type`, `content_length`, and `sha256` are **optional**; when provided, they are bound into the presigned request and returned in `required_headers` (with `sha256` base64-encoded as `x-amz-checksum-sha256`).
+- `file_name` is **required**. `content_type`, `content_length`, and `sha256` are **optional**; when provided, they are bound into the presigned request and returned in `required_headers` (with `sha256` base64-encoded as `x-amz-checksum-sha256`). Passing `sha256` and `content_length` is **strongly recommended** so S3 enforces the digest on upload and `/result` verifies in O(1) via `HeadObject` without downloading the object.
 - If the job was in `triggered` status, this call transitions it to `in_progress` and starts the job lease.
 - Response (`200 OK`):
   ```json
@@ -267,36 +267,84 @@ Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`P
 ##### Streaming `pg_dump | gzip` Example
 
 ```python
-import os, subprocess, requests
+import logging, os, subprocess, threading, requests
 
 BASE = os.environ["BACKUP_MONITOR_URL"]
 HEADERS = {"Authorization": f"Bearer {os.environ['BACKUP_KEY']}"}
 PART_SIZE = 16 * 1024 * 1024  # 16 MiB (>= 5 MiB S3 minimum for non-final parts)
+API_TIMEOUT = (5, 30)
+S3_TIMEOUT = (5, 120)
+HEARTBEAT_INTERVAL_SECONDS = 300  # 5 minutes (lease default is 30 minutes)
 
-job = requests.post(f"{BASE}/api/backup-jobs/start", headers=HEADERS, json={}).json()
+job = requests.post(
+    f"{BASE}/api/backup-jobs/start", headers=HEADERS, json={}, timeout=API_TIMEOUT
+).json()
 job_id = job["job_id"]
 multipart_upload = requests.post(
     f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads",
     headers=HEADERS,
     json={"file_name": "db.sql.gz", "content_type": "application/gzip"},
+    timeout=API_TIMEOUT,
 ).json()
 upload_id = multipart_upload["upload_id"]
 
-proc = subprocess.Popen("pg_dump \"$DATABASE_URL\" | gzip -c", shell=True, stdout=subprocess.PIPE)
+stop_hb = threading.Event()
+abort_err: list[str] = []
+
+
+def heartbeat_loop() -> None:
+    consecutive_failures = 0
+    while not stop_hb.wait(HEARTBEAT_INTERVAL_SECONDS):
+        try:
+            res = requests.post(
+                f"{BASE}/api/backup-jobs/{job_id}/heartbeat",
+                headers=HEADERS,
+                timeout=API_TIMEOUT,
+            )
+            if res.status_code == 409:
+                abort_err.append("Heartbeat rejected with 409 (lease expired or job terminal)")
+                stop_hb.set()
+                return
+            res.raise_for_status()
+            consecutive_failures = 0
+        except requests.RequestException as hb_exc:
+            consecutive_failures += 1
+            logging.warning("Heartbeat failed (%d/3): %s", consecutive_failures, hb_exc)
+            if consecutive_failures >= 3:
+                abort_err.append(f"Heartbeat failed 3 consecutive times: {hb_exc}")
+                stop_hb.set()
+                return
+
+
+hb_thread = threading.Thread(target=heartbeat_loop, daemon=True)
+hb_thread.start()
+
+# Use bash -o pipefail so a pg_dump failure is not masked by gzip exiting 0
+proc = subprocess.Popen(
+    ["bash", "-o", "pipefail", "-c", 'pg_dump "$DATABASE_URL" | gzip -c'],
+    stdout=subprocess.PIPE,
+)
 parts, total_bytes, part_num = [], 0, 1
 
 try:
+    assert proc.stdout is not None
     while True:
+        if abort_err:
+            proc.terminate()
+            raise RuntimeError(abort_err[0])
         chunk = proc.stdout.read(PART_SIZE)
         if not chunk:
             break
-        requests.post(f"{BASE}/api/backup-jobs/{job_id}/heartbeat", headers=HEADERS).raise_for_status()
+        if abort_err:
+            proc.terminate()
+            raise RuntimeError(abort_err[0])
         grant = requests.post(
             f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/parts",
             headers=HEADERS,
             json={"part_numbers": [part_num]},
+            timeout=API_TIMEOUT,
         ).json()["parts"][0]
-        put_res = requests.put(grant["upload_url"], data=chunk)
+        put_res = requests.put(grant["upload_url"], data=chunk, timeout=S3_TIMEOUT)
         put_res.raise_for_status()
         parts.append({"part_number": part_num, "etag": put_res.headers["ETag"]})
         total_bytes += len(chunk)
@@ -309,20 +357,41 @@ try:
         f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/complete",
         headers=HEADERS,
         json={"parts": parts},
+        timeout=API_TIMEOUT,
     ).raise_for_status()
     requests.post(
         f"{BASE}/api/backup-jobs/{job_id}/result",
         headers=HEADERS,
         json={"status": "success", "file_name": "db.sql.gz", "bytes_uploaded": total_bytes},
+        timeout=API_TIMEOUT,
     ).raise_for_status()
 except Exception as exc:
-    requests.post(f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/abort", headers=HEADERS)
-    requests.post(
-        f"{BASE}/api/backup-jobs/{job_id}/result",
-        headers=HEADERS,
-        json={"status": "failed", "error_message": str(exc)},
-    )
+    logging.exception("Streaming backup failed for job %s", job_id)
+    try:
+        abort_res = requests.post(
+            f"{BASE}/api/backup-jobs/{job_id}/multipart-uploads/{upload_id}/abort",
+            headers=HEADERS,
+            timeout=API_TIMEOUT,
+        )
+        if abort_res.status_code not in (200, 409):
+            abort_res.raise_for_status()
+    except Exception:
+        logging.exception("Failed to abort multipart upload %s", upload_id)
+    try:
+        fail_res = requests.post(
+            f"{BASE}/api/backup-jobs/{job_id}/result",
+            headers=HEADERS,
+            json={"status": "failed", "error_message": str(exc)},
+            timeout=API_TIMEOUT,
+        )
+        if fail_res.status_code not in (200, 409):
+            fail_res.raise_for_status()
+    except Exception:
+        logging.exception("Failed to report failure result for job %s", job_id)
     raise
+finally:
+    stop_hb.set()
+    hb_thread.join(timeout=5)
 ```
 
 #### Path B: Local Storage Targets (Direct Stream)
@@ -333,9 +402,11 @@ For `local` targets, stream the archive body directly to the manager:
 PUT <BACKUP_MONITOR_URL>/api/backup-jobs/<job_id>/upload?file_name=backup.tar.gz
 Authorization: Bearer <BACKUP_KEY>
 Content-Type: application/octet-stream
+X-Content-SHA256: <optional-64-char-hex-sha256>
 ```
 
 - You may pass the file name via the `file_name` query parameter or the `X-File-Name: <filename>` header.
+- Pass `X-Content-SHA256` (optional 64-character hex SHA-256 digest) so the manager verifies the streamed bytes against your locally computed digest and rejects mismatches with `400 Bad Request` (cleaning up the partial file).
 - If the job was in `triggered` status, this call transitions it to `in_progress` and starts the job lease.
 - The manager streams the payload to `<local_path>/<project_id>/<job_id>/<file_name>` while computing its size and SHA-256 digest.
 - Response (`200 OK`):

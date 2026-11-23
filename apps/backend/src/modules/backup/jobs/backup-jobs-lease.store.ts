@@ -2,7 +2,8 @@ import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { computeLeaseExpiresAt } from './backup-jobs.domain.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
-import { getJobById, sweepExpiredJobs, updateStatus } from './backup-jobs.store.js'
+import { getJobById, updateStatus } from './backup-jobs.store.js'
+import { sweepExpiredJobsWithBestEffortCleanup } from './backup-multipart-cleanup.js'
 
 export function refreshActiveJobLease(job: BackupJob): BackupJob {
   if (job.status === 'triggered') {
@@ -39,7 +40,7 @@ export function renewJobLease(jobId: string, projectId: number): BackupJob {
     throw new AppError('Backup job not found', 404)
   }
 
-  sweepExpiredJobs(projectId)
+  sweepExpiredJobsWithBestEffortCleanup(projectId)
   const fresh = getJobById(jobId)!
   if (fresh.status !== 'triggered' && fresh.status !== 'in_progress') {
     throw new AppError(`Cannot renew lease for job in status '${fresh.status}'`, 409)

@@ -155,7 +155,14 @@ router.put(
     }
 
     const fileName = req.query.file_name ?? req.get('x-file-name')
-    const result = await streamLocalBackupUpload(jobId, req.projectId!, fileName, req)
+    const expectedSha256 = req.get('x-content-sha256')
+    const result = await streamLocalBackupUpload(
+      jobId,
+      req.projectId!,
+      fileName,
+      req,
+      expectedSha256,
+    )
     res.status(200).json(result)
   }),
 )

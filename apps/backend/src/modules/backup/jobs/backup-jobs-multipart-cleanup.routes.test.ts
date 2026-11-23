@@ -177,4 +177,34 @@ describe('Backup job S3 multipart orphan cleanup', () => {
     )
     expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
   })
+
+  it('aborts open multipart upload when a late /heartbeat sweeps an expired job', async () => {
+    const sendSpy = spyS3Send()
+    const job = createJob({
+      project_id: projectId,
+      storage_target_id: s3TargetId,
+      status: 'triggered',
+      triggered_by: 'manual',
+    })
+
+    const uploadId = await initiateMultipartForJob(job.id, 'db.sql.gz')
+    sendSpy.mockClear()
+
+    const pastIso = new Date(Date.now() - 60_000).toISOString()
+    db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(pastIso, job.id)
+
+    const hbRes = await request(app)
+      .post(`/api/backup-jobs/${job.id}/heartbeat`)
+      .set('Authorization', `Bearer ${backupKey}`)
+
+    expect(hbRes.status).toBe(409)
+    expect(getJobById(job.id)?.status).toBe('failed')
+
+    await vi.waitFor(() => {
+      expect(
+        sendSpy.mock.calls.some((call) => call[0] instanceof AbortMultipartUploadCommand),
+      ).toBe(true)
+      expect(getMultipartUploadById(uploadId)?.status).toBe('aborted')
+    })
+  })
 })
