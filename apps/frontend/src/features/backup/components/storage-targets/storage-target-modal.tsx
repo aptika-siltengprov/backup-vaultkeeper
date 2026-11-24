@@ -42,6 +42,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
       type: 'local',
       localPath: '',
       s3Endpoint: '',
+      s3PublicEndpoint: '',
       s3Region: '',
       s3Bucket: '',
       s3AccessKey: '',
@@ -69,6 +70,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
         ...base,
         localPath: target.localPath,
         s3Endpoint: '',
+        s3PublicEndpoint: '',
         s3Region: '',
         s3Bucket: '',
         s3AccessKey: '',
@@ -86,6 +88,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
         ...base,
         localPath: '',
         s3Endpoint: target.s3Endpoint,
+        s3PublicEndpoint: target.s3PublicEndpoint ?? '',
         s3Region: target.s3Region ?? '',
         s3Bucket: target.s3Bucket,
         s3AccessKey: '',
@@ -103,6 +106,7 @@ function toFormDefaults(target: StorageTarget | undefined): StorageTargetFormDat
         ...base,
         localPath: '',
         s3Endpoint: '',
+        s3PublicEndpoint: '',
         s3Region: '',
         s3Bucket: '',
         s3AccessKey: '',
@@ -234,6 +238,7 @@ function StorageTargetForm({ mode, target, onSuccess }: StorageTargetFormProps) 
 
                 form.setFieldValue('localPath', '')
                 form.setFieldValue('s3Endpoint', '')
+                form.setFieldValue('s3PublicEndpoint', '')
                 form.setFieldValue('s3Region', '')
                 form.setFieldValue('s3Bucket', '')
                 form.setFieldValue('s3AccessKey', '')

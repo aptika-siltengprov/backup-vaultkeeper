@@ -84,6 +84,7 @@ export function initDatabase(): void {
         updated_at TEXT NOT NULL,
         deleted_at TEXT,
         s3_endpoint TEXT,
+        s3_public_endpoint TEXT,
         s3_region TEXT,
         s3_bucket TEXT,
         s3_access_key TEXT,
@@ -105,6 +106,12 @@ export function initDatabase(): void {
     if (!hasSftpPassword) {
       logger.info('Adding sftp_password column to storage_targets table...')
       db.exec('ALTER TABLE storage_targets ADD COLUMN sftp_password TEXT;')
+    }
+
+    const hasS3PublicEndpoint = columns.some((col) => col.name === 's3_public_endpoint')
+    if (!hasS3PublicEndpoint) {
+      logger.info('Adding s3_public_endpoint column to storage_targets table...')
+      db.exec('ALTER TABLE storage_targets ADD COLUMN s3_public_endpoint TEXT;')
     }
 
     // Create partial unique index on name for active storage targets

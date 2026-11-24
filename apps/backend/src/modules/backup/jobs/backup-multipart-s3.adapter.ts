@@ -14,10 +14,13 @@ import type { getStorageTargetWithSecrets } from '../storage-targets/storage-tar
 
 export type StorageTargetWithSecrets = ReturnType<typeof getStorageTargetWithSecrets>
 
-function createS3Client(target: StorageTargetWithSecrets): S3Client {
+function createS3Client(
+  target: StorageTargetWithSecrets,
+  endpointOverride?: string | null,
+): S3Client {
   return new S3Client({
     region: target.s3_region || 'us-east-1',
-    endpoint: target.s3_endpoint || undefined,
+    endpoint: (endpointOverride ?? target.s3_endpoint) || undefined,
     forcePathStyle: true,
     credentials: {
       accessKeyId: target.s3_access_key!,
@@ -29,8 +32,9 @@ function createS3Client(target: StorageTargetWithSecrets): S3Client {
 export async function withS3Client<T>(
   target: StorageTargetWithSecrets,
   fn: (client: S3Client) => Promise<T>,
+  endpointOverride?: string | null,
 ): Promise<T> {
-  const client = createS3Client(target)
+  const client = createS3Client(target, endpointOverride)
   try {
     return await fn(client)
   } finally {
@@ -69,23 +73,26 @@ export async function presignS3UploadParts(
   partNumbers: number[],
   ttlSeconds: number,
 ): Promise<Array<{ part_number: number; upload_url: string; method: 'PUT' }>> {
-  return withS3Client(target, (client) =>
-    Promise.all(
-      partNumbers.map(async (partNumber) => {
-        const command = new UploadPartCommand({
-          Bucket: target.s3_bucket!,
-          Key: objectKey,
-          UploadId: s3UploadId,
-          PartNumber: partNumber,
-        })
-        const uploadUrl = await getSignedUrl(client, command, { expiresIn: ttlSeconds })
-        return {
-          part_number: partNumber,
-          upload_url: uploadUrl,
-          method: 'PUT' as const,
-        }
-      }),
-    ),
+  return withS3Client(
+    target,
+    (client) =>
+      Promise.all(
+        partNumbers.map(async (partNumber) => {
+          const command = new UploadPartCommand({
+            Bucket: target.s3_bucket!,
+            Key: objectKey,
+            UploadId: s3UploadId,
+            PartNumber: partNumber,
+          })
+          const uploadUrl = await getSignedUrl(client, command, { expiresIn: ttlSeconds })
+          return {
+            part_number: partNumber,
+            upload_url: uploadUrl,
+            method: 'PUT' as const,
+          }
+        }),
+      ),
+    target.s3_public_endpoint ?? target.s3_endpoint,
   )
 }
 

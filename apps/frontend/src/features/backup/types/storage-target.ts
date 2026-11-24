@@ -11,6 +11,7 @@ interface StorageTargetBase {
 export interface S3StorageTarget extends StorageTargetBase {
   type: 's3'
   s3Endpoint: string
+  s3PublicEndpoint?: string | null
   s3Region: string | null
   s3Bucket: string
   s3AccessKey?: string
@@ -47,6 +48,7 @@ export interface StorageTargetResponse {
 
   // S3
   s3_endpoint: string | null
+  s3_public_endpoint?: string | null
   s3_region: string | null
   s3_bucket: string | null
   s3_access_key?: string | null
@@ -88,6 +90,7 @@ export function mapStorageTargetResponse(target: StorageTargetResponse): Storage
         ...base,
         type: 's3',
         s3Endpoint: target.s3_endpoint,
+        s3PublicEndpoint: target.s3_public_endpoint ?? null,
         s3Region: target.s3_region,
         s3Bucket: target.s3_bucket,
         s3AccessKey: target.s3_access_key ?? undefined,
@@ -137,6 +140,7 @@ export interface StorageTargetInput {
   localPath?: string
   // S3
   s3Endpoint?: string
+  s3PublicEndpoint?: string
   s3Region?: string
   s3Bucket?: string
   s3AccessKey?: string

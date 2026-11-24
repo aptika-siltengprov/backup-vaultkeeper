@@ -247,4 +247,34 @@ describe('POST /api/backup-jobs/:id/upload-url', () => {
       .send({ file_name: 'a.tar.gz' })
     expect(expiredRes.status).toBe(409)
   })
+
+  it('signs upload_url using s3_public_endpoint when configured', async () => {
+    const splitTargetId = createStorageTarget({
+      name: `S3 Split ${Date.now()}`,
+      type: 's3',
+      status: 'active',
+      s3_bucket: 'my-bucket',
+      s3_region: 'us-east-1',
+      s3_endpoint: 'http://rustfs:9000',
+      s3_public_endpoint: 'https://s3.public.example.com',
+      s3_access_key: 'AKIAEXAMPLE',
+      s3_secret_key: 'super-secret-key',
+      s3_path: 'backups',
+    }).id
+
+    const job = createJob({
+      project_id: projectId,
+      storage_target_id: splitTargetId,
+      status: 'triggered',
+      triggered_by: 'manual',
+    })
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${job.id}/upload-url`)
+      .set('Authorization', `Bearer ${backupKey}`)
+      .send({ file_name: 'archive.tar.gz' })
+
+    expect(res.status).toBe(200)
+    expect(new URL(res.body.upload_url).origin).toBe('https://s3.public.example.com')
+  })
 })

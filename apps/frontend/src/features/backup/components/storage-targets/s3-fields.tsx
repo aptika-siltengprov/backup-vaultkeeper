@@ -37,6 +37,35 @@ export function S3Fields({
         )}
       </Field>
 
+      <Field name="s3PublicEndpoint">
+        {(field) => (
+          <FieldWrapper
+            label="Public Endpoint"
+            htmlFor={field.name}
+            invalid={
+              field.state.meta.errors.length > 0 || !!serverFieldErrors[field.name] || undefined
+            }
+            errors={mergeErrors(field.state.meta.errors, serverFieldErrors[field.name])}
+          >
+            <Input
+              id={field.name}
+              name={field.name}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => {
+                field.handleChange(e.target.value)
+                clearServerError(field.name)
+              }}
+              placeholder="https://s3.public.example.com"
+            />
+            <p className="text-xs text-muted-foreground">
+              Optional external URL used for presigned Upload Grants. Must not sit behind a
+              path-rewriting proxy that breaks SigV4 signatures.
+            </p>
+          </FieldWrapper>
+        )}
+      </Field>
+
       <Field name="s3Region">
         {(field) => (
           <FieldWrapper

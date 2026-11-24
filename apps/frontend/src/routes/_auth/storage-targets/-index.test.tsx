@@ -511,7 +511,7 @@ describe('Create Storage Target Modal', () => {
     fireEvent.click(s3Option)
 
     // Verify S3 fields are visible, and Local field is gone
-    expect(await screen.findByLabelText(/endpoint/i)).toBeInTheDocument()
+    expect(await screen.findByLabelText(/^endpoint$/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/bucket/i)).toBeInTheDocument()
 
     // Sensitive fields should be type="password"
@@ -581,7 +581,7 @@ describe('Create Storage Target Modal', () => {
     expect(screen.getByText('Secret Key is required')).toBeInTheDocument()
 
     // Test invalid URL validation for endpoint
-    const endpointInput = screen.getByLabelText(/endpoint/i)
+    const endpointInput = screen.getByLabelText(/^endpoint$/i)
     fireEvent.change(endpointInput, { target: { value: 'not-a-url' } })
     expect(await screen.findByText('Endpoint must be a valid URL')).toBeInTheDocument()
   })
@@ -615,7 +615,7 @@ describe('Create Storage Target Modal', () => {
 
     // Fill the fields
     const nameInput = await screen.findByLabelText(/^name$/i)
-    const endpointInput = screen.getByLabelText(/endpoint/i)
+    const endpointInput = screen.getByLabelText(/^endpoint$/i)
     const bucketInput = screen.getByLabelText(/bucket/i)
     const accessKeyInput = screen.getByLabelText(/access key/i)
     const secretKeyInput = screen.getByLabelText(/secret key/i)
@@ -695,5 +695,77 @@ describe('Create Storage Target Modal', () => {
     fireEvent.click(typeSelectTrigger)
     const sftpOption = await screen.findByRole('option', { name: /sftp \(disabled\)/i })
     expect(sftpOption).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('validates and submits optional s3_public_endpoint in S3 modal', async () => {
+    renderStorageTargetsRoute({ targets: mockTargetsRaw })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /add target/i }))
+
+    const typeSelectTrigger = screen.getByRole('combobox', { name: /type/i })
+    fireEvent.click(typeSelectTrigger)
+    fireEvent.click(await screen.findByRole('option', { name: 'S3' }))
+
+    fireEvent.change(screen.getByLabelText(/^name/i), { target: { value: 'Split S3' } })
+    fireEvent.change(screen.getByLabelText(/^endpoint$/i), {
+      target: { value: 'http://rustfs:9000' },
+    })
+    fireEvent.change(screen.getByLabelText(/public endpoint/i), {
+      target: { value: 'ftp://invalid.example.com' },
+    })
+    fireEvent.change(screen.getByLabelText(/bucket/i), { target: { value: 'my-bucket' } })
+    fireEvent.change(screen.getByLabelText(/access key/i), { target: { value: 'ak' } })
+    fireEvent.change(screen.getByLabelText(/secret key/i), { target: { value: 'sk' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /save target/i }))
+    expect(await screen.findByText(/must use http or https protocol/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/public endpoint/i), {
+      target: { value: 'https://s3.public.example.com' },
+    })
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets') {
+        if (method === 'POST') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 9,
+                name: 'Split S3',
+                type: 's3',
+                status: 'active',
+                description: '',
+                s3_endpoint: 'http://rustfs:9000',
+                s3_public_endpoint: 'https://s3.public.example.com',
+                s3_bucket: 'my-bucket',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                deleted_at: null,
+              }),
+          } as Response)
+        }
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockTargetsRaw),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /save target/i }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Add Target' })).not.toBeInTheDocument()
+    })
+
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets' && init?.method === 'POST',
+    )!
+    expect(JSON.parse(options?.body as string).s3_public_endpoint).toBe(
+      'https://s3.public.example.com',
+    )
   })
 })

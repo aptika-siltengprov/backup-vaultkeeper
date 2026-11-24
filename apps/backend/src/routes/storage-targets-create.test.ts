@@ -210,5 +210,46 @@ describe('Storage Targets - Create (POST) API', () => {
       )
       expect(res.body.fieldErrors.sftp_path).toBeDefined()
     })
+
+    it('creates an S3 storage target with optional s3_public_endpoint returned unmasked', async () => {
+      const payload = {
+        name: 'S3 Split Horizon',
+        type: 's3',
+        s3_endpoint: 'http://rustfs:9000',
+        s3_public_endpoint: 'https://s3.public.example.com',
+        s3_bucket: 'my-test-bucket',
+        s3_access_key: 'my-access-key-123',
+        s3_secret_key: 'my-secret-key-456',
+      }
+
+      const res = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send(payload)
+
+      expect(res.status).toBe(201)
+      expect(res.body.s3_endpoint).toBe('http://rustfs:9000')
+      expect(res.body.s3_public_endpoint).toBe('https://s3.public.example.com')
+    })
+
+    it('returns 400 when s3_public_endpoint is not a valid http/https URL', async () => {
+      const res = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'S3 Invalid Public Endpoint',
+          type: 's3',
+          s3_endpoint: 'http://rustfs:9000',
+          s3_public_endpoint: 'ftp://s3.public.example.com',
+          s3_bucket: 'my-test-bucket',
+          s3_access_key: 'my-access-key-123',
+          s3_secret_key: 'my-secret-key-456',
+        })
+
+      expect(res.status).toBe(400)
+      expect(res.body.fieldErrors?.s3_public_endpoint).toBeDefined()
+    })
   })
 })

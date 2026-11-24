@@ -44,7 +44,7 @@ export function listStorageTargets(): StorageTargetResponse[] {
       `
       SELECT 
         id, name, type, status, description, created_at, updated_at, deleted_at,
-        s3_endpoint, s3_region, s3_bucket, s3_path, local_path,
+        s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_path, local_path,
         sftp_host, sftp_port, sftp_username, sftp_path
       FROM storage_targets
       WHERE deleted_at IS NULL
@@ -60,7 +60,7 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
       `
       SELECT 
         id, name, type, status, description, created_at, updated_at, deleted_at,
-        s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
+        s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
         local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
       FROM storage_targets
       WHERE id = ? AND deleted_at IS NULL
@@ -88,7 +88,7 @@ export function getStorageTargetWithSecrets(
       `
       SELECT 
         id, name, type, status, description, created_at, updated_at, deleted_at,
-        s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
+        s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
         local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
       FROM storage_targets
       WHERE id = ?${deletedFilter}
@@ -138,12 +138,13 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
   const stmt = db.prepare(`
     INSERT INTO storage_targets (
       name, type, status, description, created_at, updated_at,
-      s3_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
+      s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
       local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
 
   const s3_endpoint = data.type === 's3' ? data.s3_endpoint : null
+  const s3_public_endpoint = data.type === 's3' ? data.s3_public_endpoint || null : null
   const s3_region = data.type === 's3' ? data.s3_region || null : null
   const s3_bucket = data.type === 's3' ? data.s3_bucket : null
   const s3_access_key = data.type === 's3' ? encryptSecret(data.s3_access_key) : null
@@ -170,6 +171,7 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
     now,
     now,
     s3_endpoint,
+    s3_public_endpoint,
     s3_region,
     s3_bucket,
     s3_access_key,
@@ -196,6 +198,7 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
     updated_at: now,
     deleted_at: null,
     s3_endpoint: s3_endpoint ?? null,
+    s3_public_endpoint: s3_public_endpoint ?? null,
     s3_region: s3_region ?? null,
     s3_bucket: s3_bucket ?? null,
     s3_access_key: data.type === 's3' ? data.s3_access_key || null : null,
@@ -324,6 +327,7 @@ export function updateStorageTarget(
     'status',
     'local_path',
     's3_endpoint',
+    's3_public_endpoint',
     's3_region',
     's3_bucket',
     's3_path',

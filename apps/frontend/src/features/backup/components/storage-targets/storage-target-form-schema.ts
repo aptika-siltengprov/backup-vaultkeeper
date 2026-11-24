@@ -13,6 +13,7 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
       type: z.enum(['local', 's3', 'sftp']),
       localPath: z.string().trim(),
       s3Endpoint: z.string().trim(),
+      s3PublicEndpoint: z.string().trim(),
       s3Region: z.string().trim(),
       s3Bucket: z.string().trim(),
       s3AccessKey: z.string().trim(),
@@ -62,6 +63,25 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
               code: z.ZodIssueCode.custom,
               message: 'Endpoint must be a valid URL',
               path: ['s3Endpoint'],
+            })
+          }
+        }
+
+        if (data.s3PublicEndpoint && data.s3PublicEndpoint.trim() !== '') {
+          try {
+            const url = new URL(data.s3PublicEndpoint)
+            if (!['http:', 'https:'].includes(url.protocol)) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Public Endpoint must use http or https protocol',
+                path: ['s3PublicEndpoint'],
+              })
+            }
+          } catch {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Public Endpoint must be a valid URL',
+              path: ['s3PublicEndpoint'],
             })
           }
         }

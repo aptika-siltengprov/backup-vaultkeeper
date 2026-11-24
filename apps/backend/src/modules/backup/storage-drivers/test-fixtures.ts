@@ -20,6 +20,7 @@ export function createMockTarget(
     deleted_at: null,
     // S3
     s3_endpoint: null,
+    s3_public_endpoint: null,
     s3_region: null,
     s3_bucket: null,
     s3_access_key: null,

@@ -10,6 +10,7 @@ import { toServiceError } from '@/lib/service-error'
 export const STORAGE_TARGET_KEY_MAP: Record<string, string> = {
   local_path: 'localPath',
   s3_endpoint: 's3Endpoint',
+  s3_public_endpoint: 's3PublicEndpoint',
   s3_region: 's3Region',
   s3_bucket: 's3Bucket',
   s3_access_key: 's3AccessKey',
@@ -39,6 +40,9 @@ export function toCreatePayload(values: StorageTargetInput): Record<string, unkn
     payload.local_path = values.localPath
   } else if (values.type === 's3') {
     payload.s3_endpoint = values.s3Endpoint
+    if (values.s3PublicEndpoint) {
+      payload.s3_public_endpoint = values.s3PublicEndpoint
+    }
     if (values.s3Region) {
       payload.s3_region = values.s3Region
     }
@@ -73,6 +77,10 @@ export function toUpdatePayload(values: StorageTargetInput): Record<string, unkn
     payload.local_path = values.localPath
   } else if (values.type === 's3') {
     payload.s3_endpoint = values.s3Endpoint
+    if (values.s3PublicEndpoint !== undefined) {
+      payload.s3_public_endpoint =
+        values.s3PublicEndpoint.trim() === '' ? null : values.s3PublicEndpoint.trim()
+    }
     if (values.s3Region) {
       payload.s3_region = values.s3Region
     }

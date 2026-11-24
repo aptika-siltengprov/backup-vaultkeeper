@@ -1,5 +1,28 @@
 import { z } from 'zod'
 
+function validateHttpUrl(
+  value: string,
+  field: 's3_endpoint' | 's3_public_endpoint',
+  ctx: z.RefinementCtx,
+): void {
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${field} must use http or https protocol`,
+        path: [field],
+      })
+    }
+  } catch {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `${field} must be a valid URL`,
+      path: [field],
+    })
+  }
+}
+
 export const storageTargetValidationSchema = z
   .object({
     name: z
@@ -24,6 +47,7 @@ export const storageTargetValidationSchema = z
       .default('active'),
     local_path: z.string().trim().optional().nullable(),
     s3_endpoint: z.string().trim().optional().nullable(),
+    s3_public_endpoint: z.string().trim().optional().nullable(),
     s3_region: z.string().trim().optional().nullable(),
     s3_bucket: z.string().trim().optional().nullable(),
     s3_access_key: z.string().trim().optional().nullable(),
@@ -60,22 +84,15 @@ export const storageTargetValidationSchema = z
           path: ['s3_endpoint'],
         })
       } else {
-        try {
-          const url = new URL(data.s3_endpoint)
-          if (!['http:', 'https:'].includes(url.protocol)) {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 's3_endpoint must use http or https protocol',
-              path: ['s3_endpoint'],
-            })
-          }
-        } catch {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 's3_endpoint must be a valid URL',
-            path: ['s3_endpoint'],
-          })
-        }
+        validateHttpUrl(data.s3_endpoint, 's3_endpoint', ctx)
+      }
+
+      if (
+        data.s3_public_endpoint !== undefined &&
+        data.s3_public_endpoint !== null &&
+        data.s3_public_endpoint.trim() !== ''
+      ) {
+        validateHttpUrl(data.s3_public_endpoint, 's3_public_endpoint', ctx)
       }
 
       if (!data.s3_bucket || data.s3_bucket.trim() === '') {
@@ -164,6 +181,7 @@ export const storageTargetUpdateSchema = z
       .optional(),
     local_path: z.string().trim().optional().nullable(),
     s3_endpoint: z.string().trim().optional().nullable(),
+    s3_public_endpoint: z.string().trim().optional().nullable(),
     s3_region: z.string().trim().optional().nullable(),
     s3_bucket: z.string().trim().optional().nullable(),
     s3_access_key: z.string().trim().optional().nullable(),
@@ -182,22 +200,15 @@ export const storageTargetUpdateSchema = z
       data.s3_endpoint !== null &&
       data.s3_endpoint.trim() !== ''
     ) {
-      try {
-        const url = new URL(data.s3_endpoint)
-        if (!['http:', 'https:'].includes(url.protocol)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 's3_endpoint must use http or https protocol',
-            path: ['s3_endpoint'],
-          })
-        }
-      } catch {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 's3_endpoint must be a valid URL',
-          path: ['s3_endpoint'],
-        })
-      }
+      validateHttpUrl(data.s3_endpoint, 's3_endpoint', ctx)
+    }
+
+    if (
+      data.s3_public_endpoint !== undefined &&
+      data.s3_public_endpoint !== null &&
+      data.s3_public_endpoint.trim() !== ''
+    ) {
+      validateHttpUrl(data.s3_public_endpoint, 's3_public_endpoint', ctx)
     }
 
     if (
@@ -238,6 +249,7 @@ export interface StorageTargetResponse {
 
   // S3 fields
   s3_endpoint: string | null
+  s3_public_endpoint: string | null
   s3_region: string | null
   s3_bucket: string | null
   s3_access_key?: string | null

@@ -9,6 +9,7 @@ export interface StorageTargetFormData {
   type: 'local' | 's3' | 'sftp'
   localPath: string
   s3Endpoint: string
+  s3PublicEndpoint: string
   s3Region: string
   s3Bucket: string
   s3AccessKey: string
