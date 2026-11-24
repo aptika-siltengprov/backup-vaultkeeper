@@ -1,3 +1,4 @@
+import { db } from './db.js'
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
@@ -11,9 +12,46 @@ import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 
 const TICK_INTERVAL_MS = 60_000
 const UPTIME_TICK_INTERVAL_MS = 10_000
+const PROJECT_CONCURRENCY_LIMIT = 5
+const MAX_CATCHUP_MINUTES = 5
 
 let tickInterval: ReturnType<typeof setInterval> | null = null
 let uptimeTickInterval: ReturnType<typeof setInterval> | null = null
+let isTickInFlight = false
+let lastProcessedMinute: number | null = null
+
+export function resetSchedulerState(): void {
+  isTickInFlight = false
+  lastProcessedMinute = null
+}
+
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  for (let i = 0; i < items.length; i += limit) {
+    const batch = items.slice(i, i + limit)
+    await Promise.allSettled(batch.map((item) => fn(item)))
+  }
+}
+
+function floorToMinuteMs(date: Date): number {
+  return Math.floor(date.getTime() / TICK_INTERVAL_MS) * TICK_INTERVAL_MS
+}
+
+function upsertSchedulerHeartbeat(durationMs: number, status: 'ok' | 'error' = 'ok'): void {
+  const nowIso = new Date().toISOString()
+  db.prepare(
+    `INSERT INTO process_heartbeats (process_name, last_tick_at, last_tick_duration_ms, status, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(process_name) DO UPDATE SET
+       last_tick_at = excluded.last_tick_at,
+       last_tick_duration_ms = excluded.last_tick_duration_ms,
+       status = excluded.status,
+       updated_at = excluded.updated_at`,
+  ).run('scheduler', nowIso, durationMs, status, nowIso)
+}
 
 /**
  * Executes a single scheduler tick: evaluates all app schedules
@@ -23,7 +61,7 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
   await sweepExpiredJobsAndCleanup()
   const projects = listSchedulableProjects()
 
-  for (const project of projects) {
+  await runWithConcurrency(projects, PROJECT_CONCURRENCY_LIMIT, async (project) => {
     if (project.backup_schedule && project.url && project.trigger_token_encrypted) {
       try {
         if (cronMatches(project.backup_schedule, now)) {
@@ -66,6 +104,49 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
         )
       }
     }
+  })
+}
+
+export async function runSchedulerTick(now: Date = new Date()): Promise<boolean> {
+  if (isTickInFlight) {
+    logger.warn('Scheduler tick skipped: previous tick still in-flight (overlap)')
+    return false
+  }
+
+  isTickInFlight = true
+  const startMs = Date.now()
+  let tickStatus: 'ok' | 'error' = 'ok'
+
+  try {
+    const currentMinute = floorToMinuteMs(now)
+    const minutesToProcess: number[] = []
+
+    if (lastProcessedMinute === null || currentMinute <= lastProcessedMinute) {
+      minutesToProcess.push(currentMinute)
+    } else {
+      const missedCount = Math.floor((currentMinute - lastProcessedMinute) / TICK_INTERVAL_MS)
+      const cappedCount = Math.min(missedCount, MAX_CATCHUP_MINUTES)
+      const startMinute = currentMinute - (cappedCount - 1) * TICK_INTERVAL_MS
+      for (let m = startMinute; m <= currentMinute; m += TICK_INTERVAL_MS) {
+        minutesToProcess.push(m)
+      }
+    }
+
+    for (const minuteMs of minutesToProcess) {
+      await executeTick(new Date(minuteMs))
+    }
+    lastProcessedMinute = currentMinute
+    return true
+  } catch (err) {
+    tickStatus = 'error'
+    throw err
+  } finally {
+    isTickInFlight = false
+    try {
+      upsertSchedulerHeartbeat(Date.now() - startMs, tickStatus)
+    } catch (err) {
+      logger.error('Failed to upsert scheduler heartbeat: %s', err)
+    }
   }
 }
 
@@ -83,7 +164,7 @@ export async function startScheduler(): Promise<void> {
   logger.debug('Scheduler aligning to next minute, delay %dms', delay)
 
   const runTick = (): void => {
-    executeTick().catch((err) => logger.error('Scheduler tick failed: %s', err))
+    runSchedulerTick().catch((err) => logger.error('Scheduler tick failed: %s', err))
   }
 
   const runUptimeTick = (): void => {

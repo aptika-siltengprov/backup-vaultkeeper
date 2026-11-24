@@ -599,6 +599,14 @@ export function initDatabase(): void {
       CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_job_multipart_uploads_one_open_per_job
       ON backup_job_multipart_uploads(backup_job_id)
       WHERE status = 'open';
+
+      CREATE TABLE IF NOT EXISTS process_heartbeats (
+        process_name TEXT PRIMARY KEY,
+        last_tick_at TEXT NOT NULL,
+        last_tick_duration_ms INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ok',
+        updated_at TEXT NOT NULL
+      );
     `)
 
     logger.info('SQLite database schema initialized successfully')

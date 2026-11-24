@@ -8,9 +8,10 @@ To implement Scheduled/Recurring Backup Triggers and Scheduled Backup File Verif
   - *In-process (rejected)*: Running the scheduler inside the main Express process. Simple to deploy, but risks orphaned processes, blocking the event loop on heavy tasks, and tighter coupling.
   - *Separate process (chosen)*: Running the scheduler as a standalone Node.js process using a separate CLI entry point. Provides clean process boundaries, better memory isolation, and avoids crashing the web server if a scheduled task has an uncaught exception.
 
-- **Dynamic in-memory timers** vs **Stateless minute-tick polling**:
+- **Stateless tick-polling** vs **Dynamic in-memory timers**:
   - *Dynamic timers (rejected)*: Setting up `node-cron` timers in memory and tracking database updates to dynamically cancel/reschedule them. Complex and prone to synchronization bugs.
   - *Stateless tick-polling (chosen)*: Running a simple, stateless loop that ticks every 60 seconds, queries active schedules from the database, evaluates if their cron expressions match the current minute using `node-cron`, and fires execution. Simple, bug-free, and handles database updates automatically on the next tick.
+  - *In-flight overlap guard & bounded catch-up*: Each tick acquires an in-memory overlap lock (`isTickInFlight`), skipping concurrent ticks with a warning log, and tracks `lastProcessedMinute` in memory (never persisted across restarts) to sequentially catch up missed minutes up to a cap of 5 minutes per tick. Project tasks execute with bounded concurrency (limit 5 via `Promise.allSettled`).
 
 - **Trigger concurrency conflict**:
   - *Silent skip (rejected)*: Log the conflict and do nothing. Hides details from the operator.
