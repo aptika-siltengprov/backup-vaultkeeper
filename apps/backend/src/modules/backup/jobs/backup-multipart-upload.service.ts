@@ -175,6 +175,14 @@ export async function completeMultipartUpload(
 ): Promise<CompleteMultipartUploadResponse> {
   const { job, target } = loadAndValidateS3Job(jobId, projectId, 'complete multipart upload')
   const upload = loadUploadForJob(jobId, uploadId)
+  if (upload.status === 'completed') {
+    return {
+      upload_id: upload.id,
+      file_path: upload.file_path,
+      etag: upload.etag ?? '',
+      bytes_uploaded: upload.bytes_uploaded ?? 0,
+    }
+  }
   assertOpenUpload(upload, 'complete')
 
   assertActiveLease(job)

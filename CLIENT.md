@@ -254,6 +254,7 @@ Use **Multipart Upload** when uploading objects larger than S3's 5 GiB single-`P
    }
    ```
    Response (`200 OK`): `{ "upload_id": "550e8400-e29b-41d4-a716-446655440000", "file_path": "...", "etag": "...", "bytes_uploaded": 16777216 }`.
+   Safe to retry on transient network errors: if the upload is already `completed`, `/complete` replays `200 OK` with the stored `upload_id`, `file_path`, `etag`, and `bytes_uploaded`; if S3 already finalized the object (`NoSuchUpload` followed by `HeadObject` hit), the server recovers and returns `200 OK` (or `409 Conflict` if the upload no longer exists on S3).
 
 4. **Explicit Abort on Local Failure** (discards S3 parts immediately; idempotent on `aborted`, `409 Conflict` on `completed`):
    ```http

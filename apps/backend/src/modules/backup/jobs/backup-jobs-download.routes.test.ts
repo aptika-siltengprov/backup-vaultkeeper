@@ -7,6 +7,7 @@ vi.mock('../../../platform/index.js', async (importOriginal) => {
     requireAuth: (_req: unknown, _res: unknown, next: () => void) => next(),
   }
 })
+import { S3Client } from '@aws-sdk/client-s3'
 import request from 'supertest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -93,5 +94,33 @@ describe('GET /api/backup-jobs/:id/download', () => {
     expect(cd).toBeDefined()
     expect(cd).not.toMatch(/[\r\n]/)
     expect(cd).toMatch(/^attachment; filename="[^"]+"$/)
+  })
+
+  it('maps S3 NoSuchKey error to 404 Not Found', async () => {
+    const s3Target = createStorageTarget({
+      name: `s3-dl-${Date.now()}`,
+      type: 's3',
+      s3_bucket: 'my-bucket',
+      s3_region: 'us-east-1',
+      s3_endpoint: 'https://s3.example.com',
+      s3_access_key: 'ak',
+      s3_secret_key: 'sk',
+    })
+    const jobId = `job-s3-404-${Date.now()}`
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at, file_name, file_path)
+       VALUES (?, ?, ?, 'success', 'manual', ?, ?, ?, 'missing.tar.gz', ?)`,
+    ).run(jobId, projectId, s3Target.id, now, now, now, `${projectId}/${jobId}/missing.tar.gz`)
+
+    vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(
+      Object.assign(new Error('The specified key does not exist.'), {
+        name: 'NoSuchKey',
+        $metadata: { httpStatusCode: 404 },
+      }),
+    )
+
+    const res = await request(app).get(`/api/backup-jobs/${jobId}/download`)
+    expect(res.status).toBe(404)
   })
 })

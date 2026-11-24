@@ -88,6 +88,31 @@ export async function presignS3UploadParts(
   )
 }
 
+function getS3ErrorCode(err: unknown): string | undefined {
+  if (!err || typeof err !== 'object') return undefined
+  const record = err as { name?: unknown; Code?: unknown }
+  if (typeof record.name === 'string') return record.name
+  if (typeof record.Code === 'string') return record.Code
+  return undefined
+}
+
+function isS3NotFoundError(err: unknown): boolean {
+  const code = getS3ErrorCode(err)
+  if (code === 'NotFound' || code === 'NoSuchKey') return true
+  if (err && typeof err === 'object') {
+    const meta = (err as { $metadata?: { httpStatusCode?: unknown } }).$metadata
+    if (meta?.httpStatusCode === 404) return true
+  }
+  return false
+}
+
+const S3_COMPLETE_CLIENT_ERROR_CODES = new Set([
+  'EntityTooSmall',
+  'InvalidPart',
+  'InvalidPartOrder',
+  'MalformedXML',
+])
+
 export async function completeAndHeadS3MultipartUpload(
   target: StorageTargetWithSecrets,
   objectKey: string,
@@ -95,25 +120,47 @@ export async function completeAndHeadS3MultipartUpload(
   parts: Array<{ PartNumber: number; ETag: string }>,
 ): Promise<{ etag: string; bytesUploaded: number }> {
   return withS3Client(target, async (client) => {
-    const completeRes = await client.send(
-      new CompleteMultipartUploadCommand({
-        Bucket: target.s3_bucket!,
-        Key: objectKey,
-        UploadId: s3UploadId,
-        MultipartUpload: { Parts: parts },
-      }),
-    )
+    let completeEtag: string | undefined
+    let noSuchUpload = false
+    try {
+      const completeRes = await client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: target.s3_bucket!,
+          Key: objectKey,
+          UploadId: s3UploadId,
+          MultipartUpload: { Parts: parts },
+        }),
+      )
+      completeEtag = completeRes.ETag
+    } catch (err) {
+      const code = getS3ErrorCode(err)
+      if (code && S3_COMPLETE_CLIENT_ERROR_CODES.has(code)) {
+        const message = err instanceof Error ? err.message : `Invalid multipart upload (${code})`
+        throw new AppError(message, 400)
+      }
+      if (code !== 'NoSuchUpload') {
+        throw err
+      }
+      noSuchUpload = true
+    }
 
-    const headRes = await client.send(
-      new HeadObjectCommand({
-        Bucket: target.s3_bucket!,
-        Key: objectKey,
-      }),
-    )
+    try {
+      const headRes = await client.send(
+        new HeadObjectCommand({
+          Bucket: target.s3_bucket!,
+          Key: objectKey,
+        }),
+      )
 
-    return {
-      etag: normalizeEtag(headRes.ETag ?? completeRes.ETag),
-      bytesUploaded: headRes.ContentLength ?? 0,
+      return {
+        etag: normalizeEtag(headRes.ETag ?? completeEtag),
+        bytesUploaded: headRes.ContentLength ?? 0,
+      }
+    } catch (err) {
+      if (noSuchUpload && isS3NotFoundError(err)) {
+        throw new AppError('Multipart upload no longer exists on S3', 409)
+      }
+      throw err
     }
   })
 }

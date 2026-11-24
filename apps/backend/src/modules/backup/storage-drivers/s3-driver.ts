@@ -264,6 +264,23 @@ export class S3StorageDriver implements StorageDriver {
       }
     } catch (err) {
       client.destroy()
+      const record =
+        err && typeof err === 'object'
+          ? (err as { name?: unknown; Code?: unknown; $metadata?: { httpStatusCode?: unknown } })
+          : undefined
+      const code =
+        typeof record?.name === 'string'
+          ? record.name
+          : typeof record?.Code === 'string'
+            ? record.Code
+            : undefined
+      if (
+        code === 'NoSuchKey' ||
+        code === 'NotFound' ||
+        record?.$metadata?.httpStatusCode === 404
+      ) {
+        throw new AppError('Backup file not found in S3', 404)
+      }
       throw err
     }
   }
