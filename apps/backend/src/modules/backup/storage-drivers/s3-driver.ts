@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
+import { isS3NotFoundError } from './s3-error.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
 import {
   StorageArtifactNotFoundError,
@@ -264,21 +265,7 @@ export class S3StorageDriver implements StorageDriver {
       }
     } catch (err) {
       client.destroy()
-      const record =
-        err && typeof err === 'object'
-          ? (err as { name?: unknown; Code?: unknown; $metadata?: { httpStatusCode?: unknown } })
-          : undefined
-      const code =
-        typeof record?.name === 'string'
-          ? record.name
-          : typeof record?.Code === 'string'
-            ? record.Code
-            : undefined
-      if (
-        code === 'NoSuchKey' ||
-        code === 'NotFound' ||
-        record?.$metadata?.httpStatusCode === 404
-      ) {
+      if (isS3NotFoundError(err)) {
         throw new AppError('Backup file not found in S3', 404)
       }
       throw err
