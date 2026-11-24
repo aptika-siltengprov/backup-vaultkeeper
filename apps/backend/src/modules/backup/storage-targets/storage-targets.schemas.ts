@@ -47,7 +47,12 @@ export const storageTargetValidationSchema = z
       .default('active'),
     local_path: z.string().trim().optional().nullable(),
     s3_endpoint: z.string().trim().optional().nullable(),
-    s3_public_endpoint: z.string().trim().optional().nullable(),
+    s3_public_endpoint: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val) => (val === '' ? null : val)),
     s3_region: z.string().trim().optional().nullable(),
     s3_bucket: z.string().trim().optional().nullable(),
     s3_access_key: z.string().trim().optional().nullable(),
@@ -181,7 +186,12 @@ export const storageTargetUpdateSchema = z
       .optional(),
     local_path: z.string().trim().optional().nullable(),
     s3_endpoint: z.string().trim().optional().nullable(),
-    s3_public_endpoint: z.string().trim().optional().nullable(),
+    s3_public_endpoint: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val) => (val === '' ? null : val)),
     s3_region: z.string().trim().optional().nullable(),
     s3_bucket: z.string().trim().optional().nullable(),
     s3_access_key: z.string().trim().optional().nullable(),

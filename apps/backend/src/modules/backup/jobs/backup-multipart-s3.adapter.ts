@@ -20,7 +20,7 @@ function createS3Client(
 ): S3Client {
   return new S3Client({
     region: target.s3_region || 'us-east-1',
-    endpoint: (endpointOverride ?? target.s3_endpoint) || undefined,
+    endpoint: endpointOverride || target.s3_endpoint || undefined,
     forcePathStyle: true,
     credentials: {
       accessKeyId: target.s3_access_key!,
@@ -92,7 +92,7 @@ export async function presignS3UploadParts(
           }
         }),
       ),
-    target.s3_public_endpoint ?? target.s3_endpoint,
+    target.s3_public_endpoint,
   )
 }
 

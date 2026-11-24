@@ -59,8 +59,8 @@ export function S3Fields({
               placeholder="https://s3.public.example.com"
             />
             <p className="text-xs text-muted-foreground">
-              Optional external URL used for presigned Upload Grants. Must not sit behind a
-              path-rewriting proxy that breaks SigV4 signatures.
+              Optional external URL used for Upload Grants. Must not sit behind a path-rewriting
+              proxy that breaks SigV4 signatures.
             </p>
           </FieldWrapper>
         )}

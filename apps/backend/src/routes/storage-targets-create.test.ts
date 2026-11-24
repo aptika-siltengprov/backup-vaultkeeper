@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
+import { S3Client } from '@aws-sdk/client-s3'
 import { db } from '../db.js'
 import { decrypt } from '../utils/encryption.js'
 import { config } from '../config/index.js'
@@ -250,6 +251,81 @@ describe('Storage Targets - Create (POST) API', () => {
 
       expect(res.status).toBe(400)
       expect(res.body.fieldErrors?.s3_public_endpoint).toBeDefined()
+    })
+
+    it('clears s3_public_endpoint to null via PUT with null or empty string', async () => {
+      const created = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'S3 Clearable',
+          type: 's3',
+          s3_endpoint: 'http://rustfs:9000',
+          s3_public_endpoint: 'https://s3.public.example.com',
+          s3_bucket: 'my-test-bucket',
+          s3_access_key: 'my-access-key-123',
+          s3_secret_key: 'my-secret-key-456',
+        })
+      expect(created.status).toBe(201)
+
+      const clearedWithEmpty = await request(app)
+        .put(`/api/storage-targets/${created.body.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ s3_public_endpoint: '' })
+      expect(clearedWithEmpty.status).toBe(200)
+      expect(clearedWithEmpty.body.s3_public_endpoint).toBeNull()
+
+      const restored = await request(app)
+        .put(`/api/storage-targets/${created.body.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ s3_public_endpoint: 'https://s3.public.example.com' })
+      expect(restored.status).toBe(200)
+      expect(restored.body.s3_public_endpoint).toBe('https://s3.public.example.com')
+
+      const clearedWithNull = await request(app)
+        .put(`/api/storage-targets/${created.body.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ s3_public_endpoint: null })
+      expect(clearedWithNull.status).toBe(200)
+      expect(clearedWithNull.body.s3_public_endpoint).toBeNull()
+    })
+
+    it('keeps Connection Test on s3_endpoint when s3_public_endpoint is configured', async () => {
+      const created = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'S3 Connection Test Endpoint',
+          type: 's3',
+          s3_endpoint: 'http://rustfs:9000',
+          s3_public_endpoint: 'https://s3.public.example.com',
+          s3_bucket: 'my-test-bucket',
+          s3_access_key: 'my-access-key-123',
+          s3_secret_key: 'my-secret-key-456',
+        })
+      expect(created.status).toBe(201)
+
+      let testedEndpointHost: string | undefined
+      vi.spyOn(S3Client.prototype, 'send').mockImplementation(function (this: S3Client) {
+        return Promise.resolve(this.config.endpoint?.()).then((ep) => {
+          testedEndpointHost = ep?.hostname
+          return {} as never
+        })
+      } as never)
+
+      const testRes = await request(app)
+        .post(`/api/storage-targets/${created.body.id}/test`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+
+      expect(testRes.status).toBe(200)
+      expect(testRes.body.success).toBe(true)
+      expect(testedEndpointHost).toBe('rustfs')
     })
   })
 })

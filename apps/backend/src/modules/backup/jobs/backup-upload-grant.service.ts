@@ -65,7 +65,7 @@ export async function issueS3UploadGrant(
   const uploadUrl = await withS3Client(
     target,
     (client) => getSignedUrl(client, command, { expiresIn: ttlSeconds }),
-    target.s3_public_endpoint ?? target.s3_endpoint,
+    target.s3_public_endpoint,
   )
   const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString()
 

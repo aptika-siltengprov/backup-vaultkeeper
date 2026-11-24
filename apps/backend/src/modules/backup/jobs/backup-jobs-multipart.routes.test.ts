@@ -199,6 +199,58 @@ describe('Backup job S3 multipart upload endpoints', () => {
       expect(retryRes.body.parts).toHaveLength(1)
       expect(retryRes.body.parts[0].part_number).toBe(2)
     })
+
+    it('signs multipart part URLs with s3_public_endpoint while keeping init on s3_endpoint', async () => {
+      let initHost: string | undefined
+      vi.spyOn(S3Client.prototype, 'send').mockImplementation(function (
+        this: S3Client,
+        cmd: unknown,
+      ) {
+        if (cmd instanceof CreateMultipartUploadCommand) {
+          return Promise.resolve(this.config.endpoint?.()).then((ep) => {
+            initHost = ep?.hostname
+            return { UploadId: 's3-upload-public' } as never
+          })
+        }
+        return Promise.resolve({} as never)
+      } as never)
+
+      const splitTarget = createStorageTarget({
+        name: `S3 Split ${Date.now()}`,
+        type: 's3',
+        status: 'active',
+        s3_bucket: 'my-bucket',
+        s3_region: 'us-east-1',
+        s3_endpoint: 'http://rustfs:9000',
+        s3_public_endpoint: 'https://s3.public.example.com',
+        s3_access_key: 'AKIAEXAMPLE',
+        s3_secret_key: 'super-secret-key',
+        s3_path: 'backups',
+      })
+
+      const job = createJob({
+        project_id: projectId,
+        storage_target_id: splitTarget.id,
+        status: 'triggered',
+        triggered_by: 'manual',
+      })
+
+      const initRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ file_name: 'stream.tar.gz' })
+      expect(initRes.status).toBe(201)
+      expect(initHost).toBe('rustfs')
+
+      const signRes = await request(app)
+        .post(`/api/backup-jobs/${job.id}/multipart-uploads/${initRes.body.upload_id}/parts`)
+        .set('Authorization', `Bearer ${backupKey}`)
+        .send({ part_numbers: [1] })
+
+      expect(signRes.status).toBe(200)
+      const parsed = new URL(signRes.body.parts[0].upload_url)
+      expect(parsed.origin).toBe('https://s3.public.example.com')
+    })
   })
 
   describe('POST /api/backup-jobs/:id/multipart-uploads/:uploadId/complete', () => {

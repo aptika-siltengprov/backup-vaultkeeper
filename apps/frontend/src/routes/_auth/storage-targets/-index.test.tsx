@@ -768,4 +768,53 @@ describe('Create Storage Target Modal', () => {
       'https://s3.public.example.com',
     )
   })
+
+  it('clears s3_public_endpoint to null when emptied in Edit modal', async () => {
+    const s3WithPublic = [
+      {
+        ...mockTargetsRaw[0],
+        s3_public_endpoint: 'https://s3.public.example.com',
+      },
+    ]
+    renderStorageTargetsRoute({ targets: s3WithPublic })
+    expect(await screen.findByText('Production S3')).toBeInTheDocument()
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const method = init?.method || 'GET'
+      if (typeof input === 'string' && input === '/api/storage-targets/1' && method === 'PUT') {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              ...mockTargetsRaw[0],
+              s3_public_endpoint: null,
+            }),
+        } as Response)
+      }
+      if (typeof input === 'string' && input === '/api/storage-targets') {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockTargetsRaw),
+        } as Response)
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${input}`))
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+    const publicInput = await screen.findByLabelText(/public endpoint/i)
+    expect(publicInput).toHaveValue('https://s3.public.example.com')
+
+    fireEvent.change(publicInput, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: /save target/i }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Edit Target' })).not.toBeInTheDocument()
+    })
+
+    const [, options] = fetchSpy.mock.calls.find(
+      ([url, init]) => url === '/api/storage-targets/1' && init?.method === 'PUT',
+    )!
+    expect(JSON.parse(options?.body as string).s3_public_endpoint).toBeNull()
+  })
 })

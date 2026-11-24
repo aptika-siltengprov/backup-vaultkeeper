@@ -1,5 +1,29 @@
 import { z } from 'zod'
 
+function validateHttpUrlField(
+  value: string,
+  label: string,
+  path: string,
+  ctx: z.RefinementCtx,
+): void {
+  try {
+    const url = new URL(value)
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${label} must use http or https protocol`,
+        path: [path],
+      })
+    }
+  } catch {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `${label} must be a valid URL`,
+      path: [path],
+    })
+  }
+}
+
 export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
   return z
     .object({
@@ -49,41 +73,11 @@ export function createStorageTargetFormSchema(mode: 'create' | 'edit') {
             path: ['s3Endpoint'],
           })
         } else {
-          try {
-            const url = new URL(data.s3Endpoint)
-            if (!['http:', 'https:'].includes(url.protocol)) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: 'Endpoint must use http or https protocol',
-                path: ['s3Endpoint'],
-              })
-            }
-          } catch {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Endpoint must be a valid URL',
-              path: ['s3Endpoint'],
-            })
-          }
+          validateHttpUrlField(data.s3Endpoint, 'Endpoint', 's3Endpoint', ctx)
         }
 
         if (data.s3PublicEndpoint && data.s3PublicEndpoint.trim() !== '') {
-          try {
-            const url = new URL(data.s3PublicEndpoint)
-            if (!['http:', 'https:'].includes(url.protocol)) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: 'Public Endpoint must use http or https protocol',
-                path: ['s3PublicEndpoint'],
-              })
-            }
-          } catch {
-            ctx.addIssue({
-              code: z.ZodIssueCode.custom,
-              message: 'Public Endpoint must be a valid URL',
-              path: ['s3PublicEndpoint'],
-            })
-          }
+          validateHttpUrlField(data.s3PublicEndpoint, 'Public Endpoint', 's3PublicEndpoint', ctx)
         }
 
         if (!data.s3Bucket || data.s3Bucket.trim() === '') {

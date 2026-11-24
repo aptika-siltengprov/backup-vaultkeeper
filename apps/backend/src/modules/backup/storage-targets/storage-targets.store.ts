@@ -346,8 +346,9 @@ export function updateStorageTarget(
 
   for (const key of nonSecretFields) {
     if (key in body) {
+      const val = (body as Record<string, unknown>)[key]
       setClauses.push(`${key} = ?`)
-      values.push((body as Record<string, unknown>)[key] ?? null)
+      values.push(key === 's3_public_endpoint' && val === '' ? null : (val ?? null))
     }
   }
 
