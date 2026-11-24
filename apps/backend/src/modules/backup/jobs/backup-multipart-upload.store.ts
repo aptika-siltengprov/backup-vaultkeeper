@@ -16,6 +16,20 @@ export function getOpenMultipartUploadForJob(
     .get(backupJobId) as MultipartUploadRecord | undefined
 }
 
+export function listOrphanedOpenMultipartUploads(): Array<{
+  backup_job_id: string
+  storage_target_id: number
+}> {
+  return db
+    .prepare(
+      `SELECT m.backup_job_id, bj.storage_target_id
+       FROM backup_job_multipart_uploads m
+       INNER JOIN backup_jobs bj ON m.backup_job_id = bj.id
+       WHERE m.status = 'open' AND bj.status IN ('success', 'failed', 'rejected')`,
+    )
+    .all() as Array<{ backup_job_id: string; storage_target_id: number }>
+}
+
 export function getCompletedMultipartUploadForJob(
   backupJobId: string,
   match: { fileName?: string | null; filePath?: string | null },

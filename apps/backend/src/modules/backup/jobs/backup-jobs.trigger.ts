@@ -39,15 +39,25 @@ async function dispatchTrigger(ctx: {
   )
 
   if (!result.success) {
-    logger.warn('Backup trigger dispatch failed, marking job rejected', {
-      jobId: ctx.job.id,
-      status: result.status,
-      error: result.error,
-    })
-    updateStatus(ctx.job.id, 'rejected', {
-      error_message: result.error || `${ctx.entityLabel} returned ${result.status}`,
-      failure_reason: 'trigger_rejected',
-    })
+    db.transaction(() => {
+      const current = getJobById(ctx.job.id)
+      if (!current || current.status !== 'triggered') {
+        logger.info('Skipping trigger rejection because job already transitioned', {
+          jobId: ctx.job.id,
+          currentStatus: current?.status ?? 'missing',
+        })
+        return
+      }
+      logger.warn('Backup trigger dispatch failed, marking job rejected', {
+        jobId: ctx.job.id,
+        status: result.status,
+        error: result.error,
+      })
+      updateStatus(ctx.job.id, 'rejected', {
+        error_message: result.error || `${ctx.entityLabel} returned ${result.status}`,
+        failure_reason: 'trigger_rejected',
+      })
+    })()
   } else {
     logger.info('Backup trigger accepted by target, awaiting start', {
       jobId: ctx.job.id,

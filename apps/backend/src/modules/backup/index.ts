@@ -46,7 +46,10 @@ export {
   hasActiveJob,
 } from './jobs/backup-jobs.store.js'
 export { sweepExpiredJobs } from './jobs/backup-jobs.store.js'
-export { sweepExpiredJobsAndCleanup } from './jobs/backup-multipart-cleanup.js'
+export {
+  abortOpenMultipartUploadForJob,
+  sweepExpiredJobsAndCleanup,
+} from './jobs/backup-multipart-cleanup.js'
 export {
   cancelJob,
   markInProgress,

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { config } from '../../../config/index.js'
+import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { logger } from '../../../utils/logger.js'
-import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
+import { buildJobFilePrefix, isTerminalStatus, validateFileName } from './backup-jobs.domain.js'
 import { getJobById } from './backup-jobs.store.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
 import {
@@ -104,16 +105,35 @@ export async function initiateMultipartUpload(
 
   let record: MultipartUploadRecord
   try {
-    record = createMultipartUploadRecord({
-      id: randomUUID(),
-      backup_job_id: jobId,
-      s3_upload_id: s3UploadId,
-      file_name: fileName,
-      file_path: relativeFilePath,
-      object_key: objectKey,
-      now: new Date().toISOString(),
-    })
+    record = db.transaction(() => {
+      const currentJob = getJobById(jobId)
+      if (!currentJob || isTerminalStatus(currentJob.status)) {
+        throw new AppError(
+          `Cannot initiate multipart upload for job in '${currentJob?.status ?? 'missing'}' state`,
+          409,
+        )
+      }
+      return createMultipartUploadRecord({
+        id: randomUUID(),
+        backup_job_id: jobId,
+        s3_upload_id: s3UploadId,
+        file_name: fileName,
+        file_path: relativeFilePath,
+        object_key: objectKey,
+        now: new Date().toISOString(),
+      })
+    })()
   } catch (err: unknown) {
+    if (err instanceof AppError && err.statusCode === 409) {
+      await abortS3MultipartUpload(target, objectKey, s3UploadId).catch((abortErr: unknown) => {
+        logger.warn(
+          'Best-effort S3 AbortMultipartUpload failed after job became terminal during initiate for job %s: %s',
+          jobId,
+          abortErr instanceof Error ? abortErr.message : String(abortErr),
+        )
+      })
+      throw err
+    }
     if (isSqliteUniqueConstraintError(err)) {
       await abortS3MultipartUpload(target, objectKey, s3UploadId).catch((abortErr: unknown) => {
         logger.warn(

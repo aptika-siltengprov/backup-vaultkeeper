@@ -199,7 +199,7 @@ export async function reportResult(
   }
 
   if (verification.status === 'failed') {
-    return commitResultTransition(
+    const updated = commitResultTransition(
       jobId,
       'failed',
       {
@@ -209,6 +209,8 @@ export async function reportResult(
       },
       data,
     )
+    await abortOpenMultipartUploadForJob(jobId, fresh.storage_target_id)
+    return updated
   }
 
   return commitResultTransition(

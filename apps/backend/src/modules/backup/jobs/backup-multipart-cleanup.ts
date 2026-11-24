@@ -1,9 +1,10 @@
 import { logger } from '../../../utils/logger.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
-import { sweepExpiredJobsReturning } from './backup-jobs.store.js'
+import { registerSweepCleanupListener, sweepExpiredJobsReturning } from './backup-jobs.store.js'
 import { abortS3MultipartUpload } from './backup-multipart-s3.adapter.js'
 import {
   getOpenMultipartUploadForJob,
+  listOrphanedOpenMultipartUploads,
   markMultipartUploadAborted,
 } from './backup-multipart-upload.store.js'
 
@@ -35,9 +36,22 @@ export async function abortOpenMultipartUploadForJob(
 /** Sweeps expired jobs and awaits best-effort S3 multipart abort cleanup for each. */
 export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promise<number> {
   const expired = sweepExpiredJobsReturning(projectOrAppId)
-  await Promise.allSettled(
-    expired.map((row) => abortOpenMultipartUploadForJob(row.id, row.storage_target_id)),
+  const cleanupTasks = expired.map((row) =>
+    abortOpenMultipartUploadForJob(row.id, row.storage_target_id),
   )
+
+  if (projectOrAppId === undefined) {
+    const expiredIds = new Set(expired.map((row) => row.id))
+    for (const orphan of listOrphanedOpenMultipartUploads()) {
+      if (!expiredIds.has(orphan.backup_job_id)) {
+        cleanupTasks.push(
+          abortOpenMultipartUploadForJob(orphan.backup_job_id, orphan.storage_target_id),
+        )
+      }
+    }
+  }
+
+  await Promise.allSettled(cleanupTasks)
   return expired.length
 }
 
@@ -49,3 +63,9 @@ export function sweepExpiredJobsWithBestEffortCleanup(projectOrAppId?: number): 
   }
   return expired.length
 }
+
+registerSweepCleanupListener((expired) => {
+  for (const row of expired) {
+    void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
+  }
+})

@@ -1,13 +1,15 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
-import { mkdir, realpath, unlink } from 'node:fs/promises'
+import { mkdir, realpath, rename, unlink } from 'node:fs/promises'
 import { dirname, join, sep } from 'node:path'
 import type { Readable } from 'node:stream'
+import { config } from '../../../config/index.js'
 import { AppError } from '../../../utils/app-error.js'
 import { safeJoin } from '../../../utils/path-validator.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
+import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
 import { getJobById } from './backup-jobs.store.js'
 import { sweepExpiredJobsWithBestEffortCleanup } from './backup-multipart-cleanup.js'
 
@@ -17,7 +19,14 @@ export interface LocalUploadResult {
   sha256: string
 }
 
+export interface LocalUploadOptions {
+  rawContentLength?: string
+  maxBytes?: number
+  leaseRenewalIntervalMs?: number
+}
+
 const SHA256_HEX_REGEX = /^[0-9a-fA-F]{64}$/
+const DEFAULT_LEASE_RENEWAL_INTERVAL_MS = 60_000
 
 export async function streamLocalBackupUpload(
   jobId: string,
@@ -25,6 +34,7 @@ export async function streamLocalBackupUpload(
   rawFileName: unknown,
   stream: Readable,
   rawExpectedSha256?: string,
+  options?: LocalUploadOptions,
 ): Promise<LocalUploadResult> {
   const fileName = validateFileName(rawFileName)
 
@@ -35,6 +45,17 @@ export async function streamLocalBackupUpload(
       throw new AppError('X-Content-SHA256 must be a 64-character hex string', 400)
     }
     expectedSha256 = trimmedSha.toLowerCase()
+  }
+
+  const maxBytes = options?.maxBytes ?? config.backupLocalUploadMaxBytes
+  const leaseRenewalIntervalMs =
+    options?.leaseRenewalIntervalMs ?? DEFAULT_LEASE_RENEWAL_INTERVAL_MS
+
+  if (maxBytes > 0 && options?.rawContentLength !== undefined) {
+    const declaredLength = Number(options.rawContentLength)
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new AppError(`Upload exceeds maximum allowed size of ${maxBytes} bytes`, 413)
+    }
   }
 
   const job = getJobById(jobId)
@@ -100,11 +121,13 @@ export async function streamLocalBackupUpload(
 
   const relativePath = `${jobPrefix}${fileName}`
   const destPath = join(realTargetDir, fileName)
+  const tempPath = join(realTargetDir, `.${fileName}.${randomUUID()}.tmp`)
   const hash = createHash('sha256')
   let bytesUploaded = 0
+  let lastLeaseCheckMs = Date.now()
 
   await new Promise<void>((resolvePromise, rejectPromise) => {
-    const out = createWriteStream(destPath)
+    const out = createWriteStream(tempPath)
     let settled = false
 
     const fail = (err: Error) => {
@@ -112,14 +135,35 @@ export async function streamLocalBackupUpload(
       settled = true
       stream.unpipe(out)
       out.destroy()
-      unlink(destPath)
+      unlink(tempPath)
         .catch(() => {})
         .finally(() => rejectPromise(err))
     }
 
     stream.on('data', (chunk: Buffer) => {
+      if (settled) return
       bytesUploaded += chunk.length
+      if (maxBytes > 0 && bytesUploaded > maxBytes) {
+        fail(new AppError(`Upload exceeds maximum allowed size of ${maxBytes} bytes`, 413))
+        return
+      }
       hash.update(chunk)
+
+      const nowMs = Date.now()
+      if (nowMs - lastLeaseCheckMs >= leaseRenewalIntervalMs) {
+        lastLeaseCheckMs = nowMs
+        const current = getJobById(jobId)
+        if (!current || (current.status !== 'triggered' && current.status !== 'in_progress')) {
+          fail(
+            new AppError(
+              `Upload aborted because job is in '${current?.status ?? 'missing'}' state`,
+              409,
+            ),
+          )
+          return
+        }
+        refreshActiveJobLease(current)
+      }
     })
 
     const abortUpload = () => fail(new AppError('Upload stream aborted', 499))
@@ -151,8 +195,28 @@ export async function streamLocalBackupUpload(
 
   const actualSha256 = hash.digest('hex')
   if (expectedSha256 && actualSha256 !== expectedSha256) {
-    await unlink(destPath).catch(() => {})
+    await unlink(tempPath).catch(() => {})
     throw new AppError('Uploaded content SHA-256 does not match X-Content-SHA256 header', 400)
+  }
+
+  const currentOnComplete = getJobById(jobId)
+  if (
+    !currentOnComplete ||
+    (currentOnComplete.status !== 'triggered' && currentOnComplete.status !== 'in_progress')
+  ) {
+    await unlink(tempPath).catch(() => {})
+    throw new AppError(
+      `Cannot finalize upload for job in '${currentOnComplete?.status ?? 'missing'}' state`,
+      409,
+    )
+  }
+  refreshActiveJobLease(currentOnComplete)
+
+  try {
+    await rename(tempPath, destPath)
+  } catch (err) {
+    await unlink(tempPath).catch(() => {})
+    throw err
   }
 
   return {

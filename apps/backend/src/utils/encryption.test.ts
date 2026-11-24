@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import crypto from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
 import { generateTriggerToken } from './crypto.js'
 import { decrypt, encrypt, isEncrypted } from './encryption.js'
 
@@ -38,6 +39,18 @@ describe('Encryption Utilities', () => {
       const corrupted = parts.join(':')
 
       expect(() => decrypt(corrupted, secret)).toThrow()
+    })
+
+    it('memoizes scryptSync key derivation per secret across encrypt and decrypt calls', () => {
+      const scryptSpy = vi.spyOn(crypto, 'scryptSync')
+      const uniqueSecret = `memoized-secret-${Date.now()}-${Math.random()}`
+
+      const encrypted1 = encrypt(plaintext, uniqueSecret)
+      const encrypted2 = encrypt('second-value', uniqueSecret)
+      expect(decrypt(encrypted1, uniqueSecret)).toBe(plaintext)
+      expect(decrypt(encrypted2, uniqueSecret)).toBe('second-value')
+
+      expect(scryptSpy).toHaveBeenCalledTimes(1)
     })
   })
 

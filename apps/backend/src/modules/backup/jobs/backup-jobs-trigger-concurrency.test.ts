@@ -10,7 +10,7 @@ vi.mock('../apps/trigger-sender.js', () => ({
 const { buildApp } = await import('../../../test-utils/build-app.js')
 const { db } = await import('../../../db.js')
 const { triggerProjectBackup } = await import('./backup-jobs.trigger.js')
-const { createJob } = await import('./backup-jobs.store.js')
+const { createJob, updateStatus } = await import('./backup-jobs.store.js')
 
 describe('Backup Trigger Concurrency Conflict (ADR-0011)', () => {
   let app: Express
@@ -133,5 +133,45 @@ describe('Backup Trigger Concurrency Conflict (ADR-0011)', () => {
       .all(projectId) as Array<{ id: string; status: string }>
     expect(rows).toHaveLength(1)
     expect(rows[0].id).toBe(activeJob.id)
+  })
+
+  it('does not crash or overwrite status when sendTrigger fails after job transitioned to in_progress', async () => {
+    const { projectId, targetId } = await setupProjectAndTarget()
+
+    sendTriggerMock.mockImplementationOnce(async (_url: string, _token: string, jobId: string) => {
+      updateStatus(jobId, 'in_progress', { started_at: new Date().toISOString() })
+      return { success: false, error: 'App unreachable: The operation was aborted due to timeout' }
+    })
+
+    const res = await request(app)
+      .post('/api/backup-jobs/trigger')
+      .set('Cookie', sessionCookie)
+      .set('Origin', 'http://localhost:5173')
+      .send({ app_id: projectId, storage_target_id: targetId })
+
+    expect(res.status).toBe(201)
+    expect(res.body.status).toBe('in_progress')
+  })
+
+  it('does not crash or overwrite cancellation when sendTrigger fails after job was cancelled', async () => {
+    const { projectId, targetId } = await setupProjectAndTarget()
+
+    sendTriggerMock.mockImplementationOnce(async (_url: string, _token: string, jobId: string) => {
+      updateStatus(jobId, 'rejected', {
+        error_message: 'Cancelled by user',
+        failure_reason: 'cancelled',
+        completed_at: new Date().toISOString(),
+      })
+      return { success: false, error: 'App unreachable: timeout' }
+    })
+
+    const job = await triggerProjectBackup(projectId, {
+      mode: 'manual',
+      storageTargetId: targetId,
+    })
+
+    expect(job.status).toBe('rejected')
+    expect(job.failure_reason).toBe('cancelled')
+    expect(job.error_message).toBe('Cancelled by user')
   })
 })

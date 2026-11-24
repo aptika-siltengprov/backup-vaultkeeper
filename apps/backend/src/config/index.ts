@@ -49,6 +49,7 @@ interface Config {
   backupJobLeaseMinutes: number
   backupJobMaxRuntimeHours: number
   backupPresignedUrlTtlSeconds: number
+  backupLocalUploadMaxBytes: number
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -111,4 +112,5 @@ export const config: Config = {
   backupJobLeaseMinutes: Number(getEnvVar('BACKUP_JOB_LEASE_MINUTES', '30')),
   backupJobMaxRuntimeHours: Number(getEnvVar('BACKUP_JOB_MAX_RUNTIME_HOURS', '24')),
   backupPresignedUrlTtlSeconds: Number(getEnvVar('BACKUP_PRESIGNED_URL_TTL_SECONDS', '900')),
+  backupLocalUploadMaxBytes: Number(getEnvVar('BACKUP_LOCAL_UPLOAD_MAX_BYTES', '10737418240')),
 }

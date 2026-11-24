@@ -1,5 +1,5 @@
 import { db } from '../../db.js'
-import { rejectInFlightJobsForProject } from '../backup/index.js'
+import { abortOpenMultipartUploadForJob, rejectInFlightJobsForProject } from '../backup/index.js'
 import { clearPendingQueueForProject } from '../uptime/index.js'
 import { AppError } from '../../utils/app-error.js'
 import {
@@ -260,6 +260,7 @@ export function updateProject(
     nextTriggerTokenEncrypted = token.encrypted
   }
 
+  let rejectedJobs: Array<{ id: string; storage_target_id: number }> = []
   const updated = db.transaction(() => {
     db.prepare(
       `
@@ -290,7 +291,7 @@ export function updateProject(
     )
 
     if (isArchiving) {
-      rejectInFlightJobsForProject(projectId)
+      rejectedJobs = rejectInFlightJobsForProject(projectId)
       clearPendingQueueForProject(projectId)
     }
 
@@ -300,6 +301,10 @@ export function updateProject(
 
     return db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as ProjectRow
   })()
+
+  for (const rejected of rejectedJobs) {
+    void abortOpenMultipartUploadForJob(rejected.id, rejected.storage_target_id)
+  }
 
   if (logoPathToDelete) {
     deleteLogoFile(logoPathToDelete)

@@ -1,3 +1,4 @@
+import { pipeline } from 'node:stream/promises'
 import { Router } from 'express'
 import { requireAuth } from '../../../platform/index.js'
 import { backupClientAuth } from './backup-client-auth.js'
@@ -52,7 +53,7 @@ router.post(
       storageTargetId: body.storage_target_id,
     })
 
-    if (job.status === 'triggered') {
+    if (job.status === 'triggered' || job.status === 'in_progress' || job.status === 'success') {
       res.status(201).json(job)
     } else {
       res.status(502).json(job)
@@ -162,6 +163,7 @@ router.put(
       fileName,
       req,
       expectedSha256,
+      { rawContentLength: req.get('content-length') },
     )
     res.status(200).json(result)
   }),
@@ -223,13 +225,17 @@ router.get(
       res.setHeader('Content-Length', contentLength)
     }
 
-    stream.on('error', () => {
+    try {
+      await pipeline(stream, res)
+    } catch (err: unknown) {
+      const code = (err as { code?: string } | null)?.code
+      if (code === 'ERR_STREAM_PREMATURE_CLOSE' || res.destroyed) {
+        return
+      }
       if (!res.headersSent) {
         res.status(500).json({ error: 'Failed to stream backup file' })
       }
-    })
-
-    stream.pipe(res)
+    }
   }),
 )
 

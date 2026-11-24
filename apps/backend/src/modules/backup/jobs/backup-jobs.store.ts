@@ -12,6 +12,13 @@ import { parseOrThrow } from '../../../utils/validation.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
 
+type SweepCleanupListener = (expired: Array<{ id: string; storage_target_id: number }>) => void
+let sweepCleanupListener: SweepCleanupListener | null = null
+
+export function registerSweepCleanupListener(listener: SweepCleanupListener): void {
+  sweepCleanupListener = listener
+}
+
 export function getJobById(
   id: string,
 ): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
@@ -99,7 +106,11 @@ export function sweepExpiredJobsReturning(
 }
 
 export function sweepExpiredJobs(projectOrAppId?: number): number {
-  return sweepExpiredJobsReturning(projectOrAppId).length
+  const expired = sweepExpiredJobsReturning(projectOrAppId)
+  if (expired.length > 0 && sweepCleanupListener) {
+    sweepCleanupListener(expired)
+  }
+  return expired.length
 }
 
 export function getActiveJobForProject(
@@ -153,16 +164,18 @@ export function hasActiveJob(projectOrAppId: number): boolean {
   return getActiveJobForProject(projectOrAppId) !== null
 }
 
-export function rejectInFlightJobsForProject(projectId: number): number {
+export function rejectInFlightJobsForProject(
+  projectId: number,
+): Array<{ id: string; storage_target_id: number }> {
   const now = new Date().toISOString()
-  const result = db
+  return db
     .prepare(
       `UPDATE backup_jobs
        SET status = 'rejected', error_message = 'Project archived', failure_reason = 'cancelled', completed_at = ?, updated_at = ?
-       WHERE project_id = ? AND status IN ('triggered', 'in_progress')`,
+       WHERE project_id = ? AND status IN ('triggered', 'in_progress')
+       RETURNING id, storage_target_id`,
     )
-    .run(now, now, projectId)
-  return result.changes
+    .all(now, now, projectId) as Array<{ id: string; storage_target_id: number }>
 }
 
 export function createJob(input: Record<string, unknown>): BackupJob {

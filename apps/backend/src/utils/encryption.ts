@@ -3,11 +3,26 @@ import crypto from 'node:crypto'
 const ALGORITHM = 'aes-256-gcm'
 const IV_LENGTH = 12
 const KEY_LENGTH = 32
+const MAX_CACHED_KEYS = 64
+
+const derivedKeyCache = new Map<string, Buffer>()
 
 // Salt is intentionally static — it provides domain separation for key derivation,
 // not per-value uniqueness. The secret itself provides the entropy.
 function deriveKey(secret: string): Buffer {
-  return crypto.scryptSync(secret, 'mee-at-work-backup-salt', KEY_LENGTH)
+  const cached = derivedKeyCache.get(secret)
+  if (cached) {
+    return cached
+  }
+  const key = crypto.scryptSync(secret, 'mee-at-work-backup-salt', KEY_LENGTH)
+  if (derivedKeyCache.size >= MAX_CACHED_KEYS) {
+    const oldestKey = derivedKeyCache.keys().next().value
+    if (oldestKey !== undefined) {
+      derivedKeyCache.delete(oldestKey)
+    }
+  }
+  derivedKeyCache.set(secret, key)
+  return key
 }
 
 export function encrypt(plaintext: string, secret: string): string {

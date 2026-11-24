@@ -123,4 +123,38 @@ describe('GET /api/backup-jobs/:id/download', () => {
     const res = await request(app).get(`/api/backup-jobs/${jobId}/download`)
     expect(res.status).toBe(404)
   })
+
+  it('destroys S3 stream and client when stream errors mid-transfer', async () => {
+    const { PassThrough } = await import('node:stream')
+    const s3Target = createStorageTarget({
+      name: `s3-dl-err-${Date.now()}`,
+      type: 's3',
+      s3_bucket: 'my-bucket',
+      s3_region: 'us-east-1',
+      s3_endpoint: 'https://s3.example.com',
+      s3_access_key: 'ak',
+      s3_secret_key: 'sk',
+    })
+    const jobId = `job-s3-miderr-${Date.now()}`
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, storage_target_id, status, triggered_by, triggered_at, created_at, updated_at, file_name, file_path)
+       VALUES (?, ?, ?, 'success', 'manual', ?, ?, ?, 'broken.tar.gz', ?)`,
+    ).run(jobId, projectId, s3Target.id, now, now, now, `${projectId}/${jobId}/broken.tar.gz`)
+
+    const bodyStream = new PassThrough()
+    const destroySpy = vi.spyOn(S3Client.prototype, 'destroy')
+    vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({
+      Body: bodyStream,
+      ContentType: 'application/octet-stream',
+    } as never)
+
+    setTimeout(() => {
+      bodyStream.write(Buffer.from('partial'))
+      bodyStream.destroy(new Error('S3 socket reset'))
+    }, 10)
+
+    await expect(request(app).get(`/api/backup-jobs/${jobId}/download`)).rejects.toThrow()
+    expect(destroySpy).toHaveBeenCalled()
+  })
 })
