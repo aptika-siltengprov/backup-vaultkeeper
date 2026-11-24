@@ -5,7 +5,7 @@ import { S3Client } from '@aws-sdk/client-s3'
 import request from 'supertest'
 import type { Express } from 'express'
 import { buildApp } from '../../../test-utils/build-app.js'
-import { db } from '../../../db.js'
+import { createProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
 
@@ -24,6 +24,37 @@ function createDeferred<T>() {
   return { promise, resolve, reject }
 }
 
+function mockConcurrentS3Verification() {
+  const firstVerificationStarted = createDeferred<void>()
+  const releaseFirstVerification = createDeferred<void>()
+  let headCallCount = 0
+
+  vi.spyOn(S3Client.prototype, 'send').mockImplementation(((command: unknown) =>
+    (async () => {
+      const cmdName = (command as { constructor?: { name?: string } })?.constructor?.name
+      if (cmdName === 'HeadObjectCommand') {
+        headCallCount += 1
+        if (headCallCount === 1) {
+          firstVerificationStarted.resolve()
+          await releaseFirstVerification.promise
+        }
+        return {
+          ContentLength: PAYLOAD_BYTES,
+          ChecksumSHA256: PAYLOAD_SHA256_B64,
+        }
+      }
+      if (cmdName === 'GetObjectCommand') {
+        return {
+          Body: Readable.from([Buffer.from(PAYLOAD)]),
+          ContentLength: PAYLOAD_BYTES,
+        }
+      }
+      throw new Error(`Unexpected S3 command: ${cmdName}`)
+    })()) as never)
+
+  return { firstVerificationStarted, releaseFirstVerification }
+}
+
 describe('POST /api/backup-jobs/:id/result concurrent retries (HTTP)', () => {
   let app: Express
   let projectId: number
@@ -36,11 +67,10 @@ describe('POST /api/backup-jobs/:id/result concurrent retries (HTTP)', () => {
 
   beforeEach(() => {
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    const now = new Date().toISOString()
-    const proj = db
-      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
-      .run(`Proj Conc ${suffix}`, `PRC-${suffix}`, now, now)
-    projectId = Number(proj.lastInsertRowid)
+    projectId = createProject({
+      name: `Proj Conc ${suffix}`,
+      key: `PRC-${suffix}`,
+    }).id
     backupKey = createBackupKey(projectId, 'concurrency-key').key
 
     s3TargetId = createStorageTarget({
@@ -66,32 +96,7 @@ describe('POST /api/backup-jobs/:id/result concurrent retries (HTTP)', () => {
 
   it('returns 200 OK with persisted job when concurrent matching retry races through verification', async () => {
     const jobId = await startJob()
-    const firstVerificationStarted = createDeferred<void>()
-    const releaseFirstVerification = createDeferred<void>()
-    let headCallCount = 0
-
-    vi.spyOn(S3Client.prototype, 'send').mockImplementation(((command: unknown) =>
-      (async () => {
-        const cmdName = (command as { constructor?: { name?: string } })?.constructor?.name
-        if (cmdName === 'HeadObjectCommand') {
-          headCallCount += 1
-          if (headCallCount === 1) {
-            firstVerificationStarted.resolve()
-            await releaseFirstVerification.promise
-          }
-          return {
-            ContentLength: PAYLOAD_BYTES,
-            ChecksumSHA256: PAYLOAD_SHA256_B64,
-          }
-        }
-        if (cmdName === 'GetObjectCommand') {
-          return {
-            Body: Readable.from([Buffer.from(PAYLOAD)]),
-            ContentLength: PAYLOAD_BYTES,
-          }
-        }
-        throw new Error(`Unexpected S3 command: ${cmdName}`)
-      })()) as never)
+    const { firstVerificationStarted, releaseFirstVerification } = mockConcurrentS3Verification()
 
     const payload = {
       status: 'success',
@@ -127,32 +132,7 @@ describe('POST /api/backup-jobs/:id/result concurrent retries (HTTP)', () => {
 
   it('returns 409 Conflict when concurrent conflicting retry races through verification', async () => {
     const jobId = await startJob()
-    const firstVerificationStarted = createDeferred<void>()
-    const releaseFirstVerification = createDeferred<void>()
-    let headCallCount = 0
-
-    vi.spyOn(S3Client.prototype, 'send').mockImplementation(((command: unknown) =>
-      (async () => {
-        const cmdName = (command as { constructor?: { name?: string } })?.constructor?.name
-        if (cmdName === 'HeadObjectCommand') {
-          headCallCount += 1
-          if (headCallCount === 1) {
-            firstVerificationStarted.resolve()
-            await releaseFirstVerification.promise
-          }
-          return {
-            ContentLength: PAYLOAD_BYTES,
-            ChecksumSHA256: PAYLOAD_SHA256_B64,
-          }
-        }
-        if (cmdName === 'GetObjectCommand') {
-          return {
-            Body: Readable.from([Buffer.from(PAYLOAD)]),
-            ContentLength: PAYLOAD_BYTES,
-          }
-        }
-        throw new Error(`Unexpected S3 command: ${cmdName}`)
-      })()) as never)
+    const { firstVerificationStarted, releaseFirstVerification } = mockConcurrentS3Verification()
 
     const firstPromise = request(app)
       .post(`/api/backup-jobs/${jobId}/result`)
