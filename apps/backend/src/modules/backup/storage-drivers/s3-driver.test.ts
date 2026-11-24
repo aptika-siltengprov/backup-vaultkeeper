@@ -169,6 +169,34 @@ describe('S3StorageDriver', () => {
       expect(sendSpy.mock.calls[0][0]).toBeInstanceOf(HeadObjectCommand)
       expect(stats).toEqual({ size: 10485760, etag: 'abc123def456-2' })
     })
+
+    it('strips leading and trailing slashes from s3_path to match upload object keys', async () => {
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
+        ContentLength: 512,
+      } as never)
+
+      const driver = new S3StorageDriver({ ...baseTarget, s3_path: '/backups/' })
+      await driver.stat('1/bk_1/db.tar.gz')
+
+      expect(sendSpy.mock.calls[0][0].input).toMatchObject({
+        Bucket: 'test-bucket',
+        Key: 'backups/1/bk_1/db.tar.gz',
+      })
+    })
+
+    it('treats slash-only s3_path as root prefix', async () => {
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
+        ContentLength: 512,
+      } as never)
+
+      const driver = new S3StorageDriver({ ...baseTarget, s3_path: '/' })
+      await driver.stat('1/bk_1/db.tar.gz')
+
+      expect(sendSpy.mock.calls[0][0].input).toMatchObject({
+        Bucket: 'test-bucket',
+        Key: '1/bk_1/db.tar.gz',
+      })
+    })
   })
 
   describe('openStream()', () => {
@@ -192,6 +220,24 @@ describe('S3StorageDriver', () => {
       mockStream.destroy()
       await closePromise
       expect(destroySpy).toHaveBeenCalled()
+    })
+
+    it('strips leading slash from s3_path when opening stream', async () => {
+      const mockStream = Readable.from(['data'])
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({
+        Body: mockStream,
+        ContentType: 'application/gzip',
+        ContentLength: 4,
+      } as never)
+
+      const driver = new S3StorageDriver({ ...baseTarget, s3_path: '/backups' })
+      await driver.openStream('1/bk_1/db.tar.gz')
+
+      expect(sendSpy.mock.calls[0][0].input).toMatchObject({
+        Bucket: 'test-bucket',
+        Key: 'backups/1/bk_1/db.tar.gz',
+      })
+      mockStream.destroy()
     })
   })
 })

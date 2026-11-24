@@ -78,6 +78,7 @@ describe('Storage Targets - Create (POST) API', () => {
       expect(res.body.id).toBeDefined()
       expect(res.body.name).toBe(payload.name)
       expect(res.body.type).toBe('s3')
+      expect(res.body.s3_path).toBe('backups/prod')
 
       expect(res.body.s3_access_key).toBe('*************-123')
       expect(res.body.s3_secret_key).toBe('••••••••')
@@ -89,6 +90,35 @@ describe('Storage Targets - Create (POST) API', () => {
       expect(row.s3_secret_key).not.toBe('my-secret-key-456')
       expect(decrypt(row.s3_access_key, config.betterAuthSecret)).toBe('my-access-key-123')
       expect(decrypt(row.s3_secret_key, config.betterAuthSecret)).toBe('my-secret-key-456')
+    })
+
+    it('normalizes leading/trailing slashes in s3_path on create', async () => {
+      const basePayload = {
+        type: 's3',
+        s3_endpoint: 'https://s3.amazonaws.com',
+        s3_region: 'us-east-1',
+        s3_bucket: 'my-test-bucket',
+        s3_access_key: 'my-access-key-123',
+        s3_secret_key: 'my-secret-key-456',
+      }
+
+      const resWithSlashes = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ ...basePayload, name: 'S3 Leading Slash', s3_path: '/backups/prod/' })
+
+      expect(resWithSlashes.status).toBe(201)
+      expect(resWithSlashes.body.s3_path).toBe('backups/prod')
+
+      const resSlashOnly = await request(app)
+        .post('/api/storage-targets')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ ...basePayload, name: 'S3 Slash Only', s3_path: '/' })
+
+      expect(resSlashOnly.status).toBe(201)
+      expect(resSlashOnly.body.s3_path).toBeNull()
     })
 
     it('rejects SFTP storage target creation with 400 when SFTP is disabled', async () => {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { normalizeS3Path } from '../storage-drivers/s3-key.js'
 
 function validateHttpUrl(
   value: string,
@@ -57,7 +58,12 @@ export const storageTargetValidationSchema = z
     s3_bucket: z.string().trim().optional().nullable(),
     s3_access_key: z.string().trim().optional().nullable(),
     s3_secret_key: z.string().trim().optional().nullable(),
-    s3_path: z.string().trim().optional().nullable(),
+    s3_path: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val) => (val === undefined ? undefined : normalizeS3Path(val))),
     sftp_host: z.string().trim().optional().nullable(),
     sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
     sftp_username: z.string().trim().optional().nullable(),
@@ -196,7 +202,12 @@ export const storageTargetUpdateSchema = z
     s3_bucket: z.string().trim().optional().nullable(),
     s3_access_key: z.string().trim().optional().nullable(),
     s3_secret_key: z.string().trim().optional().nullable(),
-    s3_path: z.string().trim().optional().nullable(),
+    s3_path: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .transform((val) => (val === undefined ? undefined : normalizeS3Path(val))),
     sftp_host: z.string().trim().optional().nullable(),
     sftp_port: z.number().int().min(1).max(65535).optional().nullable(),
     sftp_username: z.string().trim().optional().nullable(),

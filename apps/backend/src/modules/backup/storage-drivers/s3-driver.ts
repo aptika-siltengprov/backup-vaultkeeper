@@ -6,11 +6,11 @@ import {
 } from '@aws-sdk/client-s3'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { createHash } from 'node:crypto'
-import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 import { validateRelativePath } from '../../../utils/path-validator.js'
 import { AppError } from '../../../utils/app-error.js'
 import { isS3NotFoundError } from './s3-error.js'
+import { buildS3ObjectKey } from './s3-key.js'
 import type { StorageTargetResponse } from '../storage-targets/storage-targets.schemas.js'
 import {
   StorageArtifactNotFoundError,
@@ -127,8 +127,7 @@ export class S3StorageDriver implements StorageDriver {
 
   private resolveKey(filePath: string): string {
     validateRelativePath(filePath)
-    const basePath = this.target.s3_path || ''
-    return basePath ? join(basePath, filePath) : filePath
+    return buildS3ObjectKey(this.target.s3_path, filePath)
   }
 
   async test(): Promise<TestResult> {

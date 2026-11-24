@@ -48,11 +48,4 @@ export function assertActiveLease(job: BackupJob): number {
   return remainingLeaseSeconds
 }
 
-/** Joins an optional Storage Target s3_path prefix with a job-relative file path. */
-export function buildS3ObjectKey(
-  s3Path: string | null | undefined,
-  relativeFilePath: string,
-): string {
-  const basePath = (s3Path ?? '').replace(/^\/+|\/+$/g, '')
-  return basePath ? `${basePath}/${relativeFilePath}` : relativeFilePath
-}
+export { buildS3ObjectKey } from '../storage-drivers/s3-key.js'
