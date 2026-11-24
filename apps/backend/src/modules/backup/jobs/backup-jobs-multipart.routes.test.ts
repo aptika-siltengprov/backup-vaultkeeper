@@ -340,6 +340,12 @@ describe('Backup job S3 multipart upload endpoints', () => {
 
       sendSpy.mockClear()
 
+      // Expire the job lease before retrying /complete to verify open-state/lease guards are bypassed
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+        new Date(Date.now() - 60_000).toISOString(),
+        job.id,
+      )
+
       const retryRes = await request(app)
         .post(`/api/backup-jobs/${job.id}/multipart-uploads/${uploadId}/complete`)
         .set('Authorization', `Bearer ${backupKey}`)

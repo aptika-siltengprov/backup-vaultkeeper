@@ -3,6 +3,7 @@ import { config } from '../../../config/index.js'
 import { AppError } from '../../../utils/app-error.js'
 import { logger } from '../../../utils/logger.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
+import { getJobById } from './backup-jobs.store.js'
 import { markInProgress } from './backup-jobs-lifecycle.service.js'
 import {
   abortS3MultipartUpload,
@@ -173,7 +174,14 @@ export async function completeMultipartUpload(
   uploadId: string,
   input: CompleteMultipartUploadInput,
 ): Promise<CompleteMultipartUploadResponse> {
-  const { job, target } = loadAndValidateS3Job(jobId, projectId, 'complete multipart upload')
+  const existingJob = getJobById(jobId)
+  if (!existingJob) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if (existingJob.project_id !== projectId) {
+    throw new AppError('Backup job does not belong to this project', 403)
+  }
+
   const upload = loadUploadForJob(jobId, uploadId)
   if (upload.status === 'completed') {
     return {
@@ -183,6 +191,8 @@ export async function completeMultipartUpload(
       bytes_uploaded: upload.bytes_uploaded ?? 0,
     }
   }
+
+  const { job, target } = loadAndValidateS3Job(jobId, projectId, 'complete multipart upload')
   assertOpenUpload(upload, 'complete')
 
   assertActiveLease(job)
