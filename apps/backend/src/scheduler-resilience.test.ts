@@ -2,17 +2,18 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from './db.js'
 import { initDatabase } from './db-init-service.js'
 import { logger } from './utils/logger.js'
-import { resetSchedulerState, runSchedulerTick } from './scheduler.js'
+import { resetSchedulerState, runSchedulerTick, runVerificationTick } from './scheduler.js'
 
 vi.mock('./modules/backup/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./modules/backup/index.js')>()
   return {
     ...actual,
     scheduleVerification: vi.fn().mockResolvedValue([]),
+    triggerProjectBackup: vi.fn().mockResolvedValue({ id: 'job-1', status: 'triggered' }),
   }
 })
 
-const { scheduleVerification } = await import('./modules/backup/index.js')
+const { scheduleVerification, triggerProjectBackup } = await import('./modules/backup/index.js')
 
 describe('scheduler resilience & heartbeat', () => {
   beforeAll(() => {
@@ -49,11 +50,11 @@ describe('scheduler resilience & heartbeat', () => {
     const warnSpy = vi.spyOn(logger, 'warn')
 
     try {
-      const firstTick = runSchedulerTick(now)
+      const firstTick = runVerificationTick(now)
       // Allow first tick to enter scheduleVerification
       await new Promise((r) => setTimeout(r, 10))
 
-      const secondTick = await runSchedulerTick(new Date(now.getTime() + 60_000))
+      const secondTick = await runVerificationTick(new Date(now.getTime() + 60_000))
       expect(secondTick).toBe(false)
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('overlap'))
 
@@ -92,7 +93,7 @@ describe('scheduler resilience & heartbeat', () => {
     })
 
     try {
-      await runSchedulerTick(now)
+      await runVerificationTick(now)
       expect(maxInFlight).toBeLessThanOrEqual(5)
       expect(maxInFlight).toBeGreaterThan(1)
       expect(scheduleVerification).toHaveBeenCalledTimes(8)
@@ -137,7 +138,7 @@ describe('scheduler resilience & heartbeat', () => {
     })
 
     try {
-      const tickPromise = runSchedulerTick(now)
+      const tickPromise = runVerificationTick(now)
 
       // Wait until all 6 fast projects (including #6 and #7) finish while #1 is still blocked
       await vi.waitFor(() => {
@@ -161,21 +162,21 @@ describe('scheduler resilience & heartbeat', () => {
     const name = `sched-catchup-${Date.now()}`
     const res = db
       .prepare(
-        `INSERT INTO projects (name, key, verification_schedule, created_at, updated_at)
-         VALUES (?, ?, '* * * * *', ?, ?)`,
+        `INSERT INTO projects (name, key, url, trigger_token_encrypted, backup_schedule, created_at, updated_at)
+         VALUES (?, ?, 'https://example.com/backup', 'enc-token', '* * * * *', ?, ?)`,
       )
       .run(name, name, nowIso, nowIso)
     const projectId = Number(res.lastInsertRowid)
 
     try {
       await runSchedulerTick(t0)
-      expect(scheduleVerification).toHaveBeenCalledTimes(1)
+      expect(triggerProjectBackup).toHaveBeenCalledTimes(1)
 
-      vi.mocked(scheduleVerification).mockClear()
+      vi.mocked(triggerProjectBackup).mockClear()
       // Jump 8 minutes ahead: should cap catch-up at 5 minutes
       const t8 = new Date(t0.getTime() + 8 * 60_000)
       await runSchedulerTick(t8)
-      expect(scheduleVerification).toHaveBeenCalledTimes(5)
+      expect(triggerProjectBackup).toHaveBeenCalledTimes(5)
     } finally {
       db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
     }

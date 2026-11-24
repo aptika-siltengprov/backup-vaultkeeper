@@ -83,20 +83,46 @@ if (authMode === 'password' && !authOwnerPassword) {
   )
 }
 
+function parsePositiveIntEnv(name: string, raw: string): number {
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed <= 0) {
+    throw new Error(
+      `Invalid environment variable ${name}: expected a positive integer, got "${raw}"`,
+    )
+  }
+  return parsed
+}
+
 export const config: Config = {
   nodeEnv,
-  port: Number(process.env.BACKEND_PORT || getEnvVar('PORT', '3000')),
+  port: parsePositiveIntEnv('PORT', process.env.BACKEND_PORT || getEnvVar('PORT', '3000')),
   corsOrigin:
     process.env.CORS_ORIGIN ||
     (process.env.VITE_PORT ? `http://localhost:${process.env.VITE_PORT}` : null) ||
     (process.env.FRONTEND_PORT ? `http://localhost:${process.env.FRONTEND_PORT}` : null) ||
     'http://localhost:5173',
-  rateLimitWindowMs: Number(getEnvVar('RATE_LIMIT_WINDOW_MS', '900000')),
-  rateLimitMaxRequests: Number(getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100')),
-  authRateLimitWindowMs: Number(getEnvVar('AUTH_RATE_LIMIT_WINDOW_MS', '300000')),
-  authRateLimitMaxRequests: Number(getEnvVar('AUTH_RATE_LIMIT_MAX_REQUESTS', '20')),
-  backupClientRateLimitWindowMs: Number(getEnvVar('BACKUP_CLIENT_RATE_LIMIT_WINDOW_MS', '900000')),
-  backupClientRateLimitMaxRequests: Number(
+  rateLimitWindowMs: parsePositiveIntEnv(
+    'RATE_LIMIT_WINDOW_MS',
+    getEnvVar('RATE_LIMIT_WINDOW_MS', '900000'),
+  ),
+  rateLimitMaxRequests: parsePositiveIntEnv(
+    'RATE_LIMIT_MAX_REQUESTS',
+    getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100'),
+  ),
+  authRateLimitWindowMs: parsePositiveIntEnv(
+    'AUTH_RATE_LIMIT_WINDOW_MS',
+    getEnvVar('AUTH_RATE_LIMIT_WINDOW_MS', '300000'),
+  ),
+  authRateLimitMaxRequests: parsePositiveIntEnv(
+    'AUTH_RATE_LIMIT_MAX_REQUESTS',
+    getEnvVar('AUTH_RATE_LIMIT_MAX_REQUESTS', '20'),
+  ),
+  backupClientRateLimitWindowMs: parsePositiveIntEnv(
+    'BACKUP_CLIENT_RATE_LIMIT_WINDOW_MS',
+    getEnvVar('BACKUP_CLIENT_RATE_LIMIT_WINDOW_MS', '900000'),
+  ),
+  backupClientRateLimitMaxRequests: parsePositiveIntEnv(
+    'BACKUP_CLIENT_RATE_LIMIT_MAX_REQUESTS',
     getEnvVar('BACKUP_CLIENT_RATE_LIMIT_MAX_REQUESTS', '2000'),
   ),
   isDev: nodeEnv === 'development',
@@ -109,8 +135,20 @@ export const config: Config = {
   databasePath: getEnvVar('DATABASE_PATH', 'data/auth.db'),
   ssrfGuardEnabled:
     getEnvVar('SSRF_GUARD_ENABLED', nodeEnv === 'production' ? 'true' : 'false') === 'true',
-  backupJobLeaseMinutes: Number(getEnvVar('BACKUP_JOB_LEASE_MINUTES', '30')),
-  backupJobMaxRuntimeHours: Number(getEnvVar('BACKUP_JOB_MAX_RUNTIME_HOURS', '24')),
-  backupPresignedUrlTtlSeconds: Number(getEnvVar('BACKUP_PRESIGNED_URL_TTL_SECONDS', '900')),
-  backupLocalUploadMaxBytes: Number(getEnvVar('BACKUP_LOCAL_UPLOAD_MAX_BYTES', '10737418240')),
+  backupJobLeaseMinutes: parsePositiveIntEnv(
+    'BACKUP_JOB_LEASE_MINUTES',
+    getEnvVar('BACKUP_JOB_LEASE_MINUTES', '30'),
+  ),
+  backupJobMaxRuntimeHours: parsePositiveIntEnv(
+    'BACKUP_JOB_MAX_RUNTIME_HOURS',
+    getEnvVar('BACKUP_JOB_MAX_RUNTIME_HOURS', '24'),
+  ),
+  backupPresignedUrlTtlSeconds: parsePositiveIntEnv(
+    'BACKUP_PRESIGNED_URL_TTL_SECONDS',
+    getEnvVar('BACKUP_PRESIGNED_URL_TTL_SECONDS', '900'),
+  ),
+  backupLocalUploadMaxBytes: parsePositiveIntEnv(
+    'BACKUP_LOCAL_UPLOAD_MAX_BYTES',
+    getEnvVar('BACKUP_LOCAL_UPLOAD_MAX_BYTES', '10737418240'),
+  ),
 }

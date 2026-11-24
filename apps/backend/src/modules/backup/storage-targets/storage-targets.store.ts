@@ -2,7 +2,9 @@ import { db } from '../../../db.js'
 import { config } from '../../../config/index.js'
 import { encrypt, decrypt, isEncrypted } from '../../../utils/encryption.js'
 import { AppError } from '../../../utils/app-error.js'
+import { logger } from '../../../utils/logger.js'
 import { parseOrThrow } from '../../../utils/validation.js'
+import { sweepExpiredJobs } from '../jobs/backup-jobs.store.js'
 import type { StorageTargetResponse } from './storage-targets.schemas.js'
 import {
   storageTargetValidationSchema,
@@ -19,13 +21,22 @@ function encryptSecret(val: string | null | undefined): string | null {
   return encrypt(val, config.betterAuthSecret)
 }
 
-function decryptSecret(val: string | null | undefined): string | null {
+function decryptSecret(
+  val: string | null | undefined,
+  options?: { maskOnFailure?: boolean },
+): string | null {
   if (!val || typeof val !== 'string' || val.trim() === '') return null
   if (isEncrypted(val)) {
     try {
       return decrypt(val, config.betterAuthSecret)
-    } catch {
-      return val
+    } catch (err) {
+      logger.error('Failed to decrypt storage target secret', {
+        error: err instanceof Error ? err.message : String(err),
+      })
+      if (options?.maskOnFailure) {
+        return '********'
+      }
+      throw new AppError('Failed to decrypt storage target credentials', 500)
     }
   }
   return val
@@ -70,10 +81,14 @@ export function getStorageTargetById(id: number): StorageTargetResponse | null {
 
   if (!row) return null
 
-  if (row.s3_access_key) row.s3_access_key = decryptSecret(row.s3_access_key)
-  if (row.s3_secret_key) row.s3_secret_key = decryptSecret(row.s3_secret_key)
-  if (row.sftp_private_key) row.sftp_private_key = decryptSecret(row.sftp_private_key)
-  if (row.sftp_password) row.sftp_password = decryptSecret(row.sftp_password)
+  if (row.s3_access_key)
+    row.s3_access_key = decryptSecret(row.s3_access_key, { maskOnFailure: true })
+  if (row.s3_secret_key)
+    row.s3_secret_key = decryptSecret(row.s3_secret_key, { maskOnFailure: true })
+  if (row.sftp_private_key)
+    row.sftp_private_key = decryptSecret(row.sftp_private_key, { maskOnFailure: true })
+  if (row.sftp_password)
+    row.sftp_password = decryptSecret(row.sftp_password, { maskOnFailure: true })
 
   return applyTypeConditionalMasks(row, row.type)
 }
@@ -100,10 +115,14 @@ export function getStorageTargetWithSecrets(
     throw new AppError('Storage target not found', 404)
   }
 
-  if (row.s3_access_key) row.s3_access_key = decryptSecret(row.s3_access_key)
-  if (row.s3_secret_key) row.s3_secret_key = decryptSecret(row.s3_secret_key)
-  if (row.sftp_private_key) row.sftp_private_key = decryptSecret(row.sftp_private_key)
-  if (row.sftp_password) row.sftp_password = decryptSecret(row.sftp_password)
+  if (row.s3_access_key)
+    row.s3_access_key = decryptSecret(row.s3_access_key, { maskOnFailure: true })
+  if (row.s3_secret_key)
+    row.s3_secret_key = decryptSecret(row.s3_secret_key, { maskOnFailure: true })
+  if (row.sftp_private_key)
+    row.sftp_private_key = decryptSecret(row.sftp_private_key, { maskOnFailure: true })
+  if (row.sftp_password)
+    row.sftp_password = decryptSecret(row.sftp_password, { maskOnFailure: true })
 
   if (row.type === 's3') {
     delete row.sftp_private_key
@@ -236,28 +255,30 @@ export async function testStorageTargetConnection(id: number): Promise<TestResul
 }
 
 export function deleteStorageTarget(id: number): void {
-  const target = db
-    .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(id) as { id: number } | undefined
-
-  if (!target) {
-    throw new AppError('Storage target not found', 404)
-  }
-
-  const activeJob = db
-    .prepare(
-      `SELECT id FROM backup_jobs
-       WHERE storage_target_id = ? AND status IN ('triggered', 'in_progress')
-       LIMIT 1`,
-    )
-    .get(id) as { id: string } | undefined
-
-  if (activeJob) {
-    throw new AppError('Cannot delete storage target while active backup jobs are running', 409)
-  }
+  sweepExpiredJobs()
 
   const now = new Date().toISOString()
   db.transaction(() => {
+    const target = db
+      .prepare('SELECT id FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as { id: number } | undefined
+
+    if (!target) {
+      throw new AppError('Storage target not found', 404)
+    }
+
+    const activeJob = db
+      .prepare(
+        `SELECT id FROM backup_jobs
+         WHERE storage_target_id = ? AND status IN ('triggered', 'in_progress')
+         LIMIT 1`,
+      )
+      .get(id) as { id: string } | undefined
+
+    if (activeJob) {
+      throw new AppError('Cannot delete storage target while active backup jobs are running', 409)
+    }
+
     db.prepare('UPDATE storage_targets SET deleted_at = ?, status = ? WHERE id = ?').run(
       now,
       'inactive',

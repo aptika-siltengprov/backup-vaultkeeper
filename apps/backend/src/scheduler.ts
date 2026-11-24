@@ -15,14 +15,23 @@ const UPTIME_TICK_INTERVAL_MS = 10_000
 const PROJECT_CONCURRENCY_LIMIT = 5
 const MAX_CATCHUP_MINUTES = 5
 
+const SHUTDOWN_DRAIN_TIMEOUT_MS = 10_000
+
+let alignTimeout: ReturnType<typeof setTimeout> | null = null
 let tickInterval: ReturnType<typeof setInterval> | null = null
 let uptimeTickInterval: ReturnType<typeof setInterval> | null = null
 let isTickInFlight = false
+let isVerificationInFlight = false
 let lastProcessedMinute: number | null = null
+let activeTickPromise: Promise<unknown> | null = null
+let activeVerificationPromise: Promise<unknown> | null = null
 
 export function resetSchedulerState(): void {
   isTickInFlight = false
+  isVerificationInFlight = false
   lastProcessedMinute = null
+  activeTickPromise = null
+  activeVerificationPromise = null
 }
 
 async function runWithConcurrency<T>(
@@ -89,7 +98,13 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
         )
       }
     }
+  })
+}
 
+export async function executeVerificationTick(now: Date = new Date()): Promise<void> {
+  const projects = listSchedulableProjects()
+
+  await runWithConcurrency(projects, PROJECT_CONCURRENCY_LIMIT, async (project) => {
     if (project.verification_schedule) {
       try {
         if (cronMatches(project.verification_schedule, now)) {
@@ -111,6 +126,21 @@ export async function executeTick(now: Date = new Date()): Promise<void> {
       }
     }
   })
+}
+
+export async function runVerificationTick(now: Date = new Date()): Promise<boolean> {
+  if (isVerificationInFlight) {
+    logger.warn('Verification tick skipped: previous verification still in-flight (overlap)')
+    return false
+  }
+
+  isVerificationInFlight = true
+  try {
+    await executeVerificationTick(now)
+    return true
+  } finally {
+    isVerificationInFlight = false
+  }
 }
 
 export async function runSchedulerTick(now: Date = new Date()): Promise<boolean> {
@@ -170,7 +200,19 @@ export async function startScheduler(): Promise<void> {
   logger.debug('Scheduler aligning to next minute, delay %dms', delay)
 
   const runTick = (): void => {
-    runSchedulerTick().catch((err) => logger.error('Scheduler tick failed: %s', err))
+    const p = runSchedulerTick()
+      .catch((err) => logger.error('Scheduler tick failed: %s', err))
+      .finally(() => {
+        if (activeTickPromise === p) activeTickPromise = null
+      })
+    activeTickPromise = p
+
+    const vp = runVerificationTick()
+      .catch((err) => logger.error('Verification tick failed: %s', err))
+      .finally(() => {
+        if (activeVerificationPromise === vp) activeVerificationPromise = null
+      })
+    activeVerificationPromise = vp
   }
 
   const runUptimeTick = (): void => {
@@ -184,14 +226,20 @@ export async function startScheduler(): Promise<void> {
   runUptimeTick()
   uptimeTickInterval = setInterval(runUptimeTick, UPTIME_TICK_INTERVAL_MS)
 
-  setTimeout(() => {
+  alignTimeout = setTimeout(() => {
+    alignTimeout = null
     runTick()
     tickInterval = setInterval(runTick, TICK_INTERVAL_MS)
   }, delay)
 }
 
-export function gracefulShutdown(signal: string, exitProcess = true): void {
+export async function gracefulShutdown(signal: string, exitProcess = true): Promise<void> {
   logger.info('%s received — shutting down scheduler', signal)
+
+  if (alignTimeout) {
+    clearTimeout(alignTimeout)
+    alignTimeout = null
+  }
 
   if (tickInterval) {
     clearInterval(tickInterval)
@@ -203,6 +251,26 @@ export function gracefulShutdown(signal: string, exitProcess = true): void {
     uptimeTickInterval = null
   }
 
+  const inFlight = [activeTickPromise, activeVerificationPromise].filter(
+    (p): p is Promise<unknown> => p !== null,
+  )
+  if (inFlight.length > 0) {
+    logger.info(
+      'Waiting up to %dms for in-flight scheduler work to finish',
+      SHUTDOWN_DRAIN_TIMEOUT_MS,
+    )
+    await Promise.race([
+      Promise.allSettled(inFlight),
+      new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_DRAIN_TIMEOUT_MS)),
+    ])
+  }
+
+  try {
+    db.close()
+  } catch (err) {
+    logger.warn('Failed to close database during scheduler shutdown: %s', err)
+  }
+
   logger.info('Scheduler stopped')
   if (exitProcess) {
     process.exit(0)
@@ -210,8 +278,12 @@ export function gracefulShutdown(signal: string, exitProcess = true): void {
 }
 
 if (process.env.NODE_ENV !== 'test') {
-  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
-  process.on('SIGINT', () => gracefulShutdown('SIGINT'))
+  process.on('SIGTERM', () => {
+    void gracefulShutdown('SIGTERM')
+  })
+  process.on('SIGINT', () => {
+    void gracefulShutdown('SIGINT')
+  })
 
   startScheduler().catch((err) => {
     logger.error('Failed to start scheduler: %s', err)

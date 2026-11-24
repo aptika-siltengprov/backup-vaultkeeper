@@ -6,6 +6,7 @@ import {
   HeadObjectCommand,
   AbortMultipartUploadCommand,
 } from '@aws-sdk/client-s3'
+import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { AppError } from '../../../utils/app-error.js'
 import { normalizeEtag } from '../storage-drivers/s3-driver.js'
@@ -26,6 +27,10 @@ function createS3Client(
       accessKeyId: target.s3_access_key!,
       secretAccessKey: target.s3_secret_key!,
     },
+    requestHandler: new NodeHttpHandler({
+      connectionTimeout: 10_000,
+      socketTimeout: 30_000,
+    }),
   })
 }
 
@@ -160,13 +165,20 @@ export async function abortS3MultipartUpload(
   objectKey: string,
   s3UploadId: string,
 ): Promise<void> {
-  await withS3Client(target, (client) =>
-    client.send(
-      new AbortMultipartUploadCommand({
-        Bucket: target.s3_bucket!,
-        Key: objectKey,
-        UploadId: s3UploadId,
-      }),
-    ),
-  )
+  try {
+    await withS3Client(target, (client) =>
+      client.send(
+        new AbortMultipartUploadCommand({
+          Bucket: target.s3_bucket!,
+          Key: objectKey,
+          UploadId: s3UploadId,
+        }),
+      ),
+    )
+  } catch (err) {
+    if (getS3ErrorCode(err) === 'NoSuchUpload') {
+      return
+    }
+    throw err
+  }
 }

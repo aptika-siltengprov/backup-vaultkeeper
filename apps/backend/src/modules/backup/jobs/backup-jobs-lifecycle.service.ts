@@ -36,24 +36,27 @@ export interface ReportResultData {
 }
 
 export async function cancelJob(jobId: string, appId: number): Promise<BackupJob> {
-  const job = getJobById(jobId)
-  if (!job) {
-    throw new AppError('Backup job not found', 404)
-  }
-  if ((job.project_id ?? job.app_id) !== appId) {
-    throw new AppError('Forbidden', 403)
-  }
-  if (job.status !== 'triggered' && job.status !== 'in_progress') {
-    throw new AppError('Only active jobs can be cancelled', 400)
-  }
+  const updated = db.transaction(() => {
+    const job = getJobById(jobId)
+    if (!job) {
+      throw new AppError('Backup job not found', 404)
+    }
+    if ((job.project_id ?? job.app_id) !== appId) {
+      throw new AppError('Forbidden', 403)
+    }
+    if (job.status !== 'triggered' && job.status !== 'in_progress') {
+      throw new AppError('Only active jobs can be cancelled', 400)
+    }
 
-  const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
-  const updated = updateStatus(jobId, targetStatus, {
-    error_message: 'Cancelled by user',
-    failure_reason: 'cancelled',
-    completed_at: new Date().toISOString(),
-  })
-  await abortOpenMultipartUploadForJob(jobId, job.storage_target_id)
+    const targetStatus = job.status === 'triggered' ? 'rejected' : 'failed'
+    return updateStatus(jobId, targetStatus, {
+      error_message: 'Cancelled by user',
+      failure_reason: 'cancelled',
+      completed_at: new Date().toISOString(),
+    })
+  })()
+
+  await abortOpenMultipartUploadForJob(jobId, updated.storage_target_id)
   return updated
 }
 

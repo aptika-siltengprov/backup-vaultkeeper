@@ -1,5 +1,5 @@
 export interface SchedulerHealth {
-  status: 'ok' | 'stale' | 'unknown'
+  status: 'ok' | 'stale' | 'error' | 'unknown'
   lastTickAt: string | null
   lastTickDurationMs: number | null
 }

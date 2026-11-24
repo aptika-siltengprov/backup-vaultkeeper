@@ -121,10 +121,12 @@ export class LocalStorageDriver implements StorageDriver {
       throw new AppError('Local storage path is not configured', 400)
     }
     const realFile = await this.resolveRealPath(basePath, filePath)
+    const { size } = await stat(realFile)
     const stream = createReadStream(realFile)
     return {
       stream,
       contentType: 'application/octet-stream',
+      contentLength: size,
     }
   }
 }

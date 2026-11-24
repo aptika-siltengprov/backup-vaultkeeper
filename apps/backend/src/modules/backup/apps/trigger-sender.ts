@@ -74,7 +74,12 @@ export async function sendTrigger(
       }
     }
 
-    const errorText = await response.text().catch(() => '')
+    const rawErrorText = await response.text().catch(() => '')
+    const maxErrorBytes = 4096
+    const errorText =
+      Buffer.byteLength(rawErrorText, 'utf8') > maxErrorBytes
+        ? `${Buffer.from(rawErrorText, 'utf8').subarray(0, maxErrorBytes).toString('utf8')}... (truncated)`
+        : rawErrorText
     const errorMessage = errorText
       ? `App returned ${response.status}: ${errorText}`
       : `App returned ${response.status}`

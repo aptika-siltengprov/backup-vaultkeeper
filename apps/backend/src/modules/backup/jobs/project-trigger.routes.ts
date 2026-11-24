@@ -26,7 +26,11 @@ router.post(
       storageTargetId: body?.storage_target_id,
     })
 
-    res.status(201).json(job)
+    if (job.status === 'triggered' || job.status === 'in_progress' || job.status === 'success') {
+      res.status(201).json(job)
+    } else {
+      res.status(502).json(job)
+    }
   }),
 )
 

@@ -28,7 +28,7 @@ function cidrContains4(cidr: string, ip: string): boolean {
 
 function isIPv6Blocked(ip: string): boolean {
   const normalized = ip.toLowerCase()
-  if (normalized === '::1') return true
+  if (normalized === '::' || normalized === '::1') return true
   if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true
   if (
     normalized.startsWith('fe8') ||
@@ -56,6 +56,7 @@ const BLOCKED_RANGES: BlockedRange[] = [
   { type: 'cidr4', cidr: '172.16.0.0/12', name: 'private' },
   { type: 'cidr4', cidr: '192.168.0.0/16', name: 'private' },
   { type: 'cidr4', cidr: '169.254.0.0/16', name: 'link-local' },
+  { type: 'cidr4', cidr: '100.64.0.0/10', name: 'carrier-grade nat' },
 ]
 
 const BLOCKED_HOSTNAMES: Record<string, true> = {

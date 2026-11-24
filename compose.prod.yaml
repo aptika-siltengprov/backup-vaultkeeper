@@ -64,7 +64,22 @@ services:
       context: .
       dockerfile: ./apps/backend/Dockerfile
     restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
     command: ['node', 'dist/scheduler.js']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const Database = require('better-sqlite3'); const db = new Database('/app/data/auth.db', { readonly: true }); const row = db.prepare(\"SELECT last_tick_at, status FROM process_heartbeats WHERE process_name = 'scheduler'\").get(); db.close(); if (!row || row.status === 'error' || Date.now() - Date.parse(row.last_tick_at) > 180000) process.exit(1);",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     environment:
       NODE_ENV: production
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET (min 32 chars)}
@@ -95,6 +110,9 @@ services:
       context: .
       dockerfile: ./apps/backend/Dockerfile
     restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
     command: ['node', 'dist/uptime-worker.js']
     environment:
       NODE_ENV: production

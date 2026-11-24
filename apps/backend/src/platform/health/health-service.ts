@@ -6,13 +6,14 @@ const SCHEDULER_STALE_THRESHOLD_MS = 3 * 60_000
 interface HeartbeatRow {
   last_tick_at: string
   last_tick_duration_ms: number
+  status: string
 }
 
 function getSchedulerHealth(): SchedulerHealth {
   try {
     const row = db
       .prepare(
-        'SELECT last_tick_at, last_tick_duration_ms FROM process_heartbeats WHERE process_name = ?',
+        'SELECT last_tick_at, last_tick_duration_ms, status FROM process_heartbeats WHERE process_name = ?',
       )
       .get('scheduler') as HeartbeatRow | undefined
 
@@ -21,7 +22,8 @@ function getSchedulerHealth(): SchedulerHealth {
     }
 
     const ageMs = Date.now() - Date.parse(row.last_tick_at)
-    const status = ageMs > SCHEDULER_STALE_THRESHOLD_MS ? 'stale' : 'ok'
+    const status =
+      ageMs > SCHEDULER_STALE_THRESHOLD_MS ? 'stale' : row.status === 'error' ? 'error' : 'ok'
 
     return {
       status,

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { db } from './db.js'
 import { initDatabase } from './db-init-service.js'
-import { executeTick } from './scheduler.js'
+import { executeTick, executeVerificationTick } from './scheduler.js'
 
 vi.mock('./modules/backup/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./modules/backup/index.js')>()
@@ -41,7 +41,7 @@ describe('scheduler executeTick', () => {
     const archivedId = Number(archivedRes.lastInsertRowid)
 
     try {
-      await executeTick(now)
+      await executeVerificationTick(now)
 
       expect(scheduleVerification).toHaveBeenCalledWith(activeId)
       expect(scheduleVerification).not.toHaveBeenCalledWith(archivedId)
@@ -73,7 +73,7 @@ describe('scheduler executeTick', () => {
     const goodId = Number(goodRes.lastInsertRowid)
 
     try {
-      await expect(executeTick(now)).resolves.toBeUndefined()
+      await expect(executeVerificationTick(now)).resolves.toBeUndefined()
       expect(scheduleVerification).toHaveBeenCalledWith(goodId)
       expect(scheduleVerification).not.toHaveBeenCalledWith(badId)
     } finally {

@@ -53,11 +53,11 @@ sequenceDiagram
 2. **Dual-Secret App Setup**:
    Each client App uses two distinct secrets:
    - **Trigger Token**: Encrypted at rest in the manager's SQLite DB using `BETTER_AUTH_SECRET`. Used by the manager to sign outbound triggers, and verified by the client App.
-   - **Backup Key** (App Key): Stored as a SHA-256 hash in the manager's DB. Generated once and shown once to the operator. Used by the client App to authenticate requests back to the manager (`/start`, `/credentials`, `/upload`, `/heartbeat`, `/result`).
+   - **Backup Key** (App Key): Stored as a SHA-256 hash in the manager's DB. Generated once and shown once to the operator. Used by the client App to authenticate requests back to the manager (`/start`, `/upload-grant`, `/upload`, `/multipart/*`, `/heartbeat`, `/result`).
 3. **SSRF Guard (ADR-0009)**:
-   The backend validates all outbound webhook App URLs against a blocklist of private network ranges (TOCTOU rebinding protected in production environments) to prevent Server-Side Request Forgery.
+   The backend validates all outbound webhook App URLs against a blocklist of private/CGNAT (`100.64.0.0/10`) and unspecified (`::`) network ranges in production environments to prevent Server-Side Request Forgery (DNS rebinding/TOCTOU is an accepted risk per ADR-0009; set `SSRF_GUARD_ENABLED=false` for Tailscale or private-LAN setups).
 4. **Secret Masking**:
-   Storage target configurations shown in the UI/operators API are masked (e.g. S3 access keys are truncated to `************ABCD`, SFTP passwords/keys are fully hidden). Unmasked secrets are only provided to client Apps requesting credentials for active backup jobs.
+   Storage target configurations shown in the UI/operators API are masked (e.g. S3 access keys are truncated to `************ABCD`). Unmasked S3/SFTP credentials are no longer served via `/credentials` (retired `410 Gone` per ADR-0018/ADR-0019); client Apps receive short-lived Upload Grants instead.
 
 ---
 
@@ -144,7 +144,7 @@ This will launch:
 * **Scheduler**: Running the backup trigger schedules and file verification schedules.
 * **Frontend Dashboard**: Served statically via Nginx on `http://mee-at-work.null`.
 * **RustFS**: S3-compatible storage engine (configured with the bucket `backups`).
-* **SFTP**: Local SFTP target server.
+* **SFTP**: Optional staging SFTP container (SFTP storage targets are disabled in the app per ADR-0016).
 
 ---
 
