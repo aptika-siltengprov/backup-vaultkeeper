@@ -2,20 +2,26 @@ import {
   fetchAppKeys,
   listBackupJobs,
   listStorageTargets,
-  regenerateProjectTriggerToken,
   useRevokeKey,
   type AppKeyMetadata,
   type BackupJob,
   type StorageTarget,
 } from '@/features/backup'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+const ACTIVE_JOB_POLL_INTERVAL_MS = 4000
+
+function normalizeJobsResponse(jobsRes: unknown): BackupJob[] {
+  return Array.isArray(jobsRes)
+    ? (jobsRes as BackupJob[])
+    : ((jobsRes as { data?: BackupJob[] })?.data ?? [])
+}
 
 export function useProjectBackups(projectId: number) {
   const [storageTargets, setStorageTargets] = useState<StorageTarget[]>([])
   const [keys, setKeys] = useState<AppKeyMetadata[]>([])
   const [jobs, setJobs] = useState<BackupJob[]>([])
-  const [revealedToken, setRevealedToken] = useState<string | null>(null)
+  const pollingInFlightRef = useRef(false)
 
   const loadAll = useCallback(async () => {
     const [targets, appKeys, jobsRes] = await Promise.all([
@@ -25,17 +31,41 @@ export function useProjectBackups(projectId: number) {
     ])
     setStorageTargets(targets)
     setKeys(appKeys)
-    setJobs(
-      Array.isArray(jobsRes)
-        ? jobsRes
-        : ((jobsRes as unknown as { data?: BackupJob[] })?.data ?? []),
-    )
+    setJobs(normalizeJobsResponse(jobsRes))
   }, [projectId])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAll()
   }, [loadAll])
+
+  const hasActiveJobs = useMemo(
+    () => jobs.some((job) => job.status === 'triggered' || job.status === 'in_progress'),
+    [jobs],
+  )
+
+  useEffect(() => {
+    if (!hasActiveJobs) return
+
+    const intervalId = window.setInterval(() => {
+      if (pollingInFlightRef.current) return
+      pollingInFlightRef.current = true
+      void listBackupJobs(projectId)
+        .then((jobsRes) => {
+          setJobs(normalizeJobsResponse(jobsRes))
+        })
+        .catch(() => {
+          // Ignore transient polling errors; next tick will retry
+        })
+        .finally(() => {
+          pollingInFlightRef.current = false
+        })
+    }, ACTIVE_JOB_POLL_INTERVAL_MS)
+
+    return () => {
+      window.clearInterval(intervalId)
+    }
+  }, [hasActiveJobs, projectId])
 
   const revoke = useRevokeKey<AppKeyMetadata>({
     onSuccess: () => void loadAll(),
@@ -47,26 +77,12 @@ export function useProjectBackups(projectId: number) {
     [storageTargets],
   )
 
-  const handleRegenerateToken = useCallback(async () => {
-    const res = await regenerateProjectTriggerToken(projectId)
-    if (!res.success) {
-      toast.error(res.error)
-      return
-    }
-    setRevealedToken(res.data.triggerToken)
-    toast.success('Trigger token generated')
-    void loadAll()
-  }, [loadAll, projectId])
-
   return {
     storageTargets,
     activeTargets,
     keys,
     jobs,
-    revealedToken,
-    setRevealedToken,
     loadAll,
-    handleRegenerateToken,
     ...revoke,
   }
 }

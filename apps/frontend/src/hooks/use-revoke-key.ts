@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { revokeAppKey } from '@/services/revoke-app-key'
+import { revokeAppKey } from '@/features/backup'
 import { toast } from 'sonner'
 
 interface UseRevokeKeyOptions<T> {

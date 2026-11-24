@@ -39,6 +39,7 @@ function renderBackupKeysPage() {
   const keysRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/backup-keys',
+    loader: () => ({ keysPromise: listAllAppKeysMock() }),
     component: BackupKeysPage,
   })
   const projectDetailRoute = createRoute({

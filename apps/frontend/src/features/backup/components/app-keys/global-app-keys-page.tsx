@@ -27,8 +27,8 @@ export function GlobalAppKeysPage({ keysPromise }: GlobalAppKeysPageProps) {
   })
 
   usePageHeader({
-    title: 'App Keys',
-    description: 'Review and revoke authentication keys across all apps',
+    title: 'Global Backup Keys',
+    description: 'View and revoke backup API keys across all projects',
   })
 
   return (
@@ -40,7 +40,7 @@ export function GlobalAppKeysPage({ keysPromise }: GlobalAppKeysPageProps) {
         {(keys) => {
           const appKeys = keys as GlobalAppKey[]
           return appKeys.length === 0 ? (
-            <EmptyState message="No App Keys found" />
+            <EmptyState message="No backup keys found" />
           ) : (
             <>
               <DataTable
@@ -54,7 +54,7 @@ export function GlobalAppKeysPage({ keysPromise }: GlobalAppKeysPageProps) {
                 open={revokeTarget !== null}
                 onOpenChange={handleRevokeDialogOpenChange}
                 title="Revoke Key"
-                description={`Are you sure you want to revoke the key labeled '${revokeTarget?.label ?? ''}'? The App using this key will no longer be able to authenticate.`}
+                description={`Are you sure you want to revoke the key labeled '${revokeTarget?.label ?? ''}'? The project using this key will no longer be able to authenticate.`}
                 confirmText="Revoke"
                 onConfirm={handleRevokeConfirm}
                 error={revokeError}

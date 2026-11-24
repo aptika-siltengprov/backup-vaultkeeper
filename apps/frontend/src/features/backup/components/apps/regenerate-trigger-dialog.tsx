@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { regenerateTriggerToken } from '@/services/regenerate-trigger-token'
+import { regenerateProjectTriggerToken } from '../../api/project-backup-api'
 
 interface ConfirmStepProps {
   appId: number
@@ -34,7 +34,7 @@ function ConfirmStep({ appId, onSuccess }: ConfirmStepProps) {
     setIsSubmitting(true)
 
     abortControllerRef.current = new AbortController()
-    const result = await regenerateTriggerToken(appId)
+    const result = await regenerateProjectTriggerToken(appId)
     abortControllerRef.current = null
 
     if (!result.success) {

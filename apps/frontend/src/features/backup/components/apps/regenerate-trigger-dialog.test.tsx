@@ -53,7 +53,7 @@ describe('RegenerateTriggerDialog', () => {
     expect(screen.queryByText(/regenerate trigger token/i)).not.toBeInTheDocument()
   })
 
-  it('calls POST /api/apps/:appId/trigger-token/regenerate on confirm', async () => {
+  it('calls POST /api/projects/:appId/trigger-token/regenerate on confirm', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: true,
       json: () => Promise.resolve(mockApiResponse),
@@ -68,7 +68,7 @@ describe('RegenerateTriggerDialog', () => {
     })
 
     const [url, init] = fetchSpy.mock.calls[0]
-    expect(url).toBe('/api/apps/1/trigger-token/regenerate')
+    expect(url).toBe('/api/projects/1/trigger-token/regenerate')
     expect(init?.method).toBe('POST')
   })
 

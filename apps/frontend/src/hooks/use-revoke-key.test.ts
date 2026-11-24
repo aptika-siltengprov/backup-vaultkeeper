@@ -1,9 +1,9 @@
 import { useRevokeKey } from '@/hooks/use-revoke-key'
-import { revokeAppKey } from '@/services/revoke-app-key'
+import { revokeAppKey } from '@/features/backup'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock(import('@/services/revoke-app-key'), () => ({
+vi.mock('@/features/backup', () => ({
   revokeAppKey: vi.fn(),
 }))
 
@@ -76,7 +76,6 @@ describe('useRevokeKey', () => {
   it('performs key revocation successfully and triggers onSuccess', async () => {
     vi.mocked(revokeAppKey).mockResolvedValue({
       success: true,
-      data: { message: 'Success' },
     })
 
     const onSuccess = vi.fn()

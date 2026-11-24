@@ -7,7 +7,7 @@ import { Link } from '@tanstack/react-router'
 export const getColumns = (onRevoke?: (key: GlobalAppKey) => void): ColumnDef<GlobalAppKey>[] => [
   {
     accessorKey: 'appName',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="App" />,
+    header: ({ column }) => <DataTableColumnHeader column={column} title="Project" />,
     cell: ({ row }) => {
       const appName = row.original.appName
       const appId = row.original.appId

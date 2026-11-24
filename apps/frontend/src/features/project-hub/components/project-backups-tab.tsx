@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import {
   BackupConfigDialog,
   CreateKeyDialog,
+  RegenerateTriggerDialog,
   TriggerBackupDialog,
   getBackupColumns,
   type App,
@@ -14,6 +15,7 @@ import {
 } from '@/features/backup'
 import type { ProjectDetails } from '@/features/projects'
 import { RiAddLine, RiRestartLine } from '@remixicon/react'
+import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useProjectBackups } from '../hooks/use-project-backups'
 
@@ -38,10 +40,12 @@ export function ProjectBackupsTab({
   triggerOpen: controlledTriggerOpen,
   onTriggerOpenChange,
 }: ProjectBackupsTabProps) {
+  const router = useRouter()
   const id = project.id
   const [internalConfigOpen, setInternalConfigOpen] = useState(false)
   const [internalTriggerOpen, setInternalTriggerOpen] = useState(false)
   const [createKeyOpen, setCreateKeyOpen] = useState(false)
+  const [regenerateOpen, setRegenerateOpen] = useState(false)
 
   const configOpen = controlledConfigOpen ?? internalConfigOpen
   const setConfigOpen = onConfigOpenChange ?? setInternalConfigOpen
@@ -53,9 +57,7 @@ export function ProjectBackupsTab({
     activeTargets,
     keys,
     jobs,
-    revealedToken,
     loadAll,
-    handleRegenerateToken,
     revokeTarget,
     revokeError,
     loading: revokeLoading,
@@ -93,19 +95,13 @@ export function ProjectBackupsTab({
               size="sm"
               variant="destructive"
               disabled={isArchived}
-              onClick={handleRegenerateToken}
+              onClick={() => setRegenerateOpen(true)}
             >
               <RiRestartLine />
               {project.hasTriggerToken ? 'Regenerate Trigger Token' : 'Generate Trigger Token'}
             </Button>
           </div>
         </div>
-
-        {revealedToken && (
-          <div className="rounded-xl border bg-muted p-4 font-mono text-sm break-all">
-            {revealedToken}
-          </div>
-        )}
 
         <ConfirmDialog
           open={revokeTarget !== null}
@@ -149,8 +145,13 @@ export function ProjectBackupsTab({
         onOpenChange={setConfigOpen}
         project={project}
         storageTargets={storageTargets}
-        onSuccess={() => void loadAll()}
+        onSuccess={() => {
+          void loadAll()
+          void router.invalidate()
+        }}
       />
+
+      <RegenerateTriggerDialog appId={id} open={regenerateOpen} onOpenChange={setRegenerateOpen} />
 
       <TriggerBackupDialog
         app={project as unknown as App}
