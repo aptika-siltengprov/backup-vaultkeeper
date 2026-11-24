@@ -15,7 +15,7 @@ To implement Scheduled/Recurring Backup Triggers and Scheduled Backup File Verif
 - **Trigger concurrency conflict**:
   - *Silent skip (rejected)*: Log the conflict and do nothing. Hides details from the operator.
   - *Wait/Queue (rejected)*: Queue the task until the active backup finishes. Can lead to backlog cascades if a backup hangs.
-  - *Rejected job record (chosen)*: Create a backup job record in the database immediately with status `rejected` and an error message about the concurrency conflict. Displays the reason clearly in the dashboard history.
+  - *Rejected job record (chosen)*: Create a backup job record in the database immediately with status `rejected` and an error message about the concurrency conflict. Displays the reason clearly in the dashboard history. Note: `rejected` conflict records (with `failure_reason: 'concurrency_conflict'`) apply to scheduled Triggers; manual Triggers return `409 Conflict` with the active `job_id` without inserting a `rejected` row.
 
 - **Scheduled Verification target and fallback**:
   - *Latest successful job only (rejected)*: Verify only the most recent successful job. If it fails, stop.

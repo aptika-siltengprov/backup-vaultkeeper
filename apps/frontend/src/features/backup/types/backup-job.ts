@@ -4,6 +4,7 @@ export type BackupFailureReason =
   | 'verification_failed'
   | 'client_reported'
   | 'trigger_rejected'
+  | 'concurrency_conflict'
   | 'cancelled'
 
 const FAILURE_REASON_LABELS: Record<BackupFailureReason, string> = {
@@ -12,6 +13,7 @@ const FAILURE_REASON_LABELS: Record<BackupFailureReason, string> = {
   verification_failed: 'Verification failed',
   client_reported: 'Client reported failure',
   trigger_rejected: 'Trigger rejected',
+  concurrency_conflict: 'Concurrency conflict',
   cancelled: 'Cancelled',
 }
 

@@ -77,6 +77,7 @@ export async function triggerProjectBackup(
       job: BackupJob
       projectUrl: string
       triggerToken: string
+      skipDispatch?: boolean
     } => {
       const project = db
         .prepare(
@@ -127,6 +128,24 @@ export async function triggerProjectBackup(
 
       const activeJob = getActiveJobForProject(projectId)
       if (activeJob) {
+        if (opts.mode === 'scheduled') {
+          const rejectedJob = createJob({
+            id: `bk_${crypto.randomBytes(16).toString('hex')}`,
+            project_id: projectId,
+            storage_target_id: resolvedTargetId,
+            triggered_by: 'scheduled',
+            status: 'rejected',
+            completed_at: new Date().toISOString(),
+            failure_reason: 'concurrency_conflict',
+            error_message: `Skipped scheduled backup: active job ${activeJob.id} is already ${activeJob.status}`,
+          })
+          return {
+            job: rejectedJob,
+            projectUrl: project.url,
+            triggerToken: '',
+            skipDispatch: true,
+          }
+        }
         throw new AppError(
           'A backup is already in progress for this Project',
           409,
@@ -154,6 +173,10 @@ export async function triggerProjectBackup(
       }
     },
   )()
+
+  if (ctx.skipDispatch) {
+    return ctx.job
+  }
 
   return dispatchTrigger({
     job: ctx.job,

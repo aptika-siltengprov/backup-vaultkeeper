@@ -6,6 +6,7 @@ export const BACKUP_FAILURE_REASONS = [
   'verification_failed',
   'client_reported',
   'trigger_rejected',
+  'concurrency_conflict',
   'cancelled',
 ] as const
 
