@@ -1,18 +1,23 @@
 # ── Build stage: Frontend ─────────────────────────────────────
 FROM node:24-slim AS frontend-build
 
-WORKDIR /app
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+
+RUN corepack enable && corepack prepare pnpm@12.15.0 --activate
+
+WORKDIR /workspace
 
 # Install deps first (layer cache)
-COPY apps/frontend/package.json apps/frontend/package-lock.json ./
-RUN npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/frontend/package.json apps/frontend/package.json
+RUN pnpm install --frozen-lockfile --filter meeatwork-frontend...
 
 # Copy source and build assets
-COPY apps/frontend/index.html apps/frontend/tsconfig.json apps/frontend/tsconfig.app.json apps/frontend/tsconfig.node.json apps/frontend/vite.config.ts ./
-COPY apps/frontend/components.json ./
-COPY apps/frontend/src/ src/
-COPY apps/frontend/public/ public/
-RUN npm run build
+COPY apps/frontend/index.html apps/frontend/tsconfig.json apps/frontend/tsconfig.app.json apps/frontend/tsconfig.node.json apps/frontend/vite.config.ts apps/frontend/components.json apps/frontend/
+COPY apps/frontend/src/ apps/frontend/src/
+COPY apps/frontend/public/ apps/frontend/public/
+RUN pnpm --filter meeatwork-frontend run build
 
 # ── Production stage: Nginx Gateway ───────────────────────────
 FROM nginx:1-alpine AS production
@@ -24,7 +29,7 @@ RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 
 # Copy compiled SPA static files from build stage
-COPY --from=frontend-build /app/dist/ /usr/share/nginx/html/
+COPY --from=frontend-build /workspace/apps/frontend/dist/ /usr/share/nginx/html/
 
 EXPOSE 80
 

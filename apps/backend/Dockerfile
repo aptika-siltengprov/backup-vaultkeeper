@@ -1,37 +1,40 @@
 # ── Build stage ──────────────────────────────────────────────
 FROM node:24-slim AS build
 
-WORKDIR /app
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+
+RUN corepack enable && corepack prepare pnpm@12.15.0 --activate
+
+WORKDIR /workspace
 
 # Install deps first (layer cache)
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/backend/package.json apps/backend/package.json
+RUN pnpm install --frozen-lockfile --filter meeatwork-backend...
 
-# Copy source and compile
-COPY tsconfig.json tsconfig.build.json ./
-COPY src/ src/
-RUN npm run build
+# Copy source, compile, and assemble standalone prod bundle
+COPY apps/backend/tsconfig.json apps/backend/tsconfig.build.json apps/backend/
+COPY apps/backend/src/ apps/backend/src/
+RUN pnpm --filter meeatwork-backend run build \
+ && pnpm --filter meeatwork-backend deploy --prod --legacy /prod/backend
 
 # ── Production stage ────────────────────────────────────────
 FROM node:24-slim AS production
 
-# better-sqlite3 needs build tooling at npm ci time
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini curl \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Production deps only
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Production deps and compiled output from build stage
+COPY --from=build /prod/backend/ ./
+COPY --from=build /workspace/apps/backend/dist/ dist/
 
-# Compiled output from build stage
-COPY --from=build /app/dist/ dist/
-
-# Create data & uploads dirs owned by non-root user
+# Create data, uploads & backups dirs owned by non-root user
 RUN groupadd -r appuser && useradd -r -g appuser -m appuser \
- && mkdir -p /app/data /app/uploads \
+ && mkdir -p /app/data /app/uploads /app/backups \
  && chown -R appuser:appuser /app
 
 USER appuser

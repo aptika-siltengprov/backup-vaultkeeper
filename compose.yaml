@@ -14,8 +14,8 @@ services:
   # ── Backend API + Scheduler ────────────────────────────────
   backend:
     build:
-      context: ./apps/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./apps/backend/Dockerfile
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -62,8 +62,8 @@ services:
   # ── Scheduler (cron-based backup triggers) ─────────────────
   scheduler:
     build:
-      context: ./apps/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./apps/backend/Dockerfile
     restart: unless-stopped
     command: ['node', 'dist/scheduler.js']
     environment:
@@ -93,8 +93,8 @@ services:
   # ── Worker (uptime monitoring probes) ──────────────────────
   worker:
     build:
-      context: ./apps/backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./apps/backend/Dockerfile
     restart: unless-stopped
     command: ['node', 'dist/uptime-worker.js']
     environment:
