@@ -499,7 +499,7 @@ Failed and rejected Backup Jobs include a machine-readable `failure_reason` fiel
 
 #### Idempotent Retries
 
-Retrying `POST /api/backup-jobs/<job_id>/result` for an already-terminal job (`success`, `failed`, or `rejected`) returns `200 OK` with the existing job record if `status`, `file_name`, `bytes_uploaded`, `sha256` (case-insensitive), and `error_message` match the persisted job. Conflicting payloads return `409 Conflict` without modifying the record.
+Retrying `POST /api/backup-jobs/<job_id>/result` for an already-terminal job (`success`, `failed`, or `rejected`)—including concurrent retries racing through Backup File Verification—returns `200 OK` with the existing job record if `status`, `file_name`, `bytes_uploaded`, `sha256` (case-insensitive), and `error_message` match the persisted job. Conflicting payloads return `409 Conflict` without modifying the record.
 
 ---
 

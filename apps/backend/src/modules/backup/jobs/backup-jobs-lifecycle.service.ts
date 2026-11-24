@@ -92,6 +92,30 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   return fresh
 }
 
+function commitResultTransition(
+  jobId: string,
+  targetStatus: 'success' | 'failed',
+  fields: Parameters<typeof updateStatus>[2],
+  data: ReportResultData,
+): BackupJob {
+  return db.transaction(() => {
+    const current = getJobById(jobId)
+    if (!current) {
+      throw new AppError('Backup job not found', 404)
+    }
+    if (isTerminalStatus(current.status)) {
+      if (isIdempotentResultMatch(current, data)) {
+        return current
+      }
+      throw new AppError(
+        `Cannot report result for backup job in terminal state '${current.status}'`,
+        409,
+      )
+    }
+    return updateStatus(jobId, targetStatus, fields)
+  })()
+}
+
 export async function reportResult(
   jobId: string,
   appId: number,
@@ -130,11 +154,16 @@ export async function reportResult(
   }
 
   if (data.status === 'failed') {
-    const updated = updateStatus(jobId, 'failed', {
-      ...baseMetadata,
-      error_message: data.error_message ?? null,
-      failure_reason: 'client_reported',
-    })
+    const updated = commitResultTransition(
+      jobId,
+      'failed',
+      {
+        ...baseMetadata,
+        error_message: data.error_message ?? null,
+        failure_reason: 'client_reported',
+      },
+      data,
+    )
     await abortOpenMultipartUploadForJob(jobId, fresh.storage_target_id)
     return updated
   }
@@ -170,18 +199,28 @@ export async function reportResult(
   }
 
   if (verification.status === 'failed') {
-    return updateStatus(jobId, 'failed', {
-      ...baseMetadata,
-      error_message: verification.error_message ?? 'Backup verification failed',
-      failure_reason: 'verification_failed',
-    })
+    return commitResultTransition(
+      jobId,
+      'failed',
+      {
+        ...baseMetadata,
+        error_message: verification.error_message ?? 'Backup verification failed',
+        failure_reason: 'verification_failed',
+      },
+      data,
+    )
   }
 
-  return updateStatus(jobId, 'success', {
-    ...baseMetadata,
-    error_message: null,
-    failure_reason: null,
-  })
+  return commitResultTransition(
+    jobId,
+    'success',
+    {
+      ...baseMetadata,
+      error_message: null,
+      failure_reason: null,
+    },
+    data,
+  )
 }
 
 export interface StartBackupResult {
