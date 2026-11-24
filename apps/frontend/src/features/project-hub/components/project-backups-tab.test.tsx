@@ -19,6 +19,8 @@ vi.mock('@/features/backup', () => ({
     open ? <div data-testid="backup-config-dialog" /> : null,
   CreateKeyDialog: ({ open }: { open: boolean }) =>
     open ? <div data-testid="create-key-dialog" /> : null,
+  RegenerateTriggerDialog: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="regenerate-trigger-dialog" /> : null,
   TriggerBackupDialog: ({ open }: { open: boolean }) =>
     open ? <div data-testid="trigger-backup-dialog" /> : null,
   getBackupColumns: () => [],
@@ -88,9 +90,7 @@ describe('ProjectBackupsTab', () => {
     expect(screen.getByTestId('create-key-dialog')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /generate trigger token/i }))
-    await waitFor(() => {
-      expect(screen.getByText('tok_123')).toBeInTheDocument()
-    })
+    expect(screen.getByTestId('regenerate-trigger-dialog')).toBeInTheDocument()
   })
 
   it('disables key creation and token generation when archived', async () => {
