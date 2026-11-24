@@ -103,6 +103,58 @@ describe('scheduler resilience & heartbeat', () => {
     }
   })
 
+  it('does not head-of-line block later projects when one early project is slow', async () => {
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const projectIds: number[] = []
+
+    for (let i = 0; i < 7; i++) {
+      const name = `sched-hol-${Date.now()}-${i}`
+      const res = db
+        .prepare(
+          `INSERT INTO projects (name, key, verification_schedule, created_at, updated_at)
+           VALUES (?, ?, '* * * * *', ?, ?)`,
+        )
+        .run(name, `H${Date.now() % 10000}${i}`, nowIso, nowIso)
+      projectIds.push(Number(res.lastInsertRowid))
+    }
+
+    const slowProjectId = projectIds[0]
+    let releaseSlow!: () => void
+    const slowPromise = new Promise<void>((r) => {
+      releaseSlow = r
+    })
+    const completedIds: number[] = []
+
+    vi.mocked(scheduleVerification).mockImplementation(async (projectId) => {
+      if (projectId === slowProjectId) {
+        await slowPromise
+      } else {
+        await new Promise((r) => setTimeout(r, 5))
+      }
+      completedIds.push(projectId)
+      return []
+    })
+
+    try {
+      const tickPromise = runSchedulerTick(now)
+
+      // Wait until all 6 fast projects (including #6 and #7) finish while #1 is still blocked
+      await vi.waitFor(() => {
+        expect(completedIds).toHaveLength(6)
+      })
+      expect(completedIds).not.toContain(slowProjectId)
+
+      releaseSlow()
+      await tickPromise
+      expect(completedIds).toContain(slowProjectId)
+    } finally {
+      db.prepare(`DELETE FROM projects WHERE id IN (${projectIds.map(() => '?').join(',')})`).run(
+        ...projectIds,
+      )
+    }
+  })
+
   it('catches up missed minutes sequentially up to a cap of 5 minutes per tick', async () => {
     const t0 = new Date('2026-11-24T10:00:00.000Z')
     const nowIso = t0.toISOString()

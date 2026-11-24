@@ -30,10 +30,16 @@ async function runWithConcurrency<T>(
   limit: number,
   fn: (item: T) => Promise<void>,
 ): Promise<void> {
-  for (let i = 0; i < items.length; i += limit) {
-    const batch = items.slice(i, i + limit)
-    await Promise.allSettled(batch.map((item) => fn(item)))
-  }
+  if (items.length === 0) return
+  let nextIndex = 0
+  const workerCount = Math.min(limit, items.length)
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < items.length) {
+      const current = nextIndex++
+      await Promise.allSettled([fn(items[current])])
+    }
+  })
+  await Promise.allSettled(workers)
 }
 
 function floorToMinuteMs(date: Date): number {
