@@ -18,6 +18,38 @@ describe('scheduler overdue backup alerts & cooldown', () => {
   const createdProjectIds: number[] = []
   let targetId: number
 
+  function insertOverdueProject(
+    prefix: string,
+    keyPrefix: string,
+    createdAt: string,
+    archivedAt: string | null = null,
+  ): number {
+    const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const res = db
+      .prepare(
+        `INSERT INTO projects (name, key, expected_backup_interval_hours, archived_at, created_at, updated_at)
+         VALUES (?, ?, 1, ?, ?, ?)`,
+      )
+      .run(
+        `${prefix}-${unique}`,
+        `${keyPrefix}${unique.slice(-4)}`,
+        archivedAt,
+        createdAt,
+        createdAt,
+      )
+    const id = Number(res.lastInsertRowid)
+    createdProjectIds.push(id)
+    return id
+  }
+
+  function getOverdueAlertState(projectId: number): { last_sent_at: string } | undefined {
+    return db
+      .prepare(
+        'SELECT last_sent_at FROM backup_alert_state WHERE project_id = ? AND alert_type = ?',
+      )
+      .get(projectId, 'overdue') as { last_sent_at: string } | undefined
+  }
+
   beforeAll(() => {
     initDatabase()
     const nowIso = new Date().toISOString()
@@ -56,29 +88,8 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     const now = new Date('2026-11-25T12:00:00.000Z')
     const threeHoursAgo = new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString()
 
-    const activeRes = db
-      .prepare(
-        `INSERT INTO projects (name, key, expected_backup_interval_hours, created_at, updated_at)
-         VALUES (?, ?, 1, ?, ?)`,
-      )
-      .run(`OverdueActive-${Date.now()}`, `OA${Date.now() % 10000}`, threeHoursAgo, threeHoursAgo)
-    const activeId = Number(activeRes.lastInsertRowid)
-    createdProjectIds.push(activeId)
-
-    const archivedRes = db
-      .prepare(
-        `INSERT INTO projects (name, key, expected_backup_interval_hours, archived_at, created_at, updated_at)
-         VALUES (?, ?, 1, ?, ?, ?)`,
-      )
-      .run(
-        `OverdueArchived-${Date.now()}`,
-        `OR${Date.now() % 10000}`,
-        threeHoursAgo,
-        threeHoursAgo,
-        threeHoursAgo,
-      )
-    const archivedId = Number(archivedRes.lastInsertRowid)
-    createdProjectIds.push(archivedId)
+    const activeId = insertOverdueProject('OverdueActive', 'OA', threeHoursAgo)
+    insertOverdueProject('OverdueArchived', 'OR', threeHoursAgo, threeHoursAgo)
 
     await runSchedulerTick(now)
     await vi.waitFor(() => {
@@ -99,12 +110,7 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     expect(payload.overdue?.overdueSince).toEqual(expect.any(String))
     expect(payload.message).toContain(payload.project.name)
 
-    const stateRow = db
-      .prepare(
-        'SELECT last_sent_at FROM backup_alert_state WHERE project_id = ? AND alert_type = ?',
-      )
-      .get(activeId, 'overdue') as { last_sent_at: string } | undefined
-    expect(stateRow?.last_sent_at).toBe(now.toISOString())
+    expect(getOverdueAlertState(activeId)?.last_sent_at).toBe(now.toISOString())
   })
 
   it('suppresses duplicate alerts within cooldown across simulated restarts and emits reminder after cooldown', async () => {
@@ -114,14 +120,7 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     const t0 = new Date('2026-11-25T12:00:00.000Z')
     const threeHoursAgo = new Date(t0.getTime() - 3 * 60 * 60 * 1000).toISOString()
 
-    const projRes = db
-      .prepare(
-        `INSERT INTO projects (name, key, expected_backup_interval_hours, created_at, updated_at)
-         VALUES (?, ?, 1, ?, ?)`,
-      )
-      .run(`OverdueCooldown-${Date.now()}`, `OC${Date.now() % 10000}`, threeHoursAgo, threeHoursAgo)
-    const projectId = Number(projRes.lastInsertRowid)
-    createdProjectIds.push(projectId)
+    const projectId = insertOverdueProject('OverdueCooldown', 'OC', threeHoursAgo)
 
     await runSchedulerTick(t0)
     await vi.waitFor(() => {
@@ -143,12 +142,7 @@ describe('scheduler overdue backup alerts & cooldown', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2)
     })
 
-    const stateRow = db
-      .prepare(
-        'SELECT last_sent_at FROM backup_alert_state WHERE project_id = ? AND alert_type = ?',
-      )
-      .get(projectId, 'overdue') as { last_sent_at: string } | undefined
-    expect(stateRow?.last_sent_at).toBe(tAfterCooldown.toISOString())
+    expect(getOverdueAlertState(projectId)?.last_sent_at).toBe(tAfterCooldown.toISOString())
   })
 
   it('clears overdue alert state without emitting recovery webhook when project is no longer overdue', async () => {
@@ -158,14 +152,7 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     const t0 = new Date('2026-11-25T12:00:00.000Z')
     const threeHoursAgo = new Date(t0.getTime() - 3 * 60 * 60 * 1000).toISOString()
 
-    const projRes = db
-      .prepare(
-        `INSERT INTO projects (name, key, expected_backup_interval_hours, created_at, updated_at)
-         VALUES (?, ?, 1, ?, ?)`,
-      )
-      .run(`OverdueClear-${Date.now()}`, `OL${Date.now() % 10000}`, threeHoursAgo, threeHoursAgo)
-    const projectId = Number(projRes.lastInsertRowid)
-    createdProjectIds.push(projectId)
+    const projectId = insertOverdueProject('OverdueClear', 'OL', threeHoursAgo)
 
     await runSchedulerTick(t0)
     await vi.waitFor(() => {
@@ -195,9 +182,6 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     // No recovery webhook emitted
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    const stateRow = db
-      .prepare('SELECT * FROM backup_alert_state WHERE project_id = ? AND alert_type = ?')
-      .get(projectId, 'overdue')
-    expect(stateRow).toBeUndefined()
+    expect(getOverdueAlertState(projectId)).toBeUndefined()
   })
 })

@@ -8,16 +8,6 @@ export interface BackupAlertStateRow {
   last_sent_at: string
 }
 
-export interface OverdueEvaluableProject {
-  id: number
-  name: string
-  key: string
-  backup_schedule: string | null
-  expected_backup_interval_hours: number | null
-  created_at: string
-  last_success_at: string | null
-}
-
 export function getBackupAlertState(
   projectId: number,
   alertType: BackupAlertStateType,
@@ -48,20 +38,23 @@ export function clearBackupAlertState(projectId: number, alertType: BackupAlertS
   )
 }
 
-export function listOverdueEvaluableProjects(): OverdueEvaluableProject[] {
-  return db
+export function getLastSuccessAtMapForProjects(): Map<number, string> {
+  const rows = db
     .prepare(
       `
-      SELECT p.id, p.name, p.key, p.backup_schedule, p.expected_backup_interval_hours, p.created_at,
-             (
-               SELECT MAX(COALESCE(bj.completed_at, bj.triggered_at))
-               FROM backup_jobs bj
-               WHERE bj.project_id = p.id AND bj.status = 'success'
-             ) AS last_success_at
-      FROM projects p
-      WHERE p.archived_at IS NULL
-        AND (p.backup_schedule IS NOT NULL OR p.expected_backup_interval_hours IS NOT NULL)
+      SELECT project_id, MAX(COALESCE(completed_at, triggered_at)) AS last_success_at
+      FROM backup_jobs
+      WHERE status = 'success'
+      GROUP BY project_id
       `,
     )
-    .all() as OverdueEvaluableProject[]
+    .all() as Array<{ project_id: number; last_success_at: string | null }>
+
+  const result = new Map<number, string>()
+  for (const row of rows) {
+    if (row.last_success_at) {
+      result.set(row.project_id, row.last_success_at)
+    }
+  }
+  return result
 }
