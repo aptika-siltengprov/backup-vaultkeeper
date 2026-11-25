@@ -1,5 +1,6 @@
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
+import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import {
   buildJobFilePrefix,
@@ -168,6 +169,7 @@ export async function reportResult(
       data,
     )
     await abortOpenMultipartUploadForJob(jobId, fresh.storage_target_id)
+    emitBackupJobFailedAlert(updated)
     return updated
   }
 
@@ -213,6 +215,7 @@ export async function reportResult(
       data,
     )
     await abortOpenMultipartUploadForJob(jobId, fresh.storage_target_id)
+    emitBackupJobFailedAlert(updated)
     return updated
   }
 

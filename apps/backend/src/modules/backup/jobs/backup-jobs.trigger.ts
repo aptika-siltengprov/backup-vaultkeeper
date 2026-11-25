@@ -6,6 +6,7 @@ import { sendTrigger } from '../apps/trigger-sender.js'
 import type { BackupJob } from './backup-jobs.schemas.js'
 import { createJob, getActiveJobForProject, getJobById, updateStatus } from './backup-jobs.store.js'
 import { decrypt } from '../../../utils/encryption.js'
+import { emitScheduledTriggerRejectedAlert } from '../alerts/backup-alert-emitters.js'
 import { logger } from '../../../utils/logger.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 
@@ -68,6 +69,13 @@ async function dispatchTrigger(ctx: {
   const updatedJob = getJobById(ctx.job.id)
   if (!updatedJob) {
     throw new AppError('Failed to retrieve updated backup job', 500)
+  }
+  if (
+    !result.success &&
+    updatedJob.status === 'rejected' &&
+    updatedJob.triggered_by === 'scheduled'
+  ) {
+    emitScheduledTriggerRejectedAlert(updatedJob)
   }
   return updatedJob
 }

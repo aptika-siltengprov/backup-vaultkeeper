@@ -66,9 +66,17 @@ export function listBackupJobsForApp(
     .all(projectId) as (BackupJob & { storage_target_name: string })[]
 }
 
-export function sweepExpiredJobsReturning(
-  projectOrAppId?: number,
-): Array<{ id: string; storage_target_id: number }> {
+export interface SweptExpiredJob {
+  id: string
+  storage_target_id: number
+  app_id: number
+  status: string
+  failure_reason: string | null
+  triggered_by: string
+  error_message: string | null
+}
+
+export function sweepExpiredJobsReturning(projectOrAppId?: number): SweptExpiredJob[] {
   const now = new Date().toISOString()
   const triggeredCutoff = new Date(Date.now() - TRIGGERED_TIMEOUT_MS).toISOString()
   const maxRuntimeCutoff = new Date(
@@ -82,12 +90,9 @@ export function sweepExpiredJobsReturning(
       `UPDATE backup_jobs
        SET status = 'failed', error_message = 'Job timed out', failure_reason = 'startup_timeout', completed_at = ?, updated_at = ?
        WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?
-       RETURNING id, storage_target_id`,
+       RETURNING id, storage_target_id, app_id, status, failure_reason, triggered_by, error_message`,
     )
-    .all(now, now, ...scopeParams, triggeredCutoff) as Array<{
-    id: string
-    storage_target_id: number
-  }>
+    .all(now, now, ...scopeParams, triggeredCutoff) as SweptExpiredJob[]
   const expired2 = db
     .prepare(
       `UPDATE backup_jobs
@@ -95,12 +100,9 @@ export function sweepExpiredJobsReturning(
        WHERE ${scopeClause}status = 'in_progress'
          AND ((lease_expires_at IS NOT NULL AND lease_expires_at < ?)
            OR (started_at IS NOT NULL AND started_at < ?))
-       RETURNING id, storage_target_id`,
+       RETURNING id, storage_target_id, app_id, status, failure_reason, triggered_by, error_message`,
     )
-    .all(now, now, ...scopeParams, now, maxRuntimeCutoff) as Array<{
-    id: string
-    storage_target_id: number
-  }>
+    .all(now, now, ...scopeParams, now, maxRuntimeCutoff) as SweptExpiredJob[]
 
   return [...expired1, ...expired2]
 }

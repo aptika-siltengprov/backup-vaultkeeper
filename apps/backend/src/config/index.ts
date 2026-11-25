@@ -51,6 +51,8 @@ interface Config {
   backupPresignedUrlTtlSeconds: number
   backupLocalUploadMaxBytes: number
   schedulerMaxCatchupMinutes: number
+  backupAlertWebhookUrl?: string
+  backupAlertWebhookToken?: string
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -156,4 +158,31 @@ export const config: Config = {
     'SCHEDULER_MAX_CATCHUP_MINUTES',
     getEnvVar('SCHEDULER_MAX_CATCHUP_MINUTES', '60'),
   ),
+  backupAlertWebhookUrl: parseOptionalHttpUrlEnv(
+    'BACKUP_ALERT_WEBHOOK_URL',
+    process.env.BACKUP_ALERT_WEBHOOK_URL,
+  ),
+  backupAlertWebhookToken: parseOptionalStringEnv(process.env.BACKUP_ALERT_WEBHOOK_TOKEN),
+}
+
+export function parseOptionalStringEnv(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim()
+  return trimmed && trimmed.length > 0 ? trimmed : undefined
+}
+
+export function parseOptionalHttpUrlEnv(name: string, raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim()
+  if (!trimmed) {
+    return undefined
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    throw new Error(`Invalid ${name}: "${trimmed}" must be a valid HTTP/HTTPS URL`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Invalid ${name}: "${trimmed}" must use http or https protocol`)
+  }
+  return parsed.toString()
 }

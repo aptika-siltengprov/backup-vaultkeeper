@@ -1,6 +1,7 @@
 import { db } from './db.js'
 import { config } from './config/index.js'
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
+import { emitVerificationFailedAlert } from './modules/backup/alerts/backup-alert-emitters.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
 import {
@@ -126,6 +127,16 @@ export async function executeVerificationTick(now: Date = new Date()): Promise<v
       try {
         if (cronMatches(project.verification_schedule, now)) {
           const verifications = await scheduleVerification(project.id)
+          if (verifications.length > 0 && verifications.every((v) => v.status === 'failed')) {
+            emitVerificationFailedAlert({
+              project: { id: project.id, name: project.name, key: project.key },
+              totalChecked: verifications.length,
+              failedCount: verifications.length,
+              passedCount: 0,
+              triggerSource: 'scheduled',
+              jobIds: verifications.map((v) => v.backup_job_id as unknown as number),
+            })
+          }
           logger.info(
             'Scheduled verification for project %s (%d): %d files checked',
             project.name,

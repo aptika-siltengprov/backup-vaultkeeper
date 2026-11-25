@@ -1,3 +1,4 @@
+import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
 import { logger } from '../../../utils/logger.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { registerSweepCleanupListener, sweepExpiredJobsReturning } from './backup-jobs.store.js'
@@ -36,6 +37,9 @@ export async function abortOpenMultipartUploadForJob(
 /** Sweeps expired jobs and awaits best-effort S3 multipart abort cleanup for each. */
 export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promise<number> {
   const expired = sweepExpiredJobsReturning(projectOrAppId)
+  for (const row of expired) {
+    emitBackupJobFailedAlert(row)
+  }
   const cleanupTasks = expired.map((row) =>
     abortOpenMultipartUploadForJob(row.id, row.storage_target_id),
   )
