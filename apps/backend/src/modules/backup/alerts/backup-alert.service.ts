@@ -1,4 +1,5 @@
 import { config } from '../../../config/index.js'
+import { validateUrlNotSSRF } from '../../../platform/index.js'
 import { logger } from '../../../utils/logger.js'
 
 const WEBHOOK_TIMEOUT_MS = 10_000
@@ -89,6 +90,21 @@ export async function sendBackupAlert(
     options && 'webhookUrl' in options ? options.webhookUrl : config.backupAlertWebhookUrl
   const trimmedUrl = webhookUrl?.trim()
   if (!trimmedUrl) {
+    return
+  }
+
+  try {
+    await validateUrlNotSSRF(trimmedUrl, {
+      enabled: config.ssrfGuardEnabled,
+      label: 'Backup alert webhook URL',
+    })
+  } catch (err) {
+    logger.warn('Backup alert webhook URL blocked by SSRF guard', {
+      event: payload.event,
+      projectId: payload.project.id,
+      projectKey: payload.project.key,
+      reason: err instanceof Error ? err.message : String(err),
+    })
     return
   }
 

@@ -102,7 +102,7 @@ export function ProjectCard({ project, actions }: ProjectCardProps) {
           onClick={() => actions.onOpenDetail(project.id, 'backups')}
         />
         {(project.backup.overdue || project.backup.lastVerificationStatus === 'failed') && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {project.backup.overdue && (
               <Badge variant="destructive" className="text-xs w-fit">
                 Overdue Backup
