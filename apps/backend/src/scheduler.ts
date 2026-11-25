@@ -65,7 +65,7 @@ function loadPersistedLastProcessedMinute(): number | null {
 function upsertSchedulerHeartbeat(
   durationMs: number,
   status: 'ok' | 'error' = 'ok',
-  persistedMinute: number | null = null,
+  completedMinute: number | null = null,
 ): void {
   const nowIso = new Date().toISOString()
   db.prepare(
@@ -77,7 +77,7 @@ function upsertSchedulerHeartbeat(
        status = excluded.status,
        updated_at = excluded.updated_at,
        last_processed_minute = COALESCE(excluded.last_processed_minute, process_heartbeats.last_processed_minute)`,
-  ).run('scheduler', nowIso, durationMs, status, nowIso, persistedMinute)
+  ).run('scheduler', nowIso, durationMs, status, nowIso, completedMinute)
 }
 
 /**
