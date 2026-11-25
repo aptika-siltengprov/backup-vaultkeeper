@@ -28,3 +28,11 @@ To implement Scheduled/Recurring Backup Triggers and Scheduled Backup File Verif
 - A new CLI entry point `src/scheduler.ts` runs the stateless minute-tick loop.
 - The `backup_jobs` table's `triggered_by` column constraint is updated to include `'scheduled'`.
 - SQLite database tables are reset during development to accommodate the check constraint change.
+
+## Addendum — Persisted Catch-Up Across Restarts (2026-11-25)
+
+Keeping `lastProcessedMinute` strictly in memory caused scheduled `Backup Schedule` runs to be silently dropped whenever the scheduler restarted during a scheduled minute. We now persist `last_processed_minute` on the `scheduler` row of `process_heartbeats` and replay missed `Backup Schedule` minutes across restarts up to `SCHEDULER_MAX_CATCHUP_MINUTES` (default `60`).
+
+- **Per-Project deduplication:** Within a catch-up tick, each Project is triggered at most once even if its cron matched multiple missed minutes (preventing `concurrency_conflict` storms).
+- **First boot & long downtime:** When `last_processed_minute` is `NULL`, only the current minute is processed. Downtime longer than the catch-up cap does not replay older misses; `Overdue Backup` alerts cover those instead.
+- **Verification Schedule unchanged:** Scheduled `Backup File Verification` continues without catch-up replay.

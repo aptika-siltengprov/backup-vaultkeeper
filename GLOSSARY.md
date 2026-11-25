@@ -207,6 +207,10 @@ _Avoid_: Backup frequency, heartbeat interval, SLA
 A derived Backup state, never stored, in which a Project has no successful Backup Job by its next scheduled run (for a Backup Schedule) or within its Expected Backup Interval, plus a grace period.
 _Avoid_: Missed backup, stale backup, dead-man's-switch
 
+**Backup Alert**:
+An outbound notification emitted by the monitoring system when a Backup Job fails, a scheduled Backup Trigger is rejected by the target, a scheduled Backup File Verification fails, or a Project enters an Overdue Backup state. Distinct from an Uptime Incident.
+_Avoid_: Notification, alarm, webhook event, backup incident
+
 ### Task & Project Management
 
 **Task**:
