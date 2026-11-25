@@ -107,4 +107,17 @@ describe('Task & Project Manager DB Schema', () => {
     db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
     db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
   })
+
+  it('idempotently adds nullable last_processed_minute column to process_heartbeats', () => {
+    initDatabase()
+    initDatabase()
+
+    const cols = db.prepare('PRAGMA table_info(process_heartbeats)').all() as Array<{
+      name: string
+      notnull: number
+    }>
+    const col = cols.find((c) => c.name === 'last_processed_minute')
+    expect(col).toBeDefined()
+    expect(col?.notnull).toBe(0)
+  })
 })

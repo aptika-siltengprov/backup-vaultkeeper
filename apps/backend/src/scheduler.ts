@@ -1,4 +1,5 @@
 import { db } from './db.js'
+import { config } from './config/index.js'
 import { initDatabase, runAuthMigrations } from './db-init-service.js'
 import { logger } from './utils/logger.js'
 import { cronMatches } from './scheduler-cron.js'
@@ -13,7 +14,6 @@ import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 const TICK_INTERVAL_MS = 60_000
 const UPTIME_TICK_INTERVAL_MS = 10_000
 const PROJECT_CONCURRENCY_LIMIT = 5
-const MAX_CATCHUP_MINUTES = 5
 
 const SHUTDOWN_DRAIN_TIMEOUT_MS = 10_000
 
@@ -55,31 +55,48 @@ function floorToMinuteMs(date: Date): number {
   return Math.floor(date.getTime() / TICK_INTERVAL_MS) * TICK_INTERVAL_MS
 }
 
-function upsertSchedulerHeartbeat(durationMs: number, status: 'ok' | 'error' = 'ok'): void {
+function loadPersistedLastProcessedMinute(): number | null {
+  const row = db
+    .prepare('SELECT last_processed_minute FROM process_heartbeats WHERE process_name = ?')
+    .get('scheduler') as { last_processed_minute: number | null } | undefined
+  return row?.last_processed_minute ?? null
+}
+
+function upsertSchedulerHeartbeat(
+  durationMs: number,
+  status: 'ok' | 'error' = 'ok',
+  persistedMinute: number | null = null,
+): void {
   const nowIso = new Date().toISOString()
   db.prepare(
-    `INSERT INTO process_heartbeats (process_name, last_tick_at, last_tick_duration_ms, status, updated_at)
-     VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO process_heartbeats (process_name, last_tick_at, last_tick_duration_ms, status, updated_at, last_processed_minute)
+     VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(process_name) DO UPDATE SET
        last_tick_at = excluded.last_tick_at,
        last_tick_duration_ms = excluded.last_tick_duration_ms,
        status = excluded.status,
-       updated_at = excluded.updated_at`,
-  ).run('scheduler', nowIso, durationMs, status, nowIso)
+       updated_at = excluded.updated_at,
+       last_processed_minute = COALESCE(excluded.last_processed_minute, process_heartbeats.last_processed_minute)`,
+  ).run('scheduler', nowIso, durationMs, status, nowIso, persistedMinute)
 }
 
 /**
  * Executes a single scheduler tick: evaluates all app schedules
  * and triggers matching backups and verifications.
  */
-export async function executeTick(now: Date = new Date()): Promise<void> {
+export async function executeTick(
+  now: Date = new Date(),
+  triggeredProjectIds?: Set<number>,
+): Promise<void> {
   await sweepExpiredJobsAndCleanup()
   const projects = listSchedulableProjects()
 
   await runWithConcurrency(projects, PROJECT_CONCURRENCY_LIMIT, async (project) => {
+    if (triggeredProjectIds?.has(project.id)) return
     if (project.backup_schedule && project.url && project.trigger_token_encrypted) {
       try {
         if (cronMatches(project.backup_schedule, now)) {
+          triggeredProjectIds?.add(project.id)
           const job = await triggerProjectBackup(project.id, { mode: 'scheduled' })
           logger.info(
             'Scheduled backup for project %s (%d): job %s status %s',
@@ -152,8 +169,13 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<boolean>
   isTickInFlight = true
   const startMs = Date.now()
   let tickStatus: 'ok' | 'error' = 'ok'
+  let completedMinute: number | null = null
 
   try {
+    if (lastProcessedMinute === null) {
+      lastProcessedMinute = loadPersistedLastProcessedMinute()
+    }
+
     const currentMinute = floorToMinuteMs(now)
     const minutesToProcess: number[] = []
 
@@ -161,17 +183,19 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<boolean>
       minutesToProcess.push(currentMinute)
     } else {
       const missedCount = Math.floor((currentMinute - lastProcessedMinute) / TICK_INTERVAL_MS)
-      const cappedCount = Math.min(missedCount, MAX_CATCHUP_MINUTES)
+      const cappedCount = Math.min(missedCount, config.schedulerMaxCatchupMinutes)
       const startMinute = currentMinute - (cappedCount - 1) * TICK_INTERVAL_MS
       for (let m = startMinute; m <= currentMinute; m += TICK_INTERVAL_MS) {
         minutesToProcess.push(m)
       }
     }
 
+    const triggeredProjectIds = new Set<number>()
     for (const minuteMs of minutesToProcess) {
-      await executeTick(new Date(minuteMs))
+      await executeTick(new Date(minuteMs), triggeredProjectIds)
     }
     lastProcessedMinute = currentMinute
+    completedMinute = currentMinute
     return true
   } catch (err) {
     tickStatus = 'error'
@@ -179,7 +203,7 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<boolean>
   } finally {
     isTickInFlight = false
     try {
-      upsertSchedulerHeartbeat(Date.now() - startMs, tickStatus)
+      upsertSchedulerHeartbeat(Date.now() - startMs, tickStatus, completedMinute)
     } catch (err) {
       logger.error('Failed to upsert scheduler heartbeat: %s', err)
     }

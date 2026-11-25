@@ -156,7 +156,10 @@ describe('scheduler resilience & heartbeat', () => {
     }
   })
 
-  it('catches up missed minutes sequentially up to a cap of 5 minutes per tick', async () => {
+  it('deduplicates per-project triggers across missed minutes and persists catch-up across restarts', async () => {
+    db.prepare('DELETE FROM process_heartbeats WHERE process_name = ?').run('scheduler')
+    resetSchedulerState()
+
     const t0 = new Date('2026-11-24T10:00:00.000Z')
     const nowIso = t0.toISOString()
     const name = `sched-catchup-${Date.now()}`
@@ -169,14 +172,28 @@ describe('scheduler resilience & heartbeat', () => {
     const projectId = Number(res.lastInsertRowid)
 
     try {
+      // First boot with NULL last_processed_minute: processes only t0
       await runSchedulerTick(t0)
       expect(triggerProjectBackup).toHaveBeenCalledTimes(1)
 
+      const rowAfterT0 = db
+        .prepare('SELECT last_processed_minute FROM process_heartbeats WHERE process_name = ?')
+        .get('scheduler') as { last_processed_minute: number | null } | undefined
+      expect(rowAfterT0?.last_processed_minute).toBe(t0.getTime())
+
+      // Simulate process restart: clear in-memory state while keeping SQLite state
+      resetSchedulerState()
       vi.mocked(triggerProjectBackup).mockClear()
-      // Jump 8 minutes ahead: should cap catch-up at 5 minutes
+
+      // Jump 8 minutes ahead: hydrates from SQLite, evaluates missed minutes, triggers project at most once
       const t8 = new Date(t0.getTime() + 8 * 60_000)
       await runSchedulerTick(t8)
-      expect(triggerProjectBackup).toHaveBeenCalledTimes(5)
+      expect(triggerProjectBackup).toHaveBeenCalledTimes(1)
+
+      const rowAfterT8 = db
+        .prepare('SELECT last_processed_minute FROM process_heartbeats WHERE process_name = ?')
+        .get('scheduler') as { last_processed_minute: number | null } | undefined
+      expect(rowAfterT8?.last_processed_minute).toBe(t8.getTime())
     } finally {
       db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
     }
@@ -203,5 +220,38 @@ describe('scheduler resilience & heartbeat', () => {
     expect(row?.status).toBe('ok')
     expect(typeof row?.last_tick_duration_ms).toBe('number')
     expect(row?.last_tick_duration_ms).toBeGreaterThanOrEqual(0)
+  })
+
+  it('caps catch-up window at SCHEDULER_MAX_CATCHUP_MINUTES and skips older misses', async () => {
+    db.prepare('DELETE FROM process_heartbeats WHERE process_name = ?').run('scheduler')
+    resetSchedulerState()
+
+    const t0 = new Date('2026-11-24T10:00:00.000Z')
+    const nowIso = t0.toISOString()
+    const name = `sched-cap-${Date.now()}`
+    // Scheduled at 10:05 local time (only once, not every hour)
+    const cronExpr = `${t0.getMinutes() + 5} ${t0.getHours()} * * *`
+    const res = db
+      .prepare(
+        `INSERT INTO projects (name, key, url, trigger_token_encrypted, backup_schedule, created_at, updated_at)
+         VALUES (?, ?, 'https://example.com/backup', 'enc-token', ?, ?, ?)`,
+      )
+      .run(name, name, cronExpr, nowIso, nowIso)
+    const projectId = Number(res.lastInsertRowid)
+
+    try {
+      // First boot at 10:00 (NULL last_processed_minute) -> does not trigger 10:05
+      await runSchedulerTick(t0)
+      expect(triggerProjectBackup).not.toHaveBeenCalled()
+
+      // Simulate restart and jump 90 minutes ahead to 11:30
+      // Capped 60-minute window is 10:31..11:30; 10:05 is older and must be skipped
+      resetSchedulerState()
+      const t90 = new Date(t0.getTime() + 90 * 60_000)
+      await runSchedulerTick(t90)
+      expect(triggerProjectBackup).not.toHaveBeenCalled()
+    } finally {
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+    }
   })
 })

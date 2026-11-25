@@ -605,9 +605,17 @@ export function initDatabase(): void {
         last_tick_at TEXT NOT NULL,
         last_tick_duration_ms INTEGER NOT NULL,
         status TEXT NOT NULL DEFAULT 'ok',
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        last_processed_minute INTEGER
       );
     `)
+
+    const heartbeatCols = (
+      db.prepare('PRAGMA table_info(process_heartbeats)').all() as Array<{ name: string }>
+    ).map((c) => c.name)
+    if (!heartbeatCols.includes('last_processed_minute')) {
+      db.exec('ALTER TABLE process_heartbeats ADD COLUMN last_processed_minute INTEGER')
+    }
 
     logger.info('SQLite database schema initialized successfully')
     migrateStorageSecrets()

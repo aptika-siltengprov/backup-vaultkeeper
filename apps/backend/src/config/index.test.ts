@@ -14,4 +14,8 @@ describe('config', () => {
   it('has AUTH_OWNER_PASSWORD from env', () => {
     expect(config.authOwnerPassword).toBe('test-owner-password')
   })
+
+  it('defaults schedulerMaxCatchupMinutes to 60', () => {
+    expect(config.schedulerMaxCatchupMinutes).toBe(60)
+  })
 })

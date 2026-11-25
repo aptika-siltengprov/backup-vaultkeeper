@@ -50,6 +50,7 @@ interface Config {
   backupJobMaxRuntimeHours: number
   backupPresignedUrlTtlSeconds: number
   backupLocalUploadMaxBytes: number
+  schedulerMaxCatchupMinutes: number
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -150,5 +151,9 @@ export const config: Config = {
   backupLocalUploadMaxBytes: parsePositiveIntEnv(
     'BACKUP_LOCAL_UPLOAD_MAX_BYTES',
     getEnvVar('BACKUP_LOCAL_UPLOAD_MAX_BYTES', '10737418240'),
+  ),
+  schedulerMaxCatchupMinutes: parsePositiveIntEnv(
+    'SCHEDULER_MAX_CATCHUP_MINUTES',
+    getEnvVar('SCHEDULER_MAX_CATCHUP_MINUTES', '60'),
   ),
 }
