@@ -63,6 +63,7 @@ export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promi
 export function sweepExpiredJobsWithBestEffortCleanup(projectOrAppId?: number): number {
   const expired = sweepExpiredJobsReturning(projectOrAppId)
   for (const row of expired) {
+    emitBackupJobFailedAlert(row)
     void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
   }
   return expired.length
@@ -70,6 +71,7 @@ export function sweepExpiredJobsWithBestEffortCleanup(projectOrAppId?: number): 
 
 registerSweepCleanupListener((expired) => {
   for (const row of expired) {
+    emitBackupJobFailedAlert(row)
     void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
   }
 })

@@ -12,7 +12,7 @@ import { parseOrThrow } from '../../../utils/validation.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
 
-type SweepCleanupListener = (expired: Array<{ id: string; storage_target_id: number }>) => void
+type SweepCleanupListener = (expired: SweptExpiredJob[]) => void
 let sweepCleanupListener: SweepCleanupListener | null = null
 
 export function registerSweepCleanupListener(listener: SweepCleanupListener): void {
@@ -69,7 +69,8 @@ export function listBackupJobsForApp(
 export interface SweptExpiredJob {
   id: string
   storage_target_id: number
-  app_id: number
+  project_id: number | null
+  app_id: number | null
   status: string
   failure_reason: string | null
   triggered_by: string
@@ -90,7 +91,7 @@ export function sweepExpiredJobsReturning(projectOrAppId?: number): SweptExpired
       `UPDATE backup_jobs
        SET status = 'failed', error_message = 'Job timed out', failure_reason = 'startup_timeout', completed_at = ?, updated_at = ?
        WHERE ${scopeClause}status = 'triggered' AND triggered_at < ?
-       RETURNING id, storage_target_id, app_id, status, failure_reason, triggered_by, error_message`,
+       RETURNING id, storage_target_id, project_id, app_id, status, failure_reason, triggered_by, error_message`,
     )
     .all(now, now, ...scopeParams, triggeredCutoff) as SweptExpiredJob[]
   const expired2 = db
@@ -100,7 +101,7 @@ export function sweepExpiredJobsReturning(projectOrAppId?: number): SweptExpired
        WHERE ${scopeClause}status = 'in_progress'
          AND ((lease_expires_at IS NOT NULL AND lease_expires_at < ?)
            OR (started_at IS NOT NULL AND started_at < ?))
-       RETURNING id, storage_target_id, app_id, status, failure_reason, triggered_by, error_message`,
+       RETURNING id, storage_target_id, project_id, app_id, status, failure_reason, triggered_by, error_message`,
     )
     .all(now, now, ...scopeParams, now, maxRuntimeCutoff) as SweptExpiredJob[]
 

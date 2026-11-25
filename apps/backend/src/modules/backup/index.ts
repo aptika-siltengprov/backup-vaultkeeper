@@ -57,6 +57,12 @@ export {
   startSelfBackup,
 } from './jobs/backup-jobs-lifecycle.service.js'
 export { getDashboardStats } from './dashboard/backup-dashboard.store.js'
+export { sendBackupAlert } from './alerts/backup-alert.service.js'
+export {
+  emitBackupJobFailedAlert,
+  emitScheduledTriggerRejectedAlert,
+  emitVerificationFailedAlert,
+} from './alerts/backup-alert-emitters.js'
 
 export * from './storage-targets/storage-targets.schemas.js'
 export * from './jobs/backup-jobs.schemas.js'

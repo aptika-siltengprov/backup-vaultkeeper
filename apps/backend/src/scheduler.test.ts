@@ -8,10 +8,12 @@ vi.mock('./modules/backup/index.js', async (importOriginal) => {
   return {
     ...actual,
     scheduleVerification: vi.fn().mockResolvedValue([]),
+    emitVerificationFailedAlert: vi.fn(),
   }
 })
 
-const { scheduleVerification } = await import('./modules/backup/index.js')
+const { scheduleVerification, emitVerificationFailedAlert } =
+  await import('./modules/backup/index.js')
 
 describe('scheduler executeTick', () => {
   beforeAll(() => {
@@ -153,6 +155,56 @@ describe('scheduler executeTick', () => {
       db.prepare('DELETE FROM backup_jobs WHERE id IN (?, ?)').run(trigJobId, progJobId)
       db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
       db.prepare('DELETE FROM projects WHERE id IN (?, ?)').run(projId1, projId2)
+    }
+  })
+
+  it('emits verification_failed only when scheduled verification checks >=1 job and all fail', async () => {
+    const now = new Date()
+    const nowIso = now.toISOString()
+    const key = `sched-verify-${Date.now()}`
+    const projRes = db
+      .prepare(
+        `INSERT INTO projects (name, key, verification_schedule, created_at, updated_at)
+         VALUES (?, ?, '* * * * *', ?, ?)`,
+      )
+      .run(key, key, nowIso, nowIso)
+    const projId = Number(projRes.lastInsertRowid)
+
+    try {
+      vi.mocked(emitVerificationFailedAlert).mockClear()
+      vi.mocked(scheduleVerification).mockResolvedValueOnce([
+        { backup_job_id: 'job-v1', status: 'failed' },
+        { backup_job_id: 'job-v2', status: 'failed' },
+      ] as never)
+
+      await executeVerificationTick(now)
+
+      expect(emitVerificationFailedAlert).toHaveBeenCalledTimes(1)
+      expect(emitVerificationFailedAlert).toHaveBeenCalledWith({
+        project: { id: projId, name: key, key },
+        totalChecked: 2,
+        failedCount: 2,
+        passedCount: 0,
+        triggerSource: 'scheduled',
+        jobIds: ['job-v1', 'job-v2'],
+      })
+
+      vi.mocked(emitVerificationFailedAlert).mockClear()
+      vi.mocked(scheduleVerification).mockResolvedValueOnce([
+        { backup_job_id: 'job-v3', status: 'passed' },
+        { backup_job_id: 'job-v4', status: 'failed' },
+      ] as never)
+
+      await executeVerificationTick(now)
+      expect(emitVerificationFailedAlert).not.toHaveBeenCalled()
+
+      vi.mocked(emitVerificationFailedAlert).mockClear()
+      vi.mocked(scheduleVerification).mockResolvedValueOnce([])
+
+      await executeVerificationTick(now)
+      expect(emitVerificationFailedAlert).not.toHaveBeenCalled()
+    } finally {
+      db.prepare('DELETE FROM projects WHERE id = ?').run(projId)
     }
   })
 })

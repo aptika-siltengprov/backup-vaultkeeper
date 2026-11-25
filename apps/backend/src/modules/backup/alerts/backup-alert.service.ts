@@ -26,7 +26,7 @@ export interface BackupAlertVerificationMeta {
   failedCount: number
   passedCount: number
   triggerSource: string
-  jobIds: number[]
+  jobIds: Array<string | number>
 }
 
 export interface BackupAlertPayload {
