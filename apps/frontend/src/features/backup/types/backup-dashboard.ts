@@ -19,6 +19,14 @@ export interface DashboardStats {
     overdue: boolean
     overdue_since: string | null
   }>
+  verificationFailedProjects?: Array<{
+    id: number
+    name: string
+    key: string
+    backupJobId: string
+    verifiedAt: string
+    errorMessage: string | null
+  }>
 }
 
 export interface DashboardStatsResponse {
@@ -39,6 +47,14 @@ export interface DashboardStatsResponse {
     overdue: boolean
     overdue_since: string | null
   }>
+  verification_failed_projects?: Array<{
+    id: number
+    name: string
+    key: string
+    backup_job_id: string
+    verified_at: string
+    error_message: string | null
+  }>
 }
 
 export function mapDashboardStatsResponse(res: DashboardStatsResponse): DashboardStats {
@@ -49,5 +65,13 @@ export function mapDashboardStatsResponse(res: DashboardStatsResponse): Dashboar
     jobsByStatus: res.jobs_by_status,
     activeJobsCount: res.active_jobs_count,
     overdueProjects: res.overdue_projects ?? [],
+    verificationFailedProjects: (res.verification_failed_projects ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      key: p.key,
+      backupJobId: p.backup_job_id,
+      verifiedAt: p.verified_at,
+      errorMessage: p.error_message,
+    })),
   }
 }

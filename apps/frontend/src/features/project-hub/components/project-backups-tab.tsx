@@ -24,6 +24,8 @@ interface ProjectBackupsTabProps {
   isArchived: boolean
   overdue?: boolean
   overdueSince?: string | null
+  verificationStatus?: 'success' | 'failed' | null
+  verifiedAt?: string | null
   configOpen?: boolean
   onConfigOpenChange?: (open: boolean) => void
   triggerOpen?: boolean
@@ -35,6 +37,8 @@ export function ProjectBackupsTab({
   isArchived,
   overdue,
   overdueSince,
+  verificationStatus,
+  verifiedAt,
   configOpen: controlledConfigOpen,
   onConfigOpenChange,
   triggerOpen: controlledTriggerOpen,
@@ -68,6 +72,16 @@ export function ProjectBackupsTab({
 
   return (
     <div className="space-y-6">
+      {verificationStatus === 'failed' && (
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+        >
+          Latest backup verification failed
+          {verifiedAt ? ` (${new Date(verifiedAt).toLocaleString()})` : ''}. Verify or re-run the
+          backup to restore verification health.
+        </div>
+      )}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

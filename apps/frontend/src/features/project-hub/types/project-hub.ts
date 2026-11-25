@@ -17,6 +17,8 @@ export interface BackupProjectSummary {
   defaultStorageTargetName: string | null
   overdue?: boolean
   overdue_since?: string | null
+  lastVerificationStatus?: 'success' | 'failed' | null
+  lastVerifiedAt?: string | null
 }
 
 export interface UptimeProjectSummary {

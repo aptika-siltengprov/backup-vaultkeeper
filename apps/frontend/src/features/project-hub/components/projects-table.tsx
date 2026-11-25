@@ -82,6 +82,13 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
                 >
                   {formatBackupSummary(project.backup)}
                 </button>
+                {project.backup.lastVerificationStatus === 'failed' && (
+                  <div className="mt-1">
+                    <Badge variant="destructive" className="text-[10px]">
+                      Verification Failed
+                    </Badge>
+                  </div>
+                )}
               </TableCell>
               <TableCell>
                 <button

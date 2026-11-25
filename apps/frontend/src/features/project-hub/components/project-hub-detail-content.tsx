@@ -247,6 +247,8 @@ export function ProjectHubDetailContent({
             isArchived={isArchived}
             overdue={summary?.backup.overdue}
             overdueSince={summary?.backup.overdue_since}
+            verificationStatus={summary?.backup.lastVerificationStatus}
+            verifiedAt={summary?.backup.lastVerifiedAt}
             configOpen={backupConfigOpen}
             onConfigOpenChange={setBackupConfigOpen}
             triggerOpen={backupTriggerOpen}

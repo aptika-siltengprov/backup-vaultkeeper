@@ -101,10 +101,19 @@ export function ProjectCard({ project, actions }: ProjectCardProps) {
           summary={backupSummary}
           onClick={() => actions.onOpenDetail(project.id, 'backups')}
         />
-        {project.backup.overdue && (
-          <Badge variant="destructive" className="text-xs w-fit">
-            Overdue Backup
-          </Badge>
+        {(project.backup.overdue || project.backup.lastVerificationStatus === 'failed') && (
+          <div className="flex flex-wrap gap-1.5">
+            {project.backup.overdue && (
+              <Badge variant="destructive" className="text-xs w-fit">
+                Overdue Backup
+              </Badge>
+            )}
+            {project.backup.lastVerificationStatus === 'failed' && (
+              <Badge variant="destructive" className="text-xs w-fit">
+                Verification Failed
+              </Badge>
+            )}
+          </div>
         )}
         <StatusStrip
           icon={<RiPulseLine className="size-4 text-muted-foreground" />}

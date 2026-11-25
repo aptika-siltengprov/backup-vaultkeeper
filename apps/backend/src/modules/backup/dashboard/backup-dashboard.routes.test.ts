@@ -119,4 +119,136 @@ describe('GET /api/dashboard', () => {
       db.prepare('DELETE FROM projects WHERE id IN (?, ?)').run(overdueProjectId, archivedProjectId)
     }
   })
+
+  it('includes verification_failed_projects for active projects whose latest success job failed verification', async () => {
+    const t1 = '2026-01-01T10:00:00.000Z'
+    const t2 = '2026-01-02T10:00:00.000Z'
+    const t3 = '2026-01-03T10:00:00.000Z'
+
+    const targetId = Number(
+      db
+        .prepare(
+          'INSERT INTO storage_targets (name, type, created_at, updated_at) VALUES (?, ?, ?, ?)',
+        )
+        .run('Verify Dash Target', 'local', t1, t1).lastInsertRowid,
+    )
+
+    const failedProjId = Number(
+      db
+        .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run('Verify Failed Proj', 'VFP', t1, t1).lastInsertRowid,
+    )
+    const passedProjId = Number(
+      db
+        .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run('Verify Passed Proj', 'VPP', t1, t1).lastInsertRowid,
+    )
+    const unverifiedProjId = Number(
+      db
+        .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+        .run('Unverified Proj', 'UVP', t1, t1).lastInsertRowid,
+    )
+    const archivedProjId = Number(
+      db
+        .prepare(
+          'INSERT INTO projects (name, key, archived_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run('Archived Verify Proj', 'AVP', t1, t1, t1).lastInsertRowid,
+    )
+
+    // failedProj: older job passed, newer job failed -> should be flagged
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+       VALUES ('job-vf-old', NULL, ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+    ).run(failedProjId, targetId, t1, t1, t1, t1)
+    db.prepare(
+      `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+       VALUES ('job-vf-old', 'success', ?, NULL, 'system')`,
+    ).run(t1)
+
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+       VALUES ('job-vf-new', NULL, ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+    ).run(failedProjId, targetId, t2, t2, t2, t2)
+    db.prepare(
+      `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+       VALUES ('job-vf-new', 'failed', ?, 'File missing on target', 'system')`,
+    ).run(t2)
+
+    // passedProj: latest job passed
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+       VALUES ('job-vp-1', NULL, ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+    ).run(passedProjId, targetId, t1, t1, t1, t1)
+    db.prepare(
+      `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+       VALUES ('job-vp-1', 'success', ?, NULL, 'system')`,
+    ).run(t1)
+
+    // unverifiedProj: latest job has no verification
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+       VALUES ('job-uv-1', NULL, ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+    ).run(unverifiedProjId, targetId, t1, t1, t1, t1)
+
+    // archivedProj: latest job failed verification, but archived
+    db.prepare(
+      `INSERT INTO backup_jobs (id, app_id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+       VALUES ('job-av-1', NULL, ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+    ).run(archivedProjId, targetId, t1, t1, t1, t1)
+    db.prepare(
+      `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+       VALUES ('job-av-1', 'failed', ?, 'Archived missing', 'system')`,
+    ).run(t1)
+
+    try {
+      const res = await request(app).get('/api/dashboard').set('Cookie', sessionCookie)
+      expect(res.status).toBe(200)
+      const failedList = res.body.verification_failed_projects as Array<{
+        id: number
+        name: string
+        key: string
+        backup_job_id: string
+        verified_at: string
+        error_message: string | null
+      }>
+      expect(failedList).toBeDefined()
+      expect(failedList.find((p) => p.id === failedProjId)).toEqual({
+        id: failedProjId,
+        name: 'Verify Failed Proj',
+        key: 'VFP',
+        backup_job_id: 'job-vf-new',
+        verified_at: t2,
+        error_message: 'File missing on target',
+      })
+      expect(failedList.find((p) => p.id === passedProjId)).toBeUndefined()
+      expect(failedList.find((p) => p.id === unverifiedProjId)).toBeUndefined()
+      expect(failedList.find((p) => p.id === archivedProjId)).toBeUndefined()
+
+      // Subsequent passing manual verification flips health back to success
+      db.prepare(
+        `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+         VALUES ('job-vf-new', 'success', ?, NULL, 'user')`,
+      ).run(t3)
+
+      const resAfter = await request(app).get('/api/dashboard').set('Cookie', sessionCookie)
+      expect(resAfter.status).toBe(200)
+      expect(
+        (resAfter.body.verification_failed_projects as Array<{ id: number }>).find(
+          (p) => p.id === failedProjId,
+        ),
+      ).toBeUndefined()
+    } finally {
+      db.prepare(
+        "DELETE FROM backup_jobs WHERE id IN ('job-vf-old', 'job-vf-new', 'job-vp-1', 'job-uv-1', 'job-av-1')",
+      ).run()
+      db.prepare('DELETE FROM storage_targets WHERE id = ?').run(targetId)
+      db.prepare('DELETE FROM projects WHERE id IN (?, ?, ?, ?)').run(
+        failedProjId,
+        passedProjId,
+        unverifiedProjId,
+        archivedProjId,
+      )
+    }
+  })
 })

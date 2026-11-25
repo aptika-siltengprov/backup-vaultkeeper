@@ -10,6 +10,8 @@ export interface BackupProjectSummary {
   defaultStorageTargetName: string | null
   overdue: boolean
   overdue_since: string | null
+  lastVerificationStatus: 'success' | 'failed' | null
+  lastVerifiedAt: string | null
 }
 
 interface ProjectBackupRow {
@@ -23,6 +25,7 @@ interface ProjectBackupRow {
 }
 
 interface LastJobRow {
+  id: string
   project_id: number
   status: string
   triggered_at: string
@@ -63,21 +66,24 @@ export function getBackupSummariesByProjectIds(
       defaultStorageTargetName: row.target_name ?? null,
       overdue: false,
       overdue_since: null,
+      lastVerificationStatus: null,
+      lastVerifiedAt: null,
     })
   }
 
   const jobRows = db
     .prepare(
       `
-      SELECT project_id, status, triggered_at, completed_at
+      SELECT id, project_id, status, triggered_at, completed_at
       FROM backup_jobs
       WHERE project_id IN (${placeholders})
-      ORDER BY triggered_at DESC
+      ORDER BY triggered_at DESC, id DESC
       `,
     )
     .all(...projectIds) as LastJobRow[]
 
   const lastSuccessMap = new Map<number, string>()
+  const lastSuccessJobIdMap = new Map<number, string>()
   for (const row of jobRows) {
     const entry = result.get(row.project_id)
     if (entry && entry.lastJobStatus === null) {
@@ -87,6 +93,48 @@ export function getBackupSummariesByProjectIds(
     }
     if (row.status === 'success' && !lastSuccessMap.has(row.project_id)) {
       lastSuccessMap.set(row.project_id, row.completed_at ?? row.triggered_at)
+      lastSuccessJobIdMap.set(row.project_id, row.id)
+    }
+  }
+
+  const latestSuccessJobIds = Array.from(lastSuccessJobIdMap.values())
+  if (latestSuccessJobIds.length > 0) {
+    const jobPlaceholders = latestSuccessJobIds.map(() => '?').join(', ')
+    const verificationRows = db
+      .prepare(
+        `
+        SELECT backup_job_id, status, verified_at
+        FROM backup_file_verifications
+        WHERE backup_job_id IN (${jobPlaceholders})
+        ORDER BY verified_at DESC, id DESC
+        `,
+      )
+      .all(...latestSuccessJobIds) as Array<{
+      backup_job_id: string
+      status: 'success' | 'failed'
+      verified_at: string
+    }>
+
+    const verificationByJobId = new Map<
+      string,
+      { status: 'success' | 'failed'; verified_at: string }
+    >()
+    for (const vRow of verificationRows) {
+      if (!verificationByJobId.has(vRow.backup_job_id)) {
+        verificationByJobId.set(vRow.backup_job_id, {
+          status: vRow.status,
+          verified_at: vRow.verified_at,
+        })
+      }
+    }
+
+    for (const [projectId, jobId] of lastSuccessJobIdMap.entries()) {
+      const verification = verificationByJobId.get(jobId)
+      const entry = result.get(projectId)
+      if (entry && verification) {
+        entry.lastVerificationStatus = verification.status
+        entry.lastVerifiedAt = verification.verified_at
+      }
     }
   }
 

@@ -116,4 +116,19 @@ describe('ProjectBackupsTab', () => {
       expect(screen.getByText('Overdue Backup')).toBeInTheDocument()
     })
   })
+
+  it('renders verification-failed warning banner when verificationStatus is failed', async () => {
+    render(
+      <ProjectBackupsTab
+        project={sampleProject}
+        isArchived={false}
+        verificationStatus="failed"
+        verifiedAt="2026-11-18T00:00:00.000Z"
+      />,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Latest backup verification failed/i)).toBeInTheDocument()
+    })
+  })
 })

@@ -4,6 +4,7 @@ import type {
   DashboardStatsResponse,
   DashboardBackupJobResponse,
   OverdueProjectResponse,
+  VerificationFailedProjectResponse,
 } from './backup-dashboard.schemas.js'
 
 export function getDashboardStats(): DashboardStatsResponse {
@@ -119,6 +120,31 @@ export function getDashboardStats(): DashboardStatsResponse {
     }
   }
 
+  const verification_failed_projects = db
+    .prepare(
+      `
+      SELECT p.id, p.name, p.key, bj.id AS backup_job_id, bfv.verified_at, bfv.error_message
+      FROM projects p
+      INNER JOIN backup_jobs bj ON bj.id = (
+        SELECT bj2.id
+        FROM backup_jobs bj2
+        WHERE bj2.project_id = p.id AND bj2.status = 'success'
+        ORDER BY COALESCE(bj2.completed_at, bj2.triggered_at) DESC, bj2.id DESC
+        LIMIT 1
+      )
+      INNER JOIN backup_file_verifications bfv ON bfv.id = (
+        SELECT bfv2.id
+        FROM backup_file_verifications bfv2
+        WHERE bfv2.backup_job_id = bj.id
+        ORDER BY bfv2.verified_at DESC, bfv2.id DESC
+        LIMIT 1
+      )
+      WHERE p.archived_at IS NULL AND bfv.status = 'failed'
+      ORDER BY bfv.verified_at DESC
+      `,
+    )
+    .all() as VerificationFailedProjectResponse[]
+
   return {
     apps_count,
     storage_targets_count,
@@ -126,5 +152,6 @@ export function getDashboardStats(): DashboardStatsResponse {
     jobs_by_status,
     active_jobs_count,
     overdue_projects,
+    verification_failed_projects,
   }
 }

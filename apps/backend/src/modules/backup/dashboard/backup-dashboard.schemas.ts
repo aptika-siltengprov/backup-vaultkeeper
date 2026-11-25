@@ -30,6 +30,15 @@ export interface OverdueProjectResponse {
   overdue_since: string | null
 }
 
+export interface VerificationFailedProjectResponse {
+  id: number
+  name: string
+  key: string
+  backup_job_id: string
+  verified_at: string
+  error_message: string | null
+}
+
 export interface DashboardStatsResponse {
   apps_count: number
   storage_targets_count: number
@@ -42,4 +51,5 @@ export interface DashboardStatsResponse {
   }
   active_jobs_count: number
   overdue_projects: OverdueProjectResponse[]
+  verification_failed_projects: VerificationFailedProjectResponse[]
 }

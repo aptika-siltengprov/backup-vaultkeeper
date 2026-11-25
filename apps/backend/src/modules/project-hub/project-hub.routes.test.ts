@@ -256,5 +256,93 @@ describe('Project Hub API Endpoints', () => {
       expect(item.uptime.monitorsTotal).toBe(2)
       expect(item.uptime.openIncidents).toBe(1)
     })
+
+    it('derives lastVerificationStatus and lastVerifiedAt from latest success job without affecting overdue', async () => {
+      const t1 = '2026-01-01T10:00:00.000Z'
+      const t2 = '2026-01-02T10:00:00.000Z'
+      const t3 = '2026-01-03T10:00:00.000Z'
+
+      const targetRes = db
+        .prepare(
+          `INSERT INTO storage_targets (name, type, created_at, updated_at)
+           VALUES ('Verify Hub Target', 'local', ?, ?)`,
+        )
+        .run(t1, t1)
+      const targetId = Number(targetRes.lastInsertRowid)
+
+      const failedProjRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ name: 'Hub Verify Failed', key: 'HVF' })
+      const failedProjId = failedProjRes.body.id
+
+      const unverifiedProjRes = await request(app)
+        .post('/api/projects')
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ name: 'Hub Unverified', key: 'HUV' })
+      const unverifiedProjId = unverifiedProjRes.body.id
+
+      // Older job passed, newer job failed
+      db.prepare(
+        `INSERT INTO backup_jobs (id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+         VALUES ('hub-vf-old', ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+      ).run(failedProjId, targetId, t1, t1, t1, t1)
+      db.prepare(
+        `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+         VALUES ('hub-vf-old', 'success', ?, NULL, 'system')`,
+      ).run(t1)
+
+      db.prepare(
+        `INSERT INTO backup_jobs (id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+         VALUES ('hub-vf-new', ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+      ).run(failedProjId, targetId, t2, t2, t2, t2)
+      db.prepare(
+        `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+         VALUES ('hub-vf-new', 'failed', ?, 'Corrupted', 'system')`,
+      ).run(t2)
+
+      // Unverified project: success job with no verification
+      db.prepare(
+        `INSERT INTO backup_jobs (id, project_id, storage_target_id, triggered_by, status, triggered_at, completed_at, created_at, updated_at)
+         VALUES ('hub-uv-1', ?, ?, 'manual', 'success', ?, ?, ?, ?)`,
+      ).run(unverifiedProjId, targetId, t1, t1, t1, t1)
+
+      type ProjectSummaryRes = {
+        id: number
+        backup: {
+          lastVerificationStatus: string | null
+          lastVerifiedAt: string | null
+          overdue: boolean
+        }
+      }
+
+      const res1 = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
+      expect(res1.status).toBe(200)
+      const projects1 = res1.body.projects as ProjectSummaryRes[]
+      const failedItem = projects1.find((p) => p.id === failedProjId)
+      const unverifiedItem = projects1.find((p) => p.id === unverifiedProjId)
+
+      expect(failedItem?.backup.lastVerificationStatus).toBe('failed')
+      expect(failedItem?.backup.lastVerifiedAt).toBe(t2)
+      expect(failedItem?.backup.overdue).toBe(false)
+
+      expect(unverifiedItem?.backup.lastVerificationStatus).toBeNull()
+      expect(unverifiedItem?.backup.lastVerifiedAt).toBeNull()
+
+      // Subsequent passing verification flips status back to 'success'
+      db.prepare(
+        `INSERT INTO backup_file_verifications (backup_job_id, status, verified_at, error_message, verified_by)
+         VALUES ('hub-vf-new', 'success', ?, NULL, 'user')`,
+      ).run(t3)
+
+      const res2 = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
+      expect(res2.status).toBe(200)
+      const projects2 = res2.body.projects as ProjectSummaryRes[]
+      const recoveredItem = projects2.find((p) => p.id === failedProjId)
+      expect(recoveredItem?.backup.lastVerificationStatus).toBe('success')
+      expect(recoveredItem?.backup.lastVerifiedAt).toBe(t3)
+    })
   })
 })
