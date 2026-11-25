@@ -9,6 +9,7 @@ import {
   scheduleVerification,
   sweepExpiredJobsAndCleanup,
   emitVerificationFailedAlert,
+  evaluateOverdueBackupAlerts,
 } from './modules/backup/index.js'
 import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
 
@@ -205,6 +206,7 @@ export async function runSchedulerTick(now: Date = new Date()): Promise<boolean>
     for (const minuteMs of minutesToProcess) {
       await executeTick(new Date(minuteMs), triggeredProjectIds)
     }
+    evaluateOverdueBackupAlerts(now)
     lastProcessedMinute = currentMinute
     completedMinute = currentMinute
     return true

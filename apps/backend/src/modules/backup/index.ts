@@ -62,7 +62,12 @@ export {
   emitBackupJobFailedAlert,
   emitScheduledTriggerRejectedAlert,
   emitVerificationFailedAlert,
+  emitBackupOverdueAlert,
 } from './alerts/backup-alert-emitters.js'
+export {
+  evaluateOverdueBackupAlerts,
+  clearOverdueAlertState,
+} from './alerts/backup-overdue-alerts.service.js'
 
 export * from './storage-targets/storage-targets.schemas.js'
 export * from './jobs/backup-jobs.schemas.js'

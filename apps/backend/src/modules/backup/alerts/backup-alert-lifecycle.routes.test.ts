@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
@@ -254,5 +255,56 @@ describe('Backup Alert lifecycle & trigger integration', () => {
     expect(conflictJob.status).toBe('rejected')
     expect(conflictJob.failure_reason).toBe('concurrency_conflict')
     expect(mockSendBackupAlert).not.toHaveBeenCalled()
+  })
+
+  it('clears overdue alert state without emitting recovery webhook when a job completes with success', async () => {
+    const now = new Date().toISOString()
+    db.prepare(
+      `INSERT INTO backup_alert_state (project_id, alert_type, last_sent_at)
+       VALUES (?, 'overdue', ?)
+       ON CONFLICT(project_id, alert_type) DO UPDATE SET last_sent_at = excluded.last_sent_at`,
+    ).run(projectId, now)
+
+    const jobId = `job-success-clear-${Date.now()}`
+    const jobDir = path.join(tempDir, String(projectId), jobId)
+    fs.mkdirSync(jobDir, { recursive: true })
+    const content = Buffer.from('valid backup archive content')
+    const sha256 = crypto.createHash('sha256').update(content).digest('hex')
+    fs.writeFileSync(path.join(jobDir, 'backup.tar.gz'), content)
+
+    db.prepare(
+      `INSERT INTO backup_jobs (id, project_id, app_id, storage_target_id, triggered_by, status, triggered_at, started_at, lease_expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'scheduled', 'in_progress', ?, ?, ?, ?, ?)`,
+    ).run(
+      jobId,
+      projectId,
+      projectId,
+      targetId,
+      now,
+      now,
+      new Date(Date.now() + 60_000).toISOString(),
+      now,
+      now,
+    )
+
+    const res = await request(app)
+      .post(`/api/backup-jobs/${jobId}/result`)
+      .set('Authorization', `Bearer ${rawKey}`)
+      .send({
+        status: 'success',
+        file_name: 'backup.tar.gz',
+        bytes_uploaded: content.length,
+        duration_seconds: 5,
+        sha256,
+      })
+
+    expect(res.status).toBe(200)
+    expect(res.body.status).toBe('success')
+    expect(mockSendBackupAlert).not.toHaveBeenCalled()
+
+    const stateRow = db
+      .prepare('SELECT * FROM backup_alert_state WHERE project_id = ? AND alert_type = ?')
+      .get(projectId, 'overdue')
+    expect(stateRow).toBeUndefined()
   })
 })

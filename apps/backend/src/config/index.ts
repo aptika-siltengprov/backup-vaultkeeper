@@ -53,6 +53,7 @@ interface Config {
   schedulerMaxCatchupMinutes: number
   backupAlertWebhookUrl?: string
   backupAlertWebhookToken?: string
+  backupAlertOverdueCooldownHours: number
 }
 
 function getEnvVar(key: string, defaultValue?: string): string {
@@ -86,7 +87,7 @@ if (authMode === 'password' && !authOwnerPassword) {
   )
 }
 
-function parsePositiveIntEnv(name: string, raw: string): number {
+export function parsePositiveIntEnv(name: string, raw: string): number {
   const parsed = Number(raw)
   if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed <= 0) {
     throw new Error(
@@ -163,6 +164,10 @@ export const config: Config = {
     process.env.BACKUP_ALERT_WEBHOOK_URL,
   ),
   backupAlertWebhookToken: parseOptionalStringEnv(process.env.BACKUP_ALERT_WEBHOOK_TOKEN),
+  backupAlertOverdueCooldownHours: parsePositiveIntEnv(
+    'BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS',
+    getEnvVar('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '24'),
+  ),
 }
 
 export function parseOptionalStringEnv(raw: string | undefined): string | undefined {

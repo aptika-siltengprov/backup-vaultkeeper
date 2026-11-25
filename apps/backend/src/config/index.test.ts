@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { config, parseOptionalHttpUrlEnv, parseOptionalStringEnv } from '../config/index.js'
+import {
+  config,
+  parseOptionalHttpUrlEnv,
+  parseOptionalStringEnv,
+  parsePositiveIntEnv,
+} from '../config/index.js'
 
 describe('config', () => {
   it('has AUTH_MODE set to "password" for this env', () => {
@@ -45,5 +50,19 @@ describe('config', () => {
     expect(parseOptionalStringEnv(undefined)).toBeUndefined()
     expect(parseOptionalStringEnv('  ')).toBeUndefined()
     expect(parseOptionalStringEnv(' secret-token ')).toBe('secret-token')
+  })
+
+  it('defaults backupAlertOverdueCooldownHours to 24 and validates positive integers', () => {
+    expect(config.backupAlertOverdueCooldownHours).toBe(24)
+    expect(parsePositiveIntEnv('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '12')).toBe(12)
+    expect(() => parsePositiveIntEnv('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '0')).toThrow(
+      /Invalid environment variable BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS/,
+    )
+    expect(() => parsePositiveIntEnv('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '-5')).toThrow(
+      /Invalid environment variable BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS/,
+    )
+    expect(() => parsePositiveIntEnv('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '1.5')).toThrow(
+      /Invalid environment variable BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS/,
+    )
   })
 })

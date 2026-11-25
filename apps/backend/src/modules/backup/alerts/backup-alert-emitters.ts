@@ -95,3 +95,19 @@ export function emitVerificationFailedAlert(params: {
     },
   })
 }
+
+export function emitBackupOverdueAlert(params: {
+  project: BackupAlertProject
+  overdueSince: string
+}): void {
+  void sendBackupAlert({
+    event: 'backup_overdue',
+    severity: 'warning',
+    timestamp: new Date().toISOString(),
+    message: `Backup is overdue for project ${params.project.name} (${params.project.key}) since ${params.overdueSince}`,
+    project: params.project,
+    overdue: {
+      overdueSince: params.overdueSince,
+    },
+  })
+}

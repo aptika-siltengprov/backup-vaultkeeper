@@ -1,6 +1,7 @@
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
+import { clearOverdueAlertState } from '../alerts/backup-overdue-alerts.service.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
 import {
   buildJobFilePrefix,
@@ -219,7 +220,7 @@ export async function reportResult(
     return updated
   }
 
-  return commitResultTransition(
+  const updated = commitResultTransition(
     jobId,
     'success',
     {
@@ -229,6 +230,8 @@ export async function reportResult(
     },
     data,
   )
+  clearOverdueAlertState(projectId)
+  return updated
 }
 
 export interface StartBackupResult {

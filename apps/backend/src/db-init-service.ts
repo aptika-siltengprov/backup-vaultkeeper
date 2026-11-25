@@ -608,6 +608,14 @@ export function initDatabase(): void {
         updated_at TEXT NOT NULL,
         last_processed_minute INTEGER
       );
+
+      CREATE TABLE IF NOT EXISTS backup_alert_state (
+        project_id INTEGER NOT NULL,
+        alert_type TEXT NOT NULL,
+        last_sent_at TEXT NOT NULL,
+        PRIMARY KEY (project_id, alert_type),
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+      );
     `)
 
     const heartbeatCols = (

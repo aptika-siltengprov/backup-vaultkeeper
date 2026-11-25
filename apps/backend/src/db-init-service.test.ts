@@ -120,4 +120,34 @@ describe('Task & Project Manager DB Schema', () => {
     expect(col).toBeDefined()
     expect(col?.notnull).toBe(0)
   })
+
+  it('idempotently creates backup_alert_state keyed by (project_id, alert_type) with cascade delete on project removal', () => {
+    initDatabase()
+    initDatabase()
+
+    const cols = db.prepare('PRAGMA table_info(backup_alert_state)').all() as Array<{
+      name: string
+      pk: number
+    }>
+    const colNames = cols.map((c) => c.name)
+    expect(colNames).toEqual(expect.arrayContaining(['project_id', 'alert_type', 'last_sent_at']))
+    expect(cols.filter((c) => c.pk > 0).map((c) => c.name)).toEqual(['project_id', 'alert_type'])
+
+    const now = new Date().toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(`AlertStateProj-${Date.now()}`, `AS${Date.now() % 10000}`, now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    db.prepare(
+      'INSERT INTO backup_alert_state (project_id, alert_type, last_sent_at) VALUES (?, ?, ?)',
+    ).run(projectId, 'overdue', now)
+
+    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+
+    const remaining = db
+      .prepare('SELECT * FROM backup_alert_state WHERE project_id = ?')
+      .all(projectId)
+    expect(remaining).toHaveLength(0)
+  })
 })

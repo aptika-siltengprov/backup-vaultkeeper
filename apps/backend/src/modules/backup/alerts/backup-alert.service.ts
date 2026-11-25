@@ -5,7 +5,7 @@ const WEBHOOK_TIMEOUT_MS = 10_000
 const DEFAULT_RETRY_DELAY_MS = 500
 
 export type BackupAlertEvent =
-  'backup_job_failed' | 'scheduled_trigger_rejected' | 'verification_failed'
+  'backup_job_failed' | 'scheduled_trigger_rejected' | 'verification_failed' | 'backup_overdue'
 
 export interface BackupAlertProject {
   id: number
@@ -29,14 +29,19 @@ export interface BackupAlertVerificationMeta {
   jobIds: Array<string | number>
 }
 
+export interface BackupAlertOverdueMeta {
+  overdueSince: string
+}
+
 export interface BackupAlertPayload {
   event: BackupAlertEvent
-  severity: 'error'
+  severity: 'error' | 'warning'
   timestamp: string
   message: string
   project: BackupAlertProject
   job?: BackupAlertJobMeta
   verification?: BackupAlertVerificationMeta
+  overdue?: BackupAlertOverdueMeta
 }
 
 export interface SendBackupAlertOptions {
