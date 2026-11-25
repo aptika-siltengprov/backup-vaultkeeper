@@ -58,4 +58,25 @@ describe('ProjectsTable', () => {
 
     expect(screen.getByText('Verification Failed')).toBeInTheDocument()
   })
+
+  it('hides Verification Failed badge when verification status is success or null', () => {
+    const successProject = makeProject({
+      backup: {
+        ...makeProject().backup,
+        lastVerificationStatus: 'success',
+      },
+    })
+    const { rerender } = render(<ProjectsTable projects={[successProject]} actions={actions} />)
+    expect(screen.queryByText('Verification Failed')).not.toBeInTheDocument()
+
+    const unverifiedProject = makeProject({
+      backup: {
+        ...makeProject().backup,
+        lastVerificationStatus: null,
+        lastVerifiedAt: null,
+      },
+    })
+    rerender(<ProjectsTable projects={[unverifiedProject]} actions={actions} />)
+    expect(screen.queryByText('Verification Failed')).not.toBeInTheDocument()
+  })
 })

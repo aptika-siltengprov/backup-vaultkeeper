@@ -75,7 +75,7 @@ export function ProjectBackupsTab({
       {verificationStatus === 'failed' && (
         <div
           role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
         >
           Latest backup verification failed
           {verifiedAt ? ` (${new Date(verifiedAt).toLocaleString()})` : ''}. Verify or re-run the

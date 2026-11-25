@@ -91,9 +91,18 @@ export function getBackupSummariesByProjectIds(
       entry.lastJobAt = row.triggered_at
       entry.configured = true
     }
-    if (row.status === 'success' && !lastSuccessMap.has(row.project_id)) {
-      lastSuccessMap.set(row.project_id, row.completed_at ?? row.triggered_at)
-      lastSuccessJobIdMap.set(row.project_id, row.id)
+    if (row.status === 'success') {
+      const successAt = row.completed_at ?? row.triggered_at
+      const prevSuccessAt = lastSuccessMap.get(row.project_id)
+      const prevJobId = lastSuccessJobIdMap.get(row.project_id)
+      if (
+        prevSuccessAt === undefined ||
+        successAt > prevSuccessAt ||
+        (successAt === prevSuccessAt && (prevJobId === undefined || row.id > prevJobId))
+      ) {
+        lastSuccessMap.set(row.project_id, successAt)
+        lastSuccessJobIdMap.set(row.project_id, row.id)
+      }
     }
   }
 

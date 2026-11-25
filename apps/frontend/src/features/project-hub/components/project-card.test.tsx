@@ -75,9 +75,17 @@ describe('ProjectCard', () => {
   })
 
   it('hides Verification Failed badge when verification status is success or null', () => {
-    const project = makeProject()
-    render(<ProjectCard project={project} actions={actions} />)
+    const { rerender } = render(<ProjectCard project={makeProject()} actions={actions} />)
+    expect(screen.queryByText('Verification Failed')).not.toBeInTheDocument()
 
+    const unverifiedProject = makeProject({
+      backup: {
+        ...makeProject().backup,
+        lastVerificationStatus: null,
+        lastVerifiedAt: null,
+      },
+    })
+    rerender(<ProjectCard project={unverifiedProject} actions={actions} />)
     expect(screen.queryByText('Verification Failed')).not.toBeInTheDocument()
   })
 })

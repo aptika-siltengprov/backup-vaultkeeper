@@ -84,7 +84,7 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
                 </button>
                 {project.backup.lastVerificationStatus === 'failed' && (
                   <div className="mt-1">
-                    <Badge variant="destructive" className="text-[10px]">
+                    <Badge variant="destructive" className="text-xs">
                       Verification Failed
                     </Badge>
                   </div>
