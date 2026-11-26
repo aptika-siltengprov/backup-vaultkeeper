@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { toNodeHandler } from 'better-auth/node'
 import { username } from 'better-auth/plugins'
-import bcrypt from 'bcryptjs'
+import { hashPassword } from 'better-auth/crypto'
 import type { NextFunction, Request, Response } from 'express'
 import { config } from '../../config/index.js'
 import { db } from '../../db.js'
@@ -104,7 +104,7 @@ export async function resetPassword(email: string, newPassword: string): Promise
     throw new Error('User not found')
   }
 
-  const hashedPassword = await bcrypt.hash(newPassword, 10)
+  const hashedPassword = await hashPassword(newPassword)
 
   db.prepare("UPDATE account SET password = ? WHERE userId = ? AND providerId = 'credential'").run(
     hashedPassword,

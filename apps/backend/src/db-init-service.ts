@@ -232,6 +232,11 @@ export function initDatabase(): void {
       logger.info('Adding failure_reason column to backup_jobs table...')
       db.exec('ALTER TABLE backup_jobs ADD COLUMN failure_reason TEXT;')
     }
+    const hasProjectId = backupJobsColumns.some((col) => col.name === 'project_id')
+    if (!hasProjectId) {
+      logger.info('Adding project_id column to backup_jobs table...')
+      db.exec('ALTER TABLE backup_jobs ADD COLUMN project_id INTEGER;')
+    }
 
     db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS idx_backup_jobs_one_active_per_project

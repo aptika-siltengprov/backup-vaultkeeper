@@ -13,7 +13,7 @@ const mockDatabase = vi.hoisted(
       return { prepare: mockPrepare, pragma: mockPragma }
     },
 )
-const mockBcryptHash = vi.hoisted(() => vi.fn())
+const mockHashPassword = vi.hoisted(() => vi.fn())
 const mockSignUpEmail = vi.hoisted(() => vi.fn())
 const mockGetSession = vi.hoisted(() => vi.fn())
 const mockConfig = vi.hoisted(() => ({
@@ -29,11 +29,8 @@ const mockLogger = vi.hoisted(() => ({ info: vi.fn(), error: vi.fn() }))
 
 vi.mock('better-sqlite3', () => ({ default: mockDatabase }))
 
-vi.mock('bcryptjs', () => ({
-  default: {
-    hash: mockBcryptHash,
-  },
-  hash: mockBcryptHash,
+vi.mock('better-auth/crypto', () => ({
+  hashPassword: mockHashPassword,
 }))
 
 vi.mock('better-auth', () => ({
@@ -182,31 +179,31 @@ describe('resetPassword', () => {
     await expect(resetPassword('missing@example.com', 'newPassword123')).rejects.toThrow(
       'User not found',
     )
-    expect(mockBcryptHash).not.toHaveBeenCalled()
+    expect(mockHashPassword).not.toHaveBeenCalled()
     expect(mockDbRun).not.toHaveBeenCalled()
   })
 
-  it('hashes password with salt rounds 10 and updates account table', async () => {
+  it('hashes password with better-auth hashPassword and updates account table', async () => {
     mockDbGet.mockReturnValueOnce({ id: 'user-123' })
-    mockBcryptHash.mockResolvedValueOnce('hashed_pwd_abc')
+    mockHashPassword.mockResolvedValueOnce('hashed_pwd_abc')
     await resetPassword('user@example.com', 'newSecret')
-    expect(mockBcryptHash).toHaveBeenCalledWith('newSecret', 10)
+    expect(mockHashPassword).toHaveBeenCalledWith('newSecret')
     expect(mockPrepare).toHaveBeenCalledWith(
       "UPDATE account SET password = ? WHERE userId = ? AND providerId = 'credential'",
     )
     expect(mockDbRun).toHaveBeenCalledWith('hashed_pwd_abc', 'user-123')
   })
 
-  it('propagates bcrypt failure', async () => {
+  it('propagates hashPassword failure', async () => {
     mockDbGet.mockReturnValueOnce({ id: 'user-123' })
-    mockBcryptHash.mockRejectedValueOnce(new Error('bcrypt failure'))
-    await expect(resetPassword('user@example.com', 'pwd')).rejects.toThrow('bcrypt failure')
+    mockHashPassword.mockRejectedValueOnce(new Error('hash failure'))
+    await expect(resetPassword('user@example.com', 'pwd')).rejects.toThrow('hash failure')
     expect(mockDbRun).not.toHaveBeenCalled()
   })
 
   it('propagates db.prepare/run failure', async () => {
     mockDbGet.mockReturnValueOnce({ id: 'user-123' })
-    mockBcryptHash.mockResolvedValueOnce('hash')
+    mockHashPassword.mockResolvedValueOnce('hash')
     mockDbRun.mockImplementationOnce(() => {
       throw new Error('disk full')
     })

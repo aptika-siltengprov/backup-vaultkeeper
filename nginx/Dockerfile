@@ -17,6 +17,7 @@ RUN pnpm install --frozen-lockfile --filter meeatwork-frontend...
 COPY apps/frontend/index.html apps/frontend/tsconfig.json apps/frontend/tsconfig.app.json apps/frontend/tsconfig.node.json apps/frontend/vite.config.ts apps/frontend/components.json apps/frontend/
 COPY apps/frontend/src/ apps/frontend/src/
 COPY apps/frontend/public/ apps/frontend/public/
+COPY CLIENT.md ./
 RUN pnpm --filter meeatwork-frontend run build
 
 # ── Production stage: Nginx Gateway ───────────────────────────
