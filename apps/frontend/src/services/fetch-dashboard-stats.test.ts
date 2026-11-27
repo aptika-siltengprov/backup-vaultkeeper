@@ -67,6 +67,8 @@ describe('fetchDashboardStats', () => {
           durationSeconds: 240,
           errorMessage: null,
           failureReason: null,
+          fileName: undefined,
+          filePath: undefined,
           callbackUrl: null,
           createdAt: '2026-06-21T10:00:00.000Z',
           updatedAt: '2026-06-21T10:05:00.000Z',
@@ -80,6 +82,7 @@ describe('fetchDashboardStats', () => {
       },
       activeJobsCount: 1,
       overdueProjects: [],
+      verificationFailedProjects: [],
     })
   })
 
