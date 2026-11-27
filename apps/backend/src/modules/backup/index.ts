@@ -23,9 +23,12 @@ export {
   getBackupSummariesByProjectIds,
   type BackupProjectSummary,
 } from './jobs/backup-summary.store.js'
-export { listSchedulableProjects, type SchedulableProject } from './jobs/backup-scheduler.store.js'
+export {
+  executeBackupSchedulerTick,
+  executeBackupVerificationTick,
+} from './jobs/backup-scheduler.service.js'
 export { sendTrigger, type TriggerResult } from './apps/trigger-sender.js'
-export { scheduleVerification, verifyBackupFile } from './jobs/backup-verification.service.js'
+export { verifyBackupFile } from './jobs/backup-verification.service.js'
 export { getBackupFileStream } from './jobs/backup-download.service.js'
 export { getLogoUploadDir } from './apps/logo-store.js'
 export {
@@ -55,13 +58,9 @@ export { sendBackupAlert } from './alerts/backup-alert.service.js'
 export {
   emitBackupJobFailedAlert,
   emitScheduledTriggerRejectedAlert,
-  emitVerificationFailedAlert,
   emitBackupOverdueAlert,
 } from './alerts/backup-alert-emitters.js'
-export {
-  evaluateOverdueBackupAlerts,
-  clearOverdueAlertState,
-} from './alerts/backup-overdue-alerts.service.js'
+export { clearOverdueAlertState } from './alerts/backup-overdue-alerts.service.js'
 
 export * from './storage-targets/storage-targets.schemas.js'
 export * from './jobs/backup-jobs.schemas.js'

@@ -1,18 +1,19 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from './db.js'
-import { initDatabase } from './db-init-service.js'
-import { config } from './config/index.js'
-import { resetSchedulerState, runSchedulerTick } from './scheduler.js'
+import { db } from '../../../db.js'
+import { initDatabase } from '../../../db-init-service.js'
+import { config } from '../../../config/index.js'
 
-vi.mock('./modules/backup/index.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./modules/backup/index.js')>()
+vi.mock('./backup-jobs.trigger.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./backup-jobs.trigger.js')>()
   return {
     ...actual,
     triggerProjectBackup: vi.fn().mockResolvedValue({ id: 'job-1', status: 'triggered' }),
   }
 })
 
-describe('scheduler overdue backup alerts & cooldown', () => {
+const { executeBackupSchedulerTick } = await import('./backup-scheduler.service.js')
+
+describe('backup-scheduler overdue alerts & cooldown', () => {
   const originalWebhookUrl = config.backupAlertWebhookUrl
   const originalCooldownHours = config.backupAlertOverdueCooldownHours
   const createdProjectIds: number[] = []
@@ -63,8 +64,6 @@ describe('scheduler overdue backup alerts & cooldown', () => {
   })
 
   beforeEach(() => {
-    resetSchedulerState()
-    db.prepare('DELETE FROM process_heartbeats WHERE process_name = ?').run('scheduler')
     config.backupAlertWebhookUrl = 'https://alerts.example.test/webhook'
     config.backupAlertOverdueCooldownHours = 24
     vi.clearAllMocks()
@@ -91,7 +90,7 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     const activeId = insertOverdueProject('OverdueActive', 'OA', threeHoursAgo)
     insertOverdueProject('OverdueArchived', 'OR', threeHoursAgo, threeHoursAgo)
 
-    await runSchedulerTick(now)
+    await executeBackupSchedulerTick([now], now)
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
@@ -113,7 +112,7 @@ describe('scheduler overdue backup alerts & cooldown', () => {
     expect(getOverdueAlertState(activeId)?.last_sent_at).toBe(now.toISOString())
   })
 
-  it('suppresses duplicate alerts within cooldown across simulated restarts and emits reminder after cooldown', async () => {
+  it('suppresses duplicate alerts within cooldown and emits reminder after cooldown', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 })
     vi.stubGlobal('fetch', fetchMock)
 
@@ -122,22 +121,18 @@ describe('scheduler overdue backup alerts & cooldown', () => {
 
     const projectId = insertOverdueProject('OverdueCooldown', 'OC', threeHoursAgo)
 
-    await runSchedulerTick(t0)
+    await executeBackupSchedulerTick([t0], t0)
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
-    // Simulate scheduler restart 2 hours later (still within 24h cooldown)
-    resetSchedulerState()
     const tWithinCooldown = new Date(t0.getTime() + 2 * 60 * 60 * 1000)
-    await runSchedulerTick(tWithinCooldown)
+    await executeBackupSchedulerTick([tWithinCooldown], tWithinCooldown)
     await new Promise((r) => setTimeout(r, 20))
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    // Advance past 24h cooldown
-    resetSchedulerState()
     const tAfterCooldown = new Date(t0.getTime() + 25 * 60 * 60 * 1000)
-    await runSchedulerTick(tAfterCooldown)
+    await executeBackupSchedulerTick([tAfterCooldown], tAfterCooldown)
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(2)
     })
@@ -154,12 +149,11 @@ describe('scheduler overdue backup alerts & cooldown', () => {
 
     const projectId = insertOverdueProject('OverdueClear', 'OL', threeHoursAgo)
 
-    await runSchedulerTick(t0)
+    await executeBackupSchedulerTick([t0], t0)
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
-    // Insert a recent successful backup job so project is no longer overdue
     const t1 = new Date(t0.getTime() + 5 * 60 * 1000)
     const jobTime = t1.toISOString()
     db.prepare(
@@ -176,12 +170,10 @@ describe('scheduler overdue backup alerts & cooldown', () => {
       jobTime,
     )
 
-    await runSchedulerTick(t1)
+    await executeBackupSchedulerTick([t1], t1)
     await new Promise((r) => setTimeout(r, 20))
 
-    // No recovery webhook emitted
     expect(fetchMock).toHaveBeenCalledTimes(1)
-
     expect(getOverdueAlertState(projectId)).toBeUndefined()
   })
 })
