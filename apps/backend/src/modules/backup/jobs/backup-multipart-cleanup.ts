@@ -1,7 +1,7 @@
 import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
 import { logger } from '../../../utils/logger.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
-import { registerSweepCleanupListener, sweepExpiredJobsReturning } from './backup-jobs.store.js'
+import type { SweptExpiredJob } from './backup-jobs.store.js'
 import { abortS3MultipartUpload } from './backup-multipart-s3.adapter.js'
 import {
   getOpenMultipartUploadForJob,
@@ -34,9 +34,11 @@ export async function abortOpenMultipartUploadForJob(
   }
 }
 
-/** Sweeps expired jobs and awaits best-effort S3 multipart abort cleanup for each. */
-export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promise<number> {
-  const expired = sweepExpiredJobsReturning(projectOrAppId)
+/** Emits failure alerts and awaits S3 multipart abort cleanup for expired (and optionally orphaned) jobs. */
+export async function awaitSweptJobCleanup(
+  expired: SweptExpiredJob[],
+  sweepOrphans: boolean,
+): Promise<void> {
   for (const row of expired) {
     emitBackupJobFailedAlert(row)
   }
@@ -44,7 +46,7 @@ export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promi
     abortOpenMultipartUploadForJob(row.id, row.storage_target_id),
   )
 
-  if (projectOrAppId === undefined) {
+  if (sweepOrphans) {
     const expiredIds = new Set(expired.map((row) => row.id))
     for (const orphan of listOrphanedOpenMultipartUploads()) {
       if (!expiredIds.has(orphan.backup_job_id)) {
@@ -56,22 +58,12 @@ export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promi
   }
 
   await Promise.allSettled(cleanupTasks)
-  return expired.length
 }
 
-/** Sweeps expired jobs and schedules best-effort S3 multipart abort cleanup in the background. */
-export function sweepExpiredJobsWithBestEffortCleanup(projectOrAppId?: number): number {
-  const expired = sweepExpiredJobsReturning(projectOrAppId)
+/** Emits failure alerts and schedules best-effort S3 multipart abort cleanup in the background. */
+export function dispatchSweptJobCleanup(expired: SweptExpiredJob[]): void {
   for (const row of expired) {
     emitBackupJobFailedAlert(row)
     void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
   }
-  return expired.length
 }
-
-registerSweepCleanupListener((expired) => {
-  for (const row of expired) {
-    emitBackupJobFailedAlert(row)
-    void abortOpenMultipartUploadForJob(row.id, row.storage_target_id)
-  }
-})

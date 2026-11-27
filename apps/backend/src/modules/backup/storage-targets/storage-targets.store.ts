@@ -4,7 +4,7 @@ import { encrypt, decrypt, isEncrypted } from '../../../utils/encryption.js'
 import { AppError } from '../../../utils/app-error.js'
 import { logger } from '../../../utils/logger.js'
 import { parseOrThrow } from '../../../utils/validation.js'
-import { sweepExpiredJobs } from '../jobs/backup-jobs.store.js'
+import { sweepExpiredJobs } from '../jobs/backup-jobs-lifecycle.service.js'
 import type { StorageTargetResponse } from './storage-targets.schemas.js'
 import {
   storageTargetValidationSchema,

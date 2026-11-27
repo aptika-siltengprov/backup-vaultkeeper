@@ -14,7 +14,6 @@ export { backupJobsRouter } from './jobs/backup-jobs.routes.js'
 export { isBackupClientPath } from './jobs/backup-client-auth.js'
 export { projectTriggerRouter } from './jobs/project-trigger.routes.js'
 export { backupDashboardRouter } from './dashboard/backup-dashboard.routes.js'
-export { rejectInFlightJobsForProject } from './jobs/backup-jobs.store.js'
 export {
   triggerBackup,
   triggerProjectBackup,
@@ -39,22 +38,17 @@ export {
   testStorageTargetConnection,
 } from './storage-targets/storage-targets.store.js'
 export { maskSecret, applyTypeConditionalMasks } from './storage-targets/storage-targets.domain.js'
-export {
-  getJobById,
-  listBackupJobsForApp,
-  createJob,
-  hasActiveJob,
-} from './jobs/backup-jobs.store.js'
-export { sweepExpiredJobs } from './jobs/backup-jobs.store.js'
-export {
-  abortOpenMultipartUploadForJob,
-  sweepExpiredJobsAndCleanup,
-} from './jobs/backup-multipart-cleanup.js'
+export { getJobById, listBackupJobsForApp, createJob } from './jobs/backup-jobs.store.js'
+export { abortOpenMultipartUploadForJob } from './jobs/backup-multipart-cleanup.js'
 export {
   cancelJob,
+  hasActiveJob,
   markInProgress,
+  rejectInFlightJobsForProject,
   reportResult,
   startSelfBackup,
+  sweepExpiredJobs,
+  sweepExpiredJobsAndCleanup,
 } from './jobs/backup-jobs-lifecycle.service.js'
 export { getDashboardStats } from './dashboard/backup-dashboard.store.js'
 export { sendBackupAlert } from './alerts/backup-alert.service.js'

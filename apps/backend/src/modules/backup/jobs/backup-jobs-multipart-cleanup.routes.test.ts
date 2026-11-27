@@ -12,8 +12,11 @@ import { db } from '../../../db.js'
 import { createProject, updateProject } from '../../projects/index.js'
 import { createBackupKey } from '../backup-keys/backup-keys.store.js'
 import { createStorageTarget } from '../storage-targets/storage-targets.store.js'
-import { createJob, getActiveJobForProject, getJobById } from './backup-jobs.store.js'
-import { sweepExpiredJobsAndCleanup } from './backup-multipart-cleanup.js'
+import { createJob, getJobById } from './backup-jobs.store.js'
+import {
+  getActiveJobForProject,
+  sweepExpiredJobsAndCleanup,
+} from './backup-jobs-lifecycle.service.js'
 import {
   getOpenMultipartUploadForJob,
   getMultipartUploadById,

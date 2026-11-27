@@ -4,10 +4,10 @@ import { requireAuth } from '../../../platform/index.js'
 import { backupClientAuth } from './backup-client-auth.js'
 import { triggerBackup } from './backup-jobs.trigger.js'
 import { listBackupJobsForApp, getJobById } from './backup-jobs.store.js'
-import { renewJobLease } from './backup-jobs-lease.store.js'
 import {
   cancelJob,
   getActiveBackupJob,
+  renewJobLease,
   reportResult,
   startSelfBackup,
 } from './backup-jobs-lifecycle.service.js'

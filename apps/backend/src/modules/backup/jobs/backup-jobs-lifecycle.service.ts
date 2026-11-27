@@ -3,6 +3,7 @@ import { AppError } from '../../../utils/app-error.js'
 import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
 import { clearOverdueAlertState } from '../alerts/backup-overdue-alerts.service.js'
 import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
+import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import {
   buildJobFilePrefix,
   computeLeaseExpiresAt,
@@ -13,17 +14,19 @@ import {
 import type { BackupJob } from './backup-jobs.schemas.js'
 import {
   createJob,
-  getActiveJobForProject,
+  findActiveJobForProject,
   getJobById,
   getJobByIdempotencyKey,
+  rejectInFlightJobRowsForProject,
+  sweepExpiredJobsReturning,
   updateStatus,
 } from './backup-jobs.store.js'
-import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
 import {
   abortOpenMultipartUploadForJob,
-  sweepExpiredJobsAndCleanup,
-  sweepExpiredJobsWithBestEffortCleanup,
+  awaitSweptJobCleanup,
+  dispatchSweptJobCleanup,
 } from './backup-multipart-cleanup.js'
+import type { StorageTargetWithSecrets } from './backup-multipart-s3.adapter.js'
 import { getCompletedMultipartUploadForJob } from './backup-multipart-upload.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
 
@@ -35,6 +38,164 @@ export interface ReportResultData {
   file_name?: string | null
   file_path?: string | null
   sha256?: string | null
+}
+
+/** Sweeps expired jobs synchronously and dispatches best-effort alerts and S3 multipart aborts. */
+export function sweepExpiredJobs(projectOrAppId?: number): number {
+  const expired = sweepExpiredJobsReturning(projectOrAppId)
+  if (expired.length > 0) {
+    dispatchSweptJobCleanup(expired)
+  }
+  return expired.length
+}
+
+/** Sweeps expired jobs and awaits alerts and S3 multipart abort cleanup (plus orphan sweep when unscoped). */
+export async function sweepExpiredJobsAndCleanup(projectOrAppId?: number): Promise<number> {
+  const expired = sweepExpiredJobsReturning(projectOrAppId)
+  await awaitSweptJobCleanup(expired, projectOrAppId === undefined)
+  return expired.length
+}
+
+/** Sweeps expired jobs for the Project and returns any remaining active Backup Job. */
+export function getActiveJobForProject(
+  projectOrAppId: number,
+): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
+  sweepExpiredJobs(projectOrAppId)
+  return findActiveJobForProject(projectOrAppId)
+}
+
+export function hasActiveJob(projectOrAppId: number): boolean {
+  return getActiveJobForProject(projectOrAppId) !== null
+}
+
+/**
+ * Rejects in-flight Backup Jobs for an archiving Project inside the caller's transaction
+ * and returns a post-commit callback that aborts any open S3 Multipart Uploads.
+ */
+export function rejectInFlightJobsForProject(projectId: number): () => Promise<void> {
+  const rejected = rejectInFlightJobRowsForProject(projectId)
+  return async () => {
+    if (rejected.length === 0) return
+    await Promise.allSettled(
+      rejected.map((row) => abortOpenMultipartUploadForJob(row.id, row.storage_target_id)),
+    )
+  }
+}
+
+export interface LoadActiveJobOptions {
+  ownershipErrorStatus?: 403 | 404
+  actionLabel?: string
+  requiredTargetType?: 's3' | 'local'
+  nonMatchingTargetMessage?: string
+}
+
+/**
+ * Sweeps expired jobs for the Project, loads the Backup Job, verifies ownership and active state,
+ * and optionally validates the associated active Storage Target.
+ */
+export function loadActiveJobForProject(
+  jobId: string,
+  projectId: number,
+  options: LoadActiveJobOptions & { requiredTargetType: 's3' | 'local' },
+): { job: BackupJob; target: StorageTargetWithSecrets }
+export function loadActiveJobForProject(
+  jobId: string,
+  projectId: number,
+  options?: LoadActiveJobOptions,
+): { job: BackupJob; target?: StorageTargetWithSecrets }
+export function loadActiveJobForProject(
+  jobId: string,
+  projectId: number,
+  options: LoadActiveJobOptions = {},
+): { job: BackupJob; target?: StorageTargetWithSecrets } {
+  const ownershipErrorStatus = options.ownershipErrorStatus ?? 403
+  const actionLabel = options.actionLabel ?? 'access'
+
+  sweepExpiredJobs(projectId)
+
+  const job = getJobById(jobId)
+  if (!job) {
+    throw new AppError('Backup job not found', 404)
+  }
+  if ((job.project_id ?? job.app_id) !== projectId) {
+    throw new AppError(
+      ownershipErrorStatus === 404
+        ? 'Backup job not found'
+        : 'Backup job does not belong to this project',
+      ownershipErrorStatus,
+    )
+  }
+  if (job.status !== 'triggered' && job.status !== 'in_progress') {
+    throw new AppError(`Cannot ${actionLabel} for job in '${job.status}' state`, 409)
+  }
+
+  if (!options.requiredTargetType) {
+    return { job }
+  }
+
+  const target = getStorageTargetWithSecrets(job.storage_target_id)
+  if (target.status !== 'active') {
+    throw new AppError('Storage target is not active', 403)
+  }
+  if (
+    target.type !== options.requiredTargetType ||
+    (options.requiredTargetType === 'local' && !target.local_path)
+  ) {
+    throw new AppError(
+      options.nonMatchingTargetMessage ??
+        `Endpoint is only supported for ${options.requiredTargetType} storage targets`,
+      400,
+    )
+  }
+
+  return { job, target }
+}
+
+/** Verifies the Backup Job has an active lease and returns remaining lease seconds. */
+export function assertActiveLease(job: BackupJob): number {
+  if (!job.lease_expires_at) {
+    throw new AppError('Backup job has no active lease', 409)
+  }
+  const remainingLeaseSeconds = Math.floor((Date.parse(job.lease_expires_at) - Date.now()) / 1000)
+  if (remainingLeaseSeconds <= 0) {
+    throw new AppError('Backup job lease has expired', 409)
+  }
+  return remainingLeaseSeconds
+}
+
+/** Transitions a triggered job to in_progress with an initial lease, or extends an active lease. */
+export function refreshActiveJobLease(job: BackupJob): BackupJob {
+  if (job.status === 'triggered') {
+    const startedAt = new Date().toISOString()
+    const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
+    return db.transaction(() => {
+      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
+        leaseExpiresAt,
+        job.id,
+      )
+      return updateStatus(job.id, 'in_progress', {
+        started_at: startedAt,
+      })
+    })()
+  }
+
+  const nowIso = new Date().toISOString()
+  const startedAt = job.started_at ?? job.triggered_at
+  const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
+  db.prepare('UPDATE backup_jobs SET lease_expires_at = ?, updated_at = ? WHERE id = ?').run(
+    leaseExpiresAt,
+    nowIso,
+    job.id,
+  )
+  return getJobById(job.id)!
+}
+
+export function renewJobLease(jobId: string, projectId: number): BackupJob {
+  const { job } = loadActiveJobForProject(jobId, projectId, {
+    ownershipErrorStatus: 404,
+    actionLabel: 'renew lease',
+  })
+  return refreshActiveJobLease(job)
 }
 
 export async function cancelJob(jobId: string, appId: number): Promise<BackupJob> {
@@ -73,7 +234,7 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
   if (job.storage_target_id !== targetId) {
     throw new AppError('Job does not reference this storage target', 400)
   }
-  sweepExpiredJobsWithBestEffortCleanup(appId)
+  sweepExpiredJobs(appId)
   const fresh = getJobById(jobId)!
   if (isTerminalStatus(fresh.status)) {
     throw new AppError(
@@ -82,17 +243,7 @@ export function markInProgress(jobId: string, appId: number, targetId: number): 
     )
   }
   if (fresh.status === 'triggered') {
-    const startedAt = new Date().toISOString()
-    const leaseExpiresAt = computeLeaseExpiresAt(startedAt)
-    return db.transaction(() => {
-      db.prepare('UPDATE backup_jobs SET lease_expires_at = ? WHERE id = ?').run(
-        leaseExpiresAt,
-        jobId,
-      )
-      return updateStatus(jobId, 'in_progress', {
-        started_at: startedAt,
-      })
-    })()
+    return refreshActiveJobLease(fresh)
   }
   return fresh
 }
@@ -340,7 +491,7 @@ export function startSelfBackup(
   assertStorageTargetTypeEnabled(target.type)
 
   if (idempotencyKey) {
-    sweepExpiredJobsWithBestEffortCleanup(projectId)
+    sweepExpiredJobs(projectId)
     const replay = resolveExistingIdempotentStart(projectId, targetId, idempotencyKey)
     if (replay) {
       return replay
@@ -351,6 +502,7 @@ export function startSelfBackup(
   const leaseExpiresAt = computeLeaseExpiresAt(nowIso)
 
   try {
+    sweepExpiredJobs(projectId)
     const job = db.transaction(() =>
       createJob({
         project_id: projectId,

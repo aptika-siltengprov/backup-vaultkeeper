@@ -12,13 +12,6 @@ import { parseOrThrow } from '../../../utils/validation.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
 
-type SweepCleanupListener = (expired: SweptExpiredJob[]) => void
-let sweepCleanupListener: SweepCleanupListener | null = null
-
-export function registerSweepCleanupListener(listener: SweepCleanupListener): void {
-  sweepCleanupListener = listener
-}
-
 export function getJobById(
   id: string,
 ): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
@@ -108,19 +101,9 @@ export function sweepExpiredJobsReturning(projectOrAppId?: number): SweptExpired
   return [...expired1, ...expired2]
 }
 
-export function sweepExpiredJobs(projectOrAppId?: number): number {
-  const expired = sweepExpiredJobsReturning(projectOrAppId)
-  if (expired.length > 0 && sweepCleanupListener) {
-    sweepCleanupListener(expired)
-  }
-  return expired.length
-}
-
-export function getActiveJobForProject(
+export function findActiveJobForProject(
   projectOrAppId: number,
 ): (BackupJob & { project_id?: number | null; project_name?: string | null }) | null {
-  sweepExpiredJobs(projectOrAppId)
-
   const row = db
     .prepare(
       `
@@ -163,11 +146,7 @@ export function getJobByIdempotencyKey(
   return row ?? null
 }
 
-export function hasActiveJob(projectOrAppId: number): boolean {
-  return getActiveJobForProject(projectOrAppId) !== null
-}
-
-export function rejectInFlightJobsForProject(
+export function rejectInFlightJobRowsForProject(
   projectId: number,
 ): Array<{ id: string; storage_target_id: number }> {
   const now = new Date().toISOString()
@@ -216,7 +195,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
 
   if (['triggered', 'in_progress'].includes(data.status)) {
     const activeCheckId = data.project_id ?? data.app_id!
-    const activeJob = getActiveJobForProject(activeCheckId)
+    const activeJob = findActiveJobForProject(activeCheckId)
     if (activeJob) {
       throw new AppError('A backup is already in progress for this Project', 409, true, undefined, {
         job_id: activeJob.id,
@@ -346,16 +325,4 @@ export function updateStatus(
   const updated = getJobById(id)
   if (!updated) throw new AppError('Failed to retrieve updated job', 500)
   return updated
-}
-
-export function rejectActiveForApp(appId: number): number {
-  const now = new Date().toISOString()
-  const result = db
-    .prepare(
-      `UPDATE backup_jobs
-     SET status = 'rejected', error_message = 'App was deleted', failure_reason = 'cancelled', updated_at = ?
-     WHERE app_id = ? AND status IN ('triggered', 'in_progress')`,
-    )
-    .run(now, appId)
-  return result.changes
 }

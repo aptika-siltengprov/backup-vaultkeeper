@@ -132,7 +132,7 @@ describe('Backup Job lease, heartbeat, and sweeper', () => {
   })
 
   it('lazy active-job check expires stalled in_progress job and unblocks subsequent backups', async () => {
-    const { hasActiveJob } = await import('./backup-jobs.store.js')
+    const { hasActiveJob } = await import('./backup-jobs-lifecycle.service.js')
     const jobId = 'job-crashed-1'
     const now = Date.now()
     const startedAt = new Date(now - 60 * 60 * 1000).toISOString()

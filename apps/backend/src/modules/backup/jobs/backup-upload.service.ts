@@ -6,12 +6,13 @@ import type { Readable } from 'node:stream'
 import { config } from '../../../config/index.js'
 import { AppError } from '../../../utils/app-error.js'
 import { safeJoin } from '../../../utils/path-validator.js'
-import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
-import { markInProgress } from './backup-jobs-lifecycle.service.js'
-import { refreshActiveJobLease } from './backup-jobs-lease.store.js'
+import {
+  loadActiveJobForProject,
+  markInProgress,
+  refreshActiveJobLease,
+} from './backup-jobs-lifecycle.service.js'
 import { getJobById } from './backup-jobs.store.js'
-import { sweepExpiredJobsWithBestEffortCleanup } from './backup-multipart-cleanup.js'
 
 export interface LocalUploadResult {
   file_path: string
@@ -58,24 +59,13 @@ export async function streamLocalBackupUpload(
     }
   }
 
-  const job = getJobById(jobId)
-  if (!job) {
-    throw new AppError('Backup job not found', 404)
-  }
-  if (job.project_id !== projectId) {
-    throw new AppError('Backup job does not belong to this project', 403)
-  }
-  sweepExpiredJobsWithBestEffortCleanup(projectId)
-  const fresh = getJobById(jobId)!
-  if (fresh.status !== 'triggered' && fresh.status !== 'in_progress') {
-    throw new AppError(`Cannot upload for job in ${fresh.status} state`, 409)
-  }
-
-  const target = getStorageTargetWithSecrets(fresh.storage_target_id)
-  if (target.status !== 'active') {
-    throw new AppError('Storage target is not active', 403)
-  }
-  if (target.type !== 'local' || !target.local_path) {
+  const { job: fresh, target } = loadActiveJobForProject(jobId, projectId, {
+    ownershipErrorStatus: 403,
+    actionLabel: 'upload',
+    requiredTargetType: 'local',
+    nonMatchingTargetMessage: 'Upload endpoint is only supported for local storage targets',
+  })
+  if (!target.local_path) {
     throw new AppError('Upload endpoint is only supported for local storage targets', 400)
   }
 

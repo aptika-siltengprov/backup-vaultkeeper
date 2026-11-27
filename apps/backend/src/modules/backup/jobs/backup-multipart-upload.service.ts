@@ -3,20 +3,20 @@ import { config } from '../../../config/index.js'
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { logger } from '../../../utils/logger.js'
+import { buildS3ObjectKey } from '../storage-drivers/s3-key.js'
 import { buildJobFilePrefix, isTerminalStatus, validateFileName } from './backup-jobs.domain.js'
 import { getJobById } from './backup-jobs.store.js'
-import { markInProgress } from './backup-jobs-lifecycle.service.js'
+import {
+  assertActiveLease,
+  loadActiveJobForProject,
+  markInProgress,
+} from './backup-jobs-lifecycle.service.js'
 import {
   abortS3MultipartUpload,
   completeAndHeadS3MultipartUpload,
   createS3MultipartUpload,
   presignS3UploadParts,
 } from './backup-multipart-s3.adapter.js'
-import {
-  assertActiveLease,
-  buildS3ObjectKey,
-  loadAndValidateS3Job as loadS3Job,
-} from './backup-s3-job-guards.js'
 import type {
   AbortMultipartUploadResponse,
   CompleteMultipartUploadInput,
@@ -36,12 +36,12 @@ import {
 } from './backup-multipart-upload.store.js'
 
 function loadAndValidateS3Job(jobId: string, projectId: number, actionLabel: string) {
-  return loadS3Job(
-    jobId,
-    projectId,
+  return loadActiveJobForProject(jobId, projectId, {
+    ownershipErrorStatus: 403,
     actionLabel,
-    'Multipart uploads are only supported for s3 storage targets',
-  )
+    requiredTargetType: 's3',
+    nonMatchingTargetMessage: 'Multipart uploads are only supported for s3 storage targets',
+  })
 }
 
 function loadUploadForJob(jobId: string, uploadId: string): MultipartUploadRecord {

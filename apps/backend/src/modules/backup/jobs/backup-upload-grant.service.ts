@@ -1,15 +1,15 @@
 import { PutObjectCommand } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { config } from '../../../config/index.js'
+import { buildS3ObjectKey } from '../storage-drivers/s3-key.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
-import { markInProgress } from './backup-jobs-lifecycle.service.js'
-import type { UploadUrlRequestInput } from './backup-jobs.schemas.js'
-import { withS3Client } from './backup-multipart-s3.adapter.js'
 import {
   assertActiveLease,
-  buildS3ObjectKey,
-  loadAndValidateS3Job,
-} from './backup-s3-job-guards.js'
+  loadActiveJobForProject,
+  markInProgress,
+} from './backup-jobs-lifecycle.service.js'
+import type { UploadUrlRequestInput } from './backup-jobs.schemas.js'
+import { withS3Client } from './backup-multipart-s3.adapter.js'
 
 export interface UploadGrant {
   upload_url: string
@@ -25,12 +25,13 @@ export async function issueS3UploadGrant(
   input: UploadUrlRequestInput,
 ): Promise<UploadGrant> {
   const fileName = validateFileName(input.file_name)
-  const { job, target } = loadAndValidateS3Job(
-    jobId,
-    projectId,
-    'issue upload URL',
-    'Upload URL endpoint is only supported for s3 storage targets; use PUT /api/backup-jobs/:id/upload for local targets',
-  )
+  const { job, target } = loadActiveJobForProject(jobId, projectId, {
+    ownershipErrorStatus: 403,
+    actionLabel: 'issue upload URL',
+    requiredTargetType: 's3',
+    nonMatchingTargetMessage:
+      'Upload URL endpoint is only supported for s3 storage targets; use PUT /api/backup-jobs/:id/upload for local targets',
+  })
 
   const activeJob = job.status === 'triggered' ? markInProgress(jobId, projectId, target.id) : job
   const remainingLeaseSeconds = assertActiveLease(activeJob)
