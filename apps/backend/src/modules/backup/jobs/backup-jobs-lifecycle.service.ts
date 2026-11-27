@@ -26,9 +26,10 @@ import {
   awaitSweptJobCleanup,
   dispatchSweptJobCleanup,
 } from './backup-multipart-cleanup.js'
-import type { StorageTargetWithSecrets } from './backup-multipart-s3.adapter.js'
 import { getCompletedMultipartUploadForJob } from './backup-multipart-upload.store.js'
 import { verifyArtifactOnTarget } from './backup-verification.service.js'
+
+type StorageTargetWithSecrets = ReturnType<typeof getStorageTargetWithSecrets>
 
 export interface ReportResultData {
   status: 'success' | 'failed'

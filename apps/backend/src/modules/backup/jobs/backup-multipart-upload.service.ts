@@ -3,7 +3,7 @@ import { config } from '../../../config/index.js'
 import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { logger } from '../../../utils/logger.js'
-import { buildS3ObjectKey } from '../storage-drivers/s3-key.js'
+import { buildS3ObjectKey, S3StorageDriver } from '../storage-drivers/s3-driver.js'
 import { buildJobFilePrefix, isTerminalStatus, validateFileName } from './backup-jobs.domain.js'
 import { getJobById } from './backup-jobs.store.js'
 import {
@@ -11,12 +11,6 @@ import {
   loadActiveJobForProject,
   markInProgress,
 } from './backup-jobs-lifecycle.service.js'
-import {
-  abortS3MultipartUpload,
-  completeAndHeadS3MultipartUpload,
-  createS3MultipartUpload,
-  presignS3UploadParts,
-} from './backup-multipart-s3.adapter.js'
 import type {
   AbortMultipartUploadResponse,
   CompleteMultipartUploadInput,
@@ -101,7 +95,8 @@ export async function initiateMultipartUpload(
   const relativeFilePath = `${buildJobFilePrefix(projectId, jobId)}${fileName}`
   const objectKey = buildS3ObjectKey(target.s3_path, relativeFilePath)
 
-  const s3UploadId = await createS3MultipartUpload(target, objectKey, input.content_type)
+  const s3Driver = new S3StorageDriver(target)
+  const s3UploadId = await s3Driver.createMultipartUpload(objectKey, input.content_type)
 
   let record: MultipartUploadRecord
   try {
@@ -125,7 +120,7 @@ export async function initiateMultipartUpload(
     })()
   } catch (err: unknown) {
     if (err instanceof AppError && err.statusCode === 409) {
-      await abortS3MultipartUpload(target, objectKey, s3UploadId).catch((abortErr: unknown) => {
+      await s3Driver.abortMultipartUpload(objectKey, s3UploadId).catch((abortErr: unknown) => {
         logger.warn(
           'Best-effort S3 AbortMultipartUpload failed after job became terminal during initiate for job %s: %s',
           jobId,
@@ -135,7 +130,7 @@ export async function initiateMultipartUpload(
       throw err
     }
     if (isSqliteUniqueConstraintError(err)) {
-      await abortS3MultipartUpload(target, objectKey, s3UploadId).catch((abortErr: unknown) => {
+      await s3Driver.abortMultipartUpload(objectKey, s3UploadId).catch((abortErr: unknown) => {
         logger.warn(
           'Best-effort S3 AbortMultipartUpload failed after concurrent initiate race for job %s: %s',
           jobId,
@@ -173,8 +168,7 @@ export async function signMultipartUploadParts(
   const remainingLeaseSeconds = assertActiveLease(job)
   const ttlSeconds = Math.min(config.backupPresignedUrlTtlSeconds, remainingLeaseSeconds)
 
-  const parts = await presignS3UploadParts(
-    target,
+  const parts = await new S3StorageDriver(target).presignUploadParts(
     upload.object_key,
     upload.s3_upload_id,
     input.part_numbers,
@@ -221,8 +215,7 @@ export async function completeMultipartUpload(
     .sort((a, b) => a.part_number - b.part_number)
     .map((p) => ({ PartNumber: p.part_number, ETag: p.etag }))
 
-  const { etag, bytesUploaded } = await completeAndHeadS3MultipartUpload(
-    target,
+  const { etag, bytesUploaded } = await new S3StorageDriver(target).completeAndHeadMultipartUpload(
     upload.object_key,
     upload.s3_upload_id,
     sortedParts,
@@ -253,7 +246,7 @@ export async function abortMultipartUpload(
     throw new AppError('Cannot abort a completed multipart upload', 409)
   }
 
-  await abortS3MultipartUpload(target, upload.object_key, upload.s3_upload_id)
+  await new S3StorageDriver(target).abortMultipartUpload(upload.object_key, upload.s3_upload_id)
 
   markMultipartUploadAborted(upload.id, new Date().toISOString())
 

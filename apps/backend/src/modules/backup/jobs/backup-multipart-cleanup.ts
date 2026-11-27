@@ -1,8 +1,8 @@
 import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
 import { logger } from '../../../utils/logger.js'
+import { S3StorageDriver } from '../storage-drivers/s3-driver.js'
 import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
 import type { SweptExpiredJob } from './backup-jobs.store.js'
-import { abortS3MultipartUpload } from './backup-multipart-s3.adapter.js'
 import {
   getOpenMultipartUploadForJob,
   listOrphanedOpenMultipartUploads,
@@ -20,7 +20,10 @@ export async function abortOpenMultipartUploadForJob(
   try {
     const target = getStorageTargetWithSecrets(storageTargetId, { includeDeleted: true })
     if (target.type === 's3') {
-      await abortS3MultipartUpload(target, openUpload.object_key, openUpload.s3_upload_id)
+      await new S3StorageDriver(target).abortMultipartUpload(
+        openUpload.object_key,
+        openUpload.s3_upload_id,
+      )
     }
   } catch (error: unknown) {
     logger.warn(

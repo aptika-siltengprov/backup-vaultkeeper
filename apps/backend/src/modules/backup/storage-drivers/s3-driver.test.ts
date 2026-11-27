@@ -1,5 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { S3Client, HeadObjectCommand } from '@aws-sdk/client-s3'
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  HeadObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 import { S3StorageDriver } from './s3-driver.js'
 import { createMockTarget } from './test-fixtures.js'
 import { Readable } from 'node:stream'
@@ -238,6 +244,108 @@ describe('S3StorageDriver', () => {
         Key: 'backups/1/bk_1/db.tar.gz',
       })
       mockStream.destroy()
+    })
+
+    it('throws 404 AppError for NoSuchKey but does not misclassify NoSuchBucket as 404', async () => {
+      const noSuchKey = Object.assign(new Error('NoSuchKey'), {
+        name: 'NoSuchKey',
+        $metadata: { httpStatusCode: 404 },
+      })
+      vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(noSuchKey)
+
+      const driver = new S3StorageDriver(baseTarget)
+      await expect(driver.openStream('missing.tar.gz')).rejects.toMatchObject({
+        statusCode: 404,
+      })
+
+      const noSuchBucket = Object.assign(new Error('NoSuchBucket'), {
+        name: 'NoSuchBucket',
+        $metadata: { httpStatusCode: 404 },
+      })
+      vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(noSuchBucket)
+
+      await expect(driver.openStream('missing.tar.gz')).rejects.toBe(noSuchBucket)
+    })
+  })
+
+  describe('presignPutObject()', () => {
+    it('signs a PUT URL using s3_public_endpoint when configured and destroys client', async () => {
+      const destroySpy = vi.spyOn(S3Client.prototype, 'destroy')
+      const driver = new S3StorageDriver({
+        ...baseTarget,
+        s3_public_endpoint: 'https://s3-public.example.com',
+      })
+
+      const url = await driver.presignPutObject('1/bk_1/db.tar.gz', 300, {
+        contentType: 'application/gzip',
+        contentLength: 1024,
+      })
+
+      expect(url).toMatch(/^https:\/\/s3-public\.example\.com\/test-bucket\/1\/bk_1\/db\.tar\.gz\?/)
+      expect(destroySpy).toHaveBeenCalled()
+    })
+  })
+
+  describe('multipart operations', () => {
+    it('creates and aborts multipart uploads, treating NoSuchUpload on abort as idempotent', async () => {
+      const sendSpy = vi
+        .spyOn(S3Client.prototype, 'send')
+        .mockResolvedValueOnce({ UploadId: 'upload-123' } as never)
+        .mockRejectedValueOnce(Object.assign(new Error('NoSuchUpload'), { name: 'NoSuchUpload' }))
+
+      const driver = new S3StorageDriver(baseTarget)
+      const uploadId = await driver.createMultipartUpload('1/bk_1/db.tar.gz', 'application/gzip')
+      expect(uploadId).toBe('upload-123')
+      expect(sendSpy.mock.calls[0][0]).toBeInstanceOf(CreateMultipartUploadCommand)
+
+      await expect(
+        driver.abortMultipartUpload('1/bk_1/db.tar.gz', uploadId),
+      ).resolves.toBeUndefined()
+      expect(sendSpy.mock.calls[1][0]).toBeInstanceOf(AbortMultipartUploadCommand)
+    })
+
+    it('presigns upload parts against s3_public_endpoint', async () => {
+      const driver = new S3StorageDriver({
+        ...baseTarget,
+        s3_public_endpoint: 'https://s3-public.example.com',
+      })
+
+      const parts = await driver.presignUploadParts('1/bk_1/db.tar.gz', 'up-1', [1, 2], 600)
+      expect(parts).toHaveLength(2)
+      expect(parts[0]).toMatchObject({ part_number: 1, method: 'PUT' })
+      expect(parts[0].upload_url).toContain('https://s3-public.example.com/')
+      expect(parts[1]).toMatchObject({ part_number: 2, method: 'PUT' })
+      expect(parts[1].upload_url).toContain('partNumber=2')
+    })
+
+    it('completes and heads multipart upload, classifying NoSuchBucket on HeadObject as non-409', async () => {
+      const sendSpy = vi
+        .spyOn(S3Client.prototype, 'send')
+        .mockResolvedValueOnce({ ETag: '"part-etag-1"' } as never)
+        .mockResolvedValueOnce({ ETag: '"part-etag-1"', ContentLength: 4096 } as never)
+
+      const driver = new S3StorageDriver(baseTarget)
+      const result = await driver.completeAndHeadMultipartUpload('1/bk_1/db.tar.gz', 'up-1', [
+        { PartNumber: 1, ETag: '"e1"' },
+      ])
+      expect(sendSpy.mock.calls[0][0]).toBeInstanceOf(CompleteMultipartUploadCommand)
+      expect(sendSpy.mock.calls[1][0]).toBeInstanceOf(HeadObjectCommand)
+      expect(result).toEqual({ etag: 'part-etag-1', bytesUploaded: 4096 })
+
+      const noSuchUpload = Object.assign(new Error('NoSuchUpload'), { name: 'NoSuchUpload' })
+      const noSuchBucket = Object.assign(new Error('NoSuchBucket'), {
+        name: 'NoSuchBucket',
+        $metadata: { httpStatusCode: 404 },
+      })
+      vi.spyOn(S3Client.prototype, 'send')
+        .mockRejectedValueOnce(noSuchUpload)
+        .mockRejectedValueOnce(noSuchBucket)
+
+      await expect(
+        driver.completeAndHeadMultipartUpload('1/bk_1/db.tar.gz', 'up-1', [
+          { PartNumber: 1, ETag: '"e1"' },
+        ]),
+      ).rejects.toBe(noSuchBucket)
     })
   })
 })

@@ -7,7 +7,13 @@ import type { StorageDriver, TestResult } from './types.js'
 
 export * from './types.js'
 export { LocalStorageDriver } from './local-driver.js'
-export { S3StorageDriver } from './s3-driver.js'
+export {
+  S3StorageDriver,
+  buildS3ObjectKey,
+  normalizeEtag,
+  normalizeS3Path,
+  type PresignPutObjectOptions,
+} from './s3-driver.js'
 export { SftpStorageDriver } from './sftp-driver.js'
 
 export function getStorageDriver(target: StorageTargetResponse): StorageDriver {

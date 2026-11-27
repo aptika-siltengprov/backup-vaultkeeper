@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { normalizeS3Path } from '../storage-drivers/s3-key.js'
+import { normalizeS3Path } from '../storage-drivers/s3-driver.js'
 
 function validateHttpUrl(
   value: string,

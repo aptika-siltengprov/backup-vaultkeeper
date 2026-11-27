@@ -1,7 +1,5 @@
-import { PutObjectCommand } from '@aws-sdk/client-s3'
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { config } from '../../../config/index.js'
-import { buildS3ObjectKey } from '../storage-drivers/s3-key.js'
+import { buildS3ObjectKey, S3StorageDriver } from '../storage-drivers/s3-driver.js'
 import { buildJobFilePrefix, validateFileName } from './backup-jobs.domain.js'
 import {
   assertActiveLease,
@@ -9,7 +7,6 @@ import {
   markInProgress,
 } from './backup-jobs-lifecycle.service.js'
 import type { UploadUrlRequestInput } from './backup-jobs.schemas.js'
-import { withS3Client } from './backup-multipart-s3.adapter.js'
 
 export interface UploadGrant {
   upload_url: string
@@ -55,19 +52,11 @@ export async function issueS3UploadGrant(
     requiredHeaders['x-amz-checksum-sha256'] = checksumBase64
   }
 
-  const command = new PutObjectCommand({
-    Bucket: target.s3_bucket!,
-    Key: objectKey,
-    ...(input.content_type ? { ContentType: input.content_type } : {}),
-    ...(input.content_length !== undefined ? { ContentLength: input.content_length } : {}),
-    ...(checksumBase64 ? { ChecksumSHA256: checksumBase64 } : {}),
+  const uploadUrl = await new S3StorageDriver(target).presignPutObject(objectKey, ttlSeconds, {
+    contentType: input.content_type,
+    contentLength: input.content_length,
+    checksumSha256Base64: checksumBase64,
   })
-
-  const uploadUrl = await withS3Client(
-    target,
-    (client) => getSignedUrl(client, command, { expiresIn: ttlSeconds }),
-    target.s3_public_endpoint,
-  )
   const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toISOString()
 
   return {
