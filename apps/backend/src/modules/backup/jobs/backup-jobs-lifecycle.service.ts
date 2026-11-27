@@ -2,8 +2,10 @@ import { db } from '../../../db.js'
 import { AppError } from '../../../utils/app-error.js'
 import { emitBackupJobFailedAlert } from '../alerts/backup-alert-emitters.js'
 import { clearOverdueAlertState } from '../alerts/backup-overdue-alerts.service.js'
-import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
-import { getStorageTargetWithSecrets } from '../storage-targets/storage-targets.store.js'
+import {
+  getStorageTargetWithSecrets,
+  requireActiveStorageTarget,
+} from '../storage-targets/storage-targets.store.js'
 import {
   buildJobFilePrefix,
   computeLeaseExpiresAt,
@@ -477,19 +479,7 @@ export function startSelfBackup(
     throw new AppError('No storage target specified and no default storage target configured', 400)
   }
 
-  const target = db
-    .prepare('SELECT id, type, status FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(targetId) as { id: number; type: string; status: string } | undefined
-
-  if (!target) {
-    throw new AppError('Storage target not found', 400)
-  }
-
-  if (target.status !== 'active') {
-    throw new AppError('Storage target is inactive', 400)
-  }
-
-  assertStorageTargetTypeEnabled(target.type)
+  requireActiveStorageTarget(targetId)
 
   if (idempotencyKey) {
     sweepExpiredJobs(projectId)

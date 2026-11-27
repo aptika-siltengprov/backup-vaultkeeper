@@ -35,18 +35,15 @@ export function maskSecret(
   return undefined
 }
 
-export function applyTypeConditionalMasks(
+/** Remove secret fields that do not belong to the Storage Target's type. */
+export function stripIrrelevantTargetFields(
   row: StorageTargetResponse,
   type: string,
 ): StorageTargetResponse {
   if (type === 's3') {
-    row.s3_access_key = maskSecret(row.s3_access_key, 's3_access_key')
-    row.s3_secret_key = maskSecret(row.s3_secret_key, 's3_secret_key')
     delete row.sftp_private_key
     delete row.sftp_password
   } else if (type === 'sftp') {
-    row.sftp_private_key = maskSecret(row.sftp_private_key, 'sftp_private_key')
-    row.sftp_password = maskSecret(row.sftp_password, 'sftp_password')
     delete row.s3_access_key
     delete row.s3_secret_key
   } else {
@@ -57,4 +54,19 @@ export function applyTypeConditionalMasks(
   }
 
   return row
+}
+
+export function applyTypeConditionalMasks(
+  row: StorageTargetResponse,
+  type: string,
+): StorageTargetResponse {
+  if (type === 's3') {
+    row.s3_access_key = maskSecret(row.s3_access_key, 's3_access_key')
+    row.s3_secret_key = maskSecret(row.s3_secret_key, 's3_secret_key')
+  } else if (type === 'sftp') {
+    row.sftp_private_key = maskSecret(row.sftp_private_key, 'sftp_private_key')
+    row.sftp_password = maskSecret(row.sftp_password, 'sftp_password')
+  }
+
+  return stripIrrelevantTargetFields(row, type)
 }

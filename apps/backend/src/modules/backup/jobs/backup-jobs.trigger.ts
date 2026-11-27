@@ -9,7 +9,7 @@ import { getActiveJobForProject } from './backup-jobs-lifecycle.service.js'
 import { decrypt } from '../../../utils/encryption.js'
 import { emitScheduledTriggerRejectedAlert } from '../alerts/backup-alert-emitters.js'
 import { logger } from '../../../utils/logger.js'
-import { assertStorageTargetTypeEnabled } from '../storage-targets/storage-targets.domain.js'
+import { requireActiveStorageTarget } from '../storage-targets/storage-targets.store.js'
 
 export interface TriggerBackupOpts {
   mode: 'manual' | 'scheduled'
@@ -132,18 +132,7 @@ export async function triggerProjectBackup(
         )
       }
 
-      const target = db
-        .prepare('SELECT id, type, status, deleted_at FROM storage_targets WHERE id = ?')
-        .get(resolvedTargetId) as
-        { id: number; type: string; status: string; deleted_at: string | null } | undefined
-
-      if (!target || target.deleted_at !== null) {
-        throw new AppError('Storage target not found', 400)
-      }
-      if (target.status !== 'active') {
-        throw new AppError('Storage target is inactive', 400)
-      }
-      assertStorageTargetTypeEnabled(target.type)
+      requireActiveStorageTarget(resolvedTargetId)
 
       const activeJob = getActiveJobForProject(projectId)
       if (activeJob) {

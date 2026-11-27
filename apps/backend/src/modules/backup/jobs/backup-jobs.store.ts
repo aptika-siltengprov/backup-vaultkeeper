@@ -9,6 +9,7 @@ import {
 } from './backup-jobs.schemas.js'
 import { allowedTransitions } from './backup-jobs.domain.js'
 import { parseOrThrow } from '../../../utils/validation.js'
+import { requireActiveStorageTarget } from '../storage-targets/storage-targets.store.js'
 
 const TRIGGERED_TIMEOUT_MS = 30_000
 
@@ -177,18 +178,7 @@ export function createJob(input: Record<string, unknown>): BackupJob {
     throw new AppError('project_id or app_id is required', 400)
   }
 
-  const target = db
-    .prepare('SELECT id, status, deleted_at FROM storage_targets WHERE id = ?')
-    .get(data.storage_target_id) as
-    { id: number; status: string; deleted_at: string | null } | undefined
-
-  if (!target || target.deleted_at !== null) {
-    throw new AppError('Storage target not found', 400)
-  }
-
-  if (target.status !== 'active') {
-    throw new AppError('Storage target is inactive', 400)
-  }
+  requireActiveStorageTarget(data.storage_target_id, { checkTypeEnabled: false })
 
   const now = new Date().toISOString()
   const triggeredAt = data.triggered_at ?? now

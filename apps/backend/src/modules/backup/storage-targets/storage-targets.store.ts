@@ -13,6 +13,7 @@ import {
 import {
   applyTypeConditionalMasks,
   assertStorageTargetTypeEnabled,
+  stripIrrelevantTargetFields,
 } from './storage-targets.domain.js'
 import { testConnection, type TestResult } from '../storage-drivers/index.js'
 
@@ -42,6 +43,56 @@ function decryptSecret(
   return val
 }
 
+const STORAGE_TARGET_COLUMNS = `
+  id, name, type, status, description, created_at, updated_at, deleted_at,
+  s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
+  local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
+`
+
+function loadStorageTargetRow(
+  id: number,
+  options?: { includeDeleted?: boolean },
+): StorageTargetResponse | null {
+  const deletedFilter = options?.includeDeleted ? '' : ' AND deleted_at IS NULL'
+  const row = db
+    .prepare(`SELECT ${STORAGE_TARGET_COLUMNS} FROM storage_targets WHERE id = ?${deletedFilter}`)
+    .get(id) as StorageTargetResponse | undefined
+  return row ?? null
+}
+
+function decryptTargetSecrets(
+  row: StorageTargetResponse,
+  options?: { maskOnFailure?: boolean },
+): StorageTargetResponse {
+  if (row.s3_access_key) row.s3_access_key = decryptSecret(row.s3_access_key, options)
+  if (row.s3_secret_key) row.s3_secret_key = decryptSecret(row.s3_secret_key, options)
+  if (row.sftp_private_key) row.sftp_private_key = decryptSecret(row.sftp_private_key, options)
+  if (row.sftp_password) row.sftp_password = decryptSecret(row.sftp_password, options)
+  return row
+}
+
+/** Validate that a Storage Target exists, is not soft-deleted, is active, and has an enabled type. */
+export function requireActiveStorageTarget(
+  id: number,
+  options?: { checkTypeEnabled?: boolean },
+): { id: number; type: string; status: string } {
+  const target = db
+    .prepare('SELECT id, type, status, deleted_at FROM storage_targets WHERE id = ?')
+    .get(id) as { id: number; type: string; status: string; deleted_at: string | null } | undefined
+
+  if (!target || target.deleted_at !== null) {
+    throw new AppError('Storage target not found', 400)
+  }
+  if (target.status !== 'active') {
+    throw new AppError('Storage target is inactive', 400)
+  }
+  if (options?.checkTypeEnabled !== false) {
+    assertStorageTargetTypeEnabled(target.type)
+  }
+
+  return { id: target.id, type: target.type, status: target.status }
+}
+
 function getRawStorageTargetRow(id: number): { id: number; name: string; type: string } | null {
   const row = db
     .prepare('SELECT id, name, type FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
@@ -66,30 +117,10 @@ export function listStorageTargets(): StorageTargetResponse[] {
 }
 
 export function getStorageTargetById(id: number): StorageTargetResponse | null {
-  const row = db
-    .prepare(
-      `
-      SELECT 
-        id, name, type, status, description, created_at, updated_at, deleted_at,
-        s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
-        local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
-      FROM storage_targets
-      WHERE id = ? AND deleted_at IS NULL
-      `,
-    )
-    .get(id) as StorageTargetResponse | undefined
-
+  const row = loadStorageTargetRow(id)
   if (!row) return null
 
-  if (row.s3_access_key)
-    row.s3_access_key = decryptSecret(row.s3_access_key, { maskOnFailure: true })
-  if (row.s3_secret_key)
-    row.s3_secret_key = decryptSecret(row.s3_secret_key, { maskOnFailure: true })
-  if (row.sftp_private_key)
-    row.sftp_private_key = decryptSecret(row.sftp_private_key, { maskOnFailure: true })
-  if (row.sftp_password)
-    row.sftp_password = decryptSecret(row.sftp_password, { maskOnFailure: true })
-
+  decryptTargetSecrets(row, { maskOnFailure: true })
   return applyTypeConditionalMasks(row, row.type)
 }
 
@@ -97,47 +128,13 @@ export function getStorageTargetWithSecrets(
   id: number,
   options?: { includeDeleted?: boolean },
 ): StorageTargetResponse {
-  const deletedFilter = options?.includeDeleted ? '' : ' AND deleted_at IS NULL'
-  const row = db
-    .prepare(
-      `
-      SELECT 
-        id, name, type, status, description, created_at, updated_at, deleted_at,
-        s3_endpoint, s3_public_endpoint, s3_region, s3_bucket, s3_access_key, s3_secret_key, s3_path,
-        local_path, sftp_host, sftp_port, sftp_username, sftp_private_key, sftp_password, sftp_path
-      FROM storage_targets
-      WHERE id = ?${deletedFilter}
-      `,
-    )
-    .get(id) as StorageTargetResponse | undefined
-
+  const row = loadStorageTargetRow(id, options)
   if (!row) {
     throw new AppError('Storage target not found', 404)
   }
 
-  if (row.s3_access_key)
-    row.s3_access_key = decryptSecret(row.s3_access_key, { maskOnFailure: true })
-  if (row.s3_secret_key)
-    row.s3_secret_key = decryptSecret(row.s3_secret_key, { maskOnFailure: true })
-  if (row.sftp_private_key)
-    row.sftp_private_key = decryptSecret(row.sftp_private_key, { maskOnFailure: true })
-  if (row.sftp_password)
-    row.sftp_password = decryptSecret(row.sftp_password, { maskOnFailure: true })
-
-  if (row.type === 's3') {
-    delete row.sftp_private_key
-    delete row.sftp_password
-  } else if (row.type === 'sftp') {
-    delete row.s3_access_key
-    delete row.s3_secret_key
-  } else {
-    delete row.s3_access_key
-    delete row.s3_secret_key
-    delete row.sftp_private_key
-    delete row.sftp_password
-  }
-
-  return row
+  decryptTargetSecrets(row, { maskOnFailure: true })
+  return stripIrrelevantTargetFields(row, row.type)
 }
 
 export function createStorageTarget(body: Record<string, unknown>): StorageTargetResponse {
@@ -236,20 +233,13 @@ export function createStorageTarget(body: Record<string, unknown>): StorageTarge
 }
 
 export async function testStorageTargetConnection(id: number): Promise<TestResult> {
-  const target = db
-    .prepare('SELECT * FROM storage_targets WHERE id = ? AND deleted_at IS NULL')
-    .get(id) as StorageTargetResponse | undefined
-
+  const target = loadStorageTargetRow(id)
   if (!target) {
     throw new AppError('Storage target not found', 404)
   }
 
   assertStorageTargetTypeEnabled(target.type)
-
-  if (target.s3_access_key) target.s3_access_key = decryptSecret(target.s3_access_key)
-  if (target.s3_secret_key) target.s3_secret_key = decryptSecret(target.s3_secret_key)
-  if (target.sftp_private_key) target.sftp_private_key = decryptSecret(target.sftp_private_key)
-  if (target.sftp_password) target.sftp_password = decryptSecret(target.sftp_password)
+  decryptTargetSecrets(target)
 
   return testConnection(target)
 }
