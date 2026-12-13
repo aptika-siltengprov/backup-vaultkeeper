@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1] - 2026-12-13
+
+### Configuration
+
+- Removed explicit `name:` overrides on Docker Compose volumes and the `default` network in `compose.yaml` and `compose.prod.yaml` so all volumes and networks are scoped to the Compose project prefix (`<project>_*`). Existing deployments using the previous unprefixed names (`meebackup-db`, `meebackup-uploads`, `meebackup-backups`, `meebackup-rustfs`, `meebackup-network`) will need data migrated or `COMPOSE_PROJECT_NAME` / external volumes configured.
+
 ## [0.1.0] - 2026-12-13
 
 Initial release of **MeeAtWork**, a self-hosted personal multitool and unified workspace for Project Hub, Task Management, Backup Monitoring, and Uptime Monitoring.
@@ -21,4 +27,5 @@ Initial release of **MeeAtWork**, a self-hosted personal multitool and unified w
 - Hardened SSRF guards on alert webhooks, path traversal prevention on backup downloads, S3 key normalization, and concurrent `/result` and multipart `/complete` idempotency.
 - Decoupled backup-client rate limiting from browser IP rate limiting and aligned Better Auth `meeatwork` cookie prefix.
 
+[0.1.1]: https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/aptika-siltengprov/backup-vaultkeeper/releases/tag/v0.1.0
