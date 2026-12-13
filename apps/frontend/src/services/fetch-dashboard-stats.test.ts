@@ -24,6 +24,8 @@ describe('fetchDashboardStats', () => {
           duration_seconds: 240,
           error_message: null,
           failure_reason: null,
+          file_name: null,
+          file_path: null,
           callback_url: null,
           created_at: '2026-06-21T10:00:00.000Z',
           updated_at: '2026-06-21T10:05:00.000Z',
@@ -67,6 +69,8 @@ describe('fetchDashboardStats', () => {
           durationSeconds: 240,
           errorMessage: null,
           failureReason: null,
+          fileName: null,
+          filePath: null,
           callbackUrl: null,
           createdAt: '2026-06-21T10:00:00.000Z',
           updatedAt: '2026-06-21T10:05:00.000Z',
@@ -80,6 +84,7 @@ describe('fetchDashboardStats', () => {
       },
       activeJobsCount: 1,
       overdueProjects: [],
+      verificationFailedProjects: [],
     })
   })
 
