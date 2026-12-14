@@ -111,7 +111,7 @@ export const config: Config = {
   ),
   rateLimitMaxRequests: parsePositiveIntEnv(
     'RATE_LIMIT_MAX_REQUESTS',
-    getEnvVar('RATE_LIMIT_MAX_REQUESTS', '100'),
+    getEnvVar('RATE_LIMIT_MAX_REQUESTS', '500'),
   ),
   authRateLimitWindowMs: parsePositiveIntEnv(
     'AUTH_RATE_LIMIT_WINDOW_MS',
