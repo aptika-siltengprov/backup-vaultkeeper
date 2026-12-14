@@ -225,14 +225,9 @@ services:
 
 volumes:
   meebackup-db:
-    name: meebackup-db
   meebackup-uploads:
-    name: meebackup-uploads
   meebackup-backups:
-    name: meebackup-backups
   rustfs-data:
-    name: meebackup-rustfs
 
 networks:
-  default:
-    name: meebackup-network
+  default: {}
