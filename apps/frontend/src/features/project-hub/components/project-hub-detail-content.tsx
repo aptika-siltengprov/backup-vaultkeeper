@@ -14,13 +14,16 @@ import { usePageHeader } from '@/hooks/use-page-header'
 import {
   RiAddLine,
   RiArchiveLine,
+  RiDashboard2Line,
   RiDeleteBinLine,
   RiEditLine,
   RiPlayLine,
+  RiPulseLine,
   RiPushpinFill,
   RiPushpinLine,
   RiRestartLine,
   RiSettings4Line,
+  RiTaskLine,
 } from '@remixicon/react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -174,15 +177,19 @@ export function ProjectHubDetailContent({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <TabsList>
             <TabsTrigger className="data-active:bg-background!" value="overview">
+              <RiDashboard2Line className="h-4 w-4" />
               Overview
             </TabsTrigger>
             <TabsTrigger className="data-active:bg-background!" value="tasks">
+              <RiTaskLine className="h-4 w-4" />
               Tasks
             </TabsTrigger>
             <TabsTrigger className="data-active:bg-background!" value="backups">
+              <RiArchiveLine className="h-4 w-4" />
               Backups
             </TabsTrigger>
             <TabsTrigger className="data-active:bg-background!" value="uptime">
+              <RiPulseLine className="h-4 w-4" />
               Uptime
             </TabsTrigger>
           </TabsList>

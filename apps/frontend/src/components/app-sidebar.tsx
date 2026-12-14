@@ -1,5 +1,6 @@
 import { NavMain } from '@/components/nav-main'
 import { NavUser } from '@/components/nav-user'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ProjectAvatar, ProjectModal } from '@/features/projects'
 import {
   fetchProjectHubSummaries,
@@ -96,6 +97,87 @@ const data: {
   ],
 }
 
+const PINNED_PROJECT_TABS = [
+  { label: 'Overview', tab: 'overview', icon: RiDashboard2Line },
+  { label: 'Tasks', tab: 'tasks', icon: RiTaskLine },
+  { label: 'Backups', tab: 'backups', icon: RiArchiveLine },
+  { label: 'Uptime', tab: 'uptime', icon: RiPulseLine },
+] as const
+
+function PinnedProjectItem({ project }: { project: ProjectHubSummaryItem }) {
+  const [open, setOpen] = React.useState(false)
+  const closeTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const projectId = String(project.id)
+
+  const handleMouseEnter = () => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current)
+      closeTimeoutRef.current = null
+    }
+    setOpen(true)
+  }
+
+  const handleMouseLeave = () => {
+    closeTimeoutRef.current = setTimeout(() => {
+      setOpen(false)
+    }, 150)
+  }
+
+  React.useEffect(() => {
+    return () => {
+      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current)
+    }
+  }, [])
+
+  return (
+    <SidebarMenuItem onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <SidebarMenuButton asChild>
+            <Link to="/projects/$projectId" params={{ projectId }}>
+              <ProjectAvatar name={project.name} logoPath={project.logoUrl} size="xs" />
+              <span className="truncate">{project.name}</span>
+            </Link>
+          </SidebarMenuButton>
+        </PopoverTrigger>
+        <PopoverContent
+          side="right"
+          align="start"
+          sideOffset={8}
+          className="w-56 p-2"
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
+          <div className="mb-1.5 flex items-center gap-2 border-b px-1 pb-1.5">
+            <ProjectAvatar name={project.name} logoPath={project.logoUrl} size="xs" />
+            <span className="truncate text-xs font-medium text-popover-foreground">
+              {project.name}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {PINNED_PROJECT_TABS.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.tab}
+                  to="/projects/$projectId"
+                  params={{ projectId }}
+                  search={{ tab: item.tab }}
+                  onClick={() => setOpen(false)}
+                  className="flex flex-col items-center justify-center gap-1 rounded-md border border-border/60 bg-muted/30 px-2 py-2.5 text-xs font-medium text-popover-foreground transition-colors hover:border-border hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </SidebarMenuItem>
+  )
+}
+
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session } = useSession()
   const router = useRouter()
@@ -168,14 +250,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {pinnedProjects.map((project) => (
-                <SidebarMenuItem key={project.id}>
-                  <SidebarMenuButton asChild tooltip={project.name}>
-                    <Link to="/projects/$projectId" params={{ projectId: String(project.id) }}>
-                      <ProjectAvatar name={project.name} logoPath={project.logoUrl} size="xs" />
-                      <span className="truncate">{project.name}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                <PinnedProjectItem key={project.id} project={project} />
               ))}
             </SidebarMenu>
           </SidebarGroup>

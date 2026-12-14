@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AppSidebar } from './app-sidebar'
 import { SidebarProvider } from './ui/sidebar'
 import { TooltipProvider } from './ui/tooltip'
@@ -204,5 +204,30 @@ describe('AppSidebar', () => {
     await waitFor(() => {
       expect(screen.queryByRole('link', { name: /pinned first/i })).not.toBeInTheDocument()
     })
+  })
+
+  it('opens a hover popover submenu with tab shortcuts for pinned projects', async () => {
+    renderSidebar()
+
+    const pinnedFirst = await screen.findByRole('link', { name: /pinned first/i })
+    fireEvent.mouseEnter(pinnedFirst)
+
+    const popover = await screen.findByRole('dialog')
+    expect(within(popover).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'href',
+      '/projects/2?tab=overview',
+    )
+    expect(within(popover).getByRole('link', { name: 'Tasks' })).toHaveAttribute(
+      'href',
+      '/projects/2?tab=tasks',
+    )
+    expect(within(popover).getByRole('link', { name: 'Backups' })).toHaveAttribute(
+      'href',
+      '/projects/2?tab=backups',
+    )
+    expect(within(popover).getByRole('link', { name: 'Uptime' })).toHaveAttribute(
+      'href',
+      '/projects/2?tab=uptime',
+    )
   })
 })
