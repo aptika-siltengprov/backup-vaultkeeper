@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0] - 2026-12-14
+
+### Features
+
+- Add temporary agent keys and rate-limited tasks API (`e6d71d1`)
+- Add `/tasks` cross-project directory and month strip (`d69b146`)
+- Add pinned project hover grid menu and detail tab icons (`0b2d7a7`)
+
+### Fixes
+
+- Use `INT` instead of `SIGINT` in `Makefile` `dev` trap (`5c9500b`)
+
+### Configuration
+
+- Increase default API rate limit to 500 (`099e98a`)
+
+[0.2.0]: https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.1.1...v0.2.0
+
 ## [0.1.1] - 2026-12-13
 
 ### Configuration
