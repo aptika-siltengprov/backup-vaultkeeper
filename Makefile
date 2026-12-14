@@ -6,7 +6,7 @@
 .PHONY: s3-up s3-down
 
 dev:
-	@(trap 'kill 0' SIGINT; make dev-backend & make dev-frontend & make dev-scheduler & make dev-worker & wait)
+	@(trap 'kill 0' INT; make dev-backend & make dev-frontend & make dev-scheduler & make dev-worker & wait)
 
 dev-backend:
 	pnpm --filter meeatwork-backend run dev
