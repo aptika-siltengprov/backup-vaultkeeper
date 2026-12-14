@@ -86,10 +86,10 @@ describe('Design System Page & Sidebar Navigation', { timeout: 15000 }, () => {
     })
   })
 
-  it('renders Development group with Design System menu link on sidebar', async () => {
+  it('renders Admin group with Design System menu link on sidebar', async () => {
     renderDesignSystemApp()
 
-    expect(await screen.findByText('Development')).toBeInTheDocument()
+    expect(await screen.findByText('Admin')).toBeInTheDocument()
     const links = screen.getAllByRole('link', { name: /design system/i })
     expect(links.length).toBeGreaterThanOrEqual(1)
     expect(links[0]).toHaveAttribute('href', '/design-system')
