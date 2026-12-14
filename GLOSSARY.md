@@ -249,6 +249,10 @@ _Avoid_: Milestone status, active/inactive
 A cross-project home view surfacing non-Done, unarchived Tasks from active Projects across three mutually exclusive sections: `Overdue`, `In progress` (which includes `Testing`), and `Due in the next 7 days`.
 _Avoid_: Dashboard, inbox, today view, my tasks
 
+**All Tasks**:
+A cross-project directory of all unarchived Tasks from active Projects (including `Done`), paired with a full-month day-count calendar strip for filtering by due date.
+_Avoid_: Task list, global tasks, task index, master tasks
+
 ### Uptime Monitoring
 
 **Service**:

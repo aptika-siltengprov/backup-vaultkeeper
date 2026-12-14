@@ -24,6 +24,7 @@ export * from './tasks/tasks.store.js'
 export * from './tasks/subtasks.store.js'
 export * from './tasks/task-reorder.js'
 export * from './tasks/archived-tasks.store.js'
+export * from './tasks/all-tasks.store.js'
 export { tasksRouter } from './tasks/tasks.routes.js'
 export { subtasksRouter } from './tasks/subtasks.routes.js'
 

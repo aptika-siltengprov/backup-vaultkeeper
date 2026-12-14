@@ -177,6 +177,7 @@ describe('AppSidebar', () => {
       '/uptime/incidents',
     )
     expect(screen.getByRole('link', { name: /my focus/i })).toHaveAttribute('href', '/my-focus')
+    expect(screen.getByRole('link', { name: /all tasks/i })).toHaveAttribute('href', '/tasks')
     expect(screen.getByRole('link', { name: /calendar/i })).toHaveAttribute('href', '/calendar')
     expect(screen.getByRole('link', { name: /archived/i })).toHaveAttribute('href', '/archived')
   })

@@ -7,11 +7,19 @@ import { getCalendarItems } from './calendar.store.js'
 import { deleteTask, getTaskByIdOrKey, updateTask } from './tasks.store.js'
 import { createSubtask } from './subtasks.store.js'
 import { listArchivedTasks } from './archived-tasks.store.js'
+import { listAllActiveTasks } from './all-tasks.store.js'
 import { wrap } from '../../../utils/wrap.js'
 
 const router = Router()
 
 router.use(requireAuth)
+
+router.get(
+  '/',
+  wrap((_req, res) => {
+    res.json(listAllActiveTasks())
+  }),
+)
 
 router.get(
   '/calendar',

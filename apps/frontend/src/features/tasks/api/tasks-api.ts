@@ -19,6 +19,12 @@ export type ReorderTasksResult = VoidResult
 export type ArchiveDoneResult =
   { success: true; archivedCount: number } | { success: false; error: string }
 
+export async function fetchAllTasks(signal?: AbortSignal): Promise<TaskWithProjectRecord[]> {
+  const res = await fetch('/api/tasks', { signal })
+  if (!res.ok) throw new Error('Failed to fetch tasks')
+  return (await res.json()) as TaskWithProjectRecord[]
+}
+
 export async function fetchProjectTasks(
   projectId: number,
   archived = false,

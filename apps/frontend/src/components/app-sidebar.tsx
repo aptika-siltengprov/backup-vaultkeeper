@@ -33,6 +33,7 @@ import {
   RiPaletteLine,
   RiPulseLine,
   RiServerLine,
+  RiTaskLine,
   RiUserLine,
 } from '@remixicon/react'
 import { Link, useRouter } from '@tanstack/react-router'
@@ -182,6 +183,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Link to="/my-focus">
                     <RiFocus3Line />
                     <span>My Focus</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="All Tasks">
+                  <Link to="/tasks">
+                    <RiTaskLine />
+                    <span>All Tasks</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

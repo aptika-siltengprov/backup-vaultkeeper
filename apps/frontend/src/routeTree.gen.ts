@@ -18,6 +18,7 @@ import { Route as AuthCalendarRouteImport } from './routes/_auth/calendar'
 import { Route as AuthClientDocsRouteImport } from './routes/_auth/client-docs'
 import { Route as AuthDesignSystemRouteImport } from './routes/_auth/design-system'
 import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
+import { Route as AuthTasksRouteImport } from './routes/_auth/tasks'
 import { Route as AuthUptimeRouteImport } from './routes/_auth/uptime'
 import { Route as AuthBackupKeysIndexRouteImport } from './routes/_auth/backup-keys/index'
 import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
@@ -80,6 +81,11 @@ const AuthDesignSystemRoute = AuthDesignSystemRouteImport.update({
 const AuthMyFocusRoute = AuthMyFocusRouteImport.update({
   id: '/my-focus',
   path: '/my-focus',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthTasksRoute = AuthTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthUptimeRoute = AuthUptimeRouteImport.update({
@@ -194,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/client-docs': typeof AuthClientDocsRoute
   '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
+  '/tasks': typeof AuthTasksRoute
   '/uptime': typeof AuthUptimeRouteWithChildren
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/uptime/incidents': typeof AuthUptimeIncidentsRouteWithChildren
@@ -222,6 +229,7 @@ export interface FileRoutesByTo {
   '/client-docs': typeof AuthClientDocsRoute
   '/design-system': typeof AuthDesignSystemRoute
   '/my-focus': typeof AuthMyFocusRoute
+  '/tasks': typeof AuthTasksRoute
   '/': typeof AuthIndexRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
   '/backup-keys': typeof AuthBackupKeysIndexRoute
@@ -249,6 +257,7 @@ export interface FileRoutesById {
   '/_auth/client-docs': typeof AuthClientDocsRoute
   '/_auth/design-system': typeof AuthDesignSystemRoute
   '/_auth/my-focus': typeof AuthMyFocusRoute
+  '/_auth/tasks': typeof AuthTasksRoute
   '/_auth/uptime': typeof AuthUptimeRouteWithChildren
   '/_auth/': typeof AuthIndexRoute
   '/_auth/projects/$projectId': typeof AuthProjectsProjectIdRoute
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/client-docs'
     | '/design-system'
     | '/my-focus'
+    | '/tasks'
     | '/uptime'
     | '/projects/$projectId'
     | '/uptime/incidents'
@@ -309,6 +319,7 @@ export interface FileRouteTypes {
     | '/client-docs'
     | '/design-system'
     | '/my-focus'
+    | '/tasks'
     | '/'
     | '/projects/$projectId'
     | '/backup-keys'
@@ -335,6 +346,7 @@ export interface FileRouteTypes {
     | '/_auth/client-docs'
     | '/_auth/design-system'
     | '/_auth/my-focus'
+    | '/_auth/tasks'
     | '/_auth/uptime'
     | '/_auth/'
     | '/_auth/projects/$projectId'
@@ -425,6 +437,13 @@ declare module '@tanstack/react-router' {
       path: '/my-focus'
       fullPath: '/my-focus'
       preLoaderRoute: typeof AuthMyFocusRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/tasks': {
+      id: '/_auth/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof AuthTasksRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/uptime': {
@@ -627,6 +646,7 @@ interface AuthRouteChildren {
   AuthClientDocsRoute: typeof AuthClientDocsRoute
   AuthDesignSystemRoute: typeof AuthDesignSystemRoute
   AuthMyFocusRoute: typeof AuthMyFocusRoute
+  AuthTasksRoute: typeof AuthTasksRoute
   AuthUptimeRoute: typeof AuthUptimeRouteWithChildren
   AuthIndexRoute: typeof AuthIndexRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
@@ -646,6 +666,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthClientDocsRoute: AuthClientDocsRoute,
   AuthDesignSystemRoute: AuthDesignSystemRoute,
   AuthMyFocusRoute: AuthMyFocusRoute,
+  AuthTasksRoute: AuthTasksRoute,
   AuthUptimeRoute: AuthUptimeRouteWithChildren,
   AuthIndexRoute: AuthIndexRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
