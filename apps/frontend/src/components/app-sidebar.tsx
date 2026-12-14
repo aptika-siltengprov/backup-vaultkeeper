@@ -44,7 +44,9 @@ import { Button } from './ui/button'
 
 const data: {
   navMain: SidebarNavItem[]
+  navCredentials: SidebarNavItem[]
   navUptime: SidebarNavItem[]
+  navAdmin: SidebarNavItem[]
 } = {
   navMain: [
     {
@@ -52,6 +54,13 @@ const data: {
       url: '/',
       icon: <RiDashboard2Line />,
     },
+    {
+      title: 'Storage Targets',
+      url: '/storage-targets',
+      icon: <RiServerLine />,
+    },
+  ],
+  navCredentials: [
     {
       title: 'Backup Keys',
       url: '/backup-keys',
@@ -61,21 +70,6 @@ const data: {
       title: 'Agent Keys',
       url: '/agent-keys',
       icon: <RiRobot2Line />,
-    },
-    {
-      title: 'Storage Targets',
-      url: '/storage-targets',
-      icon: <RiServerLine />,
-    },
-    {
-      title: 'Client Docs',
-      url: '/client-docs',
-      icon: <RiBookOpenLine />,
-    },
-    {
-      title: 'Manage User',
-      url: '/users',
-      icon: <RiUserLine />,
     },
   ],
   navUptime: [
@@ -93,6 +87,23 @@ const data: {
       title: 'Incidents',
       url: '/uptime/incidents',
       icon: <RiAlarmWarningLine />,
+    },
+  ],
+  navAdmin: [
+    {
+      title: 'Manage User',
+      url: '/users',
+      icon: <RiUserLine />,
+    },
+    {
+      title: 'Client Docs',
+      url: '/client-docs',
+      icon: <RiBookOpenLine />,
+    },
+    {
+      title: 'Design System',
+      url: '/design-system',
+      icon: <RiPaletteLine />,
     },
   ],
 }
@@ -255,6 +266,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             </SidebarMenu>
           </SidebarGroup>
           <NavMain items={data.navMain} label="Backups" />
+          <NavMain items={data.navCredentials} label="Credentials" />
           <NavMain items={data.navUptime} label="Uptime" />
           <SidebarGroup>
             <SidebarGroupLabel>Tasks</SidebarGroupLabel>
@@ -293,19 +305,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroup>
-          <SidebarGroup>
-            <SidebarGroupLabel>Development</SidebarGroupLabel>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Design System">
-                  <Link to="/design-system">
-                    <RiPaletteLine />
-                    <span>Design System</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroup>
+          <NavMain items={data.navAdmin} label="Admin" />
         </SidebarContent>
       </Sidebar>
       <ProjectModal
