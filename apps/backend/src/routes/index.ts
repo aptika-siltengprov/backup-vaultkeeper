@@ -10,6 +10,7 @@ import {
 } from '../modules/backup/index.js'
 import { projectsRouter } from '../modules/projects/index.js'
 import {
+  agentKeysRouter,
   milestonesRouter,
   tasksRouter,
   subtasksRouter,
@@ -30,6 +31,7 @@ router.use('/storage-targets', storageTargetsRouter)
 router.use('/backup-jobs', backupJobsRouter)
 router.use('/dashboard', backupDashboardRouter)
 router.use('/projects', projectsRouter)
+router.use('/agent-keys', agentKeysRouter)
 router.use('/milestones', milestonesRouter)
 router.use('/tasks', tasksRouter)
 router.use('/subtasks', subtasksRouter)

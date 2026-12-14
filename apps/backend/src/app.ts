@@ -9,6 +9,7 @@ import { notFoundHandler } from './middlewares/not-found-handler.js'
 import { requestLogger } from './middlewares/request-logger.js'
 import { authHandler as handler } from './platform/index.js'
 import { isBackupClientPath } from './modules/backup/index.js'
+import { isAgentKeyBearerRequest, isTasksAgentPath } from './modules/tasks/index.js'
 import { signUpGuard } from './middlewares/signup-guard.js'
 import path from 'node:path'
 
@@ -71,8 +72,11 @@ const limiter = rateLimit({
   max: config.rateLimitMaxRequests,
   standardHeaders: true,
   legacyHeaders: false,
-  // Auth routes and Backup Key client routes have their own dedicated limiters.
-  skip: (req) => req.path.startsWith('/api/auth/ba') || isBackupClientPath(req.path),
+  // Auth routes, Backup Key client routes, and Tasks Agent Key routes have their own dedicated limiters.
+  skip: (req) =>
+    req.path.startsWith('/api/auth/ba') ||
+    isBackupClientPath(req.path) ||
+    (isTasksAgentPath(req.path) && isAgentKeyBearerRequest(req)),
 })
 app.use(limiter)
 

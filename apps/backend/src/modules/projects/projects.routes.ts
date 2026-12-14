@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { wrap } from '../../utils/wrap.js'
 import { AppError } from '../../utils/app-error.js'
 import { parseOrThrow, parseId } from '../../utils/validation.js'
-import { requireAuth, validateUrlNotSSRF } from '../../platform/index.js'
+import { validateUrlNotSSRF } from '../../platform/index.js'
 import { config } from '../../config/index.js'
 import { uploadLogo } from '../../middlewares/upload-middleware.js'
 import { createProjectSchema, updateProjectSchema } from './projects.schemas.js'
@@ -16,28 +16,36 @@ import {
   regenerateProjectTriggerToken,
 } from './projects.store.js'
 import {
+  assertAgentProjectAccess,
   createMilestoneSchema,
+  createTaskSchema,
+  forbidAgentKey,
+  getAgentAllowedProjectIds,
+  isAgentRequest,
   listMilestonesForProject,
   createMilestone,
-  createTaskSchema,
-  reorderTasksSchema,
   listTasksForProject,
   createTask,
+  reorderTasksSchema,
   reorderTasks,
   archiveDoneTasks,
+  requireTasksAuth,
 } from '../tasks/index.js'
 
 const router = Router()
 
-// Protect all project routes
-router.use(requireAuth)
+// Protect all project routes (supports Agent Key for Tasks-scoped read/task access)
+router.use(requireTasksAuth)
 
 router.get(
   '/',
   wrap((req, res) => {
-    const includeArchived = req.query.includeArchived === 'true'
+    const includeArchived = !isAgentRequest(req) && req.query.includeArchived === 'true'
     const projects = listProjects(includeArchived)
-    res.json(projects)
+    const allowedProjectIds = getAgentAllowedProjectIds(req)
+    res.json(
+      allowedProjectIds ? projects.filter((p) => allowedProjectIds.includes(p.id)) : projects,
+    )
   }),
 )
 
@@ -51,6 +59,7 @@ router.get(
 
 router.post(
   '/',
+  forbidAgentKey,
   uploadLogo,
   wrap(async (req, res) => {
     const input = parseOrThrow(createProjectSchema, req.body)
@@ -65,6 +74,7 @@ router.get(
   '/:projectId',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const project = getProjectById(projectId)
     res.json(project)
   }),
@@ -89,11 +99,12 @@ const handleUpdateProject = wrap(async (req, res) => {
   res.json(project)
 })
 
-router.patch('/:projectId', uploadLogo, handleUpdateProject)
-router.put('/:projectId', uploadLogo, handleUpdateProject)
+router.patch('/:projectId', forbidAgentKey, uploadLogo, handleUpdateProject)
+router.put('/:projectId', forbidAgentKey, uploadLogo, handleUpdateProject)
 
 router.post(
   '/:projectId/trigger-token/regenerate',
+  forbidAgentKey,
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
     const result = regenerateProjectTriggerToken(projectId)
@@ -103,6 +114,7 @@ router.post(
 
 router.delete(
   '/:projectId',
+  forbidAgentKey,
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
     deleteProject(projectId)
@@ -114,6 +126,7 @@ router.get(
   '/:projectId/milestones',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const milestones = listMilestonesForProject(projectId)
     res.json(milestones)
   }),
@@ -123,6 +136,7 @@ router.post(
   '/:projectId/milestones',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const input = parseOrThrow(createMilestoneSchema, req.body)
     const milestone = createMilestone(projectId, input)
     res.status(201).json(milestone)
@@ -133,6 +147,7 @@ router.get(
   '/:projectId/tasks',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const archived = req.query.archived === 'true'
     const tasks = listTasksForProject(projectId, archived)
     res.json(tasks)
@@ -143,6 +158,7 @@ router.post(
   '/:projectId/tasks',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const input = parseOrThrow(createTaskSchema, req.body)
     const task = createTask(projectId, input)
     res.status(201).json(task)
@@ -153,6 +169,7 @@ router.post(
   '/:projectId/tasks/reorder',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const input = parseOrThrow(reorderTasksSchema, req.body)
     const result = reorderTasks(projectId, input)
     res.json(result)
@@ -163,6 +180,7 @@ router.post(
   '/:projectId/tasks/archive-done',
   wrap((req, res) => {
     const projectId = parseId(req.params.projectId, 'Project ID')
+    assertAgentProjectAccess(req, projectId)
     const result = archiveDoneTasks(projectId)
     res.json(result)
   }),

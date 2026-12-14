@@ -5,6 +5,11 @@ export function generateKey(): string {
   return `mw_${randomHex}`
 }
 
+export function generateAgentKey(): string {
+  const randomHex = crypto.randomBytes(32).toString('hex')
+  return `mw_ag_${randomHex}`
+}
+
 export function hashKey(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex')
 }

@@ -37,6 +37,9 @@ interface Config {
   authRateLimitMaxRequests: number
   backupClientRateLimitWindowMs: number
   backupClientRateLimitMaxRequests: number
+  agentKeyRateLimitWindowMs: number
+  agentKeyRateLimitMaxRequests: number
+  agentKeyMaxTtlDays: number
   isDev: boolean
   isProd: boolean
   isTest: boolean
@@ -128,6 +131,18 @@ export const config: Config = {
   backupClientRateLimitMaxRequests: parsePositiveIntEnv(
     'BACKUP_CLIENT_RATE_LIMIT_MAX_REQUESTS',
     getEnvVar('BACKUP_CLIENT_RATE_LIMIT_MAX_REQUESTS', '2000'),
+  ),
+  agentKeyRateLimitWindowMs: parsePositiveIntEnv(
+    'AGENT_KEY_RATE_LIMIT_WINDOW_MS',
+    getEnvVar('AGENT_KEY_RATE_LIMIT_WINDOW_MS', '900000'),
+  ),
+  agentKeyRateLimitMaxRequests: parsePositiveIntEnv(
+    'AGENT_KEY_RATE_LIMIT_MAX_REQUESTS',
+    getEnvVar('AGENT_KEY_RATE_LIMIT_MAX_REQUESTS', '2000'),
+  ),
+  agentKeyMaxTtlDays: parsePositiveIntEnv(
+    'AGENT_KEY_MAX_TTL_DAYS',
+    getEnvVar('AGENT_KEY_MAX_TTL_DAYS', '30'),
   ),
   isDev: nodeEnv === 'development',
   isProd: nodeEnv === 'production',

@@ -1,5 +1,10 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../platform/index.js'
+import {
+  assertAgentProjectAccess,
+  filterByAgentProjects,
+  forbidAgentKey,
+  requireTasksAuth,
+} from '../agent-keys/agent-key-auth.js'
 import { parseId, parseOrThrow } from '../../../utils/validation.js'
 import { createSubtaskSchema, updateTaskSchema } from './tasks.schemas.js'
 import { calendarQuerySchema } from './calendar.schemas.js'
@@ -12,12 +17,12 @@ import { wrap } from '../../../utils/wrap.js'
 
 const router = Router()
 
-router.use(requireAuth)
+router.use(requireTasksAuth)
 
 router.get(
   '/',
-  wrap((_req, res) => {
-    res.json(listAllActiveTasks())
+  wrap((req, res) => {
+    res.json(filterByAgentProjects(req, listAllActiveTasks()))
   }),
 )
 
@@ -25,7 +30,14 @@ router.get(
   '/calendar',
   wrap((req, res) => {
     const query = parseOrThrow(calendarQuerySchema, req.query)
-    res.json(getCalendarItems(query))
+    if (query.projectId !== undefined) {
+      assertAgentProjectAccess(req, query.projectId)
+    }
+    const calendar = getCalendarItems(query)
+    res.json({
+      tasks: filterByAgentProjects(req, calendar.tasks),
+      milestones: filterByAgentProjects(req, calendar.milestones),
+    })
   }),
 )
 
@@ -36,9 +48,10 @@ router.get(
     let projectId: number | undefined
     if (rawProjectId !== undefined && rawProjectId !== '') {
       projectId = parseId(rawProjectId, 'Project ID')
+      assertAgentProjectAccess(req, projectId)
     }
     const tasks = listArchivedTasks(projectId)
-    res.json(tasks)
+    res.json(filterByAgentProjects(req, tasks))
   }),
 )
 
@@ -46,6 +59,7 @@ router.get(
   '/:taskIdOrKey',
   wrap((req, res) => {
     const task = getTaskByIdOrKey(String(req.params.taskIdOrKey))
+    assertAgentProjectAccess(req, task.projectId)
     res.json(task)
   }),
 )
@@ -54,6 +68,8 @@ router.patch(
   '/:taskId',
   wrap((req, res) => {
     const taskId = parseId(req.params.taskId, 'Task ID')
+    const existing = getTaskByIdOrKey(String(taskId))
+    assertAgentProjectAccess(req, existing.projectId)
     const input = parseOrThrow(updateTaskSchema, req.body)
     const task = updateTask(taskId, input)
     res.json(task)
@@ -62,6 +78,7 @@ router.patch(
 
 router.delete(
   '/:taskId',
+  forbidAgentKey,
   wrap((req, res) => {
     const taskId = parseId(req.params.taskId, 'Task ID')
     deleteTask(taskId)
@@ -73,6 +90,8 @@ router.post(
   '/:taskId/subtasks',
   wrap((req, res) => {
     const taskId = parseId(req.params.taskId, 'Task ID')
+    const existing = getTaskByIdOrKey(String(taskId))
+    assertAgentProjectAccess(req, existing.projectId)
     const input = parseOrThrow(createSubtaskSchema, req.body)
     const subtask = createSubtask(taskId, input)
     res.status(201).json(subtask)

@@ -1,18 +1,23 @@
 import { Router } from 'express'
 import { wrap } from '../../../utils/wrap.js'
 import { parseOrThrow, parseId } from '../../../utils/validation.js'
-import { requireAuth } from '../../../platform/index.js'
+import {
+  assertAgentMilestoneAccess,
+  forbidAgentKey,
+  requireTasksAuth,
+} from '../agent-keys/agent-key-auth.js'
 import { updateMilestoneSchema } from './milestones.schemas.js'
 import { updateMilestone, deleteMilestone } from './milestones.store.js'
 
 const router = Router()
 
-router.use(requireAuth)
+router.use(requireTasksAuth)
 
 router.patch(
   '/:milestoneId',
   wrap((req, res) => {
     const milestoneId = parseId(req.params.milestoneId, 'Milestone ID')
+    assertAgentMilestoneAccess(req, milestoneId)
     const input = parseOrThrow(updateMilestoneSchema, req.body)
     const milestone = updateMilestone(milestoneId, input)
     res.json(milestone)
@@ -21,6 +26,7 @@ router.patch(
 
 router.delete(
   '/:milestoneId',
+  forbidAgentKey,
   wrap((req, res) => {
     const milestoneId = parseId(req.params.milestoneId, 'Milestone ID')
     deleteMilestone(milestoneId)

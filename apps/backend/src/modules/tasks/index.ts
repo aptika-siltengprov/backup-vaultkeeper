@@ -42,3 +42,9 @@ export {
   getTasksSummariesByProjectIds,
   type TasksProjectSummary,
 } from './tasks/tasks-summary.store.js'
+
+// Agent Keys
+export * from './agent-keys/agent-keys.schemas.js'
+export * from './agent-keys/agent-keys.store.js'
+export * from './agent-keys/agent-key-auth.js'
+export { agentKeysRouter } from './agent-keys/agent-keys.routes.js'

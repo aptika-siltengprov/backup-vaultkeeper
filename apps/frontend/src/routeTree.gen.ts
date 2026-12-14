@@ -20,6 +20,7 @@ import { Route as AuthDesignSystemRouteImport } from './routes/_auth/design-syst
 import { Route as AuthMyFocusRouteImport } from './routes/_auth/my-focus'
 import { Route as AuthTasksRouteImport } from './routes/_auth/tasks'
 import { Route as AuthUptimeRouteImport } from './routes/_auth/uptime'
+import { Route as AuthAgentKeysIndexRouteImport } from './routes/_auth/agent-keys/index'
 import { Route as AuthBackupKeysIndexRouteImport } from './routes/_auth/backup-keys/index'
 import { Route as AuthProjectsIndexRouteImport } from './routes/_auth/projects/index'
 import { Route as AuthProjectsProjectIdRouteImport } from './routes/_auth/projects/$projectId'
@@ -91,6 +92,11 @@ const AuthTasksRoute = AuthTasksRouteImport.update({
 const AuthUptimeRoute = AuthUptimeRouteImport.update({
   id: '/uptime',
   path: '/uptime',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthAgentKeysIndexRoute = AuthAgentKeysIndexRouteImport.update({
+  id: '/agent-keys/',
+  path: '/agent-keys/',
   getParentRoute: () => AuthRoute,
 } as any)
 const AuthBackupKeysIndexRoute = AuthBackupKeysIndexRouteImport.update({
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/uptime/incidents': typeof AuthUptimeIncidentsRouteWithChildren
   '/uptime/monitors': typeof AuthUptimeMonitorsRouteWithChildren
   '/uptime/projects': typeof AuthUptimeProjectsRouteWithChildren
+  '/agent-keys/': typeof AuthAgentKeysIndexRoute
   '/backup-keys/': typeof AuthBackupKeysIndexRoute
   '/projects/': typeof AuthProjectsIndexRoute
   '/storage-targets/': typeof AuthStorageTargetsIndexRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthTasksRoute
   '/': typeof AuthIndexRoute
   '/projects/$projectId': typeof AuthProjectsProjectIdRoute
+  '/agent-keys': typeof AuthAgentKeysIndexRoute
   '/backup-keys': typeof AuthBackupKeysIndexRoute
   '/projects': typeof AuthProjectsIndexRoute
   '/storage-targets': typeof AuthStorageTargetsIndexRoute
@@ -264,6 +272,7 @@ export interface FileRoutesById {
   '/_auth/uptime/incidents': typeof AuthUptimeIncidentsRouteWithChildren
   '/_auth/uptime/monitors': typeof AuthUptimeMonitorsRouteWithChildren
   '/_auth/uptime/projects': typeof AuthUptimeProjectsRouteWithChildren
+  '/_auth/agent-keys/': typeof AuthAgentKeysIndexRoute
   '/_auth/backup-keys/': typeof AuthBackupKeysIndexRoute
   '/_auth/projects/': typeof AuthProjectsIndexRoute
   '/_auth/storage-targets/': typeof AuthStorageTargetsIndexRoute
@@ -296,6 +305,7 @@ export interface FileRouteTypes {
     | '/uptime/incidents'
     | '/uptime/monitors'
     | '/uptime/projects'
+    | '/agent-keys/'
     | '/backup-keys/'
     | '/projects/'
     | '/storage-targets/'
@@ -322,6 +332,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/'
     | '/projects/$projectId'
+    | '/agent-keys'
     | '/backup-keys'
     | '/projects'
     | '/storage-targets'
@@ -353,6 +364,7 @@ export interface FileRouteTypes {
     | '/_auth/uptime/incidents'
     | '/_auth/uptime/monitors'
     | '/_auth/uptime/projects'
+    | '/_auth/agent-keys/'
     | '/_auth/backup-keys/'
     | '/_auth/projects/'
     | '/_auth/storage-targets/'
@@ -451,6 +463,13 @@ declare module '@tanstack/react-router' {
       path: '/uptime'
       fullPath: '/uptime'
       preLoaderRoute: typeof AuthUptimeRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/agent-keys/': {
+      id: '/_auth/agent-keys/'
+      path: '/agent-keys'
+      fullPath: '/agent-keys/'
+      preLoaderRoute: typeof AuthAgentKeysIndexRouteImport
       parentRoute: typeof AuthRoute
     }
     '/_auth/backup-keys/': {
@@ -650,6 +669,7 @@ interface AuthRouteChildren {
   AuthUptimeRoute: typeof AuthUptimeRouteWithChildren
   AuthIndexRoute: typeof AuthIndexRoute
   AuthProjectsProjectIdRoute: typeof AuthProjectsProjectIdRoute
+  AuthAgentKeysIndexRoute: typeof AuthAgentKeysIndexRoute
   AuthBackupKeysIndexRoute: typeof AuthBackupKeysIndexRoute
   AuthProjectsIndexRoute: typeof AuthProjectsIndexRoute
   AuthStorageTargetsIndexRoute: typeof AuthStorageTargetsIndexRoute
@@ -670,6 +690,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthUptimeRoute: AuthUptimeRouteWithChildren,
   AuthIndexRoute: AuthIndexRoute,
   AuthProjectsProjectIdRoute: AuthProjectsProjectIdRoute,
+  AuthAgentKeysIndexRoute: AuthAgentKeysIndexRoute,
   AuthBackupKeysIndexRoute: AuthBackupKeysIndexRoute,
   AuthProjectsIndexRoute: AuthProjectsIndexRoute,
   AuthStorageTargetsIndexRoute: AuthStorageTargetsIndexRoute,

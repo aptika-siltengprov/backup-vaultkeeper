@@ -253,6 +253,10 @@ _Avoid_: Dashboard, inbox, today view, my tasks
 A cross-project directory of all unarchived Tasks from active Projects (including `Done`), paired with a full-month day-count calendar strip for filtering by due date.
 _Avoid_: Task list, global tasks, task index, master tasks
 
+**Agent Key**:
+A temporary, revocable secret token issued to a User for authenticating AI agents or automated clients against the Task & Project Management API. Generated once, shown once, expires at a mandatory deadline, optionally restricted to specific active Projects, and subject to its own per-key rate limit.
+_Avoid_: Agent token, API key, personal access token, PAT
+
 ### Uptime Monitoring
 
 **Service**:

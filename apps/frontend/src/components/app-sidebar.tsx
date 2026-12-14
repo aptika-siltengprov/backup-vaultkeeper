@@ -32,6 +32,7 @@ import {
   RiKey2Line,
   RiPaletteLine,
   RiPulseLine,
+  RiRobot2Line,
   RiServerLine,
   RiTaskLine,
   RiUserLine,
@@ -54,6 +55,11 @@ const data: {
       title: 'Backup Keys',
       url: '/backup-keys',
       icon: <RiKey2Line />,
+    },
+    {
+      title: 'Agent Keys',
+      url: '/agent-keys',
+      icon: <RiRobot2Line />,
     },
     {
       title: 'Storage Targets',

@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../platform/index.js'
+import { filterByAgentProjects, requireTasksAuth } from '../agent-keys/agent-key-auth.js'
 import { AppError } from '../../../utils/app-error.js'
 import { isValidCalendarDate } from '../../../utils/validation.js'
 import { getMyFocus } from './my-focus.store.js'
@@ -7,7 +7,7 @@ import { wrap } from '../../../utils/wrap.js'
 
 const router = Router()
 
-router.use(requireAuth)
+router.use(requireTasksAuth)
 
 router.get(
   '/',
@@ -28,7 +28,12 @@ router.get(
     }
 
     const result = getMyFocus(today)
-    res.json(result)
+    res.json({
+      today: result.today,
+      overdue: filterByAgentProjects(req, result.overdue),
+      inProgress: filterByAgentProjects(req, result.inProgress),
+      dueNext7Days: filterByAgentProjects(req, result.dueNext7Days),
+    })
   }),
 )
 

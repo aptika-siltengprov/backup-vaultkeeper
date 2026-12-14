@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../../../platform/index.js'
+import { forbidAgentKey, requireTasksAuth } from '../agent-keys/agent-key-auth.js'
 import { parseId, parseOrThrow } from '../../../utils/validation.js'
 import { createTaskLabelSchema, updateTaskLabelSchema } from './task-labels.schemas.js'
 import {
@@ -12,7 +12,7 @@ import { wrap } from '../../../utils/wrap.js'
 
 const router = Router()
 
-router.use(requireAuth)
+router.use(requireTasksAuth)
 
 router.get(
   '/',
@@ -43,6 +43,7 @@ router.patch(
 
 router.delete(
   '/:labelId',
+  forbidAgentKey,
   wrap((req, res) => {
     const labelId = parseId(req.params.labelId, 'Task Label ID')
     deleteTaskLabel(labelId)
