@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.3.0](https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.2.0...v0.3.0) - 2026-12-21
+
+### Features
+
+- Add Dependency Tracking for Node.js, Go, and PHP projects.
+- Support local and Git-backed Dependency Targets with sparse checkout.
+- Detect outdated direct dependencies and known vulnerabilities through public registries and OSV.
+- Add manual and scheduled Dependency Scans with automatic history pruning.
+- Add a global Dependencies overview, Project Hub summaries, search, and severity filters.
+
+### Fixes
+
+- Prevent concurrent scans across processes and recover stale scans.
+- Preserve last successful scan results when subsequent scans fail.
+- Track vulnerabilities with unknown severity and improve scan error feedback.
+- Align local development with Node.js 24 and correct backup test database cleanup.
+
+### Security
+
+- Add encrypted, masked, reusable Git Credentials for private HTTPS repositories.
+- Harden Git fetching and restrict local Dependency Targets to explicitly allowed directories.
+
+### Migrations
+
+- Automatically create SQLite tables for Git Credentials, Dependency Targets, scans, packages, and vulnerabilities during startup.
+
+### Configuration
+
+- Add `DEPENDENCY_LOCAL_ROOTS` for comma-separated absolute directories. Local Dependency Targets are disabled by default.
+- Mount permitted directories into the backend and scheduler containers when using local Dependency Targets.
+
 ## [0.2.0] - 2026-12-14
 
 ### Features

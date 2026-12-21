@@ -1,6 +1,6 @@
 {
   "name": "mee-at-work",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "MeeAtWork - Personal multitool for everyday work, tasks, and development",
   "type": "module",
