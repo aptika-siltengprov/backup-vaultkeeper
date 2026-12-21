@@ -1,0 +1,156 @@
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+import {
+  RiDeleteBinLine,
+  RiEditLine,
+  RiFolderLine,
+  RiLoader2Line,
+  RiPlayLine,
+} from '@remixicon/react'
+import type { DependencyTarget } from '../types/dependency-types'
+
+interface DependencyTargetListProps {
+  targets: DependencyTarget[]
+  selectedTargetId: number | null
+  scanningTargetId: number | null
+  isArchived: boolean
+  onSelect: (targetId: number) => void
+  onScan: (target: DependencyTarget) => void
+  onEdit: (target: DependencyTarget) => void
+  onDelete: (target: DependencyTarget) => void
+}
+
+export function DependencyTargetList({
+  targets,
+  selectedTargetId,
+  scanningTargetId,
+  isArchived,
+  onSelect,
+  onScan,
+  onEdit,
+  onDelete,
+}: DependencyTargetListProps) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {targets.map((target) => {
+        const isSelected = target.id === selectedTargetId
+        const isScanning = target.id === scanningTargetId
+        const scan = target.latestScan
+        const totalVulns = scan
+          ? scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow
+          : 0
+        const totalOutdated = scan
+          ? scan.outdatedMajor + scan.outdatedMinor + scan.outdatedPatch
+          : 0
+
+        return (
+          <Card
+            key={target.id}
+            role="button"
+            tabIndex={0}
+            aria-pressed={isSelected}
+            onClick={() => onSelect(target.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onSelect(target.id)
+              }
+            }}
+            className={cn(
+              'cursor-pointer space-y-3 p-4 transition-colors',
+              isSelected ? 'border-primary bg-primary/5' : 'hover:border-primary/40',
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-medium">{target.name}</span>
+                  <Badge variant="outline" className="uppercase">
+                    {target.ecosystem}
+                  </Badge>
+                  {target.lastScanStatus === 'failed' && (
+                    <Badge variant="destructive">Failed</Badge>
+                  )}
+                  {target.lastScanStatus === 'success' && (
+                    <Badge variant="secondary">Scanned</Badge>
+                  )}
+                </div>
+                <p className="flex items-center gap-1 truncate font-mono text-xs text-muted-foreground">
+                  <RiFolderLine className="size-3.5 shrink-0" />
+                  <span className="truncate">
+                    {target.localPath}
+                    {target.subpath ? `/${target.subpath}` : ''}
+                  </span>
+                </p>
+              </div>
+
+              <div
+                className="flex shrink-0 items-center gap-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isArchived || isScanning}
+                  onClick={() => onScan(target)}
+                  aria-label={`Scan now ${target.name}`}
+                >
+                  {isScanning ? (
+                    <RiLoader2Line className="size-3.5 animate-spin" />
+                  ) : (
+                    <RiPlayLine className="size-3.5" />
+                  )}
+                  Scan now
+                </Button>
+                {!isArchived && (
+                  <>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Edit ${target.name}`}
+                      onClick={() => onEdit(target)}
+                    >
+                      <RiEditLine className="size-3.5" />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Delete ${target.name}`}
+                      onClick={() => onDelete(target)}
+                    >
+                      <RiDeleteBinLine className="size-3.5 text-destructive" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {scan ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>{scan.totalPackages} packages</span>
+                <span>•</span>
+                <span className={totalOutdated > 0 ? 'text-warning font-medium' : ''}>
+                  {totalOutdated} outdated
+                </span>
+                <span>•</span>
+                <span className={totalVulns > 0 ? 'text-destructive font-medium' : ''}>
+                  {totalVulns} vulnerabilities
+                </span>
+                {scan.lockfileType && (
+                  <>
+                    <span>•</span>
+                    <span className="font-mono">{scan.lockfileType}</span>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Not scanned yet</p>
+            )}
+          </Card>
+        )
+      })}
+    </div>
+  )
+}

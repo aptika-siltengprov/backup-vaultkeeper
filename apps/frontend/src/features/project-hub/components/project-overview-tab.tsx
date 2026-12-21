@@ -4,7 +4,7 @@ import { MarkdownEditor } from '@/features/tasks'
 import { RiArrowRightLine, RiDatabase2Line, RiPulseLine, RiTaskLine } from '@remixicon/react'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 
-export type ProjectHubTab = 'overview' | 'tasks' | 'backups' | 'uptime'
+export type ProjectHubTab = 'overview' | 'tasks' | 'backups' | 'uptime' | 'dependencies'
 
 interface ProjectOverviewTabProps {
   summary: ProjectHubSummaryItem

@@ -1,6 +1,7 @@
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ProjectDependenciesTab } from '@/features/dependencies'
 import { ProjectDeleteDialog, ProjectModal, type Project } from '@/features/projects'
 import {
   deleteProject,
@@ -23,6 +24,7 @@ import {
   RiPushpinLine,
   RiRestartLine,
   RiSettings4Line,
+  RiShieldLine,
   RiTaskLine,
 } from '@remixicon/react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
@@ -68,6 +70,7 @@ export function ProjectHubDetailContent({
   const [backupConfigOpen, setBackupConfigOpen] = useState(false)
   const [backupTriggerOpen, setBackupTriggerOpen] = useState(false)
   const [uptimeAddServiceOpen, setUptimeAddServiceOpen] = useState(false)
+  const [dependenciesAddTargetOpen, setDependenciesAddTargetOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -192,6 +195,10 @@ export function ProjectHubDetailContent({
               <RiPulseLine className="h-4 w-4" />
               Uptime
             </TabsTrigger>
+            <TabsTrigger className="data-active:bg-background!" value="dependencies">
+              <RiShieldLine className="h-4 w-4" />
+              Dependencies
+            </TabsTrigger>
           </TabsList>
 
           {activeTab === 'backups' && (
@@ -221,6 +228,13 @@ export function ProjectHubDetailContent({
             <Button size="sm" onClick={() => setUptimeAddServiceOpen(true)}>
               <RiAddLine className="h-4 w-4" />
               Add Service
+            </Button>
+          )}
+
+          {activeTab === 'dependencies' && !isArchived && (
+            <Button size="sm" onClick={() => setDependenciesAddTargetOpen(true)}>
+              <RiAddLine className="h-4 w-4" />
+              Add Target
             </Button>
           )}
         </div>
@@ -269,6 +283,15 @@ export function ProjectHubDetailContent({
             isArchived={isArchived}
             serviceModalOpen={uptimeAddServiceOpen}
             onServiceModalOpenChange={setUptimeAddServiceOpen}
+          />
+        </TabsContent>
+
+        <TabsContent value="dependencies">
+          <ProjectDependenciesTab
+            projectId={project.id}
+            isArchived={isArchived}
+            createDialogOpen={dependenciesAddTargetOpen}
+            onCreateDialogOpenChange={setDependenciesAddTargetOpen}
           />
         </TabsContent>
       </Tabs>
