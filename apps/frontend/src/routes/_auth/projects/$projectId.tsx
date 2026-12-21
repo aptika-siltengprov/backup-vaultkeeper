@@ -21,7 +21,16 @@ import { z } from 'zod'
 
 const projectSearchSchema = z.object({
   tab: z
-    .enum(['overview', 'tasks', 'backups', 'uptime', 'board', 'table', 'milestones'])
+    .enum([
+      'overview',
+      'tasks',
+      'backups',
+      'uptime',
+      'dependencies',
+      'board',
+      'table',
+      'milestones',
+    ])
     .optional(),
   view: z.enum(['board', 'table', 'milestones', 'jobs', 'keys']).optional(),
   task: z.string().optional(),
@@ -38,7 +47,12 @@ function resolveTabAndView(
     viewParam === 'board' || viewParam === 'table' || viewParam === 'milestones'
       ? viewParam
       : 'board'
-  if (tabParam === 'tasks' || tabParam === 'backups' || tabParam === 'uptime') {
+  if (
+    tabParam === 'tasks' ||
+    tabParam === 'backups' ||
+    tabParam === 'uptime' ||
+    tabParam === 'dependencies'
+  ) {
     return { activeTab: tabParam, tasksView }
   }
   return { activeTab: 'overview', tasksView }

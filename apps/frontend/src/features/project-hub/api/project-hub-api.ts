@@ -1,15 +1,22 @@
 import { apiFetch } from '@/lib/http-client'
-import type { ProjectHubSummaryItem } from '../types/project-hub'
+import {
+  mapDependenciesProjectSummary,
+  type ProjectHubSummaryItem,
+  type RawProjectHubSummaryItem,
+} from '../types/project-hub'
 
 interface SummariesResponse {
-  projects: ProjectHubSummaryItem[]
+  projects: RawProjectHubSummaryItem[]
 }
 
 export async function fetchProjectHubSummaries(
   signal?: AbortSignal,
 ): Promise<ProjectHubSummaryItem[]> {
   const data = await apiFetch<SummariesResponse>('/api/project-hub/summaries', { signal })
-  return data.projects
+  return data.projects.map((project) => ({
+    ...project,
+    dependencies: mapDependenciesProjectSummary(project.dependencies),
+  }))
 }
 
 export type ProjectHubMutationResult<T = void> =

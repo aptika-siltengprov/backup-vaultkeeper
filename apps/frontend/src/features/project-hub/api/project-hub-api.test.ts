@@ -42,6 +42,20 @@ describe('project-hub-api', () => {
           monitorsTotal: 0,
           openIncidents: 0,
         },
+        dependencies: {
+          configured: false,
+          target_count: 0,
+          outdated_major: 0,
+          outdated_minor: 0,
+          outdated_patch: 0,
+          vuln_critical: 0,
+          vuln_high: 0,
+          vuln_medium: 0,
+          vuln_low: 0,
+          vuln_unknown: 0,
+          last_scan_status: null,
+          last_scan_at: null,
+        },
       },
     ]
     apiFetchMock.mockResolvedValue({ projects: mockProjects })
@@ -52,7 +66,25 @@ describe('project-hub-api', () => {
     expect(apiFetchMock).toHaveBeenCalledWith('/api/project-hub/summaries', {
       signal: controller.signal,
     })
-    expect(result).toEqual(mockProjects)
+    expect(result).toEqual([
+      {
+        ...mockProjects[0],
+        dependencies: {
+          configured: false,
+          targetCount: 0,
+          outdatedMajor: 0,
+          outdatedMinor: 0,
+          outdatedPatch: 0,
+          vulnCritical: 0,
+          vulnHigh: 0,
+          vulnMedium: 0,
+          vulnLow: 0,
+          vulnUnknown: 0,
+          lastScanStatus: null,
+          lastScanAt: null,
+        },
+      },
+    ])
   })
 
   it('pins a project via PUT /project-hub/pins/:projectId', async () => {

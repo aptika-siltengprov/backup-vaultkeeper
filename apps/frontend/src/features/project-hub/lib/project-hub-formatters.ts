@@ -32,3 +32,20 @@ export function formatUptimeSummary(uptime: ProjectHubSummaryItem['uptime']): st
   const base = `${uptime.health} (${uptime.monitorsUp}/${uptime.monitorsTotal})`
   return uptime.openIncidents > 0 ? `${base} · ${uptime.openIncidents} open` : base
 }
+
+export function formatDependenciesSummary(
+  dependencies: ProjectHubSummaryItem['dependencies'],
+): string {
+  if (!dependencies.configured) return 'Not configured'
+  const totalVulns =
+    dependencies.vulnCritical +
+    dependencies.vulnHigh +
+    dependencies.vulnMedium +
+    dependencies.vulnLow +
+    dependencies.vulnUnknown
+  const totalOutdated =
+    dependencies.outdatedMajor + dependencies.outdatedMinor + dependencies.outdatedPatch
+  const vulnPart = `${totalVulns} vuln${totalVulns === 1 ? '' : 's'}`
+  const outdatedPart = totalOutdated > 0 ? `${totalOutdated} outdated` : 'up to date'
+  return `${vulnPart} · ${outdatedPart}`
+}

@@ -1,0 +1,473 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { db } from '../../db.js'
+import { createTarget } from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-snapshot.store.js'
+import { runDependencyScan } from './scanner.service.js'
+
+function createJsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function createStubFetch(options: {
+  npm?: Record<string, { 'dist-tags'?: { latest?: string }; versions?: Record<string, unknown> }>
+  osvBatch?: Record<string, string[]>
+  osvVulns?: Record<string, unknown>
+}): typeof fetch {
+  return async (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+
+    if (url.startsWith('https://registry.npmjs.org/')) {
+      const encoded = url.replace('https://registry.npmjs.org/', '')
+      const pkgName = decodeURIComponent(encoded)
+      const data = options.npm?.[pkgName]
+      if (!data) {
+        return createJsonResponse({ error: 'Not found' }, 404)
+      }
+      return createJsonResponse(data)
+    }
+
+    if (url === 'https://api.osv.dev/v1/querybatch') {
+      const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+        queries: Array<{ package: { name: string; ecosystem: string }; version: string }>
+      }
+      const results = body.queries.map((q) => {
+        const key = `${q.package.name}@${q.version}`
+        const ids = options.osvBatch?.[key] ?? []
+        return { vulns: ids.map((id) => ({ id })) }
+      })
+      return createJsonResponse({ results })
+    }
+
+    if (url.startsWith('https://api.osv.dev/v1/vulns/')) {
+      const id = decodeURIComponent(url.replace('https://api.osv.dev/v1/vulns/', ''))
+      const vuln = options.osvVulns?.[id]
+      if (!vuln) {
+        return createJsonResponse({ error: 'Not found' }, 404)
+      }
+      return createJsonResponse(vuln)
+    }
+
+    throw new Error(`Unexpected fetch URL in test: ${url}`)
+  }
+}
+
+describe('Dependency Scan execution (real SQLite + fixture dirs + stubbed fetch)', () => {
+  let rootDir: string
+  let projectId: number
+
+  beforeEach(() => {
+    db.prepare('DELETE FROM dependency_vulnerabilities').run()
+    db.prepare('DELETE FROM dependency_packages').run()
+    db.prepare('DELETE FROM dependency_scans').run()
+    db.prepare('DELETE FROM dependency_targets').run()
+    db.prepare('DELETE FROM projects').run()
+
+    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-scan-fixtures-'))
+
+    const now = new Date().toISOString()
+    const info = db
+      .prepare(
+        `INSERT INTO projects (name, key, emoji, overview_markdown, task_seq, created_at, updated_at)
+         VALUES ('Scan Test Project', 'SCAN', '📦', '', 0, ?, ?)`,
+      )
+      .run(now, now)
+    projectId = Number(info.lastInsertRowid)
+  })
+
+  afterEach(() => {
+    fs.rmSync(rootDir, { recursive: true, force: true })
+  })
+
+  it('parses package-lock.json, classifies updates (skipping prereleases unless installed is prerelease), labels dev deps, and enriches OSV advisories', async () => {
+    const appDir = path.join(rootDir, 'npm-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'npm-app',
+        dependencies: {
+          express: '^4.18.2',
+          lodash: '^4.17.20',
+          react: '^19.0.0-rc.1',
+          zod: '^3.22.0',
+        },
+        devDependencies: {
+          vitest: '^1.2.0',
+        },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'package-lock.json'),
+      JSON.stringify({
+        name: 'npm-app',
+        lockfileVersion: 3,
+        packages: {
+          '': { name: 'npm-app', dependencies: { express: '^4.18.2' } },
+          'node_modules/express': { version: '4.18.2' },
+          'node_modules/lodash': { version: '4.17.20' },
+          'node_modules/react': { version: '19.0.0-rc.1' },
+          'node_modules/zod': { version: '3.22.0' },
+          'node_modules/vitest': { version: '1.2.0', dev: true },
+          'node_modules/semver-transitive': { version: '5.7.1' },
+        },
+      }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'NPM App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const stubFetch = createStubFetch({
+      npm: {
+        express: {
+          'dist-tags': { latest: '5.0.0' },
+          versions: { '4.18.2': {}, '5.0.0': {} },
+        },
+        lodash: {
+          'dist-tags': { latest: '4.17.21' },
+          versions: { '4.17.20': {}, '4.17.21': {} },
+        },
+        react: {
+          'dist-tags': { latest: '19.0.0-rc.2' },
+          versions: { '19.0.0-rc.1': {}, '19.0.0-rc.2': {} },
+        },
+        zod: {
+          'dist-tags': { latest: '4.0.0-beta.1' },
+          versions: { '3.22.0': {}, '3.23.8': {}, '4.0.0-beta.1': {} },
+        },
+        vitest: {
+          'dist-tags': { latest: '1.6.0' },
+          versions: { '1.2.0': {}, '1.6.0': {} },
+        },
+      },
+      osvBatch: {
+        'lodash@4.17.20': ['GHSA-xxxx-yyyy-zzzz'],
+        'semver-transitive@5.7.1': ['GHSA-trans-0001'],
+      },
+      osvVulns: {
+        'GHSA-xxxx-yyyy-zzzz': {
+          id: 'GHSA-xxxx-yyyy-zzzz',
+          aliases: ['CVE-2021-23337'],
+          summary: 'Command injection in lodash',
+          database_specific: { severity: 'HIGH' },
+          affected: [
+            {
+              package: { name: 'lodash', ecosystem: 'npm' },
+              ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '4.17.21' }] }],
+            },
+          ],
+          references: [
+            { type: 'ADVISORY', url: 'https://github.com/advisories/GHSA-xxxx-yyyy-zzzz' },
+          ],
+        },
+        'GHSA-trans-0001': {
+          id: 'GHSA-trans-0001',
+          aliases: ['CVE-2022-25883'],
+          summary: 'ReDoS in semver-transitive',
+          database_specific: { severity: 'CRITICAL' },
+          affected: [
+            {
+              package: { name: 'semver-transitive', ecosystem: 'npm' },
+              ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '5.7.2' }] }],
+            },
+          ],
+          references: [{ type: 'WEB', url: 'https://example.com/advisory' }],
+        },
+      },
+    })
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: stubFetch,
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBe('package-lock.json')
+    expect(scan.total_packages).toBe(6)
+    expect(scan.direct_packages).toBe(5)
+    expect(scan.outdated_major).toBe(1) // express 4 -> 5
+    expect(scan.outdated_minor).toBe(2) // zod 3.22.0 -> 3.23.8 (skipping 4.0.0-beta.1), vitest 1.2.0 -> 1.6.0
+    expect(scan.outdated_patch).toBe(2) // lodash 4.17.20 -> 4.17.21, react 19.0.0-rc.1 -> 19.0.0-rc.2 (prerelease allowed)
+    expect(scan.vuln_critical).toBe(1)
+    expect(scan.vuln_high).toBe(1)
+
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages).toHaveLength(6)
+    expect(snapshot.packages.find((p) => p.name === 'vitest')).toMatchObject({
+      is_direct: true,
+      is_dev: true,
+      update_type: 'minor',
+      latest_version: '1.6.0',
+    })
+    expect(snapshot.packages.find((p) => p.name === 'zod')).toMatchObject({
+      is_direct: true,
+      is_dev: false,
+      latest_version: '3.23.8',
+      update_type: 'minor',
+    })
+    expect(snapshot.packages.find((p) => p.name === 'react')).toMatchObject({
+      is_direct: true,
+      latest_version: '19.0.0-rc.2',
+      update_type: 'patch',
+    })
+    expect(snapshot.packages.find((p) => p.name === 'semver-transitive')).toMatchObject({
+      is_direct: false,
+      is_dev: false,
+      update_type: 'none',
+    })
+
+    expect(snapshot.vulnerabilities).toHaveLength(2)
+    expect(snapshot.vulnerabilities[0]).toMatchObject({
+      package_name: 'semver-transitive',
+      installed_version: '5.7.1',
+      advisory_id: 'GHSA-trans-0001',
+      aliases: ['CVE-2022-25883'],
+      severity: 'critical',
+      fixed_version: '5.7.2',
+      summary: 'ReDoS in semver-transitive',
+      reference_url: 'https://example.com/advisory',
+    })
+  })
+
+  it('parses pnpm-lock.yaml including scoped packages and peer suffixes', async () => {
+    const appDir = path.join(rootDir, 'pnpm-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'pnpm-app',
+        dependencies: { '@tanstack/react-router': '^1.100.0' },
+        devDependencies: { typescript: '^5.6.0' },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'pnpm-lock.yaml'),
+      `lockfileVersion: '9.0'
+packages:
+  '@tanstack/react-router@1.100.2(react@19.0.0)':
+    resolution: {integrity: sha512-abc}
+  'typescript@5.6.3':
+    resolution: {integrity: sha512-def}
+  'tiny-invariant@1.3.3':
+    resolution: {integrity: sha512-ghi}
+`,
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'PNPM App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: {
+          '@tanstack/react-router': { 'dist-tags': { latest: '1.101.0' } },
+          typescript: { 'dist-tags': { latest: '5.7.2' } },
+        },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBe('pnpm-lock.yaml')
+    expect(scan.total_packages).toBe(3)
+    expect(scan.direct_packages).toBe(2)
+
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages.find((p) => p.name === '@tanstack/react-router')).toMatchObject({
+      current_version: '1.100.2',
+      latest_version: '1.101.0',
+      update_type: 'minor',
+      is_direct: true,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'tiny-invariant')).toMatchObject({
+      current_version: '1.3.3',
+      is_direct: false,
+    })
+  })
+
+  it('parses yarn.lock v1 entries', async () => {
+    const appDir = path.join(rootDir, 'yarn-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'yarn-app',
+        dependencies: { axios: '^1.6.0' },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'yarn.lock'),
+      `# yarn lockfile v1
+
+axios@^1.6.0:
+  version "1.6.8"
+  resolved "https://registry.yarnpkg.com/axios/-/axios-1.6.8.tgz"
+
+"follow-redirects@^1.15.0":
+  version "1.15.6"
+  resolved "https://registry.yarnpkg.com/follow-redirects/-/follow-redirects-1.15.6.tgz"
+`,
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'Yarn App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: { axios: { 'dist-tags': { latest: '1.7.0' } } },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBe('yarn.lock')
+    expect(scan.total_packages).toBe(2)
+
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages.find((p) => p.name === 'axios')).toMatchObject({
+      current_version: '1.6.8',
+      latest_version: '1.7.0',
+      update_type: 'minor',
+      is_direct: true,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'follow-redirects')).toMatchObject({
+      current_version: '1.15.6',
+      is_direct: false,
+    })
+  })
+
+  it('falls back to package.json-only when no lockfile exists', async () => {
+    const appDir = path.join(rootDir, 'nolock-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'nolock-app',
+        dependencies: { chalk: '^5.2.0' },
+      }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'NoLock App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: { chalk: { 'dist-tags': { latest: '5.3.0' } } },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBeNull()
+    expect(scan.total_packages).toBe(1)
+    expect(scan.outdated_minor).toBe(1)
+  })
+
+  it('preserves last successful snapshot when a subsequent scan fails and prunes history to 30 scans', async () => {
+    const appDir = path.join(rootDir, 'resilient-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({ name: 'resilient-app', dependencies: { lodash: '4.17.20' } }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'Resilient',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const firstScan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: { lodash: { 'dist-tags': { latest: '4.17.21' } } },
+      }),
+    })
+    expect(firstScan.status).toBe('success')
+
+    // Re-validation at scan time catches changed allowedRoots
+    const escapeScan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [path.join(rootDir, 'other-root')],
+      fetchImpl: createStubFetch({}),
+    })
+    expect(escapeScan.status).toBe('failed')
+    expect(escapeScan.error_message).toMatch(/DEPENDENCY_LOCAL_ROOTS/i)
+
+    // Delete package.json to simulate missing manifest failure
+    fs.unlinkSync(path.join(appDir, 'package.json'))
+    const missingScan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({}),
+    })
+    expect(missingScan.status).toBe('failed')
+    expect(missingScan.error_message).toMatch(/package\.json/i)
+
+    // Last-known-good snapshot is preserved
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages).toHaveLength(1)
+    expect(snapshot.packages[0].name).toBe('lodash')
+    expect(snapshot.target.last_scan_status).toBe('failed')
+
+    // Seed 30 more scans to verify pruning keeps only 30
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({ name: 'resilient-app', dependencies: { lodash: '4.17.20' } }),
+    )
+    for (let i = 0; i < 30; i++) {
+      await runDependencyScan(target.id, 'manual', {
+        allowedRoots: [rootDir],
+        fetchImpl: createStubFetch({
+          npm: { lodash: { 'dist-tags': { latest: '4.17.21' } } },
+        }),
+      })
+    }
+    const afterPrune = getTargetSnapshot(target.id)
+    expect(afterPrune.scans).toHaveLength(30)
+  })
+})

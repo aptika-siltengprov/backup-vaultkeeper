@@ -286,3 +286,17 @@ _Avoid_: Monitor status, health status, availability state
 **Incident**:
 A recorded period of unavailability or degradation for a Monitor, opened automatically after consecutive failed Check Cycles (or created manually) and resolved when the Monitor returns to `UP`.
 _Avoid_: Outage, alert, downtime event, ticket
+
+### Dependency Tracking
+
+**Dependency Target**:
+A configured dependency manifest source belonging to a Project, pointing to a Git repository or local project path (with an optional subdirectory) and an ecosystem (`go`, `php`, or `node`).
+_Avoid_: Dependency monitor, repo target, package source, manifest watcher
+
+**Dependency Scan**:
+A single scheduled or manual evaluation of a Dependency Target that inspects its manifest and lockfile to identify outdated direct dependencies and known security vulnerabilities.
+_Avoid_: Dependency check, audit run, vulnerability poll, scan job
+
+**Git Credential**:
+A reusable, encrypted HTTPS access token stored once and shared across one or more Git-backed Dependency Targets for authenticating against private repositories.
+_Avoid_: Git token, repo secret, PAT entry, git key

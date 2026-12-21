@@ -80,6 +80,19 @@ describe('AppSidebar', () => {
           monitorsTotal: 0,
           openIncidents: 0,
         },
+        dependencies: {
+          configured: false,
+          target_count: 0,
+          outdated_major: 0,
+          outdated_minor: 0,
+          outdated_patch: 0,
+          vuln_critical: 0,
+          vuln_high: 0,
+          vuln_medium: 0,
+          vuln_low: 0,
+          last_scan_status: null,
+          last_scan_at: null,
+        },
       },
       {
         id: 2,
@@ -105,6 +118,19 @@ describe('AppSidebar', () => {
           monitorsUp: 0,
           monitorsTotal: 0,
           openIncidents: 0,
+        },
+        dependencies: {
+          configured: false,
+          target_count: 0,
+          outdated_major: 0,
+          outdated_minor: 0,
+          outdated_patch: 0,
+          vuln_critical: 0,
+          vuln_high: 0,
+          vuln_medium: 0,
+          vuln_low: 0,
+          last_scan_status: null,
+          last_scan_at: null,
         },
       },
       {
@@ -132,6 +158,19 @@ describe('AppSidebar', () => {
           monitorsTotal: 0,
           openIncidents: 0,
         },
+        dependencies: {
+          configured: false,
+          target_count: 0,
+          outdated_major: 0,
+          outdated_minor: 0,
+          outdated_patch: 0,
+          vuln_critical: 0,
+          vuln_high: 0,
+          vuln_medium: 0,
+          vuln_low: 0,
+          last_scan_status: null,
+          last_scan_at: null,
+        },
       },
     ])
   })
@@ -142,6 +181,10 @@ describe('AppSidebar', () => {
     expect(await screen.findByText('Projects')).toBeInTheDocument()
     const allProjectsLink = screen.getByRole('link', { name: /all projects/i })
     expect(allProjectsLink).toHaveAttribute('href', '/projects')
+    expect(screen.getByRole('link', { name: /dependencies/i })).toHaveAttribute(
+      'href',
+      '/dependencies',
+    )
 
     // Pinned projects appear in pin-time order; unpinned projects are not in sidebar
     const pinnedFirst = await screen.findByRole('link', { name: /pinned first/i })

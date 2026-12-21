@@ -32,6 +32,20 @@ function makeProject(overrides: Partial<ProjectHubSummaryItem> = {}): ProjectHub
       monitorsTotal: 0,
       openIncidents: 0,
     },
+    dependencies: {
+      configured: false,
+      targetCount: 0,
+      outdatedMajor: 0,
+      outdatedMinor: 0,
+      outdatedPatch: 0,
+      vulnCritical: 0,
+      vulnHigh: 0,
+      vulnMedium: 0,
+      vulnLow: 0,
+      vulnUnknown: 0,
+      lastScanStatus: null,
+      lastScanAt: null,
+    },
     ...overrides,
   }
 }

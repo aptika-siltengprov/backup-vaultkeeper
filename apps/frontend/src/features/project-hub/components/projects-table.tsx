@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/table'
 import {
   formatBackupSummary,
+  formatDependenciesSummary,
   formatTasksSummary,
   formatUptimeSummary,
 } from '../lib/project-hub-formatters'
@@ -33,6 +34,7 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
             <TableHead>Tasks</TableHead>
             <TableHead>Backup</TableHead>
             <TableHead>Uptime</TableHead>
+            <TableHead>Dependencies</TableHead>
             <TableHead>Pin</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -101,6 +103,19 @@ export function ProjectsTable({ projects, actions }: ProjectsTableProps) {
                   }
                 >
                   {formatUptimeSummary(project.uptime)}
+                </button>
+              </TableCell>
+              <TableCell>
+                <button
+                  type="button"
+                  onClick={() => actions.onOpenDetail(project.id, 'dependencies')}
+                  className={
+                    project.dependencies.configured
+                      ? 'text-xs hover:underline'
+                      : 'text-xs text-muted-foreground hover:underline'
+                  }
+                >
+                  {formatDependenciesSummary(project.dependencies)}
                 </button>
               </TableCell>
               <TableCell>

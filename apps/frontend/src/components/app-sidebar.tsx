@@ -35,6 +35,7 @@ import {
   RiPulseLine,
   RiRobot2Line,
   RiServerLine,
+  RiShieldLine,
   RiTaskLine,
   RiUserLine,
 } from '@remixicon/react'
@@ -113,6 +114,7 @@ const PINNED_PROJECT_TABS = [
   { label: 'Tasks', tab: 'tasks', icon: RiTaskLine },
   { label: 'Backups', tab: 'backups', icon: RiArchiveLine },
   { label: 'Uptime', tab: 'uptime', icon: RiPulseLine },
+  { label: 'Dependencies', tab: 'dependencies', icon: RiShieldLine },
 ] as const
 
 function PinnedProjectItem({ project }: { project: ProjectHubSummaryItem }) {
@@ -257,6 +259,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Link to="/projects">
                     <RiFolderLine />
                     <span>All Projects</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Dependencies">
+                  <Link to="/dependencies">
+                    <RiShieldLine />
+                    <span>Dependencies</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

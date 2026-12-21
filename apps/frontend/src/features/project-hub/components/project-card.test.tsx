@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ProjectCard } from './project-card'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 
@@ -37,6 +37,20 @@ function makeProject(overrides: Partial<ProjectHubSummaryItem> = {}): ProjectHub
       monitorsUp: 0,
       monitorsTotal: 0,
       openIncidents: 0,
+    },
+    dependencies: {
+      configured: false,
+      targetCount: 0,
+      outdatedMajor: 0,
+      outdatedMinor: 0,
+      outdatedPatch: 0,
+      vulnCritical: 0,
+      vulnHigh: 0,
+      vulnMedium: 0,
+      vulnLow: 0,
+      vulnUnknown: 0,
+      lastScanStatus: null,
+      lastScanAt: null,
     },
     ...overrides,
   }
@@ -87,5 +101,43 @@ describe('ProjectCard', () => {
     })
     rerender(<ProjectCard project={unverifiedProject} actions={actions} />)
     expect(screen.queryByText('Verification Failed')).not.toBeInTheDocument()
+  })
+
+  it('displays Dependencies summary strip with counts or Not configured and opens dependencies tab', () => {
+    const onOpenDetail = vi.fn()
+    const { rerender } = render(
+      <ProjectCard project={makeProject()} actions={{ ...actions, onOpenDetail }} />,
+    )
+
+    const depsStrip = screen.getByRole('button', { name: /dependencies/i })
+    expect(depsStrip).toHaveTextContent('Not configured')
+    fireEvent.click(depsStrip)
+    expect(onOpenDetail).toHaveBeenCalledWith(1, 'dependencies')
+
+    rerender(
+      <ProjectCard
+        project={makeProject({
+          dependencies: {
+            configured: true,
+            targetCount: 2,
+            outdatedMajor: 1,
+            outdatedMinor: 2,
+            outdatedPatch: 3,
+            vulnCritical: 1,
+            vulnHigh: 2,
+            vulnMedium: 0,
+            vulnLow: 0,
+            vulnUnknown: 0,
+            lastScanStatus: 'success',
+            lastScanAt: '2026-12-20T10:00:00.000Z',
+          },
+        })}
+        actions={{ ...actions, onOpenDetail }}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: /dependencies/i })).toHaveTextContent(
+      '3 vulns · 6 outdated',
+    )
   })
 })

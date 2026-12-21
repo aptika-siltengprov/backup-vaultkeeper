@@ -638,6 +638,97 @@ export function initDatabase(): void {
         PRIMARY KEY (project_id, alert_type),
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
       );
+
+      CREATE TABLE IF NOT EXISTS git_credentials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        label TEXT NOT NULL UNIQUE,
+        username TEXT,
+        token_encrypted TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS dependency_targets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        source_type TEXT NOT NULL,
+        ecosystem TEXT NOT NULL,
+        repo_url TEXT,
+        branch TEXT,
+        git_credential_id INTEGER,
+        local_path TEXT,
+        subpath TEXT,
+        schedule TEXT NOT NULL DEFAULT 'daily',
+        last_scan_at TEXT,
+        last_scan_status TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (git_credential_id) REFERENCES git_credentials(id) ON DELETE RESTRICT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_dependency_targets_project_id
+        ON dependency_targets(project_id);
+
+      CREATE TABLE IF NOT EXISTS dependency_scans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_id INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        trigger_type TEXT NOT NULL,
+        commit_sha TEXT,
+        lockfile_type TEXT,
+        total_packages INTEGER NOT NULL DEFAULT 0,
+        direct_packages INTEGER NOT NULL DEFAULT 0,
+        outdated_major INTEGER NOT NULL DEFAULT 0,
+        outdated_minor INTEGER NOT NULL DEFAULT 0,
+        outdated_patch INTEGER NOT NULL DEFAULT 0,
+        vuln_critical INTEGER NOT NULL DEFAULT 0,
+        vuln_high INTEGER NOT NULL DEFAULT 0,
+        vuln_medium INTEGER NOT NULL DEFAULT 0,
+        vuln_low INTEGER NOT NULL DEFAULT 0,
+        vuln_unknown INTEGER NOT NULL DEFAULT 0,
+        error_message TEXT,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        FOREIGN KEY (target_id) REFERENCES dependency_targets(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_dependency_scans_target_id
+        ON dependency_scans(target_id, id DESC);
+
+      CREATE TABLE IF NOT EXISTS dependency_packages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        current_version TEXT NOT NULL,
+        latest_version TEXT,
+        update_type TEXT NOT NULL DEFAULT 'none',
+        is_direct INTEGER NOT NULL DEFAULT 0,
+        is_dev INTEGER NOT NULL DEFAULT 0,
+        ecosystem TEXT NOT NULL,
+        FOREIGN KEY (target_id) REFERENCES dependency_targets(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_dependency_packages_target_id
+        ON dependency_packages(target_id);
+
+      CREATE TABLE IF NOT EXISTS dependency_vulnerabilities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        target_id INTEGER NOT NULL,
+        package_name TEXT NOT NULL,
+        installed_version TEXT NOT NULL,
+        advisory_id TEXT NOT NULL,
+        aliases_json TEXT NOT NULL DEFAULT '[]',
+        severity TEXT NOT NULL DEFAULT 'unknown',
+        fixed_version TEXT,
+        summary TEXT,
+        reference_url TEXT,
+        FOREIGN KEY (target_id) REFERENCES dependency_targets(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_dependency_vulnerabilities_target_id
+        ON dependency_vulnerabilities(target_id);
     `)
 
     const heartbeatCols = (
@@ -645,6 +736,13 @@ export function initDatabase(): void {
     ).map((c) => c.name)
     if (!heartbeatCols.includes('last_processed_minute')) {
       db.exec('ALTER TABLE process_heartbeats ADD COLUMN last_processed_minute INTEGER')
+    }
+
+    const dependencyScanCols = (
+      db.prepare('PRAGMA table_info(dependency_scans)').all() as Array<{ name: string }>
+    ).map((c) => c.name)
+    if (!dependencyScanCols.includes('vuln_unknown')) {
+      db.exec('ALTER TABLE dependency_scans ADD COLUMN vuln_unknown INTEGER NOT NULL DEFAULT 0')
     }
 
     logger.info('SQLite database schema initialized successfully')

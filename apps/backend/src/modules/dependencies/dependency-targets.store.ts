@@ -1,0 +1,266 @@
+import { db } from '../../db.js'
+import { config } from '../../config/index.js'
+import { AppError } from '../../utils/app-error.js'
+import { getProjectById } from '../projects/index.js'
+import { getGitCredentialById } from './git-credentials.store.js'
+import { validateGitRepoUrl, validateGitSubpath } from './git-source-fetcher.js'
+import { resolveAndValidateLocalPath } from './local-path.js'
+import type {
+  CreateDependencyTargetInput,
+  DependencyEcosystem,
+  DependencyLockfileType,
+  DependencyScanStatus,
+  DependencyScanSummary,
+  DependencySourceType,
+  DependencyTargetRecord,
+  DependencyTriggerType,
+  UpdateDependencyTargetInput,
+} from './dependencies.schemas.js'
+
+export interface TargetRow {
+  id: number
+  project_id: number
+  name: string
+  source_type: DependencySourceType
+  ecosystem: DependencyEcosystem
+  repo_url: string | null
+  branch: string | null
+  git_credential_id: number | null
+  local_path: string | null
+  subpath: string | null
+  schedule: 'manual' | 'daily' | 'weekly'
+  last_scan_at: string | null
+  last_scan_status: DependencyScanStatus | null
+  created_at: string
+  updated_at: string
+}
+
+export interface ScanSummaryRow {
+  id: number
+  status: DependencyScanStatus
+  trigger_type: DependencyTriggerType
+  commit_sha: string | null
+  lockfile_type: DependencyLockfileType | null
+  total_packages: number
+  direct_packages: number
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+  vuln_unknown: number
+  error_message: string | null
+  started_at: string
+  finished_at: string | null
+}
+
+function getLatestScanSummaryForTarget(targetId: number): DependencyScanSummary | null {
+  const row = db
+    .prepare(
+      `SELECT id, status, trigger_type, commit_sha, lockfile_type,
+              total_packages, direct_packages,
+              outdated_major, outdated_minor, outdated_patch,
+              vuln_critical, vuln_high, vuln_medium, vuln_low, vuln_unknown,
+              error_message, started_at, finished_at
+       FROM dependency_scans
+       WHERE target_id = ? AND status = 'success'
+       ORDER BY id DESC
+       LIMIT 1`,
+    )
+    .get(targetId) as ScanSummaryRow | undefined
+
+  return row ?? null
+}
+
+function mapTargetRow(row: TargetRow): DependencyTargetRecord {
+  return {
+    ...row,
+    latest_scan: getLatestScanSummaryForTarget(row.id),
+  }
+}
+
+export function assertProjectExists(projectId: number): { id: number; archivedAt: string | null } {
+  const project = getProjectById(projectId)
+  return { id: project.id, archivedAt: project.archivedAt }
+}
+
+export function assertProjectModifiable(projectId: number): void {
+  const project = assertProjectExists(projectId)
+  if (project.archivedAt !== null) {
+    throw new AppError('Cannot modify an archived project until it is restored', 400)
+  }
+}
+
+export function listTargetsByProject(projectId: number): DependencyTargetRecord[] {
+  assertProjectExists(projectId)
+  const rows = db
+    .prepare(
+      'SELECT * FROM dependency_targets WHERE project_id = ? ORDER BY created_at ASC, id ASC',
+    )
+    .all(projectId) as TargetRow[]
+  return rows.map(mapTargetRow)
+}
+
+export function getTargetById(targetId: number): DependencyTargetRecord {
+  const row = db.prepare('SELECT * FROM dependency_targets WHERE id = ?').get(targetId) as
+    TargetRow | undefined
+  if (!row) {
+    throw new AppError('Dependency target not found', 404)
+  }
+  return mapTargetRow(row)
+}
+
+function validateTargetSourceFields(
+  fields: {
+    source_type: DependencySourceType
+    local_path: string | null
+    repo_url: string | null
+    branch: string | null
+    git_credential_id: number | null
+    subpath: string | null
+  },
+  allowedRoots: string[],
+): {
+  local_path: string | null
+  repo_url: string | null
+  branch: string | null
+  git_credential_id: number | null
+  subpath: string | null
+} {
+  if (fields.source_type === 'local') {
+    if (!fields.local_path) {
+      throw new AppError('Local path is required for local dependency targets', 400)
+    }
+    resolveAndValidateLocalPath(fields.local_path, fields.subpath, allowedRoots)
+    return {
+      local_path: fields.local_path,
+      repo_url: null,
+      branch: null,
+      git_credential_id: null,
+      subpath: fields.subpath,
+    }
+  }
+
+  if (!fields.repo_url) {
+    throw new AppError('Repository URL is required for git dependency targets', 400)
+  }
+  const validatedRepoUrl = validateGitRepoUrl(fields.repo_url)
+  const cleanSubpath = validateGitSubpath(fields.subpath)
+  if (fields.git_credential_id !== null) {
+    getGitCredentialById(fields.git_credential_id)
+  }
+  return {
+    local_path: null,
+    repo_url: validatedRepoUrl,
+    branch: fields.branch?.trim() || null,
+    git_credential_id: fields.git_credential_id,
+    subpath: cleanSubpath,
+  }
+}
+
+export function createTarget(
+  projectId: number,
+  input: CreateDependencyTargetInput,
+  allowedRoots: string[] = config.dependencyLocalRoots,
+): DependencyTargetRecord {
+  assertProjectModifiable(projectId)
+  const normalized = validateTargetSourceFields(
+    {
+      source_type: input.source_type,
+      local_path: input.local_path ?? null,
+      repo_url: input.repo_url ?? null,
+      branch: input.branch ?? null,
+      git_credential_id: input.git_credential_id ?? null,
+      subpath: input.subpath ?? null,
+    },
+    allowedRoots,
+  )
+
+  const now = new Date().toISOString()
+  const info = db
+    .prepare(
+      `INSERT INTO dependency_targets (
+         project_id, name, source_type, ecosystem, repo_url, branch, git_credential_id,
+         local_path, subpath, schedule, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      projectId,
+      input.name,
+      input.source_type,
+      input.ecosystem,
+      normalized.repo_url,
+      normalized.branch,
+      normalized.git_credential_id,
+      normalized.local_path,
+      normalized.subpath,
+      input.schedule,
+      now,
+      now,
+    )
+
+  return getTargetById(Number(info.lastInsertRowid))
+}
+
+export function updateTarget(
+  targetId: number,
+  input: UpdateDependencyTargetInput,
+  allowedRoots: string[] = config.dependencyLocalRoots,
+): DependencyTargetRecord {
+  const current = db.prepare('SELECT * FROM dependency_targets WHERE id = ?').get(targetId) as
+    TargetRow | undefined
+  if (!current) {
+    throw new AppError('Dependency target not found', 404)
+  }
+
+  assertProjectModifiable(current.project_id)
+
+  const nextSourceType = input.source_type ?? current.source_type
+  const normalized = validateTargetSourceFields(
+    {
+      source_type: nextSourceType,
+      local_path: input.local_path !== undefined ? input.local_path : current.local_path,
+      repo_url: input.repo_url !== undefined ? input.repo_url : current.repo_url,
+      branch: input.branch !== undefined ? input.branch : current.branch,
+      git_credential_id:
+        input.git_credential_id !== undefined ? input.git_credential_id : current.git_credential_id,
+      subpath: input.subpath !== undefined ? input.subpath : current.subpath,
+    },
+    allowedRoots,
+  )
+
+  const now = new Date().toISOString()
+  db.prepare(
+    `UPDATE dependency_targets
+     SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
+         git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
+     WHERE id = ?`,
+  ).run(
+    input.name ?? current.name,
+    nextSourceType,
+    input.ecosystem ?? current.ecosystem,
+    normalized.repo_url,
+    normalized.branch,
+    normalized.git_credential_id,
+    normalized.local_path,
+    normalized.subpath,
+    input.schedule ?? current.schedule,
+    now,
+    targetId,
+  )
+
+  return getTargetById(targetId)
+}
+
+export function deleteTarget(targetId: number): void {
+  const current = db
+    .prepare('SELECT id, project_id FROM dependency_targets WHERE id = ?')
+    .get(targetId) as { id: number; project_id: number } | undefined
+  if (!current) {
+    throw new AppError('Dependency target not found', 404)
+  }
+  assertProjectModifiable(current.project_id)
+  db.prepare('DELETE FROM dependency_targets WHERE id = ?').run(targetId)
+}
