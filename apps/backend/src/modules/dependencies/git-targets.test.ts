@@ -217,6 +217,20 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
 
       expect(res.status).toBe(400)
       expect(res.body.message).toMatch(/blocked network range/i)
+
+      const valid = depsModule.createTarget(projectId, {
+        name: 'Public Git',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://github.com/acme/public.git',
+        schedule: 'manual',
+      })
+      const updateRes = await request(app)
+        .put(`/api/dependencies/targets/${valid.id}`)
+        .set(authed())
+        .send({ repo_url: 'http://127.0.0.1/internal/repo.git' })
+      expect(updateRes.status).toBe(400)
+      expect(updateRes.body.message).toMatch(/blocked network range/i)
     } finally {
       configModule.config.ssrfGuardEnabled = prevSsrf
     }

@@ -159,27 +159,31 @@ export function updateGitCredential(
 }
 
 export function deleteGitCredential(id: number): void {
-  const existing = db.prepare('SELECT id FROM git_credentials WHERE id = ?').get(id) as
-    { id: number } | undefined
-  if (!existing) {
-    throw new AppError('Git credential not found', 404)
-  }
+  const deleteTx = db.transaction((credentialId: number) => {
+    const existing = db.prepare('SELECT id FROM git_credentials WHERE id = ?').get(credentialId) as
+      { id: number } | undefined
+    if (!existing) {
+      throw new AppError('Git credential not found', 404)
+    }
 
-  const referencingTargets = db
-    .prepare(
-      `SELECT id, name FROM dependency_targets
-       WHERE git_credential_id = ?
-       ORDER BY name ASC, id ASC`,
-    )
-    .all(id) as Array<{ id: number; name: string }>
+    const referencingTargets = db
+      .prepare(
+        `SELECT id, name FROM dependency_targets
+         WHERE git_credential_id = ?
+         ORDER BY name ASC, id ASC`,
+      )
+      .all(credentialId) as Array<{ id: number; name: string }>
 
-  if (referencingTargets.length > 0) {
-    const names = referencingTargets.map((t) => t.name).join(', ')
-    throw new AppError(
-      `Cannot delete Git credential because it is still used by dependency target(s): ${names}`,
-      409,
-    )
-  }
+    if (referencingTargets.length > 0) {
+      const names = referencingTargets.map((t) => t.name).join(', ')
+      throw new AppError(
+        `Cannot delete Git credential because it is still used by dependency target(s): ${names}`,
+        409,
+      )
+    }
 
-  db.prepare('DELETE FROM git_credentials WHERE id = ?').run(id)
+    db.prepare('DELETE FROM git_credentials WHERE id = ?').run(credentialId)
+  })
+
+  deleteTx(id)
 }

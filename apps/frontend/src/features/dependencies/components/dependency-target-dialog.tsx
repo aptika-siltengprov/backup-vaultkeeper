@@ -30,6 +30,10 @@ import {
   type DependencyTarget,
 } from '../types/dependency-types'
 import type { GitCredential } from '../types/git-credential-types'
+import {
+  DependencyTargetSourceFields,
+  NO_CREDENTIAL_VALUE,
+} from './dependency-target-source-fields'
 
 interface DependencyTargetDialogProps {
   open: boolean
@@ -53,8 +57,6 @@ function mapServerFieldErrors(
   }
   return out
 }
-
-const NO_CREDENTIAL_VALUE = '__none__'
 
 function DependencyTargetForm({
   projectId,
@@ -241,128 +243,39 @@ function DependencyTargetForm({
         </form.Field>
       </div>
 
-      <form.Subscribe selector={(s) => s.values.sourceType}>
-        {(sourceType) =>
-          sourceType === 'git' ? (
-            <>
-              <form.Field name="repoUrl">
-                {(field) => {
-                  const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.repoUrl)
-                  return (
-                    <FieldWrapper
-                      label="Repository URL"
-                      htmlFor="dep-target-repo-url"
-                      errors={errors}
-                      invalid={errors.length > 0}
-                    >
-                      <Input
-                        id="dep-target-repo-url"
-                        placeholder="https://github.com/org/repo.git"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(e) => field.handleChange(e.target.value)}
-                      />
-                    </FieldWrapper>
-                  )
-                }}
-              </form.Field>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <form.Field name="branch">
-                  {(field) => {
-                    const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.branch)
-                    return (
-                      <FieldWrapper
-                        label="Branch / ref (optional)"
-                        htmlFor="dep-target-branch"
-                        errors={errors}
-                        invalid={errors.length > 0}
-                      >
-                        <Input
-                          id="dep-target-branch"
-                          placeholder="HEAD (default branch)"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                        />
-                      </FieldWrapper>
-                    )
-                  }}
-                </form.Field>
-
-                <form.Field name="gitCredentialId">
-                  {(field) => (
-                    <FieldWrapper label="Git Credential (optional)" htmlFor="dep-target-credential">
-                      <Select
-                        value={field.state.value || NO_CREDENTIAL_VALUE}
-                        onValueChange={(value) =>
-                          field.handleChange(value === NO_CREDENTIAL_VALUE ? '' : value)
-                        }
-                      >
-                        <SelectTrigger id="dep-target-credential" aria-label="Git Credential">
-                          <SelectValue placeholder="None (public repo)" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value={NO_CREDENTIAL_VALUE}>None (public repo)</SelectItem>
-                          {credentials.map((cred) => (
-                            <SelectItem key={cred.id} value={String(cred.id)}>
-                              {cred.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FieldWrapper>
-                  )}
-                </form.Field>
-              </div>
-            </>
-          ) : (
-            <form.Field name="localPath">
-              {(field) => {
-                const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.localPath)
-                return (
-                  <FieldWrapper
-                    label="Local Path"
-                    htmlFor="dep-target-local-path"
-                    errors={errors}
-                    invalid={errors.length > 0}
-                  >
-                    <Input
-                      id="dep-target-local-path"
-                      placeholder="/workspace/my-project"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                    />
-                  </FieldWrapper>
-                )
-              }}
-            </form.Field>
-          )
-        }
+      <form.Subscribe
+        selector={(s) => ({
+          values: s.values,
+          fieldMeta: s.fieldMeta,
+        })}
+      >
+        {({ values, fieldMeta }) => (
+          <DependencyTargetSourceFields
+            sourceType={values.sourceType}
+            repoUrl={values.repoUrl}
+            branch={values.branch}
+            gitCredentialId={values.gitCredentialId}
+            localPath={values.localPath}
+            subpath={values.subpath}
+            credentials={credentials}
+            errors={{
+              repoUrl: mergeErrors(fieldMeta.repoUrl?.errors ?? [], serverFieldErrors?.repoUrl),
+              branch: mergeErrors(fieldMeta.branch?.errors ?? [], serverFieldErrors?.branch),
+              gitCredentialId: mergeErrors(
+                fieldMeta.gitCredentialId?.errors ?? [],
+                serverFieldErrors?.gitCredentialId,
+              ),
+              localPath: mergeErrors(
+                fieldMeta.localPath?.errors ?? [],
+                serverFieldErrors?.localPath,
+              ),
+              subpath: mergeErrors(fieldMeta.subpath?.errors ?? [], serverFieldErrors?.subpath),
+            }}
+            onChange={(field, value) => form.setFieldValue(field, value)}
+            onBlur={(field) => form.validateField(field, 'blur')}
+          />
+        )}
       </form.Subscribe>
-
-      <form.Field name="subpath">
-        {(field) => {
-          const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.subpath)
-          return (
-            <FieldWrapper
-              label="Subpath (optional)"
-              htmlFor="dep-target-subpath"
-              errors={errors}
-              invalid={errors.length > 0}
-            >
-              <Input
-                id="dep-target-subpath"
-                placeholder="apps/frontend"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-              />
-            </FieldWrapper>
-          )
-        }}
-      </form.Field>
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>

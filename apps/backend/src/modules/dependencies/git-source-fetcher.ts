@@ -68,6 +68,26 @@ export function validateGitRepoUrl(rawUrl: string): string {
   return trimmed
 }
 
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+export function validateGitBranch(branch: string | null | undefined): string | null {
+  if (!branch) return null
+  const trimmed = branch.trim()
+  if (!trimmed) return null
+
+  if (trimmed.startsWith('-') || hasControlChars(trimmed)) {
+    throw new AppError('Branch name must not start with "-" or contain control characters', 400)
+  }
+
+  return trimmed
+}
+
 export function validateGitSubpath(subpath: string | null | undefined): string | null {
   if (!subpath) return null
   const trimmed = subpath.trim()
@@ -75,6 +95,10 @@ export function validateGitSubpath(subpath: string | null | undefined): string |
 
   if (trimmed.includes('\0') || trimmed.startsWith('/') || path.isAbsolute(trimmed)) {
     throw new AppError('Subpath must be a relative path within the repository', 400)
+  }
+
+  if (/[*?[\]!]/.test(trimmed)) {
+    throw new AppError('Subpath must not contain glob characters (*, ?, [, ], !)', 400)
   }
 
   const normalized = path.posix.normalize(trimmed.replaceAll('\\', '/')).replace(/\/+$/, '')
@@ -111,7 +135,10 @@ export async function validateGitRepoUrlNotSSRF(
   }
 }
 
-function buildGitEnv(credentials?: GitSourceCredentials | null): NodeJS.ProcessEnv {
+function buildGitEnv(
+  repoUrl: string,
+  credentials?: GitSourceCredentials | null,
+): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     GIT_TERMINAL_PROMPT: '0',
@@ -120,10 +147,11 @@ function buildGitEnv(credentials?: GitSourceCredentials | null): NodeJS.ProcessE
   }
 
   if (credentials?.token) {
+    const origin = new URL(repoUrl).origin
     const username = credentials.username?.trim() || 'x-access-token'
     const encoded = Buffer.from(`${username}:${credentials.token}`, 'utf8').toString('base64')
     env.GIT_CONFIG_COUNT = '1'
-    env.GIT_CONFIG_KEY_0 = 'http.extraHeader'
+    env.GIT_CONFIG_KEY_0 = `http.${origin}.extraHeader`
     env.GIT_CONFIG_VALUE_0 = `Authorization: Basic ${encoded}`
   }
 
@@ -158,6 +186,7 @@ export async function fetchGitSource(
   const repoUrl = validateGitRepoUrl(request.repoUrl)
   await validateGitRepoUrlNotSSRF(repoUrl, request.ssrfEnabled ?? config.ssrfGuardEnabled)
   const cleanSubpath = validateGitSubpath(request.subpath)
+  const branch = validateGitBranch(request.branch)
   const patterns = getSparseCheckoutPatterns(request.ecosystem, cleanSubpath)
 
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-dep-git-'))
@@ -166,13 +195,12 @@ export async function fetchGitSource(
     fs.rmSync(tempDir, { recursive: true, force: true })
   }
 
-  const env = buildGitEnv(request.credentials)
+  const env = buildGitEnv(repoUrl, request.credentials)
 
   try {
     const cloneArgs = ['clone', '--depth=1', '--filter=blob:none', '--no-checkout']
-    const branch = request.branch?.trim() || null
     if (branch) {
-      cloneArgs.push('--branch', branch)
+      cloneArgs.push(`--branch=${branch}`)
     }
     cloneArgs.push('--', repoUrl, repoDir)
 

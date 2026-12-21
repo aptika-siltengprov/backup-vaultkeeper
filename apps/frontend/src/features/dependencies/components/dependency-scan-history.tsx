@@ -39,7 +39,7 @@ export function DependencyScanHistory({ scans }: DependencyScanHistoryProps) {
                   {scan.triggerType}
                 </Badge>
                 {scan.commitSha && (
-                  <Badge variant="outline" className="font-mono text-[10px]" title={scan.commitSha}>
+                  <Badge variant="outline" className="font-mono text-xs" title={scan.commitSha}>
                     {scan.commitSha.slice(0, 7)}
                   </Badge>
                 )}

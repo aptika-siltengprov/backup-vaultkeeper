@@ -157,6 +157,10 @@ describe('ProjectDependenciesTab — Git targets', () => {
     fireEvent.change(screen.getByLabelText(/Branch/i), { target: { value: 'release/v2' } })
     fireEvent.change(screen.getByLabelText(/Subpath/i), { target: { value: 'apps/api' } })
 
+    // Select GitHub PAT from Git Credential dropdown
+    fireEvent.click(screen.getByLabelText('Git Credential'))
+    fireEvent.click(await screen.findByRole('option', { name: 'GitHub PAT' }))
+
     fireEvent.click(screen.getByRole('button', { name: /^Add Target$/i }))
 
     await waitFor(() => {
@@ -166,7 +170,7 @@ describe('ProjectDependenciesTab — Git targets', () => {
         ecosystem: 'node',
         repoUrl: 'https://github.com/acme/remote-api.git',
         branch: 'release/v2',
-        gitCredentialId: null,
+        gitCredentialId: 5,
         localPath: null,
         subpath: 'apps/api',
       })
