@@ -38,12 +38,12 @@ export function formatDependenciesSummary(
 ): string {
   if (!dependencies.configured) return 'Not configured'
   const totalVulns =
-    dependencies.vuln_critical +
-    dependencies.vuln_high +
-    dependencies.vuln_medium +
-    dependencies.vuln_low
+    dependencies.vulnCritical +
+    dependencies.vulnHigh +
+    dependencies.vulnMedium +
+    dependencies.vulnLow
   const totalOutdated =
-    dependencies.outdated_major + dependencies.outdated_minor + dependencies.outdated_patch
+    dependencies.outdatedMajor + dependencies.outdatedMinor + dependencies.outdatedPatch
   const vulnPart = `${totalVulns} vuln${totalVulns === 1 ? '' : 's'}`
   const outdatedPart = totalOutdated > 0 ? `${totalOutdated} outdated` : 'up to date'
   return `${vulnPart} · ${outdatedPart}`

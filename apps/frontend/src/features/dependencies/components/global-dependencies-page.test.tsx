@@ -5,6 +5,15 @@ import type { GlobalDependenciesOverview } from '../types/dependency-types'
 const fetchOverviewMock = vi.fn()
 const triggerScanMock = vi.fn()
 const listGitCredentialsMock = vi.fn()
+const toastSuccessMock = vi.fn()
+const toastErrorMock = vi.fn()
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: (...args: unknown[]) => toastSuccessMock(...args),
+    error: (...args: unknown[]) => toastErrorMock(...args),
+  },
+}))
 
 vi.mock('../api/dependencies-api', () => ({
   fetchGlobalDependenciesOverview: (...args: unknown[]) => fetchOverviewMock(...args),
@@ -207,6 +216,27 @@ describe('GlobalDependenciesPage', () => {
     await waitFor(() => {
       expect(triggerScanMock).toHaveBeenCalledWith(10)
     })
+    await waitFor(() => {
+      expect(fetchOverviewMock.mock.calls.length).toBeGreaterThan(callsBefore)
+    })
+  })
+
+  it('shows an error toast when a manual scan returns failed status', async () => {
+    triggerScanMock.mockResolvedValue({
+      success: true,
+      data: { id: 100, status: 'failed', errorMessage: 'Registry unreachable' },
+    })
+
+    render(<GlobalDependenciesPage />)
+    await screen.findByText('Web App')
+
+    const callsBefore = fetchOverviewMock.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: /scan web app/i }))
+
+    await waitFor(() => {
+      expect(toastErrorMock).toHaveBeenCalledWith('Registry unreachable')
+    })
+    expect(toastSuccessMock).not.toHaveBeenCalled()
     await waitFor(() => {
       expect(fetchOverviewMock.mock.calls.length).toBeGreaterThan(callsBefore)
     })

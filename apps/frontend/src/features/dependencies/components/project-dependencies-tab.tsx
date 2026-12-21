@@ -1,6 +1,6 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
 import { FilterPill } from '@/components/shared/filter-pill'
-import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RiAddLine, RiBox3Line, RiHistoryLine, RiKey2Line, RiShieldLine } from '@remixicon/react'
@@ -67,7 +67,7 @@ export function ProjectDependenciesTab({
       )}
 
       {deps.targets.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-12 text-center">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-10 text-center">
           <p className="text-sm font-medium">No dependency targets configured</p>
           <p className="max-w-md text-xs text-muted-foreground">
             Add a Git or local Go, PHP, or Node dependency target to check for outdated packages and
@@ -104,9 +104,10 @@ export function ProjectDependenciesTab({
           </div>
 
           {deps.filteredTargets.length === 0 ? (
-            <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-              No dependency targets match the selected ecosystem filter.
-            </div>
+            <EmptyState
+              message="No dependency targets match the selected ecosystem filter."
+              className="rounded-lg border border-dashed py-8"
+            />
           ) : (
             <DependencyTargetList
               targets={deps.filteredTargets}

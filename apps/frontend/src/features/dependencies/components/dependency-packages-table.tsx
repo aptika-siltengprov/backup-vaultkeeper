@@ -44,7 +44,7 @@ export function DependencyPackagesTable({ packages }: DependencyPackagesTablePro
             <TableRow key={pkg.id}>
               <TableCell className="font-mono text-xs font-medium">{pkg.name}</TableCell>
               <TableCell>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <Badge variant="outline">{pkg.isDirect ? 'direct' : 'transitive'}</Badge>
                   {pkg.isDev && <Badge variant="secondary">dev</Badge>}
                 </div>

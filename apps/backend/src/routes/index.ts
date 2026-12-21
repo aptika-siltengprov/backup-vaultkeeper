@@ -18,7 +18,7 @@ import {
   myFocusRouter,
 } from '../modules/tasks/index.js'
 import { uptimeRouter } from '../modules/uptime/index.js'
-import { dependenciesRouter } from '../modules/dependencies/index.js'
+import { dependenciesRouter, gitCredentialsRouter } from '../modules/dependencies/index.js'
 import { projectHubRouter } from '../modules/project-hub/index.js'
 const router = Router()
 
@@ -40,6 +40,7 @@ router.use('/task-labels', taskLabelsRouter)
 router.use('/my-focus', myFocusRouter)
 router.use('/uptime', uptimeRouter)
 router.use('/dependencies', dependenciesRouter)
+router.use('/git-credentials', gitCredentialsRouter)
 router.use('/project-hub', projectHubRouter)
 
 export { router as apiRouter }

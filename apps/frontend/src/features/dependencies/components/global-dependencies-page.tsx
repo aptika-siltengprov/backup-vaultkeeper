@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { RiKey2Line } from '@remixicon/react'
 import { toast } from 'sonner'
-import { EmptyState, ErrorState } from '@/components/shared/placeholder-states'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
+import { PageWrapper } from '@/components/shared/page-wrapper'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { fetchGlobalDependenciesOverview, triggerDependencyScan } from '../api/dependencies-api'
 import type {
@@ -57,7 +57,11 @@ export function GlobalDependenciesPage() {
       toast.error(result.error)
       return
     }
-    toast.success(`Scanned ${target.name}`)
+    if (result.data.status === 'failed') {
+      toast.error(result.data.errorMessage ?? 'Dependency scan failed')
+    } else {
+      toast.success(`Scanned ${target.name}`)
+    }
     setRefreshKey((k) => k + 1)
   }
 
@@ -70,7 +74,7 @@ export function GlobalDependenciesPage() {
     : 0
 
   return (
-    <div className="space-y-6">
+    <PageWrapper>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <GlobalDependenciesFilters
           filter={filter}
@@ -78,7 +82,7 @@ export function GlobalDependenciesPage() {
           onChange={setFilter}
         />
         <Button type="button" variant="outline" onClick={() => setCredentialsOpen(true)}>
-          <RiKey2Line className="mr-1.5 size-4" />
+          <RiKey2Line className="mr-2 size-4" />
           Git Credentials
         </Button>
       </div>
@@ -136,10 +140,7 @@ export function GlobalDependenciesPage() {
       ) : null}
 
       {loading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-48 w-full" />
-        </div>
+        <TableSkeleton />
       ) : error ? (
         <ErrorState message={error} />
       ) : !overview || overview.targets.length === 0 ? (
@@ -153,6 +154,6 @@ export function GlobalDependenciesPage() {
       )}
 
       <GitCredentialsDialog open={credentialsOpen} onOpenChange={setCredentialsOpen} />
-    </div>
+    </PageWrapper>
   )
 }

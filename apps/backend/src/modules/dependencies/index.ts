@@ -1,5 +1,6 @@
 // Public Facade for Dependencies Domain Module
 export { dependenciesRouter } from './dependencies.routes.js'
+export { gitCredentialsRouter } from './git-credentials.routes.js'
 export * from './dependencies.schemas.js'
 export {
   listTargetsByProject,

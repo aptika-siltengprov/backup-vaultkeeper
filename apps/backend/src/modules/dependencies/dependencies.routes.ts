@@ -18,12 +18,10 @@ import { getTargetSnapshot } from './dependency-snapshot.store.js'
 import { listGlobalDependencyTargets } from './dependency-summary.store.js'
 import { validateGitRepoUrlNotSSRF } from './git-source-fetcher.js'
 import { runDependencyScan } from './scanner.service.js'
-import { gitCredentialsRouter } from './git-credentials.routes.js'
 
 export const dependenciesRouter = Router()
 
 dependenciesRouter.use(requireAuth)
-dependenciesRouter.use('/git-credentials', gitCredentialsRouter)
 
 dependenciesRouter.get(
   '/overview',

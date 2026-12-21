@@ -42,21 +42,20 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
   }
 
   describe('Auth guard', () => {
-    it('returns 401 for all /api/dependencies/git-credentials endpoints when unauthenticated', async () => {
-      expect((await request(app).get('/api/dependencies/git-credentials')).status).toBe(401)
-      expect((await request(app).get('/api/dependencies/git-credentials/1')).status).toBe(401)
+    it('returns 401 for all /api/git-credentials endpoints when unauthenticated', async () => {
+      expect((await request(app).get('/api/git-credentials')).status).toBe(401)
+      expect((await request(app).get('/api/git-credentials/1')).status).toBe(401)
       expect(
         (
           await request(app)
-            .post('/api/dependencies/git-credentials')
+            .post('/api/git-credentials')
             .send({ label: 'GitHub PAT', token: 'ghp_secret123456' })
         ).status,
       ).toBe(401)
       expect(
-        (await request(app).put('/api/dependencies/git-credentials/1').send({ label: 'Updated' }))
-          .status,
+        (await request(app).put('/api/git-credentials/1').send({ label: 'Updated' })).status,
       ).toBe(401)
-      expect((await request(app).delete('/api/dependencies/git-credentials/1')).status).toBe(401)
+      expect((await request(app).delete('/api/git-credentials/1')).status).toBe(401)
     })
   })
 
@@ -64,14 +63,11 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
     it('creates a credential with encrypted token at rest and returns masked response', async () => {
       const plaintextToken = 'ghp_super_secret_token_abc123'
 
-      const createRes = await request(app)
-        .post('/api/dependencies/git-credentials')
-        .set(authed())
-        .send({
-          label: 'GitHub Personal',
-          username: 'octocat',
-          token: plaintextToken,
-        })
+      const createRes = await request(app).post('/api/git-credentials').set(authed()).send({
+        label: 'GitHub Personal',
+        username: 'octocat',
+        token: plaintextToken,
+      })
 
       expect(createRes.status).toBe(201)
       expect(createRes.body).toMatchObject({
@@ -98,7 +94,7 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
       expect(isEncrypted(row.token_encrypted)).toBe(true)
       expect(decrypt(row.token_encrypted, config.betterAuthSecret)).toBe(plaintextToken)
 
-      const listRes = await request(app).get('/api/dependencies/git-credentials').set(authed())
+      const listRes = await request(app).get('/api/git-credentials').set(authed())
 
       expect(listRes.status).toBe(200)
       expect(listRes.body).toHaveLength(1)
@@ -114,7 +110,7 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
     })
 
     it('creates a credential without username and returns null username', async () => {
-      const res = await request(app).post('/api/dependencies/git-credentials').set(authed()).send({
+      const res = await request(app).post('/api/git-credentials').set(authed()).send({
         label: 'GitLab Token',
         token: 'glpat-xyz789',
       })
@@ -126,23 +122,17 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
 
     it('updates label and username without overwriting the existing encrypted token', async () => {
       const originalToken = 'ghp_keep_me_original'
-      const createRes = await request(app)
-        .post('/api/dependencies/git-credentials')
-        .set(authed())
-        .send({
-          label: 'Forgejo Work',
-          username: 'alice',
-          token: originalToken,
-        })
+      const createRes = await request(app).post('/api/git-credentials').set(authed()).send({
+        label: 'Forgejo Work',
+        username: 'alice',
+        token: originalToken,
+      })
       const id = createRes.body.id as number
 
-      const updateRes = await request(app)
-        .put(`/api/dependencies/git-credentials/${id}`)
-        .set(authed())
-        .send({
-          label: 'Forgejo Primary',
-          username: 'alice-work',
-        })
+      const updateRes = await request(app).put(`/api/git-credentials/${id}`).set(authed()).send({
+        label: 'Forgejo Primary',
+        username: 'alice-work',
+      })
 
       expect(updateRes.status).toBe(200)
       expect(updateRes.body).toMatchObject({
@@ -164,13 +154,13 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
       const rotatedToken = 'ghp_rotated_token_new'
 
       const createRes = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: 'Bitbucket PAT', token: initialToken })
       const id = createRes.body.id as number
 
       const maskedUpdateRes = await request(app)
-        .put(`/api/dependencies/git-credentials/${id}`)
+        .put(`/api/git-credentials/${id}`)
         .set(authed())
         .send({ label: 'Bitbucket PAT', token: '••••••••' })
       expect(maskedUpdateRes.status).toBe(200)
@@ -181,7 +171,7 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
       expect(decrypt(row.token_encrypted, config.betterAuthSecret)).toBe(initialToken)
 
       const rotateRes = await request(app)
-        .put(`/api/dependencies/git-credentials/${id}`)
+        .put(`/api/git-credentials/${id}`)
         .set(authed())
         .send({ token: rotatedToken })
       expect(rotateRes.status).toBe(200)
@@ -197,22 +187,18 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
 
     it('deletes an existing credential and returns 404 on subsequent fetch/delete', async () => {
       const createRes = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: 'Temp Token', token: 'ghp_temp' })
       const id = createRes.body.id as number
 
-      const deleteRes = await request(app)
-        .delete(`/api/dependencies/git-credentials/${id}`)
-        .set(authed())
+      const deleteRes = await request(app).delete(`/api/git-credentials/${id}`).set(authed())
       expect(deleteRes.status).toBe(200)
 
-      const getRes = await request(app).get(`/api/dependencies/git-credentials/${id}`).set(authed())
+      const getRes = await request(app).get(`/api/git-credentials/${id}`).set(authed())
       expect(getRes.status).toBe(404)
 
-      const deleteAgain = await request(app)
-        .delete(`/api/dependencies/git-credentials/${id}`)
-        .set(authed())
+      const deleteAgain = await request(app).delete(`/api/git-credentials/${id}`).set(authed())
       expect(deleteAgain.status).toBe(404)
     })
   })
@@ -220,25 +206,25 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
   describe('Validation & uniqueness', () => {
     it('rejects duplicate labels on create and update with 409', async () => {
       const first = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: 'Shared GitHub', token: 'ghp_one' })
       expect(first.status).toBe(201)
 
       const duplicate = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: 'Shared GitHub', token: 'ghp_two' })
       expect(duplicate.status).toBe(409)
 
       const second = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: 'Other GitHub', token: 'ghp_two' })
       expect(second.status).toBe(201)
 
       const renameConflict = await request(app)
-        .put(`/api/dependencies/git-credentials/${second.body.id}`)
+        .put(`/api/git-credentials/${second.body.id}`)
         .set(authed())
         .send({ label: 'Shared GitHub' })
       expect(renameConflict.status).toBe(409)
@@ -246,21 +232,18 @@ describe('Git Credentials API Endpoints (HTTP + SQLite seam)', () => {
 
     it('rejects invalid payloads with 400', async () => {
       const emptyLabel = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: '   ', token: 'ghp_abc' })
       expect(emptyLabel.status).toBe(400)
 
       const emptyToken = await request(app)
-        .post('/api/dependencies/git-credentials')
+        .post('/api/git-credentials')
         .set(authed())
         .send({ label: 'Valid Label', token: '' })
       expect(emptyToken.status).toBe(400)
 
-      const emptyUpdate = await request(app)
-        .put('/api/dependencies/git-credentials/1')
-        .set(authed())
-        .send({})
+      const emptyUpdate = await request(app).put('/api/git-credentials/1').set(authed()).send({})
       expect(emptyUpdate.status).toBe(400)
     })
   })

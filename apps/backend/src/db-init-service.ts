@@ -639,6 +639,15 @@ export function initDatabase(): void {
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
       );
 
+      CREATE TABLE IF NOT EXISTS git_credentials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        label TEXT NOT NULL UNIQUE,
+        username TEXT,
+        token_encrypted TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS dependency_targets (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         project_id INTEGER NOT NULL,
@@ -650,12 +659,13 @@ export function initDatabase(): void {
         git_credential_id INTEGER,
         local_path TEXT,
         subpath TEXT,
-        schedule TEXT NOT NULL DEFAULT 'manual',
+        schedule TEXT NOT NULL DEFAULT 'daily',
         last_scan_at TEXT,
         last_scan_status TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        FOREIGN KEY (git_credential_id) REFERENCES git_credentials(id) ON DELETE RESTRICT
       );
 
       CREATE INDEX IF NOT EXISTS idx_dependency_targets_project_id
@@ -718,15 +728,6 @@ export function initDatabase(): void {
 
       CREATE INDEX IF NOT EXISTS idx_dependency_vulnerabilities_target_id
         ON dependency_vulnerabilities(target_id);
-
-      CREATE TABLE IF NOT EXISTS git_credentials (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        label TEXT NOT NULL UNIQUE,
-        username TEXT,
-        token_encrypted TEXT NOT NULL,
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
     `)
 
     const heartbeatCols = (

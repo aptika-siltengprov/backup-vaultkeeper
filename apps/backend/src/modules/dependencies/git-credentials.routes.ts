@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { requireAuth } from '../../platform/index.js'
 import { wrap } from '../../utils/wrap.js'
 import { parseId, parseOrThrow } from '../../utils/validation.js'
 import { createGitCredentialSchema, updateGitCredentialSchema } from './git-credentials.schemas.js'
@@ -11,6 +12,8 @@ import {
 } from './git-credentials.store.js'
 
 export const gitCredentialsRouter = Router()
+
+gitCredentialsRouter.use(requireAuth)
 
 gitCredentialsRouter.get(
   '/',

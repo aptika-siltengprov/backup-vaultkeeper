@@ -95,7 +95,7 @@ export function GlobalDependenciesTable({
                     to="/projects/$projectId"
                     params={{ projectId: String(target.projectId) }}
                     search={{ tab: 'dependencies' }}
-                    className="inline-flex items-center gap-1.5 text-sm hover:underline"
+                    className="inline-flex items-center gap-2 text-sm hover:underline"
                   >
                     <span>{target.projectName}</span>
                     <Badge variant="outline" className="text-xs font-mono">
@@ -138,9 +138,9 @@ export function GlobalDependenciesTable({
                     onClick={() => onScan(target)}
                   >
                     {isScanning ? (
-                      <RiLoader4Line className="mr-1.5 size-3.5 animate-spin" />
+                      <RiLoader4Line className="mr-2 size-3.5 animate-spin" />
                     ) : (
-                      <RiPlayLine className="mr-1.5 size-3.5" />
+                      <RiPlayLine className="mr-2 size-3.5" />
                     )}
                     Scan
                   </Button>

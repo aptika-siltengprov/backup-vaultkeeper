@@ -117,7 +117,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
 
   it('creates and edits git targets with optional branch, subpath, and git credential', async () => {
     const credRes = await request(app)
-      .post('/api/dependencies/git-credentials')
+      .post('/api/git-credentials')
       .set(authed())
       .send({ label: 'GitHub PAT', username: 'octocat', token: 'ghp_secret_token_123' })
     expect(credRes.status).toBe(201)
@@ -252,7 +252,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
 
   it('blocks deleting a git credential referenced by targets with 409 naming the targets', async () => {
     const credRes = await request(app)
-      .post('/api/dependencies/git-credentials')
+      .post('/api/git-credentials')
       .set(authed())
       .send({ label: 'Shared Token', token: 'ghp_shared_token' })
     expect(credRes.status).toBe(201)
@@ -270,7 +270,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(targetRes.status).toBe(201)
 
     const deleteRes = await request(app)
-      .delete(`/api/dependencies/git-credentials/${credRes.body.id}`)
+      .delete(`/api/git-credentials/${credRes.body.id}`)
       .set(authed())
 
     expect(deleteRes.status).toBe(409)
@@ -279,7 +279,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     // Once target is deleted, credential deletion succeeds
     await request(app).delete(`/api/dependencies/targets/${targetRes.body.id}`).set(authed())
     const deleteAfterRes = await request(app)
-      .delete(`/api/dependencies/git-credentials/${credRes.body.id}`)
+      .delete(`/api/git-credentials/${credRes.body.id}`)
       .set(authed())
     expect(deleteAfterRes.status).toBe(200)
   })
@@ -391,6 +391,9 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(snapshot.packages).toHaveLength(1)
     expect(snapshot.packages[0].name).toBe('express')
     expect(snapshot.latest_scan?.status).toBe('failed')
+    expect(snapshot.target.last_scan_status).toBe('failed')
+    expect(snapshot.target.latest_scan?.status).toBe('success')
+    expect(snapshot.target.latest_scan?.total_packages).toBe(1)
     expect(snapshot.scans).toHaveLength(2)
   })
 })

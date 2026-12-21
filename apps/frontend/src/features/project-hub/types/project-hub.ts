@@ -29,7 +29,7 @@ export interface UptimeProjectSummary {
   openIncidents: number
 }
 
-export interface DependenciesProjectSummary {
+export interface RawDependenciesProjectSummary {
   configured: boolean
   target_count: number
   outdated_major: number
@@ -41,6 +41,42 @@ export interface DependenciesProjectSummary {
   vuln_low: number
   last_scan_status: 'running' | 'success' | 'failed' | null
   last_scan_at: string | null
+}
+
+export interface DependenciesProjectSummary {
+  configured: boolean
+  targetCount: number
+  outdatedMajor: number
+  outdatedMinor: number
+  outdatedPatch: number
+  vulnCritical: number
+  vulnHigh: number
+  vulnMedium: number
+  vulnLow: number
+  lastScanStatus: 'running' | 'success' | 'failed' | null
+  lastScanAt: string | null
+}
+
+export interface RawProjectHubSummaryItem extends Omit<ProjectHubSummaryItem, 'dependencies'> {
+  dependencies: RawDependenciesProjectSummary
+}
+
+export function mapDependenciesProjectSummary(
+  raw: RawDependenciesProjectSummary,
+): DependenciesProjectSummary {
+  return {
+    configured: raw.configured,
+    targetCount: raw.target_count,
+    outdatedMajor: raw.outdated_major,
+    outdatedMinor: raw.outdated_minor,
+    outdatedPatch: raw.outdated_patch,
+    vulnCritical: raw.vuln_critical,
+    vulnHigh: raw.vuln_high,
+    vulnMedium: raw.vuln_medium,
+    vulnLow: raw.vuln_low,
+    lastScanStatus: raw.last_scan_status,
+    lastScanAt: raw.last_scan_at,
+  }
 }
 
 export interface ProjectHubSummaryItem {

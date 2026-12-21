@@ -1,4 +1,5 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { EmptyState } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -131,13 +132,14 @@ function GitCredentialsDialogBody() {
         {loading ? (
           <p className="py-6 text-center text-xs text-muted-foreground">Loading credentials...</p>
         ) : credentials.length === 0 ? (
-          <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
-            No Git credentials saved yet.
-          </div>
+          <EmptyState
+            message="No Git credentials saved yet."
+            className="rounded-lg border border-dashed py-8"
+          />
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {credentials.map((cred) => (
-              <li key={cred.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+              <li key={cred.id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{cred.label}</p>
                   <p className="text-xs text-muted-foreground">

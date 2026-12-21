@@ -19,7 +19,7 @@ export interface UpdateGitCredentialPayload {
 }
 
 export async function fetchGitCredentials(signal?: AbortSignal): Promise<GitCredential[]> {
-  const res = await fetch('/api/dependencies/git-credentials', { signal })
+  const res = await fetch('/api/git-credentials', { signal })
   if (!res.ok) {
     throw new Error('Failed to fetch Git credentials')
   }
@@ -30,7 +30,7 @@ export async function fetchGitCredentials(signal?: AbortSignal): Promise<GitCred
 export async function createGitCredential(
   payload: CreateGitCredentialPayload,
 ): Promise<MutationResult<GitCredential>> {
-  return apiMutate<GitCredential, RawGitCredentialResponse>('/api/dependencies/git-credentials', {
+  return apiMutate<GitCredential, RawGitCredentialResponse>('/api/git-credentials', {
     method: 'POST',
     body: {
       label: payload.label,
@@ -52,7 +52,7 @@ export async function updateGitCredential(
   if (payload.token !== undefined && payload.token.trim() !== '') body.token = payload.token.trim()
 
   return apiMutate<GitCredential, RawGitCredentialResponse>(
-    `/api/dependencies/git-credentials/${credentialId}`,
+    `/api/git-credentials/${credentialId}`,
     {
       method: 'PUT',
       body,
@@ -65,7 +65,7 @@ export async function updateGitCredential(
 export async function deleteGitCredential(
   credentialId: number,
 ): Promise<MutationResult<{ message: string }>> {
-  return apiMutate<{ message: string }>(`/api/dependencies/git-credentials/${credentialId}`, {
+  return apiMutate<{ message: string }>(`/api/git-credentials/${credentialId}`, {
     method: 'DELETE',
     fallbackError: 'Failed to delete Git credential',
   })

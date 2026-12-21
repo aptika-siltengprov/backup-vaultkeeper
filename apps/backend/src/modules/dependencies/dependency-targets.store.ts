@@ -64,7 +64,7 @@ function getLatestScanSummaryForTarget(targetId: number): DependencyScanSummary 
               vuln_critical, vuln_high, vuln_medium, vuln_low,
               error_message, started_at, finished_at
        FROM dependency_scans
-       WHERE target_id = ?
+       WHERE target_id = ? AND status = 'success'
        ORDER BY id DESC
        LIMIT 1`,
     )
