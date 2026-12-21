@@ -67,8 +67,11 @@ export function parseComposerLock(content: string): ParsedPhpLockedPackage[] {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
-  } catch {
-    throw new Error('Invalid composer.lock: failed to parse JSON')
+  } catch (err) {
+    throw new Error(
+      `Invalid composer.lock: ${err instanceof Error ? err.message : 'failed to parse JSON'}`,
+      { cause: err },
+    )
   }
 
   if (!parsed || typeof parsed !== 'object') {

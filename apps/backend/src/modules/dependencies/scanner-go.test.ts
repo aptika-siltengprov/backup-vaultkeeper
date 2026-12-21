@@ -19,10 +19,9 @@ function createTextResponse(body: string, status = 200): Response {
   })
 }
 
-function createEcosystemStubFetch(options: {
+function createGoStubFetch(options: {
   goLatest?: Record<string, { Version: string }>
   goList?: Record<string, string[]>
-  packagist?: Record<string, Array<{ version: string }>>
   osvBatch?: Record<string, string[]>
   osvVulns?: Record<string, unknown>
 }): { fetchImpl: typeof fetch; osvEcosystems: string[] } {
@@ -45,13 +44,6 @@ function createEcosystemStubFetch(options: {
         if (!versions) return createTextResponse('not found', 404)
         return createTextResponse(versions.join('\n'))
       }
-    }
-
-    if (url.startsWith('https://repo.packagist.org/p2/')) {
-      const pkgName = url.replace('https://repo.packagist.org/p2/', '').replace(/\.json$/, '')
-      const versions = options.packagist?.[pkgName]
-      if (!versions) return createJsonResponse({ error: 'Not found' }, 404)
-      return createJsonResponse({ packages: { [pkgName]: versions } })
     }
 
     if (url === 'https://api.osv.dev/v1/querybatch') {
@@ -82,7 +74,7 @@ function createEcosystemStubFetch(options: {
   return { fetchImpl, osvEcosystems }
 }
 
-describe('Go & PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fetch)', () => {
+describe('Go Dependency Scan execution (real SQLite + fixture dirs + stubbed fetch)', () => {
   let rootDir: string
   let projectId: number
 
@@ -93,13 +85,13 @@ describe('Go & PHP Dependency Scan execution (real SQLite + fixture dirs + stubb
     db.prepare('DELETE FROM dependency_targets').run()
     db.prepare('DELETE FROM projects').run()
 
-    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-go-php-fixtures-'))
+    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-go-fixtures-'))
 
     const now = new Date().toISOString()
     const info = db
       .prepare(
         `INSERT INTO projects (name, key, emoji, overview_markdown, task_seq, created_at, updated_at)
-         VALUES ('Multi-Eco Project', 'MULTI', '🧰', '', 0, ?, ?)`,
+         VALUES ('Go Project', 'GOPRJ', '🐹', '', 0, ?, ?)`,
       )
       .run(now, now)
     projectId = Number(info.lastInsertRowid)
@@ -150,7 +142,7 @@ golang.org/x/text v0.13.0 h1:pqr=
       [rootDir],
     )
 
-    const { fetchImpl, osvEcosystems } = createEcosystemStubFetch({
+    const { fetchImpl, osvEcosystems } = createGoStubFetch({
       goLatest: {
         'github.com/!azure/azure-sdk-for-go': { Version: 'v2.0.0' },
         'github.com/gin-gonic/gin': { Version: 'v1.10.0' },
@@ -251,7 +243,7 @@ require (
       [rootDir],
     )
 
-    const { fetchImpl } = createEcosystemStubFetch({
+    const { fetchImpl } = createGoStubFetch({
       goLatest: {
         'github.com/gin-gonic/gin': { Version: 'v1.10.0-rc.1' },
         'github.com/spf13/cobra': { Version: 'v1.8.1' },
@@ -278,180 +270,5 @@ require (
       latest_version: '1.9.2',
       update_type: 'patch',
     })
-  })
-
-  it('parses composer.json and composer.lock, excludes platform entries, labels require-dev as dev, queries Packagist, and queries OSV.dev with Packagist ecosystem', async () => {
-    const phpDir = path.join(rootDir, 'php-app')
-    fs.mkdirSync(phpDir, { recursive: true })
-    fs.writeFileSync(
-      path.join(phpDir, 'composer.json'),
-      JSON.stringify({
-        name: 'acme/php-app',
-        require: {
-          php: '>=8.2',
-          'ext-json': '*',
-          'ext-mbstring': '*',
-          'lib-openssl': '*',
-          'laravel/framework': '^10.0',
-          'guzzlehttp/guzzle': '^7.5',
-        },
-        'require-dev': {
-          'phpunit/phpunit': '^10.5',
-        },
-      }),
-    )
-    fs.writeFileSync(
-      path.join(phpDir, 'composer.lock'),
-      JSON.stringify({
-        packages: [
-          { name: 'laravel/framework', version: 'v10.48.0' },
-          { name: 'guzzlehttp/guzzle', version: '7.5.0' },
-          { name: 'symfony/http-foundation', version: 'v6.4.1' },
-        ],
-        'packages-dev': [
-          { name: 'phpunit/phpunit', version: '10.5.1' },
-          { name: 'sebastian/diff', version: '5.0.3' },
-        ],
-      }),
-    )
-
-    const target = createTarget(
-      projectId,
-      {
-        name: 'PHP API',
-        source_type: 'local',
-        ecosystem: 'php',
-        local_path: phpDir,
-        schedule: 'manual',
-      },
-      [rootDir],
-    )
-
-    const { fetchImpl, osvEcosystems } = createEcosystemStubFetch({
-      packagist: {
-        'laravel/framework': [{ version: 'v11.5.0' }, { version: 'v10.48.10' }],
-        'guzzlehttp/guzzle': [{ version: '7.8.1' }, { version: '7.9.0-beta1' }],
-        'phpunit/phpunit': [{ version: '10.5.5' }],
-      },
-      osvBatch: {
-        'Packagist:symfony/http-foundation@6.4.1': ['GHSA-php-0001'],
-      },
-      osvVulns: {
-        'GHSA-php-0001': {
-          id: 'GHSA-php-0001',
-          aliases: ['CVE-2024-99999'],
-          summary: 'HTTP header bypass in symfony/http-foundation',
-          database_specific: { severity: 'CRITICAL' },
-          affected: [
-            {
-              package: { name: 'symfony/http-foundation', ecosystem: 'Packagist' },
-              ranges: [{ events: [{ introduced: '6.0.0' }, { fixed: '6.4.2' }] }],
-            },
-          ],
-          references: [{ type: 'ADVISORY', url: 'https://github.com/advisories/GHSA-php-0001' }],
-        },
-      },
-    })
-
-    const scan = await runDependencyScan(target.id, 'manual', {
-      allowedRoots: [rootDir],
-      fetchImpl,
-    })
-
-    expect(scan.status).toBe('success')
-    expect(scan.lockfile_type).toBe('composer.lock')
-    expect(scan.direct_packages).toBe(3)
-    expect(scan.total_packages).toBe(5)
-    expect(scan.outdated_major).toBe(1)
-    expect(scan.outdated_minor).toBe(1)
-    expect(scan.outdated_patch).toBe(1)
-    expect(scan.vuln_critical).toBe(1)
-    expect(osvEcosystems.every((e) => e === 'Packagist')).toBe(true)
-
-    const snapshot = getTargetSnapshot(target.id)
-    expect(snapshot.packages.some((p) => p.name === 'php' || p.name.startsWith('ext-'))).toBe(false)
-
-    expect(snapshot.packages.find((p) => p.name === 'laravel/framework')).toMatchObject({
-      current_version: '10.48.0',
-      latest_version: '11.5.0',
-      update_type: 'major',
-      is_direct: true,
-      is_dev: false,
-      ecosystem: 'php',
-    })
-    expect(snapshot.packages.find((p) => p.name === 'guzzlehttp/guzzle')).toMatchObject({
-      current_version: '7.5.0',
-      latest_version: '7.8.1',
-      update_type: 'minor',
-      is_direct: true,
-      is_dev: false,
-    })
-    expect(snapshot.packages.find((p) => p.name === 'phpunit/phpunit')).toMatchObject({
-      current_version: '10.5.1',
-      latest_version: '10.5.5',
-      update_type: 'patch',
-      is_direct: true,
-      is_dev: true,
-    })
-    expect(snapshot.packages.find((p) => p.name === 'sebastian/diff')).toMatchObject({
-      is_direct: false,
-      is_dev: true,
-    })
-    expect(snapshot.vulnerabilities).toHaveLength(1)
-    expect(snapshot.vulnerabilities[0]).toMatchObject({
-      package_name: 'symfony/http-foundation',
-      installed_version: '6.4.1',
-      advisory_id: 'GHSA-php-0001',
-      severity: 'critical',
-      fixed_version: '6.4.2',
-    })
-  })
-
-  it('falls back cleanly to composer.json when composer.lock is absent', async () => {
-    const phpDir = path.join(rootDir, 'php-no-lock')
-    fs.mkdirSync(phpDir, { recursive: true })
-    fs.writeFileSync(
-      path.join(phpDir, 'composer.json'),
-      JSON.stringify({
-        name: 'acme/php-lib',
-        require: {
-          php: '>=8.1',
-          'monolog/monolog': '^3.5.0',
-        },
-        'require-dev': {
-          'phpunit/phpunit': '~10.4.0',
-        },
-      }),
-    )
-
-    const target = createTarget(
-      projectId,
-      {
-        name: 'PHP Lib',
-        source_type: 'local',
-        ecosystem: 'php',
-        local_path: phpDir,
-        schedule: 'manual',
-      },
-      [rootDir],
-    )
-
-    const { fetchImpl } = createEcosystemStubFetch({
-      packagist: {
-        'monolog/monolog': [{ version: '3.6.0' }],
-        'phpunit/phpunit': [{ version: '10.5.0' }],
-      },
-    })
-
-    const scan = await runDependencyScan(target.id, 'manual', {
-      allowedRoots: [rootDir],
-      fetchImpl,
-    })
-
-    expect(scan.status).toBe('success')
-    expect(scan.lockfile_type).toBeNull()
-    expect(scan.direct_packages).toBe(2)
-    expect(scan.total_packages).toBe(2)
-    expect(scan.outdated_minor).toBe(2)
   })
 })

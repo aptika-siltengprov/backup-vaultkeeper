@@ -207,4 +207,30 @@ describe('ProjectDependenciesTab — Go & PHP ecosystems', () => {
       })
     })
   })
+
+  it('allows changing an existing target ecosystem in the Edit dialog', async () => {
+    const updatedTarget: DependencyTarget = { ...nodeTarget, ecosystem: 'go' }
+    mockUpdateTarget.mockResolvedValue({ success: true, data: updatedTarget })
+
+    render(<ProjectDependenciesTab projectId={1} />)
+
+    expect(await screen.findByText('Web UI')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Web UI' }))
+
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('combobox', { name: /ecosystem/i }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Go' }))
+
+    mockFetchTargets.mockResolvedValueOnce([updatedTarget, goTarget, phpTarget])
+    fireEvent.click(within(dialog).getByRole('button', { name: /^save target$/i }))
+
+    await waitFor(() => {
+      expect(mockUpdateTarget).toHaveBeenCalledWith(1, {
+        name: 'Web UI',
+        ecosystem: 'go',
+        localPath: '/workspace/mono',
+        subpath: 'apps/web',
+      })
+    })
+  })
 })

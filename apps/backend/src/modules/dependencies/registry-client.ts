@@ -136,7 +136,7 @@ export async function fetchPackagistLatestVersion(
     const data = (await res.json()) as {
       packages?: Record<string, Array<{ version?: string }>>
     }
-    const entries = data.packages?.[packageName] ?? []
+    const entries = data.packages?.[packageName.toLowerCase()] ?? []
     const versions = entries
       .map((entry) => entry.version)
       .filter((v): v is string => typeof v === 'string' && v.length > 0)

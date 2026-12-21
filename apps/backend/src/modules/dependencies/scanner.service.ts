@@ -4,6 +4,7 @@ import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { logger } from '../../utils/logger.js'
 import type {
+  DependencyEcosystem,
   DependencyLockfileType,
   DependencyScanRecord,
   DependencyTriggerType,
@@ -79,6 +80,49 @@ function readNodeLockfile(dirPath: string): {
   return { lockfileType: null, packages: null }
 }
 
+interface MergedEcosystemDep {
+  name: string
+  currentVersion: string
+  isDirect: boolean
+  isDev?: boolean
+}
+
+async function resolveEcosystemScan(
+  ecosystem: DependencyEcosystem,
+  osvEcosystem: OsvEcosystem,
+  lockfileType: DependencyLockfileType | null,
+  mergedDeps: MergedEcosystemDep[],
+  fetchImpl: typeof fetch,
+): Promise<ScannedDirectoryResult> {
+  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
+  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, ecosystem)
+
+  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
+    const latest = dep.isDirect
+      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
+      : null
+    return {
+      name: dep.name,
+      current_version: dep.currentVersion,
+      latest_version: latest,
+      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
+      is_direct: dep.isDirect,
+      is_dev: dep.isDev ?? false,
+      ecosystem,
+    }
+  })
+
+  return {
+    lockfileType,
+    packages,
+    osvPackages: mergedDeps.map((dep) => ({
+      name: dep.name,
+      version: dep.currentVersion,
+      ecosystem: osvEcosystem,
+    })),
+  }
+}
+
 async function scanNodeDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
@@ -92,33 +136,7 @@ async function scanNodeDirectory(
   const { lockfileType, packages: lockedPackages } = readNodeLockfile(resolvedDir)
   const mergedDeps = mergeNodeDependencies(directDeps, lockedPackages)
 
-  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
-  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, 'node')
-
-  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
-    const latest = dep.isDirect
-      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
-      : null
-    return {
-      name: dep.name,
-      current_version: dep.currentVersion,
-      latest_version: latest,
-      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
-      is_direct: dep.isDirect,
-      is_dev: dep.isDev,
-      ecosystem: 'node',
-    }
-  })
-
-  return {
-    lockfileType,
-    packages,
-    osvPackages: mergedDeps.map((dep) => ({
-      name: dep.name,
-      version: dep.currentVersion,
-      ecosystem: 'npm' as const,
-    })),
-  }
+  return resolveEcosystemScan('node', 'npm', lockfileType, mergedDeps, fetchImpl)
 }
 
 async function scanGoDirectory(
@@ -136,33 +154,7 @@ async function scanGoDirectory(
   const sumEntries = hasGoSum ? parseGoSum(fs.readFileSync(goSumPath, 'utf8')) : null
   const mergedDeps = mergeGoDependencies(modEntries, sumEntries)
 
-  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
-  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, 'go')
-
-  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
-    const latest = dep.isDirect
-      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
-      : null
-    return {
-      name: dep.name,
-      current_version: dep.currentVersion,
-      latest_version: latest,
-      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
-      is_direct: dep.isDirect,
-      is_dev: false,
-      ecosystem: 'go',
-    }
-  })
-
-  return {
-    lockfileType: hasGoSum ? 'go.sum' : null,
-    packages,
-    osvPackages: mergedDeps.map((dep) => ({
-      name: dep.name,
-      version: dep.currentVersion,
-      ecosystem: 'Go' as const,
-    })),
-  }
+  return resolveEcosystemScan('go', 'Go', hasGoSum ? 'go.sum' : null, mergedDeps, fetchImpl)
 }
 
 async function scanPhpDirectory(
@@ -182,33 +174,13 @@ async function scanPhpDirectory(
     : null
   const mergedDeps = mergePhpDependencies(directDeps, lockedPackages)
 
-  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
-  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, 'php')
-
-  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
-    const latest = dep.isDirect
-      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
-      : null
-    return {
-      name: dep.name,
-      current_version: dep.currentVersion,
-      latest_version: latest,
-      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
-      is_direct: dep.isDirect,
-      is_dev: dep.isDev,
-      ecosystem: 'php',
-    }
-  })
-
-  return {
-    lockfileType: hasComposerLock ? 'composer.lock' : null,
-    packages,
-    osvPackages: mergedDeps.map((dep) => ({
-      name: dep.name,
-      version: dep.currentVersion,
-      ecosystem: 'Packagist' as const,
-    })),
-  }
+  return resolveEcosystemScan(
+    'php',
+    'Packagist',
+    hasComposerLock ? 'composer.lock' : null,
+    mergedDeps,
+    fetchImpl,
+  )
 }
 
 export async function runDependencyScan(
