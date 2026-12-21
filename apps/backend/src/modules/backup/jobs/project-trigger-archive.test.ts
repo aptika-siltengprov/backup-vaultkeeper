@@ -30,8 +30,8 @@ describe('Project Backup Trigger Guards & Archive Behavior', () => {
   beforeEach(() => {
     db.prepare('DELETE FROM backup_jobs').run()
     db.prepare('DELETE FROM backup_keys').run()
-    db.prepare('DELETE FROM storage_targets').run()
     db.prepare('DELETE FROM projects').run()
+    db.prepare('DELETE FROM storage_targets').run()
   })
 
   it('rejects manual trigger with 400 when project has no url/trigger_token or is archived', async () => {

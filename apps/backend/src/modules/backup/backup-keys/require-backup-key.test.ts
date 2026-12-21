@@ -30,8 +30,8 @@ describe('requireBackupKey & Client Backup Job Flows', () => {
   beforeEach(() => {
     db.prepare('DELETE FROM backup_jobs').run()
     db.prepare('DELETE FROM backup_keys').run()
-    db.prepare('DELETE FROM storage_targets').run()
     db.prepare('DELETE FROM projects').run()
+    db.prepare('DELETE FROM storage_targets').run()
   })
 
   async function createProjectAndKey(name: string, key: string) {
