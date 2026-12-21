@@ -84,9 +84,9 @@ export async function executeDependencySchedulerTick(
         scannedTargetIds.push(target.id)
       } catch (err) {
         if (err instanceof AppError && err.statusCode === 409) {
-          logger.debug('Dependency scheduler skipped target %d: scan already in flight', target.id)
+          logger.debug(`Dependency scheduler skipped target ${target.id}: scan already in flight`)
         } else {
-          logger.error('Dependency scheduler scan failed for target %d: %s', target.id, err)
+          logger.error(`Dependency scheduler scan failed for target ${target.id}`, { error: err })
         }
       }
     }

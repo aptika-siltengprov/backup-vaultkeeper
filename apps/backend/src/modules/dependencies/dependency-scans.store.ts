@@ -1,4 +1,5 @@
 import { db } from '../../db.js'
+import { AppError } from '../../utils/app-error.js'
 import type {
   DependencyEcosystem,
   DependencyLockfileType,
@@ -62,16 +63,27 @@ export function createRunningScan(
   triggerType: DependencyTriggerType,
 ): DependencyScanRecord {
   const startedAt = new Date().toISOString()
-  const info = db
-    .prepare(
-      `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
-       VALUES (?, 'running', ?, ?)`,
-    )
-    .run(targetId, triggerType, startedAt)
 
-  return db
-    .prepare('SELECT * FROM dependency_scans WHERE id = ?')
-    .get(Number(info.lastInsertRowid)) as DependencyScanRecord
+  return db.transaction(() => {
+    const existing = db
+      .prepare("SELECT id FROM dependency_scans WHERE target_id = ? AND status = 'running' LIMIT 1")
+      .get(targetId) as { id: number } | undefined
+
+    if (existing) {
+      throw new AppError('A scan is already running for this target', 409)
+    }
+
+    const info = db
+      .prepare(
+        `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
+         VALUES (?, 'running', ?, ?)`,
+      )
+      .run(targetId, triggerType, startedAt)
+
+    return db
+      .prepare('SELECT * FROM dependency_scans WHERE id = ?')
+      .get(Number(info.lastInsertRowid)) as DependencyScanRecord
+  })()
 }
 
 export function completeScanSuccess(

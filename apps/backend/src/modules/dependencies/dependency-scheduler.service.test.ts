@@ -274,6 +274,59 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     expect(manualScan.trigger_type).toBe('manual')
   })
 
+  it('skips a target with a pre-existing running scan row in SQLite without aborting other due targets', async () => {
+    const project = createProject({ name: 'Cross-Process App', key: 'XPC' })
+    const busyTarget = makeTarget(project.id, 'Busy Target', 'daily', null)
+    const freeRepoDir = path.join(allowedRoot, 'free-target-repo')
+    fs.mkdirSync(freeRepoDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(freeRepoDir, 'package.json'),
+      JSON.stringify({ name: 'free-app', dependencies: { express: '4.18.2' } }),
+    )
+    const freeTarget = createTarget(
+      project.id,
+      {
+        name: 'Free Target',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: freeRepoDir,
+        schedule: 'daily',
+      },
+      [allowedRoot],
+    )
+
+    // Simulate an in-flight scan started by the separate API process
+    const preExisting = createRunningScan(busyTarget.id, 'manual')
+    expect(() => createRunningScan(busyTarget.id, 'scheduled')).toThrow(
+      'A scan is already running for this target',
+    )
+
+    const result = await executeDependencySchedulerTick({
+      now: new Date('2026-12-21T12:00:00.000Z'),
+      scanRunner: (id, triggerType) =>
+        runDependencyScan(id, triggerType, {
+          allowedRoots: [allowedRoot],
+          fetchImpl: async (url: string | URL | Request) => {
+            const u = url instanceof Request ? url.url : url.toString()
+            if (u.includes('registry.npmjs.org')) {
+              return new Response(JSON.stringify({ 'dist-tags': { latest: '4.18.2' } }), {
+                status: 200,
+              })
+            }
+            return new Response(JSON.stringify({ results: [{}] }), { status: 200 })
+          },
+        }),
+    })
+
+    expect(result.skipped).toBe(false)
+    expect(result.scannedTargetIds).toEqual([freeTarget.id])
+
+    const busyRow = db
+      .prepare('SELECT id, status FROM dependency_scans WHERE id = ?')
+      .get(preExisting.id) as { id: number; status: string }
+    expect(busyRow.status).toBe('running')
+  })
+
   it('prunes scan history to retain only the most recent 30 scans per target on completion', () => {
     const project = createProject({ name: 'Prune App', key: 'PRN' })
     const target = makeTarget(project.id, 'Pruned Target', 'daily', null)

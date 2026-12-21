@@ -206,7 +206,13 @@ export async function runDependencyScan(
   }
 
   activeTargetScans.add(targetId)
-  const scan = createRunningScan(targetId, triggerType)
+  let scan: DependencyScanRecord
+  try {
+    scan = createRunningScan(targetId, triggerType)
+  } catch (err) {
+    activeTargetScans.delete(targetId)
+    throw err
+  }
   const fetchImpl = options.fetchImpl ?? fetch
   const allowedRoots = options.allowedRoots ?? config.dependencyLocalRoots
   const gitFetcher = options.gitFetcher ?? fetchGitSource

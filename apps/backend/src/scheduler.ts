@@ -158,12 +158,14 @@ export async function startScheduler(): Promise<void> {
       })
     activeVerificationPromise = vp
 
-    const dp = executeDependencySchedulerTick()
-      .catch((err) => logger.error('Dependency scheduler tick failed: %s', err))
-      .finally(() => {
-        if (activeDependencyPromise === dp) activeDependencyPromise = null
-      })
-    activeDependencyPromise = dp
+    if (activeDependencyPromise === null) {
+      const dp = executeDependencySchedulerTick()
+        .catch((err) => logger.error('Dependency scheduler tick failed: %s', err))
+        .finally(() => {
+          if (activeDependencyPromise === dp) activeDependencyPromise = null
+        })
+      activeDependencyPromise = dp
+    }
   }
 
   const runUptimeTick = (): void => {
