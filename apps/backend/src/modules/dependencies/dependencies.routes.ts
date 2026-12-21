@@ -14,6 +14,7 @@ import {
   updateTarget,
 } from './dependency-targets.store.js'
 import { getTargetSnapshot } from './dependency-snapshot.store.js'
+import { validateGitRepoUrlNotSSRF } from './git-source-fetcher.js'
 import { runDependencyScan } from './scanner.service.js'
 import { gitCredentialsRouter } from './git-credentials.routes.js'
 
@@ -30,14 +31,14 @@ dependenciesRouter.get(
   }),
 )
 
-dependenciesRouter.post(
-  '/projects/:projectId/targets',
-  wrap((req, res) => {
-    const projectId = parseId(req.params.projectId, 'Project ID')
-    const input = parseOrThrow(createDependencyTargetSchema, req.body)
-    res.status(201).json(createTarget(projectId, input))
-  }),
-)
+dependenciesRouter.post('/projects/:projectId/targets', async (req, res) => {
+  const projectId = parseId(req.params.projectId, 'Project ID')
+  const input = parseOrThrow(createDependencyTargetSchema, req.body)
+  if (input.source_type === 'git' && input.repo_url) {
+    await validateGitRepoUrlNotSSRF(input.repo_url)
+  }
+  res.status(201).json(createTarget(projectId, input))
+})
 
 dependenciesRouter.get(
   '/targets/:targetId',
@@ -47,14 +48,17 @@ dependenciesRouter.get(
   }),
 )
 
-dependenciesRouter.put(
-  '/targets/:targetId',
-  wrap((req, res) => {
-    const targetId = parseId(req.params.targetId, 'Dependency Target ID')
-    const input = parseOrThrow(updateDependencyTargetSchema, req.body)
-    res.json(updateTarget(targetId, input))
-  }),
-)
+dependenciesRouter.put('/targets/:targetId', async (req, res) => {
+  const targetId = parseId(req.params.targetId, 'Dependency Target ID')
+  const input = parseOrThrow(updateDependencyTargetSchema, req.body)
+  const existing = getTargetById(targetId)
+  const nextSourceType = input.source_type ?? existing.source_type
+  const nextRepoUrl = input.repo_url !== undefined ? input.repo_url : existing.repo_url
+  if (nextSourceType === 'git' && nextRepoUrl) {
+    await validateGitRepoUrlNotSSRF(nextRepoUrl)
+  }
+  res.json(updateTarget(targetId, input))
+})
 
 dependenciesRouter.delete(
   '/targets/:targetId',

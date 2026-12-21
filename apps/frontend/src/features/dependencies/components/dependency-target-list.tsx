@@ -6,6 +6,8 @@ import {
   RiDeleteBinLine,
   RiEditLine,
   RiFolderLine,
+  RiGitBranchLine,
+  RiGitRepositoryLine,
   RiLoader2Line,
   RiPlayLine,
 } from '@remixicon/react'
@@ -76,12 +78,41 @@ export function DependencyTargetList({
                   )}
                 </div>
                 <p className="flex items-center gap-1 truncate font-mono text-xs text-muted-foreground">
-                  <RiFolderLine className="size-3.5 shrink-0" />
-                  <span className="truncate">
-                    {target.localPath}
-                    {target.subpath ? `/${target.subpath}` : ''}
-                  </span>
+                  {target.sourceType === 'git' ? (
+                    <>
+                      <RiGitRepositoryLine className="size-3.5 shrink-0" />
+                      <span className="truncate">
+                        {target.repoUrl}
+                        {target.subpath ? ` (${target.subpath})` : ''}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <RiFolderLine className="size-3.5 shrink-0" />
+                      <span className="truncate">
+                        {target.localPath}
+                        {target.subpath ? `/${target.subpath}` : ''}
+                      </span>
+                    </>
+                  )}
                 </p>
+                {target.sourceType === 'git' && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 font-mono">
+                      <RiGitBranchLine className="size-3" />
+                      {target.branch ?? 'HEAD'}
+                    </span>
+                    {scan?.commitSha && (
+                      <Badge
+                        variant="outline"
+                        className="font-mono text-[10px]"
+                        title={scan.commitSha}
+                      >
+                        {scan.commitSha.slice(0, 7)}
+                      </Badge>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div

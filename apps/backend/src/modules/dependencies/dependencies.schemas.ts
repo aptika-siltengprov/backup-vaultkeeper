@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const dependencySourceTypeSchema = z.enum(['local'])
+export const dependencySourceTypeSchema = z.enum(['local', 'git'])
 export const dependencyEcosystemSchema = z.enum(['node', 'go', 'php'])
 export const dependencyScheduleSchema = z.enum(['manual', 'daily', 'weekly'])
 export const dependencyUpdateTypeSchema = z.enum(['none', 'patch', 'minor', 'major'])
@@ -24,30 +24,49 @@ export type DependencyScanStatus = z.infer<typeof dependencyScanStatusSchema>
 export type DependencyTriggerType = z.infer<typeof dependencyTriggerTypeSchema>
 export type DependencyLockfileType = z.infer<typeof dependencyLockfileTypeSchema>
 
-const optionalSubpathSchema = z
-  .string()
-  .trim()
-  .max(500, 'Subpath must be 500 characters or fewer')
-  .transform((val) => (val === '' ? null : val))
-  .nullable()
-  .optional()
+const optionalNullableText = (maxLen: number, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(maxLen, message)
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional()
 
-export const createDependencyTargetSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Name is required')
-    .max(120, 'Name must be 120 characters or fewer'),
-  source_type: dependencySourceTypeSchema.default('local'),
-  ecosystem: dependencyEcosystemSchema.default('node'),
-  local_path: z
-    .string()
-    .trim()
-    .min(1, 'Local path is required')
-    .max(1000, 'Local path must be 1000 characters or fewer'),
-  subpath: optionalSubpathSchema,
-  schedule: dependencyScheduleSchema.default('manual'),
-})
+const optionalSubpathSchema = optionalNullableText(500, 'Subpath must be 500 characters or fewer')
+
+export const createDependencyTargetSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Name is required')
+      .max(120, 'Name must be 120 characters or fewer'),
+    source_type: dependencySourceTypeSchema.default('local'),
+    ecosystem: dependencyEcosystemSchema.default('node'),
+    local_path: optionalNullableText(1000, 'Local path must be 1000 characters or fewer'),
+    repo_url: optionalNullableText(2000, 'Repository URL must be 2000 characters or fewer'),
+    branch: optionalNullableText(255, 'Branch must be 255 characters or fewer'),
+    git_credential_id: z.number().int().positive().nullable().optional(),
+    subpath: optionalSubpathSchema,
+    schedule: dependencyScheduleSchema.default('manual'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.source_type === 'local' && !data.local_path) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['local_path'],
+        message: 'Local path is required for local dependency targets',
+      })
+    }
+    if (data.source_type === 'git' && !data.repo_url) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['repo_url'],
+        message: 'Repository URL is required for git dependency targets',
+      })
+    }
+  })
 
 export const updateDependencyTargetSchema = z
   .object({
@@ -57,13 +76,12 @@ export const updateDependencyTargetSchema = z
       .min(1, 'Name is required')
       .max(120, 'Name must be 120 characters or fewer')
       .optional(),
+    source_type: dependencySourceTypeSchema.optional(),
     ecosystem: dependencyEcosystemSchema.optional(),
-    local_path: z
-      .string()
-      .trim()
-      .min(1, 'Local path is required')
-      .max(1000, 'Local path must be 1000 characters or fewer')
-      .optional(),
+    local_path: optionalNullableText(1000, 'Local path must be 1000 characters or fewer'),
+    repo_url: optionalNullableText(2000, 'Repository URL must be 2000 characters or fewer'),
+    branch: optionalNullableText(255, 'Branch must be 255 characters or fewer'),
+    git_credential_id: z.number().int().positive().nullable().optional(),
     subpath: optionalSubpathSchema,
     schedule: dependencyScheduleSchema.optional(),
   })
@@ -78,6 +96,7 @@ export interface DependencyScanSummary {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
+  commit_sha: string | null
   lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number

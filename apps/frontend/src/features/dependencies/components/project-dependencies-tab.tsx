@@ -70,8 +70,8 @@ export function ProjectDependenciesTab({
         <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-12 text-center">
           <p className="text-sm font-medium">No dependency targets configured</p>
           <p className="max-w-md text-xs text-muted-foreground">
-            Add a local Go, PHP, or Node dependency target to check for outdated packages and known
-            vulnerabilities.
+            Add a Git or local Go, PHP, or Node dependency target to check for outdated packages and
+            known vulnerabilities.
           </p>
           {!isArchived && (
             <div className="flex flex-wrap items-center justify-center gap-2">

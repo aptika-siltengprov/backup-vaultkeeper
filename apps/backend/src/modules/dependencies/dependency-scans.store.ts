@@ -80,6 +80,7 @@ export function completeScanSuccess(
   counts: ScanSuccessCounts,
   packages: PackageInsertInput[],
   vulnerabilities: VulnerabilityInsertInput[],
+  commitSha: string | null = null,
 ): DependencyScanRecord {
   const finishedAt = new Date().toISOString()
 
@@ -127,6 +128,7 @@ export function completeScanSuccess(
     db.prepare(
       `UPDATE dependency_scans
        SET status = 'success',
+           commit_sha = ?,
            lockfile_type = ?,
            total_packages = ?,
            direct_packages = ?,
@@ -141,6 +143,7 @@ export function completeScanSuccess(
            finished_at = ?
        WHERE id = ?`,
     ).run(
+      commitSha,
       counts.lockfile_type,
       counts.total_packages,
       counts.direct_packages,

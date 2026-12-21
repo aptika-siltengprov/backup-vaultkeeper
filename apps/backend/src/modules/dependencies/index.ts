@@ -11,6 +11,17 @@ export {
 export { getTargetSnapshot } from './dependency-snapshot.store.js'
 export { runDependencyScan, type ScanOptions } from './scanner.service.js'
 export { resolveAndValidateLocalPath } from './local-path.js'
+export {
+  fetchGitSource,
+  getSparseCheckoutPatterns,
+  validateGitRepoUrl,
+  validateGitRepoUrlNotSSRF,
+  validateGitSubpath,
+  type GitSourceCredentials,
+  type GitSourceFetcher,
+  type GitSourceFetchRequest,
+  type GitSourceFetchResult,
+} from './git-source-fetcher.js'
 export * from './git-credentials.schemas.js'
 export {
   listGitCredentials,

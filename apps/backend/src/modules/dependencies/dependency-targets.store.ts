@@ -2,6 +2,8 @@ import { db } from '../../db.js'
 import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { getProjectById } from '../projects/index.js'
+import { getGitCredentialById } from './git-credentials.store.js'
+import { validateGitRepoUrl, validateGitSubpath } from './git-source-fetcher.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
 import type {
   CreateDependencyTargetInput,
@@ -37,6 +39,7 @@ interface ScanSummaryRow {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
+  commit_sha: string | null
   lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number
@@ -55,7 +58,7 @@ interface ScanSummaryRow {
 function getLatestScanSummaryForTarget(targetId: number): DependencyScanSummary | null {
   const row = db
     .prepare(
-      `SELECT id, status, trigger_type, lockfile_type,
+      `SELECT id, status, trigger_type, commit_sha, lockfile_type,
               total_packages, direct_packages,
               outdated_major, outdated_minor, outdated_patch,
               vuln_critical, vuln_high, vuln_medium, vuln_low,
@@ -108,28 +111,90 @@ export function getTargetById(targetId: number): DependencyTargetRecord {
   return mapTargetRow(row)
 }
 
+function validateTargetSourceFields(
+  fields: {
+    source_type: DependencySourceType
+    local_path: string | null
+    repo_url: string | null
+    branch: string | null
+    git_credential_id: number | null
+    subpath: string | null
+  },
+  allowedRoots: string[],
+): {
+  local_path: string | null
+  repo_url: string | null
+  branch: string | null
+  git_credential_id: number | null
+  subpath: string | null
+} {
+  if (fields.source_type === 'local') {
+    if (!fields.local_path) {
+      throw new AppError('Local path is required for local dependency targets', 400)
+    }
+    resolveAndValidateLocalPath(fields.local_path, fields.subpath, allowedRoots)
+    return {
+      local_path: fields.local_path,
+      repo_url: null,
+      branch: null,
+      git_credential_id: null,
+      subpath: fields.subpath,
+    }
+  }
+
+  if (!fields.repo_url) {
+    throw new AppError('Repository URL is required for git dependency targets', 400)
+  }
+  const validatedRepoUrl = validateGitRepoUrl(fields.repo_url)
+  const cleanSubpath = validateGitSubpath(fields.subpath)
+  if (fields.git_credential_id !== null) {
+    getGitCredentialById(fields.git_credential_id)
+  }
+  return {
+    local_path: null,
+    repo_url: validatedRepoUrl,
+    branch: fields.branch?.trim() || null,
+    git_credential_id: fields.git_credential_id,
+    subpath: cleanSubpath,
+  }
+}
+
 export function createTarget(
   projectId: number,
   input: CreateDependencyTargetInput,
   allowedRoots: string[] = config.dependencyLocalRoots,
 ): DependencyTargetRecord {
   assertProjectModifiable(projectId)
-  resolveAndValidateLocalPath(input.local_path, input.subpath, allowedRoots)
+  const normalized = validateTargetSourceFields(
+    {
+      source_type: input.source_type,
+      local_path: input.local_path ?? null,
+      repo_url: input.repo_url ?? null,
+      branch: input.branch ?? null,
+      git_credential_id: input.git_credential_id ?? null,
+      subpath: input.subpath ?? null,
+    },
+    allowedRoots,
+  )
 
   const now = new Date().toISOString()
   const info = db
     .prepare(
       `INSERT INTO dependency_targets (
-         project_id, name, source_type, ecosystem, local_path, subpath, schedule, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         project_id, name, source_type, ecosystem, repo_url, branch, git_credential_id,
+         local_path, subpath, schedule, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       projectId,
       input.name,
       input.source_type,
       input.ecosystem,
-      input.local_path,
-      input.subpath ?? null,
+      normalized.repo_url,
+      normalized.branch,
+      normalized.git_credential_id,
+      normalized.local_path,
+      normalized.subpath,
       input.schedule,
       now,
       now,
@@ -151,22 +216,35 @@ export function updateTarget(
 
   assertProjectModifiable(current.project_id)
 
-  const nextLocalPath = input.local_path ?? current.local_path
-  const nextSubpath = input.subpath !== undefined ? input.subpath : current.subpath
-  if (current.source_type === 'local' && nextLocalPath) {
-    resolveAndValidateLocalPath(nextLocalPath, nextSubpath, allowedRoots)
-  }
+  const nextSourceType = input.source_type ?? current.source_type
+  const normalized = validateTargetSourceFields(
+    {
+      source_type: nextSourceType,
+      local_path: input.local_path !== undefined ? input.local_path : current.local_path,
+      repo_url: input.repo_url !== undefined ? input.repo_url : current.repo_url,
+      branch: input.branch !== undefined ? input.branch : current.branch,
+      git_credential_id:
+        input.git_credential_id !== undefined ? input.git_credential_id : current.git_credential_id,
+      subpath: input.subpath !== undefined ? input.subpath : current.subpath,
+    },
+    allowedRoots,
+  )
 
   const now = new Date().toISOString()
   db.prepare(
     `UPDATE dependency_targets
-     SET name = ?, ecosystem = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
+     SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
+         git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
      WHERE id = ?`,
   ).run(
     input.name ?? current.name,
+    nextSourceType,
     input.ecosystem ?? current.ecosystem,
-    nextLocalPath,
-    nextSubpath ?? null,
+    normalized.repo_url,
+    normalized.branch,
+    normalized.git_credential_id,
+    normalized.local_path,
+    normalized.subpath,
     input.schedule ?? current.schedule,
     now,
     targetId,

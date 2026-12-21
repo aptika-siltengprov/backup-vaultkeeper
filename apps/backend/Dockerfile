@@ -23,7 +23,7 @@ RUN pnpm --filter meeatwork-backend run build \
 FROM node:24-slim AS production
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tini curl \
+ && apt-get install -y --no-install-recommends tini curl git \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

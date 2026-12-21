@@ -7,6 +7,7 @@ import {
   type DependencyEcosystem,
   type DependencyScan,
   type DependencySnapshot,
+  type DependencySourceType,
   type DependencyTarget,
   type RawDependencyScanResponse,
   type RawDependencySnapshotResponse,
@@ -15,15 +16,23 @@ import {
 
 export interface CreateDependencyTargetPayload {
   name: string
+  sourceType?: DependencySourceType
   ecosystem: DependencyEcosystem
-  localPath: string
+  repoUrl?: string | null
+  branch?: string | null
+  gitCredentialId?: number | null
+  localPath?: string | null
   subpath?: string | null
 }
 
 export interface UpdateDependencyTargetPayload {
   name?: string
+  sourceType?: DependencySourceType
   ecosystem?: DependencyEcosystem
-  localPath?: string
+  repoUrl?: string | null
+  branch?: string | null
+  gitCredentialId?: number | null
+  localPath?: string | null
   subpath?: string | null
 }
 
@@ -55,15 +64,19 @@ export async function createDependencyTarget(
   projectId: number,
   payload: CreateDependencyTargetPayload,
 ): Promise<MutationResult<DependencyTarget>> {
+  const sourceType = payload.sourceType ?? 'local'
   return apiMutate<DependencyTarget, RawDependencyTargetResponse>(
     `/api/dependencies/projects/${projectId}/targets`,
     {
       method: 'POST',
       body: {
         name: payload.name,
-        source_type: 'local',
+        source_type: sourceType,
         ecosystem: payload.ecosystem,
-        local_path: payload.localPath,
+        repo_url: sourceType === 'git' ? payload.repoUrl?.trim() || null : null,
+        branch: sourceType === 'git' ? payload.branch?.trim() || null : null,
+        git_credential_id: sourceType === 'git' ? (payload.gitCredentialId ?? null) : null,
+        local_path: sourceType === 'local' ? payload.localPath?.trim() || null : null,
         subpath: payload.subpath?.trim() || null,
         schedule: 'manual',
       },
@@ -79,8 +92,12 @@ export async function updateDependencyTarget(
 ): Promise<MutationResult<DependencyTarget>> {
   const body: Record<string, unknown> = {}
   if (payload.name !== undefined) body.name = payload.name
+  if (payload.sourceType !== undefined) body.source_type = payload.sourceType
   if (payload.ecosystem !== undefined) body.ecosystem = payload.ecosystem
-  if (payload.localPath !== undefined) body.local_path = payload.localPath
+  if (payload.repoUrl !== undefined) body.repo_url = payload.repoUrl?.trim() || null
+  if (payload.branch !== undefined) body.branch = payload.branch?.trim() || null
+  if (payload.gitCredentialId !== undefined) body.git_credential_id = payload.gitCredentialId
+  if (payload.localPath !== undefined) body.local_path = payload.localPath?.trim() || null
   if (payload.subpath !== undefined) body.subpath = payload.subpath?.trim() || null
 
   return apiMutate<DependencyTarget, RawDependencyTargetResponse>(

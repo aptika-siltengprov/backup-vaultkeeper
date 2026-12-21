@@ -23,6 +23,12 @@ import {
   parseComposerJson,
   parseComposerLock,
 } from './php-manifest-parser.js'
+import {
+  fetchGitSource,
+  type GitSourceCredentials,
+  type GitSourceFetcher,
+} from './git-source-fetcher.js'
+import { getDecryptedGitCredentialToken } from './git-credentials.store.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
 import {
   mergeNodeDependencies,
@@ -39,6 +45,8 @@ import { classifyUpdate } from './semver.js'
 export interface ScanOptions {
   allowedRoots?: string[]
   fetchImpl?: typeof fetch
+  gitFetcher?: GitSourceFetcher
+  ssrfEnabled?: boolean
 }
 
 const activeTargetScans = new Set<number>()
@@ -201,13 +209,39 @@ export async function runDependencyScan(
   const scan = createRunningScan(targetId, triggerType)
   const fetchImpl = options.fetchImpl ?? fetch
   const allowedRoots = options.allowedRoots ?? config.dependencyLocalRoots
+  const gitFetcher = options.gitFetcher ?? fetchGitSource
+  let cleanupSource: (() => void) | null = null
 
   try {
-    if (target.source_type !== 'local' || !target.local_path) {
-      throw new AppError('Only local-path dependency targets are supported', 400)
+    let resolvedDir: string
+    let commitSha: string | null = null
+
+    if (target.source_type === 'git') {
+      if (!target.repo_url) {
+        throw new AppError('Repository URL is missing for git dependency target', 400)
+      }
+      let credentials: GitSourceCredentials | null = null
+      if (target.git_credential_id !== null) {
+        const decrypted = getDecryptedGitCredentialToken(target.git_credential_id)
+        credentials = { username: decrypted.username, token: decrypted.token }
+      }
+      const gitResult = await gitFetcher({
+        repoUrl: target.repo_url,
+        branch: target.branch,
+        subpath: target.subpath,
+        ecosystem: target.ecosystem,
+        credentials,
+        ssrfEnabled: options.ssrfEnabled ?? config.ssrfGuardEnabled,
+      })
+      resolvedDir = gitResult.directory
+      commitSha = gitResult.commitSha
+      cleanupSource = gitResult.cleanup
+    } else if (target.source_type === 'local' && target.local_path) {
+      resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
+    } else {
+      throw new AppError('Dependency target source configuration is invalid', 400)
     }
 
-    const resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
     let scanned: ScannedDirectoryResult
     if (target.ecosystem === 'go') {
       scanned = await scanGoDirectory(resolvedDir, fetchImpl)
@@ -233,12 +267,15 @@ export async function runDependencyScan(
       vuln_low: vulnerabilities.filter((v) => v.severity === 'low').length,
     }
 
-    return completeScanSuccess(targetId, scan.id, counts, packageRows, vulnerabilities)
+    return completeScanSuccess(targetId, scan.id, counts, packageRows, vulnerabilities, commitSha)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Dependency scan failed'
     logger.warn(`Dependency scan ${scan.id} failed for target ${targetId}: ${message}`)
     return completeScanFailure(targetId, scan.id, message)
   } finally {
+    if (cleanupSource) {
+      cleanupSource()
+    }
     activeTargetScans.delete(targetId)
   }
 }

@@ -1,4 +1,4 @@
-export type DependencySourceType = 'local'
+export type DependencySourceType = 'local' | 'git'
 export type DependencyEcosystem = 'node' | 'go' | 'php'
 export type DependencySchedule = 'manual' | 'daily' | 'weekly'
 export type DependencyUpdateType = 'none' | 'patch' | 'minor' | 'major'
@@ -24,6 +24,7 @@ export interface RawDependencyScanSummary {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
+  commit_sha: string | null
   lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number
@@ -100,6 +101,7 @@ export interface DependencyScanSummary {
   id: number
   status: DependencyScanStatus
   triggerType: DependencyTriggerType
+  commitSha: string | null
   lockfileType: DependencyLockfileType | null
   totalPackages: number
   directPackages: number
@@ -121,6 +123,9 @@ export interface DependencyTarget {
   name: string
   sourceType: DependencySourceType
   ecosystem: DependencyEcosystem
+  repoUrl: string | null
+  branch: string | null
+  gitCredentialId: number | null
   localPath: string | null
   subpath: string | null
   schedule: DependencySchedule
@@ -174,6 +179,7 @@ export function mapScanSummary(raw: RawDependencyScanSummary): DependencyScanSum
     id: raw.id,
     status: raw.status,
     triggerType: raw.trigger_type,
+    commitSha: raw.commit_sha ?? null,
     lockfileType: raw.lockfile_type,
     totalPackages: raw.total_packages,
     directPackages: raw.direct_packages,
@@ -205,6 +211,9 @@ export function mapTargetResponse(raw: RawDependencyTargetResponse): DependencyT
     name: raw.name,
     sourceType: raw.source_type,
     ecosystem: raw.ecosystem,
+    repoUrl: raw.repo_url,
+    branch: raw.branch,
+    gitCredentialId: raw.git_credential_id,
     localPath: raw.local_path,
     subpath: raw.subpath,
     schedule: raw.schedule,

@@ -159,8 +159,27 @@ export function updateGitCredential(
 }
 
 export function deleteGitCredential(id: number): void {
-  const result = db.prepare('DELETE FROM git_credentials WHERE id = ?').run(id)
-  if (result.changes === 0) {
+  const existing = db.prepare('SELECT id FROM git_credentials WHERE id = ?').get(id) as
+    { id: number } | undefined
+  if (!existing) {
     throw new AppError('Git credential not found', 404)
   }
+
+  const referencingTargets = db
+    .prepare(
+      `SELECT id, name FROM dependency_targets
+       WHERE git_credential_id = ?
+       ORDER BY name ASC, id ASC`,
+    )
+    .all(id) as Array<{ id: number; name: string }>
+
+  if (referencingTargets.length > 0) {
+    const names = referencingTargets.map((t) => t.name).join(', ')
+    throw new AppError(
+      `Cannot delete Git credential because it is still used by dependency target(s): ${names}`,
+      409,
+    )
+  }
+
+  db.prepare('DELETE FROM git_credentials WHERE id = ?').run(id)
 }
