@@ -11,3 +11,12 @@ export {
 export { getTargetSnapshot } from './dependency-snapshot.store.js'
 export { runDependencyScan, type ScanOptions } from './scanner.service.js'
 export { resolveAndValidateLocalPath } from './local-path.js'
+export * from './git-credentials.schemas.js'
+export {
+  listGitCredentials,
+  getGitCredentialById,
+  getDecryptedGitCredentialToken,
+  createGitCredential,
+  updateGitCredential,
+  deleteGitCredential,
+} from './git-credentials.store.js'

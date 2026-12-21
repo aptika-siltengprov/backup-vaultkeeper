@@ -1,4 +1,8 @@
 export { ProjectDependenciesTab } from './components/project-dependencies-tab'
+export { GitCredentialsDialog } from './components/git-credentials-dialog'
 export * from './api/dependencies-api'
+export * from './api/git-credentials-api'
 export * from './schemas/dependency-schemas'
+export * from './schemas/git-credential-schemas'
 export * from './types/dependency-types'
+export * from './types/git-credential-types'

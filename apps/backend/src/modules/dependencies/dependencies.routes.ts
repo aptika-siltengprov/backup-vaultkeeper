@@ -15,10 +15,12 @@ import {
 } from './dependency-targets.store.js'
 import { getTargetSnapshot } from './dependency-snapshot.store.js'
 import { runDependencyScan } from './scanner.service.js'
+import { gitCredentialsRouter } from './git-credentials.routes.js'
 
 export const dependenciesRouter = Router()
 
 dependenciesRouter.use(requireAuth)
+dependenciesRouter.use('/git-credentials', gitCredentialsRouter)
 
 dependenciesRouter.get(
   '/projects/:projectId/targets',

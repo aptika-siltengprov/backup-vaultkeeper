@@ -718,6 +718,15 @@ export function initDatabase(): void {
 
       CREATE INDEX IF NOT EXISTS idx_dependency_vulnerabilities_target_id
         ON dependency_vulnerabilities(target_id);
+
+      CREATE TABLE IF NOT EXISTS git_credentials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        label TEXT NOT NULL UNIQUE,
+        username TEXT,
+        token_encrypted TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
     `)
 
     const heartbeatCols = (

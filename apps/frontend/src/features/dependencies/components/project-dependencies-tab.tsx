@@ -3,7 +3,7 @@ import { FilterPill } from '@/components/shared/filter-pill'
 import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { RiAddLine, RiBox3Line, RiHistoryLine, RiShieldLine } from '@remixicon/react'
+import { RiAddLine, RiBox3Line, RiHistoryLine, RiKey2Line, RiShieldLine } from '@remixicon/react'
 import { useState } from 'react'
 import { useProjectDependencies } from '../hooks/use-project-dependencies'
 import { ECOSYSTEM_OPTIONS, type DependencyTarget } from '../types/dependency-types'
@@ -13,6 +13,7 @@ import { DependencyScanHistory } from './dependency-scan-history'
 import { DependencyTargetDialog } from './dependency-target-dialog'
 import { DependencyTargetList } from './dependency-target-list'
 import { DependencyVulnerabilitiesList } from './dependency-vulnerabilities-list'
+import { GitCredentialsDialog } from './git-credentials-dialog'
 
 interface ProjectDependenciesTabProps {
   projectId: number
@@ -30,6 +31,7 @@ export function ProjectDependenciesTab({
   const deps = useProjectDependencies(projectId)
   const [internalDialogOpen, setInternalDialogOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState<DependencyTarget | null>(null)
+  const [credentialsDialogOpen, setCredentialsDialogOpen] = useState(false)
 
   const dialogOpen = createDialogOpen ?? internalDialogOpen
   const setDialogOpen = (open: boolean) => {
@@ -65,16 +67,22 @@ export function ProjectDependenciesTab({
             vulnerabilities.
           </p>
           {!isArchived && (
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingTarget(null)
-                setDialogOpen(true)
-              }}
-            >
-              <RiAddLine className="size-4" />
-              Add Target
-            </Button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setEditingTarget(null)
+                  setDialogOpen(true)
+                }}
+              >
+                <RiAddLine className="size-4" />
+                Add Target
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setCredentialsDialogOpen(true)}>
+                <RiKey2Line className="size-4" />
+                Git Credentials
+              </Button>
+            </div>
           )}
         </div>
       ) : (
@@ -88,6 +96,12 @@ export function ProjectDependenciesTab({
               options={ECOSYSTEM_OPTIONS}
               searchable={false}
             />
+            {!isArchived && (
+              <Button size="sm" variant="outline" onClick={() => setCredentialsDialogOpen(true)}>
+                <RiKey2Line className="size-4" />
+                Git Credentials
+              </Button>
+            )}
           </div>
 
           {deps.filteredTargets.length === 0 ? (
@@ -177,6 +191,8 @@ export function ProjectDependenciesTab({
         target={editingTarget}
         onSaved={deps.handleTargetSaved}
       />
+
+      <GitCredentialsDialog open={credentialsDialogOpen} onOpenChange={setCredentialsDialogOpen} />
 
       <ConfirmDialog
         open={Boolean(deps.deletingTarget)}
