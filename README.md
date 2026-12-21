@@ -75,13 +75,15 @@ sequenceDiagram
 ## Getting Started (Local Development)
 
 ### 1. Prerequisites
-Ensure you have **Node.js (18 or higher)** and `make` installed on your machine.
+Use **Node.js 24** to match the backend Docker image, along with `make` and the pnpm version specified in `package.json`. With nvm, run `nvm install` from the project root to select the version in `.nvmrc`.
 
 ### 2. Dependency Installation
 Install dependencies for both packages from the project root:
 ```bash
 make install
 ```
+
+If you switch Node.js versions and see a `NODE_MODULE_VERSION` mismatch, run `pnpm rebuild better-sqlite3` from the project root to rebuild the SQLite binding for the active runtime.
 
 ### 3. Environment Configuration
 Copy the template `.env.example` in the `backend/` directory to `.env`:
@@ -202,4 +204,4 @@ All main operations are exposed through the root Makefile:
 | `make lint` | Runs ESLint analysis |
 | `make lint-fix` | Runs ESLint and applies automatic syntax fixes |
 | `make format` | Runs Prettier format formatter across all folders |
-| `make install` | Runs `npm install` across backend and frontend |
+| `make install` | Runs `pnpm install` across the workspace |
