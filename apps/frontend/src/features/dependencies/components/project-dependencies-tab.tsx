@@ -48,6 +48,13 @@ export function ProjectDependenciesTab({
     return <ErrorState message={deps.targetsError} />
   }
 
+  const gitCredentialsButton = (
+    <Button size="sm" variant="outline" onClick={() => setCredentialsDialogOpen(true)}>
+      <RiKey2Line className="size-4" />
+      Git Credentials
+    </Button>
+  )
+
   return (
     <div className="space-y-6">
       {isArchived && (
@@ -78,10 +85,7 @@ export function ProjectDependenciesTab({
                 <RiAddLine className="size-4" />
                 Add Target
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setCredentialsDialogOpen(true)}>
-                <RiKey2Line className="size-4" />
-                Git Credentials
-              </Button>
+              {gitCredentialsButton}
             </div>
           )}
         </div>
@@ -96,12 +100,7 @@ export function ProjectDependenciesTab({
               options={ECOSYSTEM_OPTIONS}
               searchable={false}
             />
-            {!isArchived && (
-              <Button size="sm" variant="outline" onClick={() => setCredentialsDialogOpen(true)}>
-                <RiKey2Line className="size-4" />
-                Git Credentials
-              </Button>
-            )}
+            {!isArchived && gitCredentialsButton}
           </div>
 
           {deps.filteredTargets.length === 0 ? (

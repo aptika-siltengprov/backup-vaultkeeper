@@ -134,10 +134,10 @@ export function updateGitCredential(
 
   const nextLabel = input.label ?? existing.label
   const nextUsername = input.username !== undefined ? input.username : existing.username
-  const shouldRotateToken = input.token !== undefined && !isMaskedGitCredentialToken(input.token)
-  const nextTokenEncrypted = shouldRotateToken
-    ? encrypt(input.token!, config.betterAuthSecret)
-    : existing.token_encrypted
+  const nextTokenEncrypted =
+    input.token !== undefined && !isMaskedGitCredentialToken(input.token)
+      ? encrypt(input.token, config.betterAuthSecret)
+      : existing.token_encrypted
   const now = new Date().toISOString()
 
   try {

@@ -3,7 +3,9 @@ import { z } from 'zod'
 export const GIT_CREDENTIAL_SECRET_MASK = '••••••••'
 
 export function isMaskedGitCredentialToken(value: string): boolean {
-  return value === GIT_CREDENTIAL_SECRET_MASK
+  const trimmed = value.trim()
+  if (trimmed === GIT_CREDENTIAL_SECRET_MASK) return true
+  return /^[•*]+$/.test(trimmed)
 }
 
 const optionalUsernameSchema = z

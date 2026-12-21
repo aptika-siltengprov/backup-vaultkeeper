@@ -139,4 +139,25 @@ describe('GitCredentialsDialog', () => {
 
     expect(await screen.findByText(/No Git credentials saved yet/i)).toBeInTheDocument()
   })
+
+  it('displays a 409 duplicate-label server error in the form', async () => {
+    mockFetchGitCredentials.mockResolvedValueOnce([sampleCredential])
+    mockCreateGitCredential.mockResolvedValueOnce({
+      success: false,
+      error: 'A Git credential with that label already exists',
+    })
+
+    render(<GitCredentialsDialog open onOpenChange={vi.fn()} />)
+    await screen.findByText('GitHub Personal')
+
+    fireEvent.click(screen.getByRole('button', { name: /add credential/i }))
+    fireEvent.change(screen.getByLabelText(/label/i), { target: { value: 'GitHub Personal' } })
+    fireEvent.change(screen.getByLabelText(/access token/i), {
+      target: { value: 'ghp_duplicate_123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save credential/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('A Git credential with that label already exists')
+  })
 })

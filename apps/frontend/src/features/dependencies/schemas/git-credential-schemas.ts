@@ -1,4 +1,11 @@
 import { z } from 'zod'
+import { GIT_CREDENTIAL_SECRET_MASK } from '../types/git-credential-types'
+
+function isMaskedGitCredentialToken(value: string): boolean {
+  const trimmed = value.trim()
+  if (trimmed === GIT_CREDENTIAL_SECRET_MASK) return true
+  return /^[•*]+$/.test(trimmed)
+}
 
 export const createGitCredentialFormSchema = z.object({
   label: z
@@ -11,7 +18,10 @@ export const createGitCredentialFormSchema = z.object({
     .string()
     .trim()
     .min(1, 'Token is required')
-    .max(1000, 'Token must be 1000 characters or fewer'),
+    .max(1000, 'Token must be 1000 characters or fewer')
+    .refine((val) => !isMaskedGitCredentialToken(val), {
+      message: 'Token cannot be the masked placeholder',
+    }),
 })
 
 export const updateGitCredentialFormSchema = z.object({
