@@ -168,6 +168,7 @@ describe('ProjectDependenciesTab — Git targets', () => {
         name: 'Remote API',
         sourceType: 'git',
         ecosystem: 'node',
+        schedule: 'daily',
         repoUrl: 'https://github.com/acme/remote-api.git',
         branch: 'release/v2',
         gitCredentialId: 5,

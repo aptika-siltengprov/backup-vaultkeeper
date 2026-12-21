@@ -6,6 +6,7 @@ import {
   mapTargetResponse,
   type DependencyEcosystem,
   type DependencyScan,
+  type DependencySchedule,
   type DependencySnapshot,
   type DependencySourceType,
   type DependencyTarget,
@@ -18,6 +19,7 @@ export interface CreateDependencyTargetPayload {
   name: string
   sourceType?: DependencySourceType
   ecosystem: DependencyEcosystem
+  schedule?: DependencySchedule
   repoUrl?: string | null
   branch?: string | null
   gitCredentialId?: number | null
@@ -29,6 +31,7 @@ export interface UpdateDependencyTargetPayload {
   name?: string
   sourceType?: DependencySourceType
   ecosystem?: DependencyEcosystem
+  schedule?: DependencySchedule
   repoUrl?: string | null
   branch?: string | null
   gitCredentialId?: number | null
@@ -78,7 +81,7 @@ export async function createDependencyTarget(
         git_credential_id: sourceType === 'git' ? (payload.gitCredentialId ?? null) : null,
         local_path: sourceType === 'local' ? payload.localPath?.trim() || null : null,
         subpath: payload.subpath?.trim() || null,
-        schedule: 'manual',
+        schedule: payload.schedule ?? 'daily',
       },
       fallbackError: 'Failed to create dependency target',
       transform: mapTargetResponse,
@@ -94,6 +97,7 @@ export async function updateDependencyTarget(
   if (payload.name !== undefined) body.name = payload.name
   if (payload.sourceType !== undefined) body.source_type = payload.sourceType
   if (payload.ecosystem !== undefined) body.ecosystem = payload.ecosystem
+  if (payload.schedule !== undefined) body.schedule = payload.schedule
   if (payload.repoUrl !== undefined) body.repo_url = payload.repoUrl?.trim() || null
   if (payload.branch !== undefined) body.branch = payload.branch?.trim() || null
   if (payload.gitCredentialId !== undefined) body.git_credential_id = payload.gitCredentialId

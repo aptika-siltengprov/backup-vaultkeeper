@@ -49,7 +49,7 @@ export const createDependencyTargetSchema = z
     branch: optionalNullableText(255, 'Branch must be 255 characters or fewer'),
     git_credential_id: z.number().int().positive().nullable().optional(),
     subpath: optionalSubpathSchema,
-    schedule: dependencyScheduleSchema.default('manual'),
+    schedule: dependencyScheduleSchema.default('daily'),
   })
   .superRefine((data, ctx) => {
     if (data.source_type === 'local' && !data.local_path) {

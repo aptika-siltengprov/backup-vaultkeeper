@@ -10,6 +10,12 @@ export {
 } from './dependency-targets.store.js'
 export { getTargetSnapshot } from './dependency-snapshot.store.js'
 export { runDependencyScan, type ScanOptions } from './scanner.service.js'
+export {
+  executeDependencySchedulerTick,
+  resetDependencySchedulerState,
+  type DependencySchedulerTickOptions,
+  type DependencySchedulerTickResult,
+} from './dependency-scheduler.service.js'
 export { resolveAndValidateLocalPath } from './local-path.js'
 export {
   fetchGitSource,

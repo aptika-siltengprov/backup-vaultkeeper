@@ -20,6 +20,18 @@ export const ECOSYSTEM_OPTIONS: Array<{ value: DependencyEcosystem; label: strin
   { value: 'php', label: 'PHP' },
 ]
 
+export const SCHEDULE_LABELS: Record<DependencySchedule, string> = {
+  daily: 'Daily',
+  weekly: 'Weekly',
+  manual: 'Manual',
+}
+
+export const SCHEDULE_OPTIONS: Array<{ value: DependencySchedule; label: string }> = [
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'manual', label: 'Manual' },
+]
+
 export interface RawDependencyScanSummary {
   id: number
   status: DependencyScanStatus

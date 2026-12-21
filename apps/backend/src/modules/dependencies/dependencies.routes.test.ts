@@ -103,7 +103,7 @@ describe('Dependency Tracking API Endpoints (HTTP + SQLite seam)', () => {
         ecosystem: 'node',
         local_path: repoPath,
         subpath: 'apps/web',
-        schedule: 'manual',
+        schedule: 'daily',
         last_scan_at: null,
         last_scan_status: null,
       })

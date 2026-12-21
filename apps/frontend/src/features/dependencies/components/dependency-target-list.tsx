@@ -2,7 +2,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { formatRelativeTime } from '@/lib/date'
 import {
+  RiCalendarScheduleLine,
   RiDeleteBinLine,
   RiEditLine,
   RiFolderLine,
@@ -11,7 +13,7 @@ import {
   RiLoader2Line,
   RiPlayLine,
 } from '@remixicon/react'
-import { ECOSYSTEM_LABELS, type DependencyTarget } from '../types/dependency-types'
+import { ECOSYSTEM_LABELS, SCHEDULE_LABELS, type DependencyTarget } from '../types/dependency-types'
 
 interface DependencyTargetListProps {
   targets: DependencyTarget[]
@@ -70,6 +72,10 @@ export function DependencyTargetList({
                 <div className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">{target.name}</span>
                   <Badge variant="outline">{ECOSYSTEM_LABELS[target.ecosystem]}</Badge>
+                  <Badge variant="outline" className="gap-1">
+                    <RiCalendarScheduleLine className="size-3" />
+                    {SCHEDULE_LABELS[target.schedule]}
+                  </Badge>
                   {target.lastScanStatus === 'failed' && (
                     <Badge variant="destructive">Failed</Badge>
                   )}
@@ -169,7 +175,19 @@ export function DependencyTargetList({
                     <span className="font-mono">{scan.lockfileType}</span>
                   </>
                 )}
+                {target.lastScanAt && (
+                  <>
+                    <span>•</span>
+                    <span title={target.lastScanAt}>
+                      Last scan: {formatRelativeTime(target.lastScanAt)}
+                    </span>
+                  </>
+                )}
               </div>
+            ) : target.lastScanAt ? (
+              <p className="text-xs text-muted-foreground" title={target.lastScanAt}>
+                Last scan: {formatRelativeTime(target.lastScanAt)}
+              </p>
             ) : (
               <p className="text-xs text-muted-foreground">Not scanned yet</p>
             )}

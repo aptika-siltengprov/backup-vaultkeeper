@@ -25,7 +25,9 @@ import { fetchGitCredentials } from '../api/git-credentials-api'
 import { dependencyTargetFormSchema } from '../schemas/dependency-schemas'
 import {
   ECOSYSTEM_OPTIONS,
+  SCHEDULE_OPTIONS,
   type DependencyEcosystem,
+  type DependencySchedule,
   type DependencySourceType,
   type DependencyTarget,
 } from '../types/dependency-types'
@@ -91,6 +93,7 @@ function DependencyTargetForm({
       name: target?.name ?? '',
       sourceType: (target?.sourceType ?? 'local') as DependencySourceType,
       ecosystem: (target?.ecosystem ?? 'node') as DependencyEcosystem,
+      schedule: (target?.schedule ?? 'daily') as DependencySchedule,
       repoUrl: target?.repoUrl ?? '',
       branch: target?.branch ?? '',
       gitCredentialId: target?.gitCredentialId ? String(target.gitCredentialId) : '',
@@ -113,6 +116,7 @@ function DependencyTargetForm({
       const common = {
         name: value.name,
         ecosystem: value.ecosystem,
+        schedule: value.schedule,
         subpath: value.subpath || null,
       }
 
@@ -242,6 +246,36 @@ function DependencyTargetForm({
           }}
         </form.Field>
       </div>
+
+      <form.Field name="schedule">
+        {(field) => {
+          const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.schedule)
+          return (
+            <FieldWrapper
+              label="Schedule"
+              htmlFor="dep-target-schedule"
+              errors={errors}
+              invalid={errors.length > 0}
+            >
+              <Select
+                value={field.state.value}
+                onValueChange={(value) => field.handleChange(value as DependencySchedule)}
+              >
+                <SelectTrigger id="dep-target-schedule" aria-label="Schedule">
+                  <SelectValue placeholder="Select schedule" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SCHEDULE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldWrapper>
+          )
+        }}
+      </form.Field>
 
       <form.Subscribe
         selector={(s) => ({

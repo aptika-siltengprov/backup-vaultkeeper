@@ -9,6 +9,7 @@ export const dependencyTargetFormSchema = z
       .max(120, 'Name must be 120 characters or fewer'),
     sourceType: z.enum(['local', 'git']),
     ecosystem: z.enum(['node', 'go', 'php']),
+    schedule: z.enum(['daily', 'weekly', 'manual']),
     repoUrl: z.string().trim().max(2000, 'Repository URL must be 2000 characters or fewer'),
     branch: z.string().trim().max(255, 'Branch must be 255 characters or fewer'),
     gitCredentialId: z.string(),

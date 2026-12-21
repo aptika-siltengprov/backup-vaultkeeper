@@ -186,6 +186,7 @@ describe('ProjectDependenciesTab', () => {
       expect(mockCreateTarget).toHaveBeenCalledWith(1, {
         name: 'Frontend',
         ecosystem: 'node',
+        schedule: 'daily',
         localPath: '/workspace/app',
         subpath: 'apps/web',
       })
@@ -226,6 +227,7 @@ describe('ProjectDependenciesTab', () => {
       expect(mockUpdateTarget).toHaveBeenCalledWith(10, {
         name: 'Web UI',
         ecosystem: 'node',
+        schedule: 'manual',
         localPath: '/workspace/app',
         subpath: 'apps/web',
       })

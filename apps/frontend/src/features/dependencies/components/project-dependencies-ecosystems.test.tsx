@@ -206,6 +206,7 @@ describe('ProjectDependenciesTab — Go & PHP ecosystems', () => {
       expect(mockCreateTarget).toHaveBeenCalledWith(1, {
         name: 'Billing PHP',
         ecosystem: 'php',
+        schedule: 'daily',
         localPath: '/workspace/mono',
         subpath: 'services/billing',
       })
@@ -232,6 +233,7 @@ describe('ProjectDependenciesTab — Go & PHP ecosystems', () => {
       expect(mockUpdateTarget).toHaveBeenCalledWith(1, {
         name: 'Web UI',
         ecosystem: 'go',
+        schedule: 'manual',
         localPath: '/workspace/mono',
         subpath: 'apps/web',
       })

@@ -7,6 +7,7 @@ import {
   executeBackupVerificationTick,
 } from './modules/backup/index.js'
 import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
+import { executeDependencySchedulerTick } from './modules/dependencies/index.js'
 
 const TICK_INTERVAL_MS = 60_000
 const UPTIME_TICK_INTERVAL_MS = 10_000
@@ -21,6 +22,7 @@ let isVerificationInFlight = false
 let lastProcessedMinute: number | null = null
 let activeTickPromise: Promise<unknown> | null = null
 let activeVerificationPromise: Promise<unknown> | null = null
+let activeDependencyPromise: Promise<unknown> | null = null
 
 export function resetSchedulerState(): void {
   isTickInFlight = false
@@ -28,6 +30,7 @@ export function resetSchedulerState(): void {
   lastProcessedMinute = null
   activeTickPromise = null
   activeVerificationPromise = null
+  activeDependencyPromise = null
 }
 
 function floorToMinuteMs(date: Date): number {
@@ -154,6 +157,13 @@ export async function startScheduler(): Promise<void> {
         if (activeVerificationPromise === vp) activeVerificationPromise = null
       })
     activeVerificationPromise = vp
+
+    const dp = executeDependencySchedulerTick()
+      .catch((err) => logger.error('Dependency scheduler tick failed: %s', err))
+      .finally(() => {
+        if (activeDependencyPromise === dp) activeDependencyPromise = null
+      })
+    activeDependencyPromise = dp
   }
 
   const runUptimeTick = (): void => {
@@ -192,7 +202,7 @@ export async function gracefulShutdown(signal: string, exitProcess = true): Prom
     uptimeTickInterval = null
   }
 
-  const inFlight = [activeTickPromise, activeVerificationPromise].filter(
+  const inFlight = [activeTickPromise, activeVerificationPromise, activeDependencyPromise].filter(
     (p): p is Promise<unknown> => p !== null,
   )
   if (inFlight.length > 0) {
