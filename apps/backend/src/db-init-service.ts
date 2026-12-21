@@ -687,6 +687,7 @@ export function initDatabase(): void {
         vuln_high INTEGER NOT NULL DEFAULT 0,
         vuln_medium INTEGER NOT NULL DEFAULT 0,
         vuln_low INTEGER NOT NULL DEFAULT 0,
+        vuln_unknown INTEGER NOT NULL DEFAULT 0,
         error_message TEXT,
         started_at TEXT NOT NULL,
         finished_at TEXT,
@@ -735,6 +736,13 @@ export function initDatabase(): void {
     ).map((c) => c.name)
     if (!heartbeatCols.includes('last_processed_minute')) {
       db.exec('ALTER TABLE process_heartbeats ADD COLUMN last_processed_minute INTEGER')
+    }
+
+    const dependencyScanCols = (
+      db.prepare('PRAGMA table_info(dependency_scans)').all() as Array<{ name: string }>
+    ).map((c) => c.name)
+    if (!dependencyScanCols.includes('vuln_unknown')) {
+      db.exec('ALTER TABLE dependency_scans ADD COLUMN vuln_unknown INTEGER NOT NULL DEFAULT 0')
     }
 
     logger.info('SQLite database schema initialized successfully')

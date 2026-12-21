@@ -1,15 +1,11 @@
+import { useMemo } from 'react'
 import { RiLoader4Line, RiPlayLine } from '@remixicon/react'
 import { Link } from '@tanstack/react-router'
+import type { ColumnDef } from '@tanstack/react-table'
+import { DataTable } from '@/components/shared/data-table'
+import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { ECOSYSTEM_LABELS, type GlobalDependencyTarget } from '../types/dependency-types'
 
 interface GlobalDependenciesTableProps {
@@ -18,9 +14,14 @@ interface GlobalDependenciesTableProps {
   onScan: (target: GlobalDependencyTarget) => void
 }
 
+function getVulnTotal(target: GlobalDependencyTarget): number {
+  return (
+    target.vulnCritical + target.vulnHigh + target.vulnMedium + target.vulnLow + target.vulnUnknown
+  )
+}
+
 function renderVulnBadges(target: GlobalDependencyTarget) {
-  const total = target.vulnCritical + target.vulnHigh + target.vulnMedium + target.vulnLow
-  if (total === 0) {
+  if (getVulnTotal(target) === 0) {
     return <span className="text-xs text-muted-foreground">Clean</span>
   }
   return (
@@ -45,6 +46,11 @@ function renderVulnBadges(target: GlobalDependencyTarget) {
           {target.vulnLow} low
         </Badge>
       )}
+      {target.vulnUnknown > 0 && (
+        <Badge variant="outline" className="text-xs">
+          {target.vulnUnknown} unknown
+        </Badge>
+      )}
     </div>
   )
 }
@@ -62,94 +68,116 @@ export function GlobalDependenciesTable({
   scanningTargetId,
   onScan,
 }: GlobalDependenciesTableProps) {
-  return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Target</TableHead>
-            <TableHead>Project</TableHead>
-            <TableHead>Ecosystem</TableHead>
-            <TableHead>Vulnerabilities</TableHead>
-            <TableHead>Outdated</TableHead>
-            <TableHead>Last Scan</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {targets.map((target) => {
-            const isScanning = scanningTargetId === target.id
-            const sourceLabel = target.repoUrl ?? target.localPath ?? ''
-            return (
-              <TableRow key={target.id}>
-                <TableCell>
-                  <div className="font-medium text-sm">{target.name}</div>
-                  {sourceLabel ? (
-                    <div className="text-xs text-muted-foreground truncate max-w-xs">
-                      {sourceLabel}
-                    </div>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  <Link
-                    to="/projects/$projectId"
-                    params={{ projectId: String(target.projectId) }}
-                    search={{ tab: 'dependencies' }}
-                    className="inline-flex items-center gap-2 text-sm hover:underline"
-                  >
-                    <span>{target.projectName}</span>
-                    <Badge variant="outline" className="text-xs font-mono">
-                      {target.projectKey}
-                    </Badge>
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="secondary" className="text-xs">
-                    {ECOSYSTEM_LABELS[target.ecosystem]}
-                  </Badge>
-                </TableCell>
-                <TableCell>{renderVulnBadges(target)}</TableCell>
-                <TableCell className="text-xs text-muted-foreground">
-                  {formatOutdated(target)}
-                </TableCell>
-                <TableCell className="text-xs">
-                  {target.lastScanAt ? (
-                    <span
-                      className={
-                        target.lastScanStatus === 'failed'
-                          ? 'text-destructive'
-                          : 'text-muted-foreground'
-                      }
-                    >
-                      {target.lastScanStatus ?? 'unknown'} ·{' '}
-                      {new Date(target.lastScanAt).toLocaleDateString()}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">Never scanned</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isScanning}
-                    aria-label={`Scan ${target.name}`}
-                    onClick={() => onScan(target)}
-                  >
-                    {isScanning ? (
-                      <RiLoader4Line className="mr-2 size-3.5 animate-spin" />
-                    ) : (
-                      <RiPlayLine className="mr-2 size-3.5" />
-                    )}
-                    Scan
-                  </Button>
-                </TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-    </div>
+  const columns = useMemo<ColumnDef<GlobalDependencyTarget>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Target" />,
+        cell: ({ row }) => {
+          const target = row.original
+          const sourceLabel = target.repoUrl ?? target.localPath ?? ''
+          return (
+            <div>
+              <div className="font-medium text-sm">{target.name}</div>
+              {sourceLabel ? (
+                <div className="text-xs text-muted-foreground truncate max-w-xs">{sourceLabel}</div>
+              ) : null}
+            </div>
+          )
+        },
+      },
+      {
+        accessorKey: 'projectName',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Project" />,
+        cell: ({ row }) => {
+          const target = row.original
+          return (
+            <Link
+              to="/projects/$projectId"
+              params={{ projectId: String(target.projectId) }}
+              search={{ tab: 'dependencies' }}
+              className="inline-flex items-center gap-2 text-sm hover:underline"
+            >
+              <span>{target.projectName}</span>
+              <Badge variant="outline" className="text-xs font-mono">
+                {target.projectKey}
+              </Badge>
+            </Link>
+          )
+        },
+      },
+      {
+        accessorKey: 'ecosystem',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Ecosystem" />,
+        cell: ({ row }) => (
+          <Badge variant="secondary" className="text-xs">
+            {ECOSYSTEM_LABELS[row.original.ecosystem]}
+          </Badge>
+        ),
+      },
+      {
+        id: 'vulnerabilities',
+        accessorFn: (row) => getVulnTotal(row),
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Vulnerabilities" />,
+        cell: ({ row }) => renderVulnBadges(row.original),
+      },
+      {
+        id: 'outdated',
+        accessorFn: (row) => row.outdatedMajor + row.outdatedMinor + row.outdatedPatch,
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Outdated" />,
+        cell: ({ row }) => (
+          <span className="text-xs text-muted-foreground">{formatOutdated(row.original)}</span>
+        ),
+      },
+      {
+        accessorKey: 'lastScanAt',
+        header: ({ column }) => <DataTableColumnHeader column={column} title="Last Scan" />,
+        cell: ({ row }) => {
+          const target = row.original
+          return target.lastScanAt ? (
+            <span
+              className={
+                target.lastScanStatus === 'failed'
+                  ? 'text-xs text-destructive'
+                  : 'text-xs text-muted-foreground'
+              }
+            >
+              {target.lastScanStatus ?? 'unknown'} ·{' '}
+              {new Date(target.lastScanAt).toLocaleDateString()}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">Never scanned</span>
+          )
+        },
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        cell: ({ row }) => {
+          const target = row.original
+          const isScanning = scanningTargetId === target.id
+          return (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isScanning}
+              aria-label={`Scan ${target.name}`}
+              onClick={() => onScan(target)}
+            >
+              {isScanning ? (
+                <RiLoader4Line className="mr-2 size-3.5 animate-spin" />
+              ) : (
+                <RiPlayLine className="mr-2 size-3.5" />
+              )}
+              Scan
+            </Button>
+          )
+        },
+      },
+    ],
+    [scanningTargetId, onScan],
   )
+
+  return <DataTable columns={columns} data={targets} actionMode="normal" />
 }

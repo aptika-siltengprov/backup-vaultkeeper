@@ -20,6 +20,7 @@ const SEVERITY_FILTER_OPTIONS: Array<{ value: GlobalDependencySeverityFilter; la
   { value: 'high', label: 'High' },
   { value: 'medium', label: 'Medium' },
   { value: 'low', label: 'Low' },
+  { value: 'unknown', label: 'Unknown' },
   { value: 'none', label: 'No vulnerabilities' },
 ]
 

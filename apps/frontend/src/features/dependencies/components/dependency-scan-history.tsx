@@ -16,7 +16,8 @@ export function DependencyScanHistory({ scans }: DependencyScanHistoryProps) {
   return (
     <div className="space-y-2">
       {scans.map((scan) => {
-        const totalVulns = scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow
+        const totalVulns =
+          scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow + scan.vulnUnknown
         const totalOutdated = scan.outdatedMajor + scan.outdatedMinor + scan.outdatedPatch
 
         return (

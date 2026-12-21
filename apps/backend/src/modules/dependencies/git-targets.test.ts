@@ -32,7 +32,11 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   let sessionCookie: string
   let dbModule: typeof import('../../db.js')
   let configModule: typeof import('../../config/index.js')
-  let depsModule: typeof import('./index.js')
+  let targetsModule: typeof import('./dependency-targets.store.js')
+  let snapshotModule: typeof import('./dependency-snapshot.store.js')
+  let scannerModule: typeof import('./scanner.service.js')
+  let gitFetcherModule: typeof import('./git-source-fetcher.js')
+  let gitCredsModule: typeof import('./git-credentials.store.js')
   let projectId: number
   let tempDirs: string[] = []
 
@@ -40,7 +44,11 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     app = await buildApp('full')
     dbModule = await import('../../db.js')
     configModule = await import('../../config/index.js')
-    depsModule = await import('./index.js')
+    targetsModule = await import('./dependency-targets.store.js')
+    snapshotModule = await import('./dependency-snapshot.store.js')
+    scannerModule = await import('./scanner.service.js')
+    gitFetcherModule = await import('./git-source-fetcher.js')
+    gitCredsModule = await import('./git-credentials.store.js')
 
     const testEmail = `git-targets-test-${Date.now()}@mail.local`
     const { createUser } = await import('../../platform/index.js')
@@ -218,7 +226,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       expect(res.status).toBe(400)
       expect(res.body.message).toMatch(/blocked network range/i)
 
-      const valid = depsModule.createTarget(projectId, {
+      const valid = targetsModule.createTarget(projectId, {
         name: 'Public Git',
         source_type: 'git',
         ecosystem: 'node',
@@ -237,14 +245,14 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   })
 
   it('builds ecosystem-specific sparse checkout patterns with optional subpath', () => {
-    expect(depsModule.getSparseCheckoutPatterns('node', 'apps/web')).toEqual([
+    expect(gitFetcherModule.getSparseCheckoutPatterns('node', 'apps/web')).toEqual([
       '/apps/web/package.json',
       '/apps/web/package-lock.json',
       '/apps/web/pnpm-lock.yaml',
       '/apps/web/yarn.lock',
     ])
-    expect(depsModule.getSparseCheckoutPatterns('go', null)).toEqual(['/go.mod', '/go.sum'])
-    expect(depsModule.getSparseCheckoutPatterns('php', 'backend/')).toEqual([
+    expect(gitFetcherModule.getSparseCheckoutPatterns('go', null)).toEqual(['/go.mod', '/go.sum'])
+    expect(gitFetcherModule.getSparseCheckoutPatterns('php', 'backend/')).toEqual([
       '/backend/composer.json',
       '/backend/composer.lock',
     ])
@@ -298,7 +306,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       }
     }
 
-    const target = depsModule.createTarget(projectId, {
+    const target = targetsModule.createTarget(projectId, {
       name: 'Default HEAD Repo',
       source_type: 'git',
       ecosystem: 'node',
@@ -306,7 +314,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       schedule: 'manual',
     })
 
-    const scan = await depsModule.runDependencyScan(target.id, 'manual', {
+    const scan = await scannerModule.runDependencyScan(target.id, 'manual', {
       fetchImpl: createStubFetch(),
       gitFetcher,
       ssrfEnabled: false,
@@ -325,20 +333,20 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     })
     expect(cleanup).toHaveBeenCalledTimes(1)
 
-    const snapshot = depsModule.getTargetSnapshot(target.id)
+    const snapshot = snapshotModule.getTargetSnapshot(target.id)
     expect(snapshot.latest_scan?.commit_sha).toBe('abc1234567890def')
     expect(snapshot.packages).toHaveLength(1)
   })
 
   it('passes explicit branch and decrypted PAT to gitFetcher, preserves last good snapshot on failure, and always cleans up', async () => {
     const fixtureDir = createFixtureDir()
-    const cred = depsModule.createGitCredential({
+    const cred = gitCredsModule.createGitCredential({
       label: 'Private Token',
       username: 'bot-user',
       token: 'ghp_ultra_secret_value',
     })
 
-    const target = depsModule.createTarget(projectId, {
+    const target = targetsModule.createTarget(projectId, {
       name: 'Private Repo',
       source_type: 'git',
       ecosystem: 'node',
@@ -352,7 +360,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     const firstCleanup = vi.fn()
     const captured: GitSourceFetchRequest[] = []
 
-    const okScan = await depsModule.runDependencyScan(target.id, 'manual', {
+    const okScan = await scannerModule.runDependencyScan(target.id, 'manual', {
       fetchImpl: createStubFetch(),
       ssrfEnabled: false,
       gitFetcher: async (req) => {
@@ -372,7 +380,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
 
     // Second scan fails -> last good snapshot preserved, cleanup still runs
     const failCleanup = vi.fn()
-    const failScan = await depsModule.runDependencyScan(target.id, 'manual', {
+    const failScan = await scannerModule.runDependencyScan(target.id, 'manual', {
       fetchImpl: createStubFetch(),
       ssrfEnabled: false,
       gitFetcher: async () => {
@@ -387,7 +395,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(failScan.status).toBe('failed')
     expect(failCleanup).toHaveBeenCalledTimes(1)
 
-    const snapshot = depsModule.getTargetSnapshot(target.id)
+    const snapshot = snapshotModule.getTargetSnapshot(target.id)
     expect(snapshot.packages).toHaveLength(1)
     expect(snapshot.packages[0].name).toBe('express')
     expect(snapshot.latest_scan?.status).toBe('failed')

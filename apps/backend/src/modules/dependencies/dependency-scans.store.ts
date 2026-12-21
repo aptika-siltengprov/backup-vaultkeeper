@@ -10,6 +10,7 @@ import type {
 } from './dependencies.schemas.js'
 
 export const MAX_SCAN_HISTORY_PER_TARGET = 30
+export const STALE_SCAN_TIMEOUT_MS = 15 * 60 * 1000
 
 export interface PackageInsertInput {
   name: string
@@ -43,6 +44,7 @@ export interface ScanSuccessCounts {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
 }
 
 function pruneOldScans(targetId: number): void {
@@ -65,6 +67,15 @@ export function createRunningScan(
   const startedAt = new Date().toISOString()
 
   return db.transaction(() => {
+    const staleBeforeIso = new Date(Date.now() - STALE_SCAN_TIMEOUT_MS).toISOString()
+    db.prepare(
+      `UPDATE dependency_scans
+       SET status = 'failed',
+           error_message = 'Scan timed out or process exited before completion',
+           finished_at = ?
+       WHERE target_id = ? AND status = 'running' AND started_at < ?`,
+    ).run(startedAt, targetId, staleBeforeIso)
+
     const existing = db
       .prepare("SELECT id FROM dependency_scans WHERE target_id = ? AND status = 'running' LIMIT 1")
       .get(targetId) as { id: number } | undefined
@@ -151,6 +162,7 @@ export function completeScanSuccess(
            vuln_high = ?,
            vuln_medium = ?,
            vuln_low = ?,
+           vuln_unknown = ?,
            error_message = NULL,
            finished_at = ?
        WHERE id = ?`,
@@ -166,6 +178,7 @@ export function completeScanSuccess(
       counts.vuln_high,
       counts.vuln_medium,
       counts.vuln_low,
+      counts.vuln_unknown,
       finishedAt,
       scanId,
     )

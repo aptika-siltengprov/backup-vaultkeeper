@@ -3,7 +3,10 @@ import { getProjectById, listProjects } from '../projects/index.js'
 import { getTasksSummariesByProjectIds } from '../tasks/index.js'
 import { getBackupSummariesByProjectIds } from '../backup/index.js'
 import { getUptimeSummariesByProjectIds } from '../uptime/index.js'
-import { getDependenciesSummariesByProjectIds } from '../dependencies/index.js'
+import {
+  createEmptyProjectSummary,
+  getDependenciesSummariesByProjectIds,
+} from '../dependencies/index.js'
 import type { ProjectHubSummaryItem } from './project-hub.schemas.js'
 
 interface PinRow {
@@ -65,19 +68,7 @@ export function listProjectHubSummaries(userId: string): ProjectHubSummaryItem[]
       monitorsTotal: 0,
       openIncidents: 0,
     }
-    const dependencies = dependenciesMap.get(project.id) ?? {
-      configured: false,
-      target_count: 0,
-      outdated_major: 0,
-      outdated_minor: 0,
-      outdated_patch: 0,
-      vuln_critical: 0,
-      vuln_high: 0,
-      vuln_medium: 0,
-      vuln_low: 0,
-      last_scan_status: null,
-      last_scan_at: null,
-    }
+    const dependencies = dependenciesMap.get(project.id) ?? createEmptyProjectSummary()
     return {
       id: project.id,
       name: project.name,

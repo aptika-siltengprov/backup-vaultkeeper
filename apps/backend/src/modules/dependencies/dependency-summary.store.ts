@@ -2,55 +2,17 @@ import { db } from '../../db.js'
 import { listProjects } from '../projects/index.js'
 import type {
   DependenciesProjectSummary,
-  DependencyEcosystem,
-  DependencyLockfileType,
   DependencyScanStatus,
   DependencyScanSummary,
-  DependencySourceType,
-  DependencyTriggerType,
   GlobalDependenciesOverviewResponse,
   GlobalDependenciesQuery,
   GlobalDependenciesTotals,
   GlobalDependencyTargetRecord,
 } from './dependencies.schemas.js'
+import type { ScanSummaryRow, TargetRow } from './dependency-targets.store.js'
 
-interface TargetRow {
-  id: number
-  project_id: number
-  name: string
-  source_type: DependencySourceType
-  ecosystem: DependencyEcosystem
-  repo_url: string | null
-  branch: string | null
-  git_credential_id: number | null
-  local_path: string | null
-  subpath: string | null
-  schedule: 'manual' | 'daily' | 'weekly'
-  last_scan_at: string | null
-  last_scan_status: DependencyScanStatus | null
-  created_at: string
-  updated_at: string
-}
-
-interface ScanCountRow {
-  id: number
+interface ScanCountRow extends ScanSummaryRow {
   target_id: number
-  status: DependencyScanStatus
-  trigger_type: DependencyTriggerType
-  commit_sha: string | null
-  lockfile_type: DependencyLockfileType | null
-  total_packages: number
-  direct_packages: number
-  outdated_major: number
-  outdated_minor: number
-  outdated_patch: number
-  vuln_critical: number
-  vuln_high: number
-  vuln_medium: number
-  vuln_low: number
-  error_message: string | null
-  started_at: string
-  finished_at: string | null
 }
 
 interface ScanCounts {
@@ -61,6 +23,7 @@ interface ScanCounts {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
 }
 
 function addScanCounts(target: ScanCounts, scan: ScanCounts): void {
@@ -71,9 +34,10 @@ function addScanCounts(target: ScanCounts, scan: ScanCounts): void {
   target.vuln_high += scan.vuln_high
   target.vuln_medium += scan.vuln_medium
   target.vuln_low += scan.vuln_low
+  target.vuln_unknown += scan.vuln_unknown
 }
 
-function createEmptyProjectSummary(): DependenciesProjectSummary {
+export function createEmptyProjectSummary(): DependenciesProjectSummary {
   return {
     configured: false,
     target_count: 0,
@@ -84,6 +48,7 @@ function createEmptyProjectSummary(): DependenciesProjectSummary {
     vuln_high: 0,
     vuln_medium: 0,
     vuln_low: 0,
+    vuln_unknown: 0,
     last_scan_status: null,
     last_scan_at: null,
   }
@@ -100,6 +65,7 @@ function createEmptyTotals(): GlobalDependenciesTotals {
     vuln_high: 0,
     vuln_medium: 0,
     vuln_low: 0,
+    vuln_unknown: 0,
   }
 }
 
@@ -117,7 +83,7 @@ function getLatestScansByTargetIds(
       `SELECT id, target_id, status, trigger_type, commit_sha, lockfile_type,
               total_packages, direct_packages,
               outdated_major, outdated_minor, outdated_patch,
-              vuln_critical, vuln_high, vuln_medium, vuln_low,
+              vuln_critical, vuln_high, vuln_medium, vuln_low, vuln_unknown,
               error_message, started_at, finished_at
        FROM dependency_scans
        WHERE target_id IN (${placeholders}) ${statusClause}
@@ -149,6 +115,7 @@ function toScanSummary(row: ScanCountRow): DependencyScanSummary {
     vuln_high: row.vuln_high,
     vuln_medium: row.vuln_medium,
     vuln_low: row.vuln_low,
+    vuln_unknown: row.vuln_unknown,
     error_message: row.error_message,
     started_at: row.started_at,
     finished_at: row.finished_at,
@@ -216,7 +183,8 @@ function matchesSeverityFilter(
   const h = scan?.vuln_high ?? 0
   const m = scan?.vuln_medium ?? 0
   const l = scan?.vuln_low ?? 0
-  const total = c + h + m + l
+  const u = scan?.vuln_unknown ?? 0
+  const total = c + h + m + l + u
 
   switch (severity) {
     case 'any':
@@ -231,6 +199,8 @@ function matchesSeverityFilter(
       return m > 0
     case 'low':
       return l > 0
+    case 'unknown':
+      return u > 0
   }
 }
 
@@ -310,6 +280,7 @@ export function listGlobalDependencyTargets(
       vuln_high: goodScan?.vuln_high ?? 0,
       vuln_medium: goodScan?.vuln_medium ?? 0,
       vuln_low: goodScan?.vuln_low ?? 0,
+      vuln_unknown: goodScan?.vuln_unknown ?? 0,
     })
 
     matchedProjectIds.add(project.id)

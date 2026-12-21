@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RiKey2Line } from '@remixicon/react'
 import { toast } from 'sonner'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { PageWrapper } from '@/components/shared/page-wrapper'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { fetchGlobalDependenciesOverview, triggerDependencyScan } from '../api/dependencies-api'
@@ -16,7 +15,11 @@ import { GitCredentialsDialog } from './git-credentials-dialog'
 import { GlobalDependenciesFilters } from './global-dependencies-filters'
 import { GlobalDependenciesTable } from './global-dependencies-table'
 
-export function GlobalDependenciesPage() {
+interface GlobalDependenciesPageProps {
+  initialOverviewPromise?: Promise<GlobalDependenciesOverview>
+}
+
+export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDependenciesPageProps) {
   const [filter, setFilter] = useState<GlobalDependenciesFilter>({})
   const [overview, setOverview] = useState<GlobalDependenciesOverview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -24,15 +27,30 @@ export function GlobalDependenciesPage() {
   const [scanningTargetId, setScanningTargetId] = useState<number | null>(null)
   const [credentialsOpen, setCredentialsOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+  const consumedInitialRef = useRef(false)
 
   usePageHeader({
     title: 'Dependencies',
     description: 'Monitor outdated packages and vulnerabilities across all active projects',
+    action: {
+      label: 'Git Credentials',
+      icon: <RiKey2Line className="size-4" />,
+      variant: 'outline',
+      onClick: () => setCredentialsOpen(true),
+    },
   })
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchGlobalDependenciesOverview(filter, controller.signal)
+    let request: Promise<GlobalDependenciesOverview>
+    if (initialOverviewPromise && !consumedInitialRef.current && refreshKey === 0) {
+      consumedInitialRef.current = true
+      request = initialOverviewPromise
+    } else {
+      request = fetchGlobalDependenciesOverview(filter, controller.signal)
+    }
+
+    request
       .then((data) => {
         if (controller.signal.aborted) return
         setError(null)
@@ -47,7 +65,7 @@ export function GlobalDependenciesPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [filter, refreshKey])
+  }, [filter, refreshKey, initialOverviewPromise])
 
   const handleScan = async (target: GlobalDependencyTarget) => {
     setScanningTargetId(target.id)
@@ -67,7 +85,11 @@ export function GlobalDependenciesPage() {
 
   const totals = overview?.totals
   const totalVulns = totals
-    ? totals.vulnCritical + totals.vulnHigh + totals.vulnMedium + totals.vulnLow
+    ? totals.vulnCritical +
+      totals.vulnHigh +
+      totals.vulnMedium +
+      totals.vulnLow +
+      totals.vulnUnknown
     : 0
   const totalOutdated = totals
     ? totals.outdatedMajor + totals.outdatedMinor + totals.outdatedPatch
@@ -81,10 +103,6 @@ export function GlobalDependenciesPage() {
           projects={overview?.projects ?? []}
           onChange={setFilter}
         />
-        <Button type="button" variant="outline" onClick={() => setCredentialsOpen(true)}>
-          <RiKey2Line className="mr-2 size-4" />
-          Git Credentials
-        </Button>
       </div>
 
       {totals ? (

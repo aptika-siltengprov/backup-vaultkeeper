@@ -7,6 +7,7 @@ const triggerScanMock = vi.fn()
 const listGitCredentialsMock = vi.fn()
 const toastSuccessMock = vi.fn()
 const toastErrorMock = vi.fn()
+const usePageHeaderMock = vi.fn()
 
 vi.mock('sonner', () => ({
   toast: {
@@ -60,7 +61,7 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/hooks/use-page-header', () => ({
-  usePageHeader: vi.fn(),
+  usePageHeader: (...args: unknown[]) => usePageHeaderMock(...args),
 }))
 
 import { GlobalDependenciesPage } from './global-dependencies-page'
@@ -93,6 +94,7 @@ const sampleOverview: GlobalDependenciesOverview = {
       vulnHigh: 2,
       vulnMedium: 0,
       vulnLow: 0,
+      vulnUnknown: 0,
     },
     {
       id: 11,
@@ -120,6 +122,7 @@ const sampleOverview: GlobalDependenciesOverview = {
       vulnHigh: 0,
       vulnMedium: 0,
       vulnLow: 0,
+      vulnUnknown: 0,
     },
   ],
   totals: {
@@ -132,6 +135,7 @@ const sampleOverview: GlobalDependenciesOverview = {
     vulnHigh: 2,
     vulnMedium: 0,
     vulnLow: 0,
+    vulnUnknown: 0,
   },
   projects: [
     { id: 1, name: 'Alpha', key: 'ALP' },
@@ -242,11 +246,15 @@ describe('GlobalDependenciesPage', () => {
     })
   })
 
-  it('opens Git Credentials management dialog', async () => {
+  it('registers Git Credentials action in page header and opens dialog', async () => {
     render(<GlobalDependenciesPage />)
     await screen.findByText('Web App')
 
-    fireEvent.click(screen.getByRole('button', { name: /git credentials/i }))
+    const headerCall = usePageHeaderMock.mock.calls.at(-1)?.[0] as {
+      action?: { label: string; onClick?: () => void }
+    }
+    expect(headerCall.action?.label).toBe('Git Credentials')
+    headerCall.action?.onClick?.()
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
@@ -263,6 +271,7 @@ describe('GlobalDependenciesPage', () => {
         vulnHigh: 0,
         vulnMedium: 0,
         vulnLow: 0,
+        vulnUnknown: 0,
       },
       projects: [],
     })

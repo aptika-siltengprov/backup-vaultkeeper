@@ -39,6 +39,7 @@ export interface RawDependenciesProjectSummary {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
   last_scan_status: 'running' | 'success' | 'failed' | null
   last_scan_at: string | null
 }
@@ -53,6 +54,7 @@ export interface DependenciesProjectSummary {
   vulnHigh: number
   vulnMedium: number
   vulnLow: number
+  vulnUnknown: number
   lastScanStatus: 'running' | 'success' | 'failed' | null
   lastScanAt: string | null
 }
@@ -74,6 +76,7 @@ export function mapDependenciesProjectSummary(
     vulnHigh: raw.vuln_high,
     vulnMedium: raw.vuln_medium,
     vulnLow: raw.vuln_low,
+    vulnUnknown: raw.vuln_unknown,
     lastScanStatus: raw.last_scan_status,
     lastScanAt: raw.last_scan_at,
   }

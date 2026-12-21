@@ -43,7 +43,7 @@ export function DependencyTargetList({
         const isScanning = target.id === scanningTargetId
         const scan = target.latestScan
         const totalVulns = scan
-          ? scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow
+          ? scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow + scan.vulnUnknown
           : 0
         const totalOutdated = scan
           ? scan.outdatedMajor + scan.outdatedMinor + scan.outdatedPatch

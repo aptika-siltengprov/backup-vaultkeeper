@@ -271,6 +271,7 @@ export async function runDependencyScan(
       vuln_high: vulnerabilities.filter((v) => v.severity === 'high').length,
       vuln_medium: vulnerabilities.filter((v) => v.severity === 'medium').length,
       vuln_low: vulnerabilities.filter((v) => v.severity === 'low').length,
+      vuln_unknown: vulnerabilities.filter((v) => v.severity === 'unknown').length,
     }
 
     return completeScanSuccess(targetId, scan.id, counts, packageRows, vulnerabilities, commitSha)

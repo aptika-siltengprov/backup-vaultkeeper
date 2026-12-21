@@ -17,7 +17,7 @@ import type {
   UpdateDependencyTargetInput,
 } from './dependencies.schemas.js'
 
-interface TargetRow {
+export interface TargetRow {
   id: number
   project_id: number
   name: string
@@ -35,7 +35,7 @@ interface TargetRow {
   updated_at: string
 }
 
-interface ScanSummaryRow {
+export interface ScanSummaryRow {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
@@ -50,6 +50,7 @@ interface ScanSummaryRow {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
   error_message: string | null
   started_at: string
   finished_at: string | null
@@ -61,7 +62,7 @@ function getLatestScanSummaryForTarget(targetId: number): DependencyScanSummary 
       `SELECT id, status, trigger_type, commit_sha, lockfile_type,
               total_packages, direct_packages,
               outdated_major, outdated_minor, outdated_patch,
-              vuln_critical, vuln_high, vuln_medium, vuln_low,
+              vuln_critical, vuln_high, vuln_medium, vuln_low, vuln_unknown,
               error_message, started_at, finished_at
        FROM dependency_scans
        WHERE target_id = ? AND status = 'success'

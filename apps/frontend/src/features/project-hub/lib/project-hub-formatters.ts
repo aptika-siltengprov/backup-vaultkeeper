@@ -41,7 +41,8 @@ export function formatDependenciesSummary(
     dependencies.vulnCritical +
     dependencies.vulnHigh +
     dependencies.vulnMedium +
-    dependencies.vulnLow
+    dependencies.vulnLow +
+    dependencies.vulnUnknown
   const totalOutdated =
     dependencies.outdatedMajor + dependencies.outdatedMinor + dependencies.outdatedPatch
   const vulnPart = `${totalVulns} vuln${totalVulns === 1 ? '' : 's'}`

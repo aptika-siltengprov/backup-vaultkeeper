@@ -107,6 +107,7 @@ export interface DependencyScanSummary {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
   error_message: string | null
   started_at: string
   finished_at: string | null
@@ -176,6 +177,7 @@ export const globalDependencySeverityFilterSchema = z.enum([
   'high',
   'medium',
   'low',
+  'unknown',
 ])
 
 export const globalDependenciesQuerySchema = z.object({
@@ -198,6 +200,7 @@ export interface DependenciesProjectSummary {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
   last_scan_status: DependencyScanStatus | null
   last_scan_at: string | null
 }
@@ -212,6 +215,7 @@ export interface GlobalDependencyTargetRecord extends DependencyTargetRecord {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
 }
 
 export interface GlobalDependenciesTotals {
@@ -224,6 +228,7 @@ export interface GlobalDependenciesTotals {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
 }
 
 export interface GlobalDependenciesOverviewResponse {

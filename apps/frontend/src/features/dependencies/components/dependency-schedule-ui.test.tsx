@@ -58,6 +58,7 @@ const scheduledTarget: DependencyTarget = {
     vulnHigh: 0,
     vulnMedium: 0,
     vulnLow: 0,
+    vulnUnknown: 0,
     errorMessage: null,
     startedAt: '2026-12-20T10:00:00.000Z',
     finishedAt: '2026-12-20T10:00:04.000Z',

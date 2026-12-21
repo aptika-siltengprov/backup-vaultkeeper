@@ -43,6 +43,7 @@ const sampleSummary: ProjectHubSummaryItem = {
     vulnHigh: 0,
     vulnMedium: 0,
     vulnLow: 0,
+    vulnUnknown: 0,
     lastScanStatus: null,
     lastScanAt: null,
   },

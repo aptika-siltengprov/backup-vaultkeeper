@@ -47,6 +47,7 @@ export interface RawDependencyScanSummary {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
   error_message: string | null
   started_at: string
   finished_at: string | null
@@ -124,6 +125,7 @@ export interface DependencyScanSummary {
   vulnHigh: number
   vulnMedium: number
   vulnLow: number
+  vulnUnknown: number
   errorMessage: string | null
   startedAt: string
   finishedAt: string | null
@@ -202,6 +204,7 @@ export function mapScanSummary(raw: RawDependencyScanSummary): DependencyScanSum
     vulnHigh: raw.vuln_high,
     vulnMedium: raw.vuln_medium,
     vulnLow: raw.vuln_low,
+    vulnUnknown: raw.vuln_unknown,
     errorMessage: raw.error_message,
     startedAt: raw.started_at,
     finishedAt: raw.finished_at,
@@ -278,7 +281,8 @@ export function mapSnapshotResponse(raw: RawDependencySnapshotResponse): Depende
   }
 }
 
-export type GlobalDependencySeverityFilter = 'any' | 'none' | 'critical' | 'high' | 'medium' | 'low'
+export type GlobalDependencySeverityFilter =
+  'any' | 'none' | 'critical' | 'high' | 'medium' | 'low' | 'unknown'
 
 export interface GlobalDependenciesFilter {
   ecosystem?: DependencyEcosystem
@@ -297,6 +301,7 @@ export interface RawGlobalDependencyTargetResponse extends RawDependencyTargetRe
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
 }
 
 export interface RawGlobalDependenciesTotals {
@@ -309,6 +314,7 @@ export interface RawGlobalDependenciesTotals {
   vuln_high: number
   vuln_medium: number
   vuln_low: number
+  vuln_unknown: number
 }
 
 export interface RawGlobalDependenciesOverviewResponse {
@@ -327,6 +333,7 @@ export interface GlobalDependencyTarget extends DependencyTarget {
   vulnHigh: number
   vulnMedium: number
   vulnLow: number
+  vulnUnknown: number
 }
 
 export interface GlobalDependenciesTotals {
@@ -339,6 +346,7 @@ export interface GlobalDependenciesTotals {
   vulnHigh: number
   vulnMedium: number
   vulnLow: number
+  vulnUnknown: number
 }
 
 export interface GlobalDependenciesOverview {
@@ -362,6 +370,7 @@ export function mapGlobalDependenciesOverviewResponse(
       vulnHigh: t.vuln_high,
       vulnMedium: t.vuln_medium,
       vulnLow: t.vuln_low,
+      vulnUnknown: t.vuln_unknown,
     })),
     totals: {
       targetCount: raw.totals.target_count,
@@ -373,6 +382,7 @@ export function mapGlobalDependenciesOverviewResponse(
       vulnHigh: raw.totals.vuln_high,
       vulnMedium: raw.totals.vuln_medium,
       vulnLow: raw.totals.vuln_low,
+      vulnUnknown: raw.totals.vuln_unknown,
     },
     projects: raw.projects,
   }

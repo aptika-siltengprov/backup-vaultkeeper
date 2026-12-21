@@ -197,6 +197,7 @@ describe('Dependencies Overview & Project Hub Summary API', () => {
       vuln_high: 3,
       vuln_medium: 2,
       vuln_low: 1,
+      vuln_unknown: 0,
       last_scan_status: 'failed',
       last_scan_at: '2026-12-21T06:00:00.000Z',
     })
@@ -211,6 +212,7 @@ describe('Dependencies Overview & Project Hub Summary API', () => {
       vuln_high: 0,
       vuln_medium: 0,
       vuln_low: 0,
+      vuln_unknown: 0,
       last_scan_status: null,
       last_scan_at: null,
     })
