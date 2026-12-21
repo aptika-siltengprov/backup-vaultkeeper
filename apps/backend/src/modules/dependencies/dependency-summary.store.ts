@@ -53,6 +53,26 @@ interface ScanCountRow {
   finished_at: string | null
 }
 
+interface ScanCounts {
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+}
+
+function addScanCounts(target: ScanCounts, scan: ScanCounts): void {
+  target.outdated_major += scan.outdated_major
+  target.outdated_minor += scan.outdated_minor
+  target.outdated_patch += scan.outdated_patch
+  target.vuln_critical += scan.vuln_critical
+  target.vuln_high += scan.vuln_high
+  target.vuln_medium += scan.vuln_medium
+  target.vuln_low += scan.vuln_low
+}
+
 function createEmptyProjectSummary(): DependenciesProjectSummary {
   return {
     configured: false,
@@ -175,13 +195,7 @@ export function getDependenciesSummariesByProjectIds(
 
     const goodScan = latestSuccessMap.get(target.id)
     if (goodScan) {
-      entry.outdated_major += goodScan.outdated_major
-      entry.outdated_minor += goodScan.outdated_minor
-      entry.outdated_patch += goodScan.outdated_patch
-      entry.vuln_critical += goodScan.vuln_critical
-      entry.vuln_high += goodScan.vuln_high
-      entry.vuln_medium += goodScan.vuln_medium
-      entry.vuln_low += goodScan.vuln_low
+      addScanCounts(entry, goodScan)
     }
 
     if (target.last_scan_at && (!entry.last_scan_at || target.last_scan_at > entry.last_scan_at)) {
@@ -301,13 +315,7 @@ export function listGlobalDependencyTargets(
     matchedProjectIds.add(project.id)
     totals.target_count += 1
     if (goodScan) {
-      totals.outdated_major += goodScan.outdated_major
-      totals.outdated_minor += goodScan.outdated_minor
-      totals.outdated_patch += goodScan.outdated_patch
-      totals.vuln_critical += goodScan.vuln_critical
-      totals.vuln_high += goodScan.vuln_high
-      totals.vuln_medium += goodScan.vuln_medium
-      totals.vuln_low += goodScan.vuln_low
+      addScanCounts(totals, goodScan)
     }
   }
 

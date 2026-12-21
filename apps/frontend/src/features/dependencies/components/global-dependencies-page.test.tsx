@@ -158,7 +158,8 @@ describe('GlobalDependenciesPage', () => {
     render(<GlobalDependenciesPage />)
     await screen.findByText('Web App')
 
-    fireEvent.change(screen.getByLabelText(/ecosystem/i), { target: { value: 'go' } })
+    fireEvent.click(screen.getByRole('combobox', { name: /ecosystem/i }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Go' }))
     await waitFor(() => {
       expect(fetchOverviewMock).toHaveBeenCalledWith(
         expect.objectContaining({ ecosystem: 'go' }),
@@ -166,7 +167,8 @@ describe('GlobalDependenciesPage', () => {
       )
     })
 
-    fireEvent.change(screen.getByLabelText(/project/i), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('combobox', { name: /project/i }))
+    fireEvent.click(await screen.findByRole('option', { name: /beta \(bet\)/i }))
     await waitFor(() => {
       expect(fetchOverviewMock).toHaveBeenCalledWith(
         expect.objectContaining({ projectId: 2 }),
@@ -174,7 +176,8 @@ describe('GlobalDependenciesPage', () => {
       )
     })
 
-    fireEvent.change(screen.getByLabelText(/vulnerabilities/i), { target: { value: 'critical' } })
+    fireEvent.click(screen.getByRole('combobox', { name: /vulnerabilities/i }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Critical' }))
     await waitFor(() => {
       expect(fetchOverviewMock).toHaveBeenCalledWith(
         expect.objectContaining({ severity: 'critical' }),
@@ -182,7 +185,10 @@ describe('GlobalDependenciesPage', () => {
       )
     })
 
-    fireEvent.change(screen.getByPlaceholderText(/search targets/i), { target: { value: 'api' } })
+    fireEvent.click(screen.getByRole('combobox', { name: /search/i }))
+    fireEvent.change(await screen.findByPlaceholderText(/search targets/i), {
+      target: { value: 'api' },
+    })
     await waitFor(() => {
       expect(fetchOverviewMock).toHaveBeenCalledWith(
         expect.objectContaining({ search: 'api' }),

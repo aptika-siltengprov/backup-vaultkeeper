@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RiKey2Line } from '@remixicon/react'
 import { toast } from 'sonner'
 import { EmptyState, ErrorState } from '@/components/shared/placeholder-states'
@@ -23,46 +23,31 @@ export function GlobalDependenciesPage() {
   const [error, setError] = useState<string | null>(null)
   const [scanningTargetId, setScanningTargetId] = useState<number | null>(null)
   const [credentialsOpen, setCredentialsOpen] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   usePageHeader({
     title: 'Dependencies',
     description: 'Monitor outdated packages and vulnerabilities across all active projects',
   })
 
-  const loadOverview = useCallback(async (activeFilter: GlobalDependenciesFilter) => {
-    setError(null)
-    try {
-      const data = await fetchGlobalDependenciesOverview(activeFilter)
-      setOverview(data)
-    } catch {
-      setError('Failed to load dependency overview.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
   useEffect(() => {
     const controller = new AbortController()
-    let active = true
     fetchGlobalDependenciesOverview(filter, controller.signal)
       .then((data) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         setError(null)
         setOverview(data)
       })
       .catch((err: unknown) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         if (err instanceof DOMException && err.name === 'AbortError') return
         setError('Failed to load dependency overview.')
       })
       .finally(() => {
-        if (active) setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       })
-    return () => {
-      active = false
-      controller.abort()
-    }
-  }, [filter])
+    return () => controller.abort()
+  }, [filter, refreshKey])
 
   const handleScan = async (target: GlobalDependencyTarget) => {
     setScanningTargetId(target.id)
@@ -73,7 +58,7 @@ export function GlobalDependenciesPage() {
       return
     }
     toast.success(`Scanned ${target.name}`)
-    await loadOverview(filter)
+    setRefreshKey((k) => k + 1)
   }
 
   const totals = overview?.totals
