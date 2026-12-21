@@ -168,3 +168,66 @@ export interface DependencySnapshotResponse {
   vulnerabilities: DependencyVulnerabilityRecord[]
   scans: DependencyScanRecord[]
 }
+
+export const globalDependencySeverityFilterSchema = z.enum([
+  'any',
+  'none',
+  'critical',
+  'high',
+  'medium',
+  'low',
+])
+
+export const globalDependenciesQuerySchema = z.object({
+  ecosystem: dependencyEcosystemSchema.optional(),
+  projectId: z.coerce.number().int().positive().optional(),
+  severity: globalDependencySeverityFilterSchema.optional(),
+  search: z.string().trim().max(200).optional(),
+})
+
+export type GlobalDependencySeverityFilter = z.infer<typeof globalDependencySeverityFilterSchema>
+export type GlobalDependenciesQuery = z.infer<typeof globalDependenciesQuerySchema>
+
+export interface DependenciesProjectSummary {
+  configured: boolean
+  target_count: number
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+  last_scan_status: DependencyScanStatus | null
+  last_scan_at: string | null
+}
+
+export interface GlobalDependencyTargetRecord extends DependencyTargetRecord {
+  project_name: string
+  project_key: string
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+}
+
+export interface GlobalDependenciesTotals {
+  target_count: number
+  project_count: number
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+}
+
+export interface GlobalDependenciesOverviewResponse {
+  targets: GlobalDependencyTargetRecord[]
+  totals: GlobalDependenciesTotals
+  projects: Array<{ id: number; name: string; key: string }>
+}

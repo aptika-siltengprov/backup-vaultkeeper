@@ -1,6 +1,7 @@
 import { apiMutate } from '@/services/http-client'
 import type { MutationResult } from '@/services/types'
 import {
+  mapGlobalDependenciesOverviewResponse,
   mapScanResponse,
   mapSnapshotResponse,
   mapTargetResponse,
@@ -10,9 +11,12 @@ import {
   type DependencySnapshot,
   type DependencySourceType,
   type DependencyTarget,
+  type GlobalDependenciesFilter,
+  type GlobalDependenciesOverview,
   type RawDependencyScanResponse,
   type RawDependencySnapshotResponse,
   type RawDependencyTargetResponse,
+  type RawGlobalDependenciesOverviewResponse,
 } from '../types/dependency-types'
 
 export interface CreateDependencyTargetPayload {
@@ -37,6 +41,25 @@ export interface UpdateDependencyTargetPayload {
   gitCredentialId?: number | null
   localPath?: string | null
   subpath?: string | null
+}
+
+export async function fetchGlobalDependenciesOverview(
+  filter: GlobalDependenciesFilter = {},
+  signal?: AbortSignal,
+): Promise<GlobalDependenciesOverview> {
+  const params = new URLSearchParams()
+  if (filter.ecosystem) params.set('ecosystem', filter.ecosystem)
+  if (filter.projectId) params.set('projectId', String(filter.projectId))
+  if (filter.severity) params.set('severity', filter.severity)
+  if (filter.search?.trim()) params.set('search', filter.search.trim())
+
+  const qs = params.toString()
+  const res = await fetch(`/api/dependencies/overview${qs ? `?${qs}` : ''}`, { signal })
+  if (!res.ok) {
+    throw new Error('Failed to fetch global dependencies overview')
+  }
+  const raw = (await res.json()) as RawGlobalDependenciesOverviewResponse
+  return mapGlobalDependenciesOverviewResponse(raw)
 }
 
 export async function fetchDependencyTargets(

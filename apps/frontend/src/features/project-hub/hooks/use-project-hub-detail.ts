@@ -67,6 +67,19 @@ export function useProjectHubDetail(
       monitorsTotal: 0,
       openIncidents: 0,
     },
+    dependencies: {
+      configured: false,
+      target_count: 0,
+      outdated_major: 0,
+      outdated_minor: 0,
+      outdated_patch: 0,
+      vuln_critical: 0,
+      vuln_high: 0,
+      vuln_medium: 0,
+      vuln_low: 0,
+      last_scan_status: null,
+      last_scan_at: null,
+    },
   }
 
   return {

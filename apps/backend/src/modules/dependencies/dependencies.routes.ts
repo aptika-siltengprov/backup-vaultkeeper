@@ -4,6 +4,7 @@ import { wrap } from '../../utils/wrap.js'
 import { parseId, parseOrThrow } from '../../utils/validation.js'
 import {
   createDependencyTargetSchema,
+  globalDependenciesQuerySchema,
   updateDependencyTargetSchema,
 } from './dependencies.schemas.js'
 import {
@@ -14,6 +15,7 @@ import {
   updateTarget,
 } from './dependency-targets.store.js'
 import { getTargetSnapshot } from './dependency-snapshot.store.js'
+import { listGlobalDependencyTargets } from './dependency-summary.store.js'
 import { validateGitRepoUrlNotSSRF } from './git-source-fetcher.js'
 import { runDependencyScan } from './scanner.service.js'
 import { gitCredentialsRouter } from './git-credentials.routes.js'
@@ -22,6 +24,14 @@ export const dependenciesRouter = Router()
 
 dependenciesRouter.use(requireAuth)
 dependenciesRouter.use('/git-credentials', gitCredentialsRouter)
+
+dependenciesRouter.get(
+  '/overview',
+  wrap((req, res) => {
+    const query = parseOrThrow(globalDependenciesQuerySchema, req.query)
+    res.json(listGlobalDependencyTargets(query))
+  }),
+)
 
 dependenciesRouter.get(
   '/projects/:projectId/targets',

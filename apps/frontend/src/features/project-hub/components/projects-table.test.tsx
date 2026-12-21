@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ProjectsTable } from './projects-table'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 
@@ -37,6 +37,19 @@ function makeProject(overrides: Partial<ProjectHubSummaryItem> = {}): ProjectHub
       monitorsUp: 0,
       monitorsTotal: 0,
       openIncidents: 0,
+    },
+    dependencies: {
+      configured: false,
+      target_count: 0,
+      outdated_major: 0,
+      outdated_minor: 0,
+      outdated_patch: 0,
+      vuln_critical: 0,
+      vuln_high: 0,
+      vuln_medium: 0,
+      vuln_low: 0,
+      last_scan_status: null,
+      last_scan_at: null,
     },
     ...overrides,
   }
@@ -78,5 +91,40 @@ describe('ProjectsTable', () => {
     })
     rerender(<ProjectsTable projects={[unverifiedProject]} actions={actions} />)
     expect(screen.queryByText('Verification Failed')).not.toBeInTheDocument()
+  })
+
+  it('displays Dependencies column with Not configured or counts and opens dependencies tab', () => {
+    const onOpenDetail = vi.fn()
+    const configuredProject = makeProject({
+      id: 2,
+      name: 'Beta',
+      key: 'BET',
+      dependencies: {
+        configured: true,
+        target_count: 1,
+        outdated_major: 0,
+        outdated_minor: 2,
+        outdated_patch: 1,
+        vuln_critical: 0,
+        vuln_high: 1,
+        vuln_medium: 0,
+        vuln_low: 0,
+        last_scan_status: 'success',
+        last_scan_at: '2026-12-20T10:00:00.000Z',
+      },
+    })
+
+    render(
+      <ProjectsTable
+        projects={[makeProject(), configuredProject]}
+        actions={{ ...actions, onOpenDetail }}
+      />,
+    )
+
+    expect(screen.getByRole('columnheader', { name: /dependencies/i })).toBeInTheDocument()
+    const depsButton = screen.getByRole('button', { name: /1 vuln · 3 outdated/i })
+    expect(depsButton).toBeInTheDocument()
+    fireEvent.click(depsButton)
+    expect(onOpenDetail).toHaveBeenCalledWith(2, 'dependencies')
   })
 })

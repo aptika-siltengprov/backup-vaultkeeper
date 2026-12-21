@@ -29,6 +29,20 @@ export interface UptimeProjectSummary {
   openIncidents: number
 }
 
+export interface DependenciesProjectSummary {
+  configured: boolean
+  target_count: number
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+  last_scan_status: 'running' | 'success' | 'failed' | null
+  last_scan_at: string | null
+}
+
 export interface ProjectHubSummaryItem {
   id: number
   name: string
@@ -42,6 +56,7 @@ export interface ProjectHubSummaryItem {
   tasks: TasksProjectSummary
   backup: BackupProjectSummary
   uptime: UptimeProjectSummary
+  dependencies: DependenciesProjectSummary
 }
 
 export type ProjectHubDisplayStyle = 'card' | 'table'
@@ -49,7 +64,7 @@ export type ProjectHubDisplayStyle = 'card' | 'table'
 export type ProjectHubSortOption = 'default' | 'name' | 'updated' | 'health'
 
 export interface ProjectHubActions {
-  onOpenDetail: (projectId: number, tab?: 'tasks' | 'backups' | 'uptime') => void
+  onOpenDetail: (projectId: number, tab?: 'tasks' | 'backups' | 'uptime' | 'dependencies') => void
   onTogglePin: (project: ProjectHubSummaryItem) => void
   onEdit: (project: ProjectHubSummaryItem) => void
   onArchive: (project: ProjectHubSummaryItem) => void

@@ -9,6 +9,10 @@ export {
   deleteTarget,
 } from './dependency-targets.store.js'
 export { getTargetSnapshot } from './dependency-snapshot.store.js'
+export {
+  getDependenciesSummariesByProjectIds,
+  listGlobalDependencyTargets,
+} from './dependency-summary.store.js'
 export { runDependencyScan, type ScanOptions } from './scanner.service.js'
 export {
   executeDependencySchedulerTick,

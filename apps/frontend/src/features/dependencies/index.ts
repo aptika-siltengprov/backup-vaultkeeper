@@ -1,4 +1,5 @@
 export { ProjectDependenciesTab } from './components/project-dependencies-tab'
+export { GlobalDependenciesPage } from './components/global-dependencies-page'
 export { GitCredentialsDialog } from './components/git-credentials-dialog'
 export * from './api/dependencies-api'
 export * from './api/git-credentials-api'

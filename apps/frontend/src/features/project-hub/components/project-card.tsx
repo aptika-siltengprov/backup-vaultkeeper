@@ -1,9 +1,10 @@
-import { RiCheckboxCircleLine, RiDatabase2Line, RiPulseLine } from '@remixicon/react'
+import { RiCheckboxCircleLine, RiDatabase2Line, RiPulseLine, RiShieldLine } from '@remixicon/react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ProjectAvatar } from '@/features/projects'
 import {
   formatBackupSummary,
+  formatDependenciesSummary,
   formatTasksSummary,
   formatUptimeSummary,
 } from '../lib/project-hub-formatters'
@@ -49,6 +50,7 @@ export function ProjectCard({ project, actions }: ProjectCardProps) {
   const tasksSummary = formatTasksSummary(project.tasks)
   const backupSummary = formatBackupSummary(project.backup)
   const uptimeSummary = formatUptimeSummary(project.uptime)
+  const dependenciesSummary = formatDependenciesSummary(project.dependencies)
 
   return (
     <Card className="flex flex-col justify-between">
@@ -121,6 +123,13 @@ export function ProjectCard({ project, actions }: ProjectCardProps) {
           configured={project.uptime.configured}
           summary={uptimeSummary}
           onClick={() => actions.onOpenDetail(project.id, 'uptime')}
+        />
+        <StatusStrip
+          icon={<RiShieldLine className="size-4 text-muted-foreground" />}
+          label="Dependencies"
+          configured={project.dependencies.configured}
+          summary={dependenciesSummary}
+          onClick={() => actions.onOpenDetail(project.id, 'dependencies')}
         />
       </CardContent>
     </Card>

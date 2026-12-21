@@ -277,3 +277,103 @@ export function mapSnapshotResponse(raw: RawDependencySnapshotResponse): Depende
     scans: raw.scans.map(mapScanResponse),
   }
 }
+
+export type GlobalDependencySeverityFilter = 'any' | 'none' | 'critical' | 'high' | 'medium' | 'low'
+
+export interface GlobalDependenciesFilter {
+  ecosystem?: DependencyEcosystem
+  projectId?: number
+  severity?: GlobalDependencySeverityFilter
+  search?: string
+}
+
+export interface RawGlobalDependencyTargetResponse extends RawDependencyTargetResponse {
+  project_name: string
+  project_key: string
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+}
+
+export interface RawGlobalDependenciesTotals {
+  target_count: number
+  project_count: number
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+}
+
+export interface RawGlobalDependenciesOverviewResponse {
+  targets: RawGlobalDependencyTargetResponse[]
+  totals: RawGlobalDependenciesTotals
+  projects: Array<{ id: number; name: string; key: string }>
+}
+
+export interface GlobalDependencyTarget extends DependencyTarget {
+  projectName: string
+  projectKey: string
+  outdatedMajor: number
+  outdatedMinor: number
+  outdatedPatch: number
+  vulnCritical: number
+  vulnHigh: number
+  vulnMedium: number
+  vulnLow: number
+}
+
+export interface GlobalDependenciesTotals {
+  targetCount: number
+  projectCount: number
+  outdatedMajor: number
+  outdatedMinor: number
+  outdatedPatch: number
+  vulnCritical: number
+  vulnHigh: number
+  vulnMedium: number
+  vulnLow: number
+}
+
+export interface GlobalDependenciesOverview {
+  targets: GlobalDependencyTarget[]
+  totals: GlobalDependenciesTotals
+  projects: Array<{ id: number; name: string; key: string }>
+}
+
+export function mapGlobalDependenciesOverviewResponse(
+  raw: RawGlobalDependenciesOverviewResponse,
+): GlobalDependenciesOverview {
+  return {
+    targets: raw.targets.map((t) => ({
+      ...mapTargetResponse(t),
+      projectName: t.project_name,
+      projectKey: t.project_key,
+      outdatedMajor: t.outdated_major,
+      outdatedMinor: t.outdated_minor,
+      outdatedPatch: t.outdated_patch,
+      vulnCritical: t.vuln_critical,
+      vulnHigh: t.vuln_high,
+      vulnMedium: t.vuln_medium,
+      vulnLow: t.vuln_low,
+    })),
+    totals: {
+      targetCount: raw.totals.target_count,
+      projectCount: raw.totals.project_count,
+      outdatedMajor: raw.totals.outdated_major,
+      outdatedMinor: raw.totals.outdated_minor,
+      outdatedPatch: raw.totals.outdated_patch,
+      vulnCritical: raw.totals.vuln_critical,
+      vulnHigh: raw.totals.vuln_high,
+      vulnMedium: raw.totals.vuln_medium,
+      vulnLow: raw.totals.vuln_low,
+    },
+    projects: raw.projects,
+  }
+}
