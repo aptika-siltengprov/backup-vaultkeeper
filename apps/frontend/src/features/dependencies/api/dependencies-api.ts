@@ -4,6 +4,7 @@ import {
   mapScanResponse,
   mapSnapshotResponse,
   mapTargetResponse,
+  type DependencyEcosystem,
   type DependencyScan,
   type DependencySnapshot,
   type DependencyTarget,
@@ -14,12 +15,14 @@ import {
 
 export interface CreateDependencyTargetPayload {
   name: string
+  ecosystem: DependencyEcosystem
   localPath: string
   subpath?: string | null
 }
 
 export interface UpdateDependencyTargetPayload {
   name?: string
+  ecosystem?: DependencyEcosystem
   localPath?: string
   subpath?: string | null
 }
@@ -59,7 +62,7 @@ export async function createDependencyTarget(
       body: {
         name: payload.name,
         source_type: 'local',
-        ecosystem: 'node',
+        ecosystem: payload.ecosystem,
         local_path: payload.localPath,
         subpath: payload.subpath?.trim() || null,
         schedule: 'manual',
@@ -76,6 +79,7 @@ export async function updateDependencyTarget(
 ): Promise<MutationResult<DependencyTarget>> {
   const body: Record<string, unknown> = {}
   if (payload.name !== undefined) body.name = payload.name
+  if (payload.ecosystem !== undefined) body.ecosystem = payload.ecosystem
   if (payload.localPath !== undefined) body.local_path = payload.localPath
   if (payload.subpath !== undefined) body.subpath = payload.subpath?.trim() || null
 

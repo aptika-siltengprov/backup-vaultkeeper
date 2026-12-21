@@ -1,11 +1,11 @@
 import { db } from '../../db.js'
 import type {
   DependencyEcosystem,
+  DependencyLockfileType,
   DependencyScanRecord,
   DependencySeverity,
   DependencyTriggerType,
   DependencyUpdateType,
-  NodeLockfileType,
 } from './dependencies.schemas.js'
 
 export const MAX_SCAN_HISTORY_PER_TARGET = 30
@@ -32,7 +32,7 @@ export interface VulnerabilityInsertInput {
 }
 
 export interface ScanSuccessCounts {
-  lockfile_type: NodeLockfileType | null
+  lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number
   outdated_major: number

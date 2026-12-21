@@ -6,12 +6,12 @@ import { resolveAndValidateLocalPath } from './local-path.js'
 import type {
   CreateDependencyTargetInput,
   DependencyEcosystem,
+  DependencyLockfileType,
   DependencyScanStatus,
   DependencyScanSummary,
   DependencySourceType,
   DependencyTargetRecord,
   DependencyTriggerType,
-  NodeLockfileType,
   UpdateDependencyTargetInput,
 } from './dependencies.schemas.js'
 
@@ -37,7 +37,7 @@ interface ScanSummaryRow {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
-  lockfile_type: NodeLockfileType | null
+  lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number
   outdated_major: number
@@ -160,10 +160,11 @@ export function updateTarget(
   const now = new Date().toISOString()
   db.prepare(
     `UPDATE dependency_targets
-     SET name = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
+     SET name = ?, ecosystem = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
      WHERE id = ?`,
   ).run(
     input.name ?? current.name,
+    input.ecosystem ?? current.ecosystem,
     nextLocalPath,
     nextSubpath ?? null,
     input.schedule ?? current.schedule,

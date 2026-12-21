@@ -86,8 +86,10 @@ async function fetchVulnDetail(id: string, fetchImpl: typeof fetch): Promise<Osv
   }
 }
 
+export type OsvEcosystem = 'npm' | 'Go' | 'Packagist'
+
 export async function queryOsvVulnerabilities(
-  packages: Array<{ name: string; version: string; ecosystem: 'npm' }>,
+  packages: Array<{ name: string; version: string; ecosystem: OsvEcosystem }>,
   fetchImpl: typeof fetch = fetch,
 ): Promise<VulnerabilityInsertInput[]> {
   if (packages.length === 0) return []

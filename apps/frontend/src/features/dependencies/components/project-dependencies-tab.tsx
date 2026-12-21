@@ -1,11 +1,12 @@
 import { ConfirmDialog } from '@/components/shared/confirm-dialog'
+import { FilterPill } from '@/components/shared/filter-pill'
 import { ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RiAddLine, RiBox3Line, RiHistoryLine, RiShieldLine } from '@remixicon/react'
 import { useState } from 'react'
 import { useProjectDependencies } from '../hooks/use-project-dependencies'
-import type { DependencyTarget } from '../types/dependency-types'
+import { ECOSYSTEM_OPTIONS, type DependencyTarget } from '../types/dependency-types'
 import { DependencyFiltersBar } from './dependency-filters-bar'
 import { DependencyPackagesTable } from './dependency-packages-table'
 import { DependencyScanHistory } from './dependency-scan-history'
@@ -60,7 +61,7 @@ export function ProjectDependenciesTab({
         <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-12 text-center">
           <p className="text-sm font-medium">No dependency targets configured</p>
           <p className="max-w-md text-xs text-muted-foreground">
-            Add a local Node dependency target to check for outdated packages and known
+            Add a local Go, PHP, or Node dependency target to check for outdated packages and known
             vulnerabilities.
           </p>
           {!isArchived && (
@@ -78,19 +79,36 @@ export function ProjectDependenciesTab({
         </div>
       ) : (
         <>
-          <DependencyTargetList
-            targets={deps.targets}
-            selectedTargetId={deps.selectedTargetId}
-            scanningTargetId={deps.scanningTargetId}
-            isArchived={isArchived}
-            onSelect={deps.selectTarget}
-            onScan={(t) => void deps.handleScan(t)}
-            onEdit={(t) => {
-              setEditingTarget(t)
-              setDialogOpen(true)
-            }}
-            onDelete={deps.setDeletingTarget}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <FilterPill
+              mode="single"
+              title="Ecosystem"
+              value={deps.ecosystemFilter}
+              onChange={deps.setEcosystemFilter}
+              options={ECOSYSTEM_OPTIONS}
+              searchable={false}
+            />
+          </div>
+
+          {deps.filteredTargets.length === 0 ? (
+            <div className="rounded-lg border border-dashed py-8 text-center text-xs text-muted-foreground">
+              No dependency targets match the selected ecosystem filter.
+            </div>
+          ) : (
+            <DependencyTargetList
+              targets={deps.filteredTargets}
+              selectedTargetId={deps.selectedTargetId}
+              scanningTargetId={deps.scanningTargetId}
+              isArchived={isArchived}
+              onSelect={deps.selectTarget}
+              onScan={(t) => void deps.handleScan(t)}
+              onEdit={(t) => {
+                setEditingTarget(t)
+                setDialogOpen(true)
+              }}
+              onDelete={deps.setDeletingTarget}
+            />
+          )}
 
           {deps.selectedTargetId !== null && (
             <div className="space-y-4">

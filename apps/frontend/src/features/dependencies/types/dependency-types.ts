@@ -1,17 +1,30 @@
 export type DependencySourceType = 'local'
-export type DependencyEcosystem = 'node'
+export type DependencyEcosystem = 'node' | 'go' | 'php'
 export type DependencySchedule = 'manual' | 'daily' | 'weekly'
 export type DependencyUpdateType = 'none' | 'patch' | 'minor' | 'major'
 export type DependencySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown'
 export type DependencyScanStatus = 'running' | 'success' | 'failed'
 export type DependencyTriggerType = 'manual' | 'scheduled'
-export type NodeLockfileType = 'package-lock.json' | 'pnpm-lock.yaml' | 'yarn.lock'
+export type DependencyLockfileType =
+  'package-lock.json' | 'pnpm-lock.yaml' | 'yarn.lock' | 'go.sum' | 'composer.lock'
+
+export const ECOSYSTEM_LABELS: Record<DependencyEcosystem, string> = {
+  node: 'Node',
+  go: 'Go',
+  php: 'PHP',
+}
+
+export const ECOSYSTEM_OPTIONS: Array<{ value: DependencyEcosystem; label: string }> = [
+  { value: 'node', label: 'Node' },
+  { value: 'go', label: 'Go' },
+  { value: 'php', label: 'PHP' },
+]
 
 export interface RawDependencyScanSummary {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
-  lockfile_type: NodeLockfileType | null
+  lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number
   outdated_major: number
@@ -87,7 +100,7 @@ export interface DependencyScanSummary {
   id: number
   status: DependencyScanStatus
   triggerType: DependencyTriggerType
-  lockfileType: NodeLockfileType | null
+  lockfileType: DependencyLockfileType | null
   totalPackages: number
   directPackages: number
   outdatedMajor: number

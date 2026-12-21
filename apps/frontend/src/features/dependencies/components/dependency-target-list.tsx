@@ -9,7 +9,7 @@ import {
   RiLoader2Line,
   RiPlayLine,
 } from '@remixicon/react'
-import type { DependencyTarget } from '../types/dependency-types'
+import { ECOSYSTEM_LABELS, type DependencyTarget } from '../types/dependency-types'
 
 interface DependencyTargetListProps {
   targets: DependencyTarget[]
@@ -67,9 +67,7 @@ export function DependencyTargetList({
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">{target.name}</span>
-                  <Badge variant="outline" className="uppercase">
-                    {target.ecosystem}
-                  </Badge>
+                  <Badge variant="outline">{ECOSYSTEM_LABELS[target.ecosystem]}</Badge>
                   {target.lastScanStatus === 'failed' && (
                     <Badge variant="destructive">Failed</Badge>
                   )}

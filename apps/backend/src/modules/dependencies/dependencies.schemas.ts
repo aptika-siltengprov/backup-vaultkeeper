@@ -1,13 +1,19 @@
 import { z } from 'zod'
 
 export const dependencySourceTypeSchema = z.enum(['local'])
-export const dependencyEcosystemSchema = z.enum(['node'])
+export const dependencyEcosystemSchema = z.enum(['node', 'go', 'php'])
 export const dependencyScheduleSchema = z.enum(['manual', 'daily', 'weekly'])
 export const dependencyUpdateTypeSchema = z.enum(['none', 'patch', 'minor', 'major'])
 export const dependencySeveritySchema = z.enum(['critical', 'high', 'medium', 'low', 'unknown'])
 export const dependencyScanStatusSchema = z.enum(['running', 'success', 'failed'])
 export const dependencyTriggerTypeSchema = z.enum(['manual', 'scheduled'])
-export const nodeLockfileTypeSchema = z.enum(['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'])
+export const dependencyLockfileTypeSchema = z.enum([
+  'package-lock.json',
+  'pnpm-lock.yaml',
+  'yarn.lock',
+  'go.sum',
+  'composer.lock',
+])
 
 export type DependencySourceType = z.infer<typeof dependencySourceTypeSchema>
 export type DependencyEcosystem = z.infer<typeof dependencyEcosystemSchema>
@@ -16,7 +22,7 @@ export type DependencyUpdateType = z.infer<typeof dependencyUpdateTypeSchema>
 export type DependencySeverity = z.infer<typeof dependencySeveritySchema>
 export type DependencyScanStatus = z.infer<typeof dependencyScanStatusSchema>
 export type DependencyTriggerType = z.infer<typeof dependencyTriggerTypeSchema>
-export type NodeLockfileType = z.infer<typeof nodeLockfileTypeSchema>
+export type DependencyLockfileType = z.infer<typeof dependencyLockfileTypeSchema>
 
 const optionalSubpathSchema = z
   .string()
@@ -51,6 +57,7 @@ export const updateDependencyTargetSchema = z
       .min(1, 'Name is required')
       .max(120, 'Name must be 120 characters or fewer')
       .optional(),
+    ecosystem: dependencyEcosystemSchema.optional(),
     local_path: z
       .string()
       .trim()
@@ -71,7 +78,7 @@ export interface DependencyScanSummary {
   id: number
   status: DependencyScanStatus
   trigger_type: DependencyTriggerType
-  lockfile_type: NodeLockfileType | null
+  lockfile_type: DependencyLockfileType | null
   total_packages: number
   direct_packages: number
   outdated_major: number

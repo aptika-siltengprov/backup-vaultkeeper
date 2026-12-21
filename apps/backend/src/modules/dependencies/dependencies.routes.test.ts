@@ -365,5 +365,45 @@ describe('Dependency Tracking API Endpoints (HTTP + SQLite seam)', () => {
           .all(targetId),
       ).toHaveLength(0)
     })
+
+    it('creates and updates go and php targets and rejects unsupported ecosystems', async () => {
+      const projectId = await createProject('Polyglot', 'POLY')
+      const repoPath = path.join(allowedRoot, 'polyglot')
+
+      const createGo = await request(app)
+        .post(`/api/dependencies/projects/${projectId}/targets`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'Go Service',
+          source_type: 'local',
+          ecosystem: 'go',
+          local_path: repoPath,
+          subpath: 'services/api',
+        })
+      expect(createGo.status).toBe(201)
+      expect(createGo.body.ecosystem).toBe('go')
+
+      const updateToPhp = await request(app)
+        .put(`/api/dependencies/targets/${createGo.body.id}`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({ ecosystem: 'php', name: 'PHP Service' })
+      expect(updateToPhp.status).toBe(200)
+      expect(updateToPhp.body.ecosystem).toBe('php')
+      expect(updateToPhp.body.name).toBe('PHP Service')
+
+      const invalid = await request(app)
+        .post(`/api/dependencies/projects/${projectId}/targets`)
+        .set('Cookie', sessionCookie)
+        .set('Origin', 'http://localhost:5173')
+        .send({
+          name: 'Rust Service',
+          source_type: 'local',
+          ecosystem: 'rust',
+          local_path: repoPath,
+        })
+      expect(invalid.status).toBe(400)
+    })
   })
 })

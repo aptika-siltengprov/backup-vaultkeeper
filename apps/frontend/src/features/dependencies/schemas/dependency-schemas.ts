@@ -6,6 +6,7 @@ export const dependencyTargetFormSchema = z.object({
     .trim()
     .min(1, 'Name is required')
     .max(120, 'Name must be 120 characters or fewer'),
+  ecosystem: z.enum(['node', 'go', 'php']),
   localPath: z
     .string()
     .trim()

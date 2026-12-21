@@ -4,9 +4,9 @@ import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { logger } from '../../utils/logger.js'
 import type {
+  DependencyLockfileType,
   DependencyScanRecord,
   DependencyTriggerType,
-  NodeLockfileType,
 } from './dependencies.schemas.js'
 import { assertProjectModifiable, getTargetById } from './dependency-targets.store.js'
 import {
@@ -16,6 +16,12 @@ import {
   type PackageInsertInput,
   type ScanSuccessCounts,
 } from './dependency-scans.store.js'
+import { mergeGoDependencies, parseGoMod, parseGoSum } from './go-manifest-parser.js'
+import {
+  mergePhpDependencies,
+  parseComposerJson,
+  parseComposerLock,
+} from './php-manifest-parser.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
 import {
   mergeNodeDependencies,
@@ -25,7 +31,7 @@ import {
   parseYarnLock,
   type ParsedLockedPackage,
 } from './node-manifest-parser.js'
-import { queryOsvVulnerabilities } from './osv-client.js'
+import { queryOsvVulnerabilities, type OsvEcosystem } from './osv-client.js'
 import { fetchLatestVersionsForPackages } from './registry-client.js'
 import { classifyUpdate } from './semver.js'
 
@@ -36,8 +42,14 @@ export interface ScanOptions {
 
 const activeTargetScans = new Set<number>()
 
-function readLockfile(dirPath: string): {
-  lockfileType: NodeLockfileType | null
+interface ScannedDirectoryResult {
+  lockfileType: DependencyLockfileType | null
+  packages: PackageInsertInput[]
+  osvPackages: Array<{ name: string; version: string; ecosystem: OsvEcosystem }>
+}
+
+function readNodeLockfile(dirPath: string): {
+  lockfileType: DependencyLockfileType | null
   packages: ParsedLockedPackage[] | null
 } {
   const pnpmPath = path.join(dirPath, 'pnpm-lock.yaml')
@@ -67,6 +79,138 @@ function readLockfile(dirPath: string): {
   return { lockfileType: null, packages: null }
 }
 
+async function scanNodeDirectory(
+  resolvedDir: string,
+  fetchImpl: typeof fetch,
+): Promise<ScannedDirectoryResult> {
+  const packageJsonPath = path.join(resolvedDir, 'package.json')
+  if (!fs.existsSync(packageJsonPath)) {
+    throw new Error(`package.json not found in ${resolvedDir}`)
+  }
+
+  const directDeps = parsePackageJson(fs.readFileSync(packageJsonPath, 'utf8'))
+  const { lockfileType, packages: lockedPackages } = readNodeLockfile(resolvedDir)
+  const mergedDeps = mergeNodeDependencies(directDeps, lockedPackages)
+
+  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
+  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, 'node')
+
+  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
+    const latest = dep.isDirect
+      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
+      : null
+    return {
+      name: dep.name,
+      current_version: dep.currentVersion,
+      latest_version: latest,
+      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
+      is_direct: dep.isDirect,
+      is_dev: dep.isDev,
+      ecosystem: 'node',
+    }
+  })
+
+  return {
+    lockfileType,
+    packages,
+    osvPackages: mergedDeps.map((dep) => ({
+      name: dep.name,
+      version: dep.currentVersion,
+      ecosystem: 'npm' as const,
+    })),
+  }
+}
+
+async function scanGoDirectory(
+  resolvedDir: string,
+  fetchImpl: typeof fetch,
+): Promise<ScannedDirectoryResult> {
+  const goModPath = path.join(resolvedDir, 'go.mod')
+  if (!fs.existsSync(goModPath)) {
+    throw new Error(`go.mod not found in ${resolvedDir}`)
+  }
+
+  const modEntries = parseGoMod(fs.readFileSync(goModPath, 'utf8'))
+  const goSumPath = path.join(resolvedDir, 'go.sum')
+  const hasGoSum = fs.existsSync(goSumPath)
+  const sumEntries = hasGoSum ? parseGoSum(fs.readFileSync(goSumPath, 'utf8')) : null
+  const mergedDeps = mergeGoDependencies(modEntries, sumEntries)
+
+  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
+  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, 'go')
+
+  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
+    const latest = dep.isDirect
+      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
+      : null
+    return {
+      name: dep.name,
+      current_version: dep.currentVersion,
+      latest_version: latest,
+      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
+      is_direct: dep.isDirect,
+      is_dev: false,
+      ecosystem: 'go',
+    }
+  })
+
+  return {
+    lockfileType: hasGoSum ? 'go.sum' : null,
+    packages,
+    osvPackages: mergedDeps.map((dep) => ({
+      name: dep.name,
+      version: dep.currentVersion,
+      ecosystem: 'Go' as const,
+    })),
+  }
+}
+
+async function scanPhpDirectory(
+  resolvedDir: string,
+  fetchImpl: typeof fetch,
+): Promise<ScannedDirectoryResult> {
+  const composerJsonPath = path.join(resolvedDir, 'composer.json')
+  if (!fs.existsSync(composerJsonPath)) {
+    throw new Error(`composer.json not found in ${resolvedDir}`)
+  }
+
+  const directDeps = parseComposerJson(fs.readFileSync(composerJsonPath, 'utf8'))
+  const composerLockPath = path.join(resolvedDir, 'composer.lock')
+  const hasComposerLock = fs.existsSync(composerLockPath)
+  const lockedPackages = hasComposerLock
+    ? parseComposerLock(fs.readFileSync(composerLockPath, 'utf8'))
+    : null
+  const mergedDeps = mergePhpDependencies(directDeps, lockedPackages)
+
+  const directMerged = mergedDeps.filter((dep) => dep.isDirect)
+  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, 'php')
+
+  const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
+    const latest = dep.isDirect
+      ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
+      : null
+    return {
+      name: dep.name,
+      current_version: dep.currentVersion,
+      latest_version: latest,
+      update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
+      is_direct: dep.isDirect,
+      is_dev: dep.isDev,
+      ecosystem: 'php',
+    }
+  })
+
+  return {
+    lockfileType: hasComposerLock ? 'composer.lock' : null,
+    packages,
+    osvPackages: mergedDeps.map((dep) => ({
+      name: dep.name,
+      version: dep.currentVersion,
+      ecosystem: 'Packagist' as const,
+    })),
+  }
+}
+
 export async function runDependencyScan(
   targetId: number,
   triggerType: DependencyTriggerType = 'manual',
@@ -92,41 +236,17 @@ export async function runDependencyScan(
     }
 
     const resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
-    const packageJsonPath = path.join(resolvedDir, 'package.json')
-    if (!fs.existsSync(packageJsonPath)) {
-      throw new Error(`package.json not found in ${resolvedDir}`)
+    let scanned: ScannedDirectoryResult
+    if (target.ecosystem === 'go') {
+      scanned = await scanGoDirectory(resolvedDir, fetchImpl)
+    } else if (target.ecosystem === 'php') {
+      scanned = await scanPhpDirectory(resolvedDir, fetchImpl)
+    } else {
+      scanned = await scanNodeDirectory(resolvedDir, fetchImpl)
     }
 
-    const directDeps = parsePackageJson(fs.readFileSync(packageJsonPath, 'utf8'))
-    const { lockfileType, packages: lockedPackages } = readLockfile(resolvedDir)
-    const mergedDeps = mergeNodeDependencies(directDeps, lockedPackages)
-
-    const directMerged = mergedDeps.filter((dep) => dep.isDirect)
-    const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl)
-
-    const packageRows: PackageInsertInput[] = mergedDeps.map((dep) => {
-      const latest = dep.isDirect
-        ? (latestVersions.get(`${dep.name}@${dep.currentVersion}`) ?? null)
-        : null
-      return {
-        name: dep.name,
-        current_version: dep.currentVersion,
-        latest_version: latest,
-        update_type: dep.isDirect ? classifyUpdate(dep.currentVersion, latest) : 'none',
-        is_direct: dep.isDirect,
-        is_dev: dep.isDev,
-        ecosystem: 'node',
-      }
-    })
-
-    const vulnerabilities = await queryOsvVulnerabilities(
-      mergedDeps.map((dep) => ({
-        name: dep.name,
-        version: dep.currentVersion,
-        ecosystem: 'npm' as const,
-      })),
-      fetchImpl,
-    )
+    const { lockfileType, packages: packageRows, osvPackages } = scanned
+    const vulnerabilities = await queryOsvVulnerabilities(osvPackages, fetchImpl)
 
     const counts: ScanSuccessCounts = {
       lockfile_type: lockfileType,

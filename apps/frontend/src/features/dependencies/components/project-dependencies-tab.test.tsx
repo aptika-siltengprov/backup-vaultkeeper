@@ -181,6 +181,7 @@ describe('ProjectDependenciesTab', () => {
     await waitFor(() => {
       expect(mockCreateTarget).toHaveBeenCalledWith(1, {
         name: 'Frontend',
+        ecosystem: 'node',
         localPath: '/workspace/app',
         subpath: 'apps/web',
       })
@@ -220,6 +221,7 @@ describe('ProjectDependenciesTab', () => {
     await waitFor(() => {
       expect(mockUpdateTarget).toHaveBeenCalledWith(10, {
         name: 'Web UI',
+        ecosystem: 'node',
         localPath: '/workspace/app',
         subpath: 'apps/web',
       })

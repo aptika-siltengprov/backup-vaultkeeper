@@ -1,5 +1,6 @@
 import { logger } from '../../utils/logger.js'
-import { pickLatestVersion } from './semver.js'
+import type { DependencyEcosystem } from './dependencies.schemas.js'
+import { isPrerelease, parseSemver, pickLatestVersion } from './semver.js'
 
 const REQUEST_TIMEOUT_MS = 10_000
 const DEFAULT_CONCURRENCY = 6
@@ -62,15 +63,111 @@ export async function fetchNpmLatestVersion(
   }
 }
 
+export function encodeGoModulePath(modulePath: string): string {
+  return modulePath.replace(/[A-Z]/g, (ch) => `!${ch.toLowerCase()}`)
+}
+
+export async function fetchGoLatestVersion(
+  modulePath: string,
+  currentVersion: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const encoded = encodeGoModulePath(modulePath)
+  const latestUrl = `https://proxy.golang.org/${encoded}/@latest`
+
+  try {
+    const res = await fetchImpl(latestUrl, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+
+    if (res.ok) {
+      const data = (await res.json()) as { Version?: string }
+      if (data.Version) {
+        const parsed = parseSemver(data.Version)
+        if (parsed && (isPrerelease(currentVersion) || parsed.prerelease.length === 0)) {
+          return parsed.raw
+        }
+      }
+    } else if (res.status !== 404) {
+      logger.warn(`Go proxy @latest returned ${res.status} for ${modulePath}`)
+    }
+
+    const listRes = await fetchImpl(`https://proxy.golang.org/${encoded}/@v/list`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+    if (!listRes.ok) return null
+    const text = await listRes.text()
+    const versions = text
+      .split(/\r?\n/)
+      .map((v) => v.trim())
+      .filter(Boolean)
+    return pickLatestVersion(currentVersion, undefined, versions)
+  } catch (err) {
+    logger.warn(
+      `Failed to fetch Go proxy metadata for ${modulePath}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    )
+    return null
+  }
+}
+
+export async function fetchPackagistLatestVersion(
+  packageName: string,
+  currentVersion: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const url = `https://repo.packagist.org/p2/${packageName}.json`
+
+  try {
+    const res = await fetchImpl(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
+
+    if (!res.ok) {
+      if (res.status !== 404) {
+        logger.warn(`Packagist returned ${res.status} for ${packageName}`)
+      }
+      return null
+    }
+
+    const data = (await res.json()) as {
+      packages?: Record<string, Array<{ version?: string }>>
+    }
+    const entries = data.packages?.[packageName] ?? []
+    const versions = entries
+      .map((entry) => entry.version)
+      .filter((v): v is string => typeof v === 'string' && v.length > 0)
+    return pickLatestVersion(currentVersion, undefined, versions)
+  } catch (err) {
+    logger.warn(
+      `Failed to fetch Packagist metadata for ${packageName}: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    )
+    return null
+  }
+}
+
 export async function fetchLatestVersionsForPackages(
   packages: Array<{ name: string; currentVersion: string }>,
   fetchImpl: typeof fetch = fetch,
+  ecosystem: DependencyEcosystem = 'node',
 ): Promise<Map<string, string | null>> {
   const map = new Map<string, string | null>()
   if (packages.length === 0) return map
 
   const entries = await mapWithConcurrency(packages, DEFAULT_CONCURRENCY, async (pkg) => {
-    const latest = await fetchNpmLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+    let latest: string | null
+    if (ecosystem === 'go') {
+      latest = await fetchGoLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+    } else if (ecosystem === 'php') {
+      latest = await fetchPackagistLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+    } else {
+      latest = await fetchNpmLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+    }
     return { key: `${pkg.name}@${pkg.currentVersion}`, latest }
   })
 

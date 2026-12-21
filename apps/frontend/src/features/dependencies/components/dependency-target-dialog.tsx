@@ -10,12 +10,23 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useForm } from '@tanstack/react-form'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { createDependencyTarget, updateDependencyTarget } from '../api/dependencies-api'
 import { dependencyTargetFormSchema } from '../schemas/dependency-schemas'
-import type { DependencyTarget } from '../types/dependency-types'
+import {
+  ECOSYSTEM_OPTIONS,
+  type DependencyEcosystem,
+  type DependencyTarget,
+} from '../types/dependency-types'
 
 interface DependencyTargetDialogProps {
   open: boolean
@@ -58,6 +69,7 @@ function DependencyTargetForm({
   const form = useForm({
     defaultValues: {
       name: target?.name ?? '',
+      ecosystem: (target?.ecosystem ?? 'node') as DependencyEcosystem,
       localPath: target?.localPath ?? '',
       subpath: target?.subpath ?? '',
     },
@@ -71,11 +83,13 @@ function DependencyTargetForm({
       const result = target
         ? await updateDependencyTarget(target.id, {
             name: value.name,
+            ecosystem: value.ecosystem,
             localPath: value.localPath,
             subpath: value.subpath || null,
           })
         : await createDependencyTarget(projectId, {
             name: value.name,
+            ecosystem: value.ecosystem,
             localPath: value.localPath,
             subpath: value.subpath || null,
           })
@@ -124,6 +138,36 @@ function DependencyTargetForm({
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
               />
+            </FieldWrapper>
+          )
+        }}
+      </form.Field>
+
+      <form.Field name="ecosystem">
+        {(field) => {
+          const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.ecosystem)
+          return (
+            <FieldWrapper
+              label="Ecosystem"
+              htmlFor="dep-target-ecosystem"
+              errors={errors}
+              invalid={errors.length > 0}
+            >
+              <Select
+                value={field.state.value}
+                onValueChange={(value) => field.handleChange(value as DependencyEcosystem)}
+              >
+                <SelectTrigger id="dep-target-ecosystem" aria-label="Ecosystem">
+                  <SelectValue placeholder="Select ecosystem" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ECOSYSTEM_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </FieldWrapper>
           )
         }}
@@ -206,8 +250,8 @@ export function DependencyTargetDialog({
             {isEditing ? 'Edit Dependency Target' : 'Add Dependency Target'}
           </DialogTitle>
           <DialogDescription>
-            Track a local Node workspace directory inside the configured DEPENDENCY_LOCAL_ROOTS
-            allowlist.
+            Track a local Go, PHP, or Node workspace directory inside the configured
+            DEPENDENCY_LOCAL_ROOTS allowlist.
           </DialogDescription>
         </DialogHeader>
 

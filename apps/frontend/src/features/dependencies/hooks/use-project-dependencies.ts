@@ -21,6 +21,7 @@ export function useProjectDependencies(projectId: number) {
   const [deletingTarget, setDeletingTarget] = useState<DependencyTarget | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  const [ecosystemFilter, setEcosystemFilter] = useState('')
   const [search, setSearch] = useState('')
   const [updateFilter, setUpdateFilter] = useState('')
   const [scopeFilter, setScopeFilter] = useState('')
@@ -61,12 +62,25 @@ export function useProjectDependencies(projectId: number) {
     }
   }, [projectId, targetsRefreshKey])
 
+  const filteredTargets = useMemo(() => {
+    if (!ecosystemFilter) return targets
+    return targets.filter((t) => t.ecosystem === ecosystemFilter)
+  }, [targets, ecosystemFilter])
+
+  const effectiveSelectedTargetId = useMemo(() => {
+    if (filteredTargets.length === 0) return null
+    if (selectedTargetId !== null && filteredTargets.some((t) => t.id === selectedTargetId)) {
+      return selectedTargetId
+    }
+    return filteredTargets[0].id
+  }, [filteredTargets, selectedTargetId])
+
   useEffect(() => {
-    if (selectedTargetId === null) {
+    if (effectiveSelectedTargetId === null) {
       return
     }
     let active = true
-    fetchDependencySnapshot(selectedTargetId)
+    fetchDependencySnapshot(effectiveSelectedTargetId)
       .then((data) => {
         if (!active) return
         setSnapshot(data)
@@ -82,7 +96,7 @@ export function useProjectDependencies(projectId: number) {
     return () => {
       active = false
     }
-  }, [selectedTargetId, snapshotRefreshKey])
+  }, [effectiveSelectedTargetId, snapshotRefreshKey])
 
   const handleScan = async (target: DependencyTarget) => {
     setScanningTargetId(target.id)
@@ -130,10 +144,14 @@ export function useProjectDependencies(projectId: number) {
 
   const isSnapshotLoading =
     loadingSnapshot ||
-    (selectedTargetId !== null && snapshot?.target.id !== selectedTargetId && !snapshotError)
+    (effectiveSelectedTargetId !== null &&
+      snapshot?.target.id !== effectiveSelectedTargetId &&
+      !snapshotError)
 
   const currentSnapshot =
-    selectedTargetId !== null && snapshot?.target.id === selectedTargetId ? snapshot : null
+    effectiveSelectedTargetId !== null && snapshot?.target.id === effectiveSelectedTargetId
+      ? snapshot
+      : null
 
   const filteredPackages = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -183,9 +201,12 @@ export function useProjectDependencies(projectId: number) {
 
   return {
     targets,
+    filteredTargets,
+    ecosystemFilter,
+    setEcosystemFilter,
     loadingTargets,
     targetsError,
-    selectedTargetId,
+    selectedTargetId: effectiveSelectedTargetId,
     selectTarget,
     snapshot: currentSnapshot,
     loadingSnapshot: isSnapshotLoading,
