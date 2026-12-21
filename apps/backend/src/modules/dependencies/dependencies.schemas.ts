@@ -64,16 +64,8 @@ export const updateDependencyTargetSchema = z
     message: 'At least one field must be provided for update',
   })
 
-export const snapshotFilterQuerySchema = z.object({
-  search: z.string().trim().optional(),
-  severity: dependencySeveritySchema.optional(),
-  update_type: z.enum(['outdated', 'major', 'minor', 'patch', 'none']).optional(),
-  is_dev: z.enum(['true', 'false']).optional(),
-})
-
 export type CreateDependencyTargetInput = z.infer<typeof createDependencyTargetSchema>
 export type UpdateDependencyTargetInput = z.infer<typeof updateDependencyTargetSchema>
-export type SnapshotFilterQuery = z.infer<typeof snapshotFilterQuerySchema>
 
 export interface DependencyScanSummary {
   id: number

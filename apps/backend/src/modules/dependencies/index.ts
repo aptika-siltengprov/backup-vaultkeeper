@@ -7,7 +7,7 @@ export {
   createTarget,
   updateTarget,
   deleteTarget,
-  getTargetSnapshot,
-} from './dependencies.store.js'
+} from './dependency-targets.store.js'
+export { getTargetSnapshot } from './dependency-snapshot.store.js'
 export { runDependencyScan, type ScanOptions } from './scanner.service.js'
 export { resolveAndValidateLocalPath } from './local-path.js'

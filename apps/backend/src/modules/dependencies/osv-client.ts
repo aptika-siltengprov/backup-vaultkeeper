@@ -1,6 +1,6 @@
 import { logger } from '../../utils/logger.js'
 import type { DependencySeverity } from './dependencies.schemas.js'
-import type { VulnerabilityInsertInput } from './dependencies.store.js'
+import type { VulnerabilityInsertInput } from './dependency-scans.store.js'
 import { mapWithConcurrency } from './registry-client.js'
 
 const OSV_BATCH_URL = 'https://api.osv.dev/v1/querybatch'

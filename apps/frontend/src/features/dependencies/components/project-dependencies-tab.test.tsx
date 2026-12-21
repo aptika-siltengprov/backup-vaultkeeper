@@ -153,6 +153,8 @@ const baseSnapshot: DependencySnapshot = {
 describe('ProjectDependenciesTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockFetchTargets.mockReset()
+    mockFetchSnapshot.mockReset()
     mockFetchTargets.mockResolvedValue([baseTarget])
     mockFetchSnapshot.mockResolvedValue(baseSnapshot)
   })
@@ -293,5 +295,125 @@ describe('ProjectDependenciesTab', () => {
     expect(screen.getByRole('button', { name: /scan now frontend/i })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /edit frontend/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /delete frontend/i })).not.toBeInTheDocument()
+  })
+
+  it('shows loading state and clears stale snapshot when switching targets', async () => {
+    const secondTarget: DependencyTarget = {
+      ...baseTarget,
+      id: 20,
+      name: 'Backend',
+      subpath: 'apps/api',
+    }
+    const secondSnapshot: DependencySnapshot = {
+      ...baseSnapshot,
+      target: secondTarget,
+      latestScan: {
+        ...baseSnapshot.latestScan!,
+        id: 5,
+        targetId: 20,
+      },
+      vulnerabilities: [
+        {
+          id: 99,
+          targetId: 20,
+          packageName: 'fastify',
+          installedVersion: '4.0.0',
+          advisoryId: 'GHSA-api-9999',
+          aliases: [],
+          severity: 'high',
+          fixedVersion: '4.1.0',
+          summary: 'Backend vulnerability',
+          referenceUrl: null,
+        },
+      ],
+    }
+
+    let resolveSecondSnapshot!: (value: DependencySnapshot) => void
+    const secondPromise = new Promise<DependencySnapshot>((resolve) => {
+      resolveSecondSnapshot = resolve
+    })
+
+    mockFetchTargets.mockResolvedValue([baseTarget, secondTarget])
+    mockFetchSnapshot.mockResolvedValueOnce(baseSnapshot).mockReturnValueOnce(secondPromise)
+
+    render(<ProjectDependenciesTab projectId={1} />)
+
+    expect(await screen.findByText('GHSA-crit-0001')).toBeInTheDocument()
+
+    // Switch to Backend target
+    fireEvent.click(screen.getByText('Backend'))
+
+    // Stale Frontend vulnerability should be gone while Backend snapshot is loading
+    expect(screen.queryByText('GHSA-crit-0001')).not.toBeInTheDocument()
+    expect(screen.queryByText('GHSA-api-9999')).not.toBeInTheDocument()
+
+    resolveSecondSnapshot(secondSnapshot)
+    expect(await screen.findByText('GHSA-api-9999')).toBeInTheDocument()
+  })
+
+  it('filters vulnerabilities by dev vs runtime scope when package metadata is known and keeps unknown packages', async () => {
+    const snapshotWithScopedVulns: DependencySnapshot = {
+      ...baseSnapshot,
+      vulnerabilities: [
+        {
+          id: 1,
+          targetId: 10,
+          packageName: 'express',
+          installedVersion: '4.18.2',
+          advisoryId: 'GHSA-runtime-1',
+          aliases: [],
+          severity: 'high',
+          fixedVersion: '4.19.0',
+          summary: 'Runtime advisory',
+          referenceUrl: null,
+        },
+        {
+          id: 2,
+          targetId: 10,
+          packageName: 'vitest',
+          installedVersion: '1.2.0',
+          advisoryId: 'GHSA-dev-2',
+          aliases: [],
+          severity: 'medium',
+          fixedVersion: '1.3.0',
+          summary: 'Dev advisory',
+          referenceUrl: null,
+        },
+        {
+          id: 3,
+          targetId: 10,
+          packageName: 'unknown-pkg',
+          installedVersion: '1.0.0',
+          advisoryId: 'GHSA-unknown-3',
+          aliases: [],
+          severity: 'low',
+          fixedVersion: '1.0.1',
+          summary: 'Unknown scope advisory',
+          referenceUrl: null,
+        },
+      ],
+    }
+
+    mockFetchSnapshot.mockResolvedValue(snapshotWithScopedVulns)
+    render(<ProjectDependenciesTab projectId={1} />)
+
+    expect(await screen.findByText('GHSA-runtime-1')).toBeInTheDocument()
+    expect(screen.getByText('GHSA-dev-2')).toBeInTheDocument()
+    expect(screen.getByText('GHSA-unknown-3')).toBeInTheDocument()
+
+    // Filter by Scope = Dev
+    fireEvent.click(screen.getByRole('combobox', { name: 'Scope' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Dev' }))
+    expect(screen.queryByText('GHSA-runtime-1')).not.toBeInTheDocument()
+    expect(screen.getByText('GHSA-dev-2')).toBeInTheDocument()
+    expect(screen.getByText('GHSA-unknown-3')).toBeInTheDocument()
+
+    // Clear and filter by Scope = Runtime
+    fireEvent.click(screen.getByTitle('Clear filter'))
+    fireEvent.click(screen.getByRole('combobox', { name: 'Scope' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Runtime' }))
+    expect(screen.getByText('GHSA-runtime-1')).toBeInTheDocument()
+    expect(screen.queryByText('GHSA-dev-2')).not.toBeInTheDocument()
+    expect(screen.getByText('GHSA-unknown-3')).toBeInTheDocument()
   })
 })

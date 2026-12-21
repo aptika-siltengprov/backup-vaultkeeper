@@ -3,6 +3,11 @@ import path from 'node:path'
 import { AppError } from '../../utils/app-error.js'
 import { safeJoin } from '../../utils/path-validator.js'
 
+function isOutsideRoot(root: string, target: string): boolean {
+  const rel = path.relative(root, target)
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
+}
+
 /**
  * Validates that a local-path Dependency Target (plus optional monorepo subpath)
  * resolves strictly inside one of the operator-configured DEPENDENCY_LOCAL_ROOTS.
@@ -37,25 +42,16 @@ export function resolveAndValidateLocalPath(
 
   for (const rawRoot of allowedRoots) {
     const absoluteRoot = path.resolve(rawRoot)
-    const relativeToRoot = path.relative(absoluteRoot, resolvedInput)
-    if (
-      relativeToRoot === '..' ||
-      relativeToRoot.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relativeToRoot)
-    ) {
+    if (isOutsideRoot(absoluteRoot, resolvedInput)) {
       continue
     }
 
+    const relativeToRoot = path.relative(absoluteRoot, resolvedInput)
     const baseTarget = safeJoin(absoluteRoot, relativeToRoot || '.')
     const finalTarget = trimmedSubpath ? safeJoin(baseTarget, trimmedSubpath) : baseTarget
 
     // Re-check final target against allowed root to catch subpath traversal above baseTarget
-    const finalRelative = path.relative(absoluteRoot, finalTarget)
-    if (
-      finalRelative === '..' ||
-      finalRelative.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(finalRelative)
-    ) {
+    if (isOutsideRoot(absoluteRoot, finalTarget)) {
       continue
     }
 
@@ -72,8 +68,7 @@ export function resolveAndValidateLocalPath(
   if (fs.existsSync(matchedRoot) && fs.existsSync(resolvedTarget)) {
     const realRoot = fs.realpathSync(matchedRoot)
     const realTarget = fs.realpathSync(resolvedTarget)
-    const realRel = path.relative(realRoot, realTarget)
-    if (realRel === '..' || realRel.startsWith(`..${path.sep}`) || path.isAbsolute(realRel)) {
+    if (isOutsideRoot(realRoot, realTarget)) {
       throw new AppError(
         'Local path resolves via symlink outside the configured DEPENDENCY_LOCAL_ROOTS allowlist',
         400,

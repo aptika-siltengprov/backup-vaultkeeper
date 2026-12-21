@@ -62,7 +62,7 @@ interface Config {
 
 function getEnvVar(key: string, defaultValue?: string): string {
   const value = process.env[key] || defaultValue
-  if (!value) {
+  if (value === undefined || (value === '' && defaultValue === undefined)) {
     throw new Error(`Missing required environment variable: ${key}`)
   }
   return value
@@ -184,7 +184,7 @@ export const config: Config = {
     'BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS',
     getEnvVar('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '24'),
   ),
-  dependencyLocalRoots: parsePathListEnv(process.env.DEPENDENCY_LOCAL_ROOTS),
+  dependencyLocalRoots: parsePathListEnv(getEnvVar('DEPENDENCY_LOCAL_ROOTS', '')),
 }
 
 export function parsePathListEnv(raw: string | undefined): string[] {

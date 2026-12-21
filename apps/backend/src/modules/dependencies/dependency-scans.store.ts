@@ -1,0 +1,198 @@
+import { db } from '../../db.js'
+import type {
+  DependencyEcosystem,
+  DependencyScanRecord,
+  DependencySeverity,
+  DependencyTriggerType,
+  DependencyUpdateType,
+  NodeLockfileType,
+} from './dependencies.schemas.js'
+
+export const MAX_SCAN_HISTORY_PER_TARGET = 30
+
+export interface PackageInsertInput {
+  name: string
+  current_version: string
+  latest_version: string | null
+  update_type: DependencyUpdateType
+  is_direct: boolean
+  is_dev: boolean
+  ecosystem: DependencyEcosystem
+}
+
+export interface VulnerabilityInsertInput {
+  package_name: string
+  installed_version: string
+  advisory_id: string
+  aliases: string[]
+  severity: DependencySeverity
+  fixed_version: string | null
+  summary: string | null
+  reference_url: string | null
+}
+
+export interface ScanSuccessCounts {
+  lockfile_type: NodeLockfileType | null
+  total_packages: number
+  direct_packages: number
+  outdated_major: number
+  outdated_minor: number
+  outdated_patch: number
+  vuln_critical: number
+  vuln_high: number
+  vuln_medium: number
+  vuln_low: number
+}
+
+function pruneOldScans(targetId: number): void {
+  db.prepare(
+    `DELETE FROM dependency_scans
+     WHERE target_id = ?
+       AND id NOT IN (
+         SELECT id FROM dependency_scans
+         WHERE target_id = ?
+         ORDER BY id DESC
+         LIMIT ?
+       )`,
+  ).run(targetId, targetId, MAX_SCAN_HISTORY_PER_TARGET)
+}
+
+export function createRunningScan(
+  targetId: number,
+  triggerType: DependencyTriggerType,
+): DependencyScanRecord {
+  const startedAt = new Date().toISOString()
+  const info = db
+    .prepare(
+      `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
+       VALUES (?, 'running', ?, ?)`,
+    )
+    .run(targetId, triggerType, startedAt)
+
+  return db
+    .prepare('SELECT * FROM dependency_scans WHERE id = ?')
+    .get(Number(info.lastInsertRowid)) as DependencyScanRecord
+}
+
+export function completeScanSuccess(
+  targetId: number,
+  scanId: number,
+  counts: ScanSuccessCounts,
+  packages: PackageInsertInput[],
+  vulnerabilities: VulnerabilityInsertInput[],
+): DependencyScanRecord {
+  const finishedAt = new Date().toISOString()
+
+  return db.transaction(() => {
+    db.prepare('DELETE FROM dependency_packages WHERE target_id = ?').run(targetId)
+    db.prepare('DELETE FROM dependency_vulnerabilities WHERE target_id = ?').run(targetId)
+
+    const insertPkg = db.prepare(
+      `INSERT INTO dependency_packages (
+         target_id, name, current_version, latest_version, update_type, is_direct, is_dev, ecosystem
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const pkg of packages) {
+      insertPkg.run(
+        targetId,
+        pkg.name,
+        pkg.current_version,
+        pkg.latest_version,
+        pkg.update_type,
+        pkg.is_direct ? 1 : 0,
+        pkg.is_dev ? 1 : 0,
+        pkg.ecosystem,
+      )
+    }
+
+    const insertVuln = db.prepare(
+      `INSERT INTO dependency_vulnerabilities (
+         target_id, package_name, installed_version, advisory_id, aliases_json, severity, fixed_version, summary, reference_url
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const vuln of vulnerabilities) {
+      insertVuln.run(
+        targetId,
+        vuln.package_name,
+        vuln.installed_version,
+        vuln.advisory_id,
+        JSON.stringify(vuln.aliases),
+        vuln.severity,
+        vuln.fixed_version,
+        vuln.summary,
+        vuln.reference_url,
+      )
+    }
+
+    db.prepare(
+      `UPDATE dependency_scans
+       SET status = 'success',
+           lockfile_type = ?,
+           total_packages = ?,
+           direct_packages = ?,
+           outdated_major = ?,
+           outdated_minor = ?,
+           outdated_patch = ?,
+           vuln_critical = ?,
+           vuln_high = ?,
+           vuln_medium = ?,
+           vuln_low = ?,
+           error_message = NULL,
+           finished_at = ?
+       WHERE id = ?`,
+    ).run(
+      counts.lockfile_type,
+      counts.total_packages,
+      counts.direct_packages,
+      counts.outdated_major,
+      counts.outdated_minor,
+      counts.outdated_patch,
+      counts.vuln_critical,
+      counts.vuln_high,
+      counts.vuln_medium,
+      counts.vuln_low,
+      finishedAt,
+      scanId,
+    )
+
+    db.prepare(
+      `UPDATE dependency_targets
+       SET last_scan_at = ?, last_scan_status = 'success', updated_at = ?
+       WHERE id = ?`,
+    ).run(finishedAt, finishedAt, targetId)
+
+    pruneOldScans(targetId)
+
+    return db
+      .prepare('SELECT * FROM dependency_scans WHERE id = ?')
+      .get(scanId) as DependencyScanRecord
+  })()
+}
+
+export function completeScanFailure(
+  targetId: number,
+  scanId: number,
+  errorMessage: string,
+): DependencyScanRecord {
+  const finishedAt = new Date().toISOString()
+
+  return db.transaction(() => {
+    db.prepare(
+      `UPDATE dependency_scans
+       SET status = 'failed', error_message = ?, finished_at = ?
+       WHERE id = ?`,
+    ).run(errorMessage, finishedAt, scanId)
+
+    db.prepare(
+      `UPDATE dependency_targets
+       SET last_scan_at = ?, last_scan_status = 'failed', updated_at = ?
+       WHERE id = ?`,
+    ).run(finishedAt, finishedAt, targetId)
+
+    pruneOldScans(targetId)
+
+    return db
+      .prepare('SELECT * FROM dependency_scans WHERE id = ?')
+      .get(scanId) as DependencyScanRecord
+  })()
+}

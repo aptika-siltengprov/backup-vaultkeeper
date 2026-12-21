@@ -8,15 +8,14 @@ import type {
   DependencyTriggerType,
   NodeLockfileType,
 } from './dependencies.schemas.js'
+import { assertProjectModifiable, getTargetById } from './dependency-targets.store.js'
 import {
-  assertProjectModifiable,
   completeScanFailure,
   completeScanSuccess,
   createRunningScan,
-  getTargetById,
   type PackageInsertInput,
   type ScanSuccessCounts,
-} from './dependencies.store.js'
+} from './dependency-scans.store.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
 import {
   mergeNodeDependencies,

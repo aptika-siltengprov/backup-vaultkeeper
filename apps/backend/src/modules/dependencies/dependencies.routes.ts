@@ -4,17 +4,16 @@ import { wrap } from '../../utils/wrap.js'
 import { parseId, parseOrThrow } from '../../utils/validation.js'
 import {
   createDependencyTargetSchema,
-  snapshotFilterQuerySchema,
   updateDependencyTargetSchema,
 } from './dependencies.schemas.js'
 import {
   createTarget,
   deleteTarget,
   getTargetById,
-  getTargetSnapshot,
   listTargetsByProject,
   updateTarget,
-} from './dependencies.store.js'
+} from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-snapshot.store.js'
 import { runDependencyScan } from './scanner.service.js'
 
 export const dependenciesRouter = Router()
@@ -74,7 +73,6 @@ dependenciesRouter.get(
   '/targets/:targetId/snapshot',
   wrap((req, res) => {
     const targetId = parseId(req.params.targetId, 'Dependency Target ID')
-    const filters = parseOrThrow(snapshotFilterQuerySchema, req.query)
-    res.json(getTargetSnapshot(targetId, filters))
+    res.json(getTargetSnapshot(targetId))
   }),
 )
