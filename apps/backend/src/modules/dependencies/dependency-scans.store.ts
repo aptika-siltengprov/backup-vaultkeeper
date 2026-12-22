@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { db } from '../../db.js'
 import { AppError } from '../../utils/app-error.js'
 import type {
@@ -56,8 +59,14 @@ function pruneOldScans(targetId: number): void {
          WHERE target_id = ?
          ORDER BY id DESC
          LIMIT ?
-       )`,
-  ).run(targetId, targetId, MAX_SCAN_HISTORY_PER_TARGET)
+       )
+       AND id != COALESCE((
+         SELECT id FROM dependency_scans
+         WHERE target_id = ? AND status = 'success'
+         ORDER BY id DESC
+         LIMIT 1
+       ), -1)`,
+  ).run(targetId, targetId, MAX_SCAN_HISTORY_PER_TARGET, targetId)
 }
 
 export function createRunningScan(
@@ -84,12 +93,20 @@ export function createRunningScan(
       throw new AppError('A scan is already running for this target', 409)
     }
 
-    const info = db
-      .prepare(
-        `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
-         VALUES (?, 'running', ?, ?)`,
-      )
-      .run(targetId, triggerType, startedAt)
+    let info: { lastInsertRowid: number | bigint }
+    try {
+      info = db
+        .prepare(
+          `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
+           VALUES (?, 'running', ?, ?)`,
+        )
+        .run(targetId, triggerType, startedAt)
+    } catch (err) {
+      if (err instanceof Error && 'code' in err && err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        throw new AppError('A scan is already running for this target', 409)
+      }
+      throw err
+    }
 
     return db
       .prepare('SELECT * FROM dependency_scans WHERE id = ?')
@@ -104,10 +121,54 @@ export function completeScanSuccess(
   packages: PackageInsertInput[],
   vulnerabilities: VulnerabilityInsertInput[],
   commitSha: string | null = null,
-): DependencyScanRecord {
+): DependencyScanRecord | null {
   const finishedAt = new Date().toISOString()
 
   return db.transaction(() => {
+    const updateResult = db
+      .prepare(
+        `UPDATE dependency_scans
+         SET status = 'success',
+             commit_sha = ?,
+             lockfile_type = ?,
+             total_packages = ?,
+             direct_packages = ?,
+             outdated_major = ?,
+             outdated_minor = ?,
+             outdated_patch = ?,
+             vuln_critical = ?,
+             vuln_high = ?,
+             vuln_medium = ?,
+             vuln_low = ?,
+             vuln_unknown = ?,
+             error_message = NULL,
+             finished_at = ?
+         WHERE id = ? AND target_id = ? AND status = 'running'`,
+      )
+      .run(
+        commitSha,
+        counts.lockfile_type,
+        counts.total_packages,
+        counts.direct_packages,
+        counts.outdated_major,
+        counts.outdated_minor,
+        counts.outdated_patch,
+        counts.vuln_critical,
+        counts.vuln_high,
+        counts.vuln_medium,
+        counts.vuln_low,
+        counts.vuln_unknown,
+        finishedAt,
+        scanId,
+        targetId,
+      )
+
+    if (updateResult.changes !== 1) {
+      const existing = db.prepare('SELECT * FROM dependency_scans WHERE id = ?').get(scanId) as
+        DependencyScanRecord | undefined
+      return existing ?? null
+    }
+
     db.prepare('DELETE FROM dependency_packages WHERE target_id = ?').run(targetId)
     db.prepare('DELETE FROM dependency_vulnerabilities WHERE target_id = ?').run(targetId)
 
@@ -149,41 +210,6 @@ export function completeScanSuccess(
     }
 
     db.prepare(
-      `UPDATE dependency_scans
-       SET status = 'success',
-           commit_sha = ?,
-           lockfile_type = ?,
-           total_packages = ?,
-           direct_packages = ?,
-           outdated_major = ?,
-           outdated_minor = ?,
-           outdated_patch = ?,
-           vuln_critical = ?,
-           vuln_high = ?,
-           vuln_medium = ?,
-           vuln_low = ?,
-           vuln_unknown = ?,
-           error_message = NULL,
-           finished_at = ?
-       WHERE id = ?`,
-    ).run(
-      commitSha,
-      counts.lockfile_type,
-      counts.total_packages,
-      counts.direct_packages,
-      counts.outdated_major,
-      counts.outdated_minor,
-      counts.outdated_patch,
-      counts.vuln_critical,
-      counts.vuln_high,
-      counts.vuln_medium,
-      counts.vuln_low,
-      counts.vuln_unknown,
-      finishedAt,
-      scanId,
-    )
-
-    db.prepare(
       `UPDATE dependency_targets
        SET last_scan_at = ?, last_scan_status = 'success', updated_at = ?
        WHERE id = ?`,
@@ -191,9 +217,9 @@ export function completeScanSuccess(
 
     pruneOldScans(targetId)
 
-    return db
-      .prepare('SELECT * FROM dependency_scans WHERE id = ?')
-      .get(scanId) as DependencyScanRecord
+    const updated = db.prepare('SELECT * FROM dependency_scans WHERE id = ?').get(scanId) as
+      DependencyScanRecord | undefined
+    return updated ?? null
   })()
 }
 
@@ -201,15 +227,23 @@ export function completeScanFailure(
   targetId: number,
   scanId: number,
   errorMessage: string,
-): DependencyScanRecord {
+): DependencyScanRecord | null {
   const finishedAt = new Date().toISOString()
 
   return db.transaction(() => {
-    db.prepare(
-      `UPDATE dependency_scans
-       SET status = 'failed', error_message = ?, finished_at = ?
-       WHERE id = ?`,
-    ).run(errorMessage, finishedAt, scanId)
+    const updateResult = db
+      .prepare(
+        `UPDATE dependency_scans
+         SET status = 'failed', error_message = ?, finished_at = ?
+         WHERE id = ? AND target_id = ? AND status = 'running'`,
+      )
+      .run(errorMessage, finishedAt, scanId, targetId)
+
+    if (updateResult.changes !== 1) {
+      const existing = db.prepare('SELECT * FROM dependency_scans WHERE id = ?').get(scanId) as
+        DependencyScanRecord | undefined
+      return existing ?? null
+    }
 
     db.prepare(
       `UPDATE dependency_targets
@@ -219,8 +253,69 @@ export function completeScanFailure(
 
     pruneOldScans(targetId)
 
-    return db
-      .prepare('SELECT * FROM dependency_scans WHERE id = ?')
-      .get(scanId) as DependencyScanRecord
+    const updated = db.prepare('SELECT * FROM dependency_scans WHERE id = ?').get(scanId) as
+      DependencyScanRecord | undefined
+    return updated ?? null
   })()
+}
+
+export interface ReconcileStaleScansOptions {
+  nowMs?: number
+  staleTimeoutMs?: number
+  tempDir?: string
+}
+
+export interface ReconcileStaleScansResult {
+  failedScans: number
+  removedTempDirs: number
+}
+
+const TEMP_GIT_DIR_PREFIX = 'meeatwork-dep-git-'
+
+export function reconcileStaleDependencyScans(
+  options: ReconcileStaleScansOptions = {},
+): ReconcileStaleScansResult {
+  const nowMs = options.nowMs ?? Date.now()
+  const staleTimeoutMs = options.staleTimeoutMs ?? STALE_SCAN_TIMEOUT_MS
+  const tempDir = options.tempDir ?? os.tmpdir()
+  const nowIso = new Date(nowMs).toISOString()
+  const staleBeforeIso = new Date(nowMs - staleTimeoutMs).toISOString()
+
+  const result = db
+    .prepare(
+      `UPDATE dependency_scans
+       SET status = 'failed',
+           error_message = 'Scan timed out or process exited before completion',
+           finished_at = ?
+       WHERE status = 'running' AND started_at < ?`,
+    )
+    .run(nowIso, staleBeforeIso)
+
+  let removedTempDirs = 0
+  try {
+    const entries = fs.readdirSync(tempDir, { withFileTypes: true })
+    const cutoffMs = nowMs - staleTimeoutMs
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !entry.name.startsWith(TEMP_GIT_DIR_PREFIX)) {
+        continue
+      }
+      const fullPath = path.join(tempDir, entry.name)
+      try {
+        const stat = fs.statSync(fullPath)
+        if (stat.mtimeMs < cutoffMs) {
+          fs.rmSync(fullPath, { recursive: true, force: true })
+          removedTempDirs += 1
+        }
+      } catch {
+        // Ignore entries removed concurrently or inaccessible
+      }
+    }
+  } catch {
+    // Ignore unreadable temp directory
+  }
+
+  return {
+    failedScans: result.changes,
+    removedTempDirs,
+  }
 }

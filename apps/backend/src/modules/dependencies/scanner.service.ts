@@ -48,10 +48,18 @@ export interface ScanOptions {
   fetchImpl?: typeof fetch
   gitFetcher?: GitSourceFetcher
   ssrfEnabled?: boolean
+  signal?: AbortSignal
 }
 
 export const MAX_CONCURRENT_SCANS = 2
 const activeTargetScans = new Set<number>()
+const activeScanControllers = new Map<number, AbortController>()
+
+export function abortActiveDependencyScans(): void {
+  for (const controller of activeScanControllers.values()) {
+    controller.abort()
+  }
+}
 
 interface ScannedDirectoryResult {
   lockfileType: DependencyLockfileType | null
@@ -247,9 +255,7 @@ export function startDependencyScan(
   options: ScanOptions = {},
 ): StartedDependencyScan {
   const target = getTargetById(targetId)
-  if (triggerType === 'manual') {
-    assertProjectModifiable(target.project_id)
-  }
+  assertProjectModifiable(target.project_id)
 
   if (activeTargetScans.has(targetId)) {
     throw new AppError('A dependency scan is already running for this target', 409)
@@ -262,11 +268,18 @@ export function startDependencyScan(
     )
   }
 
+  const controller = new AbortController()
+  const signal = options.signal
+    ? AbortSignal.any([controller.signal, options.signal])
+    : controller.signal
+
   activeTargetScans.add(targetId)
+  activeScanControllers.set(targetId, controller)
   let scan: DependencyScanRecord
   try {
     scan = createRunningScan(targetId, triggerType)
   } catch (err) {
+    activeScanControllers.delete(targetId)
     activeTargetScans.delete(targetId)
     throw err
   }
@@ -279,6 +292,10 @@ export function startDependencyScan(
     let cleanupSource: (() => void) | null = null
 
     try {
+      if (signal.aborted) {
+        throw new Error('Scan aborted due to shutdown')
+      }
+
       let resolvedDir: string
       let boundaryRoot: string
       let commitSha: string | null = null
@@ -304,6 +321,7 @@ export function startDependencyScan(
           ecosystem: target.ecosystem,
           credentials,
           ssrfEnabled: options.ssrfEnabled ?? config.ssrfGuardEnabled,
+          signal,
         })
         resolvedDir = gitResult.directory
         boundaryRoot = gitResult.rootDir ?? resolvedDir
@@ -314,6 +332,10 @@ export function startDependencyScan(
         resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
       } else {
         throw new AppError('Dependency target source configuration is invalid', 400)
+      }
+
+      if (signal.aborted) {
+        throw new Error('Scan aborted due to shutdown')
       }
 
       let scanned: ScannedDirectoryResult
@@ -327,6 +349,10 @@ export function startDependencyScan(
 
       const { lockfileType, packages: packageRows, osvPackages } = scanned
       const vulnerabilities = await queryOsvVulnerabilities(osvPackages, fetchImpl)
+
+      if (signal.aborted) {
+        throw new Error('Scan aborted due to shutdown')
+      }
 
       const counts: ScanSuccessCounts = {
         lockfile_type: lockfileType,
@@ -342,15 +368,39 @@ export function startDependencyScan(
         vuln_unknown: vulnerabilities.filter((v) => v.severity === 'unknown').length,
       }
 
-      return completeScanSuccess(targetId, scan.id, counts, packageRows, vulnerabilities, commitSha)
+      const completed = completeScanSuccess(
+        targetId,
+        scan.id,
+        counts,
+        packageRows,
+        vulnerabilities,
+        commitSha,
+      )
+      return (
+        completed ?? {
+          ...scan,
+          status: 'failed',
+          error_message: 'Dependency target deleted before scan completed',
+          finished_at: new Date().toISOString(),
+        }
+      )
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Dependency scan failed'
       logger.warn(`Dependency scan ${scan.id} failed for target ${targetId}: ${message}`)
-      return completeScanFailure(targetId, scan.id, message)
+      const failed = completeScanFailure(targetId, scan.id, message)
+      return (
+        failed ?? {
+          ...scan,
+          status: 'failed',
+          error_message: message,
+          finished_at: new Date().toISOString(),
+        }
+      )
     } finally {
       if (cleanupSource) {
         cleanupSource()
       }
+      activeScanControllers.delete(targetId)
       activeTargetScans.delete(targetId)
     }
   })()

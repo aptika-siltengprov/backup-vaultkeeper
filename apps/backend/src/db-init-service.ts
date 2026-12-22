@@ -754,6 +754,12 @@ export function initDatabase(): void {
     }
     backfillGitCredentialAllowedOrigins()
 
+    db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_dependency_scans_running_target
+        ON dependency_scans(target_id)
+        WHERE status = 'running';
+    `)
+
     logger.info('SQLite database schema initialized successfully')
     migrateStorageSecrets()
   } catch (error) {

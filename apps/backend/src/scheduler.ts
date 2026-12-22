@@ -7,7 +7,11 @@ import {
   executeBackupVerificationTick,
 } from './modules/backup/index.js'
 import { executeUptimeSchedulerTick } from './modules/uptime/index.js'
-import { executeDependencySchedulerTick } from './modules/dependencies/index.js'
+import {
+  abortActiveDependencyScans,
+  executeDependencySchedulerTick,
+  reconcileStaleDependencyScans,
+} from './modules/dependencies/index.js'
 
 const TICK_INTERVAL_MS = 60_000
 const UPTIME_TICK_INTERVAL_MS = 10_000
@@ -136,6 +140,7 @@ export function alignToMinute(now: Date = new Date()): number {
 
 export async function startScheduler(): Promise<void> {
   initDatabase()
+  reconcileStaleDependencyScans()
   await runAuthMigrations()
   logger.info('Scheduler process started')
 
@@ -188,6 +193,7 @@ export async function startScheduler(): Promise<void> {
 
 export async function gracefulShutdown(signal: string, exitProcess = true): Promise<void> {
   logger.info('%s received — shutting down scheduler', signal)
+  abortActiveDependencyScans()
 
   if (alignTimeout) {
     clearTimeout(alignTimeout)

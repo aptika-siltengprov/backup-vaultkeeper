@@ -220,6 +220,7 @@ export function updateTarget(
 
   assertProjectModifiable(current.project_id)
 
+  const nextEcosystem = input.ecosystem ?? current.ecosystem
   const nextSourceType = input.source_type ?? current.source_type
   const normalized = validateTargetSourceFields(
     {
@@ -234,25 +235,69 @@ export function updateTarget(
     allowedRoots,
   )
 
+  const sourceOrEcosystemChanged =
+    nextEcosystem !== current.ecosystem ||
+    nextSourceType !== current.source_type ||
+    normalized.repo_url !== current.repo_url ||
+    normalized.branch !== current.branch ||
+    normalized.local_path !== current.local_path ||
+    normalized.subpath !== current.subpath
+
   const now = new Date().toISOString()
-  db.prepare(
-    `UPDATE dependency_targets
-     SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
-         git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
-     WHERE id = ?`,
-  ).run(
-    input.name ?? current.name,
-    nextSourceType,
-    input.ecosystem ?? current.ecosystem,
-    normalized.repo_url,
-    normalized.branch,
-    normalized.git_credential_id,
-    normalized.local_path,
-    normalized.subpath,
-    input.schedule ?? current.schedule,
-    now,
-    targetId,
-  )
+  db.transaction(() => {
+    if (sourceOrEcosystemChanged) {
+      const running = db
+        .prepare(
+          "SELECT id FROM dependency_scans WHERE target_id = ? AND status = 'running' LIMIT 1",
+        )
+        .get(targetId) as { id: number } | undefined
+      if (running) {
+        throw new AppError('Cannot change target source or ecosystem while a scan is running', 409)
+      }
+
+      db.prepare('DELETE FROM dependency_packages WHERE target_id = ?').run(targetId)
+      db.prepare('DELETE FROM dependency_vulnerabilities WHERE target_id = ?').run(targetId)
+      db.prepare(
+        `UPDATE dependency_targets
+         SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
+             git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?,
+             last_scan_at = NULL, last_scan_status = NULL, updated_at = ?
+         WHERE id = ?`,
+      ).run(
+        input.name ?? current.name,
+        nextSourceType,
+        nextEcosystem,
+        normalized.repo_url,
+        normalized.branch,
+        normalized.git_credential_id,
+        normalized.local_path,
+        normalized.subpath,
+        input.schedule ?? current.schedule,
+        now,
+        targetId,
+      )
+      return
+    }
+
+    db.prepare(
+      `UPDATE dependency_targets
+       SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
+           git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      input.name ?? current.name,
+      nextSourceType,
+      nextEcosystem,
+      normalized.repo_url,
+      normalized.branch,
+      normalized.git_credential_id,
+      normalized.local_path,
+      normalized.subpath,
+      input.schedule ?? current.schedule,
+      now,
+      targetId,
+    )
+  })()
 
   return getTargetById(targetId)
 }
