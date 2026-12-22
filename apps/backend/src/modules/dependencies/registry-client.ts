@@ -63,6 +63,27 @@ export async function fetchNpmLatestVersion(
   }
 }
 
+const GO_MODULE_PATH_REGEX = /^[A-Za-z0-9._~/-]+$/
+const PACKAGIST_PACKAGE_NAME_REGEX =
+  /^[a-z0-9](?:[a-z0-9_.-]*[a-z0-9])?\/[a-z0-9](?:[a-z0-9_.-]*[a-z0-9])?$/
+
+export function isValidGoModulePath(modulePath: string): boolean {
+  if (!modulePath || !GO_MODULE_PATH_REGEX.test(modulePath)) return false
+  if (modulePath.startsWith('/') || modulePath.endsWith('/')) return false
+  const segments = modulePath.split('/')
+  if (segments.some((seg) => !seg || seg === '.' || seg === '..')) return false
+  return true
+}
+
+export function isValidPackagistPackageName(packageName: string): boolean {
+  const normalized = packageName.toLowerCase()
+  if (!PACKAGIST_PACKAGE_NAME_REGEX.test(normalized)) return false
+  const segments = normalized.split('/')
+  if (segments.length !== 2) return false
+  if (segments.some((seg) => seg === '.' || seg === '..' || seg.includes('..'))) return false
+  return true
+}
+
 export function encodeGoModulePath(modulePath: string): string {
   return modulePath.replace(/[A-Z]/g, (ch) => `!${ch.toLowerCase()}`)
 }
@@ -72,6 +93,10 @@ export async function fetchGoLatestVersion(
   currentVersion: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
+  if (!isValidGoModulePath(modulePath)) {
+    logger.warn('Skipping Go proxy lookup for invalid module path')
+    return null
+  }
   const encoded = encodeGoModulePath(modulePath)
   const latestUrl = `https://proxy.golang.org/${encoded}/@latest`
 
@@ -118,7 +143,12 @@ export async function fetchPackagistLatestVersion(
   currentVersion: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
-  const url = `https://repo.packagist.org/p2/${packageName}.json`
+  const normalizedName = packageName.trim().toLowerCase()
+  if (!isValidPackagistPackageName(normalizedName)) {
+    logger.warn('Skipping Packagist lookup for invalid package name')
+    return null
+  }
+  const url = `https://repo.packagist.org/p2/${normalizedName}.json`
 
   try {
     const res = await fetchImpl(url, {
@@ -128,7 +158,7 @@ export async function fetchPackagistLatestVersion(
 
     if (!res.ok) {
       if (res.status !== 404) {
-        logger.warn(`Packagist returned ${res.status} for ${packageName}`)
+        logger.warn(`Packagist returned ${res.status} for ${normalizedName}`)
       }
       return null
     }
@@ -136,7 +166,7 @@ export async function fetchPackagistLatestVersion(
     const data = (await res.json()) as {
       packages?: Record<string, Array<{ version?: string }>>
     }
-    const entries = data.packages?.[packageName.toLowerCase()] ?? []
+    const entries = data.packages?.[normalizedName] ?? []
     const versions = entries
       .map((entry) => entry.version)
       .filter((v): v is string => typeof v === 'string' && v.length > 0)

@@ -247,7 +247,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
     const { fetchImpl } = createPhpStubFetch({
       packagist: {
         'monolog/monolog': [{ version: '3.6.0' }],
-        'Acme/MixedCase': [{ version: '1.2.0' }],
+        'acme/mixedcase': [{ version: '1.2.0' }],
         'phpunit/phpunit': [{ version: '10.5.0' }],
       },
     })
@@ -264,9 +264,70 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
     expect(scan.outdated_minor).toBe(3)
 
     const snapshot = getTargetSnapshot(target.id)
-    expect(snapshot.packages.find((p) => p.name === 'Acme/MixedCase')).toMatchObject({
+    expect(snapshot.packages.find((p) => p.name === 'acme/mixedcase')).toMatchObject({
       latest_version: '1.2.0',
       update_type: 'minor',
+    })
+  })
+
+  it('normalizes mixed-case package names to lowercase across composer.json, composer.lock, and Packagist lookups without duplicates', async () => {
+    const phpDir = path.join(rootDir, 'php-mixed-case')
+    fs.mkdirSync(phpDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(phpDir, 'composer.json'),
+      JSON.stringify({
+        name: 'acme/mixed-app',
+        require: {
+          'Vendor/Package': '^1.0.0',
+        },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(phpDir, 'composer.lock'),
+      JSON.stringify({
+        packages: [{ name: 'vendor/package', version: '1.0.5' }],
+      }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'PHP Mixed Case',
+        source_type: 'local',
+        ecosystem: 'php',
+        local_path: phpDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const requestedUrls: string[] = []
+    const base = createPhpStubFetch({
+      packagist: {
+        'vendor/package': [{ version: '1.2.0' }],
+      },
+    })
+    const fetchImpl: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      requestedUrls.push(url)
+      return base.fetchImpl(input, init)
+    }
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl,
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.total_packages).toBe(1)
+    expect(scan.direct_packages).toBe(1)
+    expect(requestedUrls).toContain('https://repo.packagist.org/p2/vendor/package.json')
+    expect(getTargetSnapshot(target.id).packages[0]).toMatchObject({
+      name: 'vendor/package',
+      current_version: '1.0.5',
+      latest_version: '1.2.0',
+      update_type: 'minor',
+      is_direct: true,
     })
   })
 

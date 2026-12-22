@@ -273,4 +273,99 @@ require (
       update_type: 'patch',
     })
   })
+
+  it('handles single-line require (...), applies replace directives, treats go.mod as authoritative, and ignores superseded /go.mod-only go.sum lines', async () => {
+    const goDir = path.join(rootDir, 'go-mvs')
+    fs.mkdirSync(goDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(goDir, 'go.mod'),
+      `module example.com/mvs
+
+go 1.22
+
+require ( github.com/pkg/errors v0.9.1 )
+
+require (
+\tgithub.com/old/lib v1.0.0
+\tgithub.com/local/mod v0.1.0
+\tgolang.org/x/net v0.23.0 // indirect
+)
+
+replace github.com/old/lib v1.0.0 => github.com/new/lib v1.2.0
+
+replace (
+\tgithub.com/local/mod => ./vendor-local/mod
+)
+`,
+    )
+    fs.writeFileSync(
+      path.join(goDir, 'go.sum'),
+      `github.com/pkg/errors v0.9.1 h1:aaa=
+golang.org/x/net v0.17.0/go.mod h1:superseded=
+golang.org/x/net v0.17.0 h1:supersededzip=
+golang.org/x/net v0.23.0 h1:current=
+golang.org/x/text v0.14.0/go.mod h1:onlygomod=
+`,
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'Go MVS',
+        source_type: 'local',
+        ecosystem: 'go',
+        local_path: goDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const { fetchImpl } = createGoStubFetch({
+      goLatest: {
+        'github.com/pkg/errors': { Version: 'v0.9.1' },
+        'github.com/new/lib': { Version: 'v1.3.0' },
+      },
+      osvBatch: {
+        'Go:golang.org/x/net@0.17.0': ['GO-2023-2102'],
+      },
+      osvVulns: {
+        'GO-2023-2102': {
+          id: 'GO-2023-2102',
+          summary: 'Should not appear for superseded version',
+          database_specific: { severity: 'HIGH' },
+        },
+      },
+    })
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl,
+    })
+
+    expect(scan.status).toBe('success')
+    const snapshot = getTargetSnapshot(target.id)
+    const names = snapshot.packages.map((p) => p.name)
+    expect(names).not.toContain('(')
+    expect(names).not.toContain('github.com/old/lib')
+    expect(names).not.toContain('github.com/local/mod')
+    expect(names).toContain('github.com/pkg/errors')
+    expect(names).toContain('github.com/new/lib')
+
+    // Superseded golang.org/x/net@0.17.0 must not be emitted or produce a CVE
+    expect(
+      snapshot.packages.filter((p) => p.name === 'golang.org/x/net').map((p) => p.current_version),
+    ).toEqual(['0.23.0'])
+    expect(snapshot.vulnerabilities).toHaveLength(0)
+
+    expect(snapshot.packages.find((p) => p.name === 'github.com/pkg/errors')).toMatchObject({
+      current_version: '0.9.1',
+      is_direct: true,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'github.com/new/lib')).toMatchObject({
+      current_version: '1.2.0',
+      latest_version: '1.3.0',
+      update_type: 'minor',
+      is_direct: true,
+    })
+  })
 })

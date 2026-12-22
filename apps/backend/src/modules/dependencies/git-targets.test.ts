@@ -252,6 +252,9 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       '/apps/web/package-lock.json',
       '/apps/web/pnpm-lock.yaml',
       '/apps/web/yarn.lock',
+      '/package-lock.json',
+      '/pnpm-lock.yaml',
+      '/yarn.lock',
     ])
     expect(gitFetcherModule.getSparseCheckoutPatterns('go', null)).toEqual(['/go.mod', '/go.sum'])
     expect(gitFetcherModule.getSparseCheckoutPatterns('php', 'backend/')).toEqual([

@@ -307,6 +307,283 @@ packages:
     })
   })
 
+  it('parses multi-document pnpm v12 lockfile, skips packageManagerDependencies doc, and derives dev scope from importers:', async () => {
+    const appDir = path.join(rootDir, 'pnpm-v12-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'pnpm-v12-app',
+        dependencies: { express: '^4.19.0' },
+        devDependencies: { vitest: '^2.0.0' },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'pnpm-lock.yaml'),
+      `lockfileVersion: '9.0'
+
+packageManagerDependencies:
+  pnpm:
+    specifier: 12.0.0
+    version: 12.0.0
+
+packages:
+
+  pnpm@12.0.0:
+    resolution: {integrity: sha512-pnpm}
+
+---
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+
+importers:
+
+  .:
+    dependencies:
+      express:
+        specifier: ^4.19.0
+        version: 4.19.2
+    devDependencies:
+      vitest:
+        specifier: ^2.0.0
+        version: 2.0.5(vite@5.4.0)
+
+packages:
+
+  express@4.19.2:
+    resolution: {integrity: sha512-exp}
+
+  vitest@2.0.5:
+    resolution: {integrity: sha512-vit}
+
+  vite@5.4.0:
+    resolution: {integrity: sha512-vite}
+
+  accepts@1.3.8:
+    resolution: {integrity: sha512-acc}
+`,
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'PNPM v12 App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: {
+          express: { 'dist-tags': { latest: '4.21.0' } },
+          vitest: { 'dist-tags': { latest: '2.1.0' } },
+        },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBe('pnpm-lock.yaml')
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages.find((p) => p.name === 'pnpm')).toBeUndefined()
+    expect(snapshot.packages.find((p) => p.name === 'express')).toMatchObject({
+      current_version: '4.19.2',
+      is_direct: true,
+      is_dev: false,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'vitest')).toMatchObject({
+      current_version: '2.0.5',
+      is_direct: true,
+      is_dev: true,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'accepts')).toMatchObject({
+      current_version: '1.3.8',
+      is_direct: false,
+      is_dev: false,
+    })
+  })
+
+  it('parses pnpm v5 slash-separated /pkg/ver keys', async () => {
+    const appDir = path.join(rootDir, 'pnpm-v5-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'pnpm-v5-app',
+        dependencies: { lodash: '^4.17.20' },
+        devDependencies: { '@types/node': '^16.0.0' },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'pnpm-lock.yaml'),
+      `lockfileVersion: 5.3
+
+dependencies:
+  lodash: 4.17.21
+
+devDependencies:
+  '@types/node': 16.11.7
+
+packages:
+
+  /lodash/4.17.21:
+    resolution: {integrity: sha512-lod}
+    dev: false
+
+  /@types/node/16.11.7:
+    resolution: {integrity: sha512-types}
+    dev: true
+
+  /tiny-lru/8.0.1:
+    resolution: {integrity: sha512-lru}
+    dev: false
+`,
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'PNPM v5 App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: {
+          lodash: { 'dist-tags': { latest: '4.17.21' } },
+          '@types/node': { 'dist-tags': { latest: '16.18.0' } },
+        },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages).toHaveLength(3)
+    expect(snapshot.packages.find((p) => p.name === 'lodash')).toMatchObject({
+      current_version: '4.17.21',
+      is_direct: true,
+      is_dev: false,
+    })
+    expect(snapshot.packages.find((p) => p.name === '@types/node')).toMatchObject({
+      current_version: '16.11.7',
+      is_direct: true,
+      is_dev: true,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'tiny-lru')).toMatchObject({
+      current_version: '8.0.1',
+      is_direct: false,
+      is_dev: false,
+    })
+  })
+
+  it('walks up from monorepo subpath to bounded repo root to locate workspace root lockfile', async () => {
+    const repoDir = path.join(rootDir, 'monorepo')
+    const appDir = path.join(repoDir, 'apps', 'web')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(repoDir, 'pnpm-lock.yaml'),
+      `lockfileVersion: '9.0'
+
+importers:
+  apps/web:
+    dependencies:
+      zod:
+        specifier: ^3.23.0
+        version: 3.23.8
+
+packages:
+  zod@3.23.8:
+    resolution: {integrity: sha512-zod}
+  tiny-helper@1.0.0:
+    resolution: {integrity: sha512-tiny}
+`,
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'web',
+        dependencies: { zod: '^3.23.0' },
+      }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'Monorepo Web',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: repoDir,
+        subpath: 'apps/web',
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: { zod: { 'dist-tags': { latest: '3.24.0' } } },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBe('pnpm-lock.yaml')
+    expect(scan.total_packages).toBe(2)
+    expect(scan.direct_packages).toBe(1)
+
+    // Ensure walk-up stops at local_path boundary (does not escape into allowedRoots parent)
+    const outsideRepo = path.join(rootDir, 'bounded-monorepo')
+    const outsideApp = path.join(outsideRepo, 'apps', 'api')
+    fs.mkdirSync(outsideApp, { recursive: true })
+    fs.writeFileSync(
+      path.join(rootDir, 'package-lock.json'),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          '': { name: 'root-decoy' },
+          'node_modules/decoy-pkg': { version: '9.9.9' },
+        },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(outsideApp, 'package.json'),
+      JSON.stringify({ name: 'api', dependencies: { chalk: '^5.2.0' } }),
+    )
+    const boundedTarget = createTarget(
+      projectId,
+      {
+        name: 'Bounded Web',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: outsideRepo,
+        subpath: 'apps/api',
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+    const boundedScan = await runDependencyScan(boundedTarget.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: { chalk: { 'dist-tags': { latest: '5.3.0' } } },
+      }),
+    })
+    expect(boundedScan.status).toBe('success')
+    expect(boundedScan.lockfile_type).toBeNull()
+    expect(getTargetSnapshot(boundedTarget.id).packages.map((p) => p.name)).toEqual(['chalk'])
+  })
+
   it('parses yarn.lock v1 entries', async () => {
     const appDir = path.join(rootDir, 'yarn-app')
     fs.mkdirSync(appDir, { recursive: true })
@@ -367,6 +644,170 @@ axios@^1.6.0:
     })
   })
 
+  it('distinguishes top-level direct packages from nested transitive versions and honors npm: aliases in package-lock.json', async () => {
+    const appDir = path.join(rootDir, 'npm-nested-alias')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'npm-nested-alias',
+        dependencies: {
+          lodash: '^4.17.21',
+          'my-minimist': 'npm:minimist@^1.2.5',
+        },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'package-lock.json'),
+      JSON.stringify({
+        name: 'npm-nested-alias',
+        lockfileVersion: 3,
+        packages: {
+          '': {
+            name: 'npm-nested-alias',
+            dependencies: {
+              lodash: '^4.17.21',
+              'my-minimist': 'npm:minimist@^1.2.5',
+            },
+          },
+          'node_modules/lodash': { version: '4.17.21' },
+          'node_modules/some-parent': { version: '1.0.0' },
+          'node_modules/some-parent/node_modules/lodash': { version: '3.10.1' },
+          'node_modules/my-minimist': { name: 'minimist', version: '1.2.5' },
+        },
+      }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'NPM Nested & Alias',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: {
+          lodash: { 'dist-tags': { latest: '4.17.21' } },
+          minimist: { 'dist-tags': { latest: '1.2.8' } },
+        },
+        osvBatch: {
+          'minimist@1.2.5': ['GHSA-alias-0001'],
+        },
+        osvVulns: {
+          'GHSA-alias-0001': {
+            id: 'GHSA-alias-0001',
+            summary: 'Prototype pollution in minimist',
+            database_specific: { severity: 'CRITICAL' },
+            affected: [
+              {
+                package: { name: 'minimist', ecosystem: 'npm' },
+                ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.2.6' }] }],
+              },
+            ],
+          },
+        },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.direct_packages).toBe(2)
+    expect(scan.outdated_major).toBe(0)
+    expect(scan.outdated_patch).toBe(1) // minimist 1.2.5 -> 1.2.8
+    expect(scan.vuln_critical).toBe(1)
+
+    const snapshot = getTargetSnapshot(target.id)
+    expect(
+      snapshot.packages.find((p) => p.name === 'lodash' && p.current_version === '4.17.21'),
+    ).toMatchObject({ is_direct: true })
+    expect(
+      snapshot.packages.find((p) => p.name === 'lodash' && p.current_version === '3.10.1'),
+    ).toMatchObject({ is_direct: false })
+    expect(snapshot.packages.find((p) => p.name === 'minimist')).toMatchObject({
+      current_version: '1.2.5',
+      latest_version: '1.2.8',
+      update_type: 'patch',
+      is_direct: true,
+    })
+    expect(snapshot.packages.find((p) => p.name === 'my-minimist')).toBeUndefined()
+  })
+
+  it('skips Yarn Berry @workspace:/0.0.0-use.local entries and resolves @npm: aliases', async () => {
+    const appDir = path.join(rootDir, 'yarn-berry-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'yarn-berry-app',
+        dependencies: {
+          lodash: '^4.17.20',
+          'my-qs': 'npm:qs@^6.11.0',
+        },
+      }),
+    )
+    fs.writeFileSync(
+      path.join(appDir, 'yarn.lock'),
+      `__metadata:
+  version: 8
+
+"@repo/web@workspace:apps/web":
+  version: 0.0.0-use.local
+  resolution: "@repo/web@workspace:apps/web"
+
+"local-tool@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "local-tool@workspace:."
+
+"lodash@npm:^4.17.20":
+  version: 4.17.21
+  resolution: "lodash@npm:4.17.21"
+
+"my-qs@npm:qs@^6.11.0":
+  version: 6.11.2
+  resolution: "qs@npm:6.11.2"
+`,
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'Yarn Berry App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: {
+          lodash: { 'dist-tags': { latest: '4.17.21' } },
+          qs: { 'dist-tags': { latest: '6.12.0' } },
+        },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.lockfile_type).toBe('yarn.lock')
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages.map((p) => p.name).sort()).toEqual(['lodash', 'qs'])
+    expect(snapshot.packages.find((p) => p.name === 'qs')).toMatchObject({
+      current_version: '6.11.2',
+      latest_version: '6.12.0',
+      update_type: 'minor',
+      is_direct: true,
+    })
+  })
+
   it('falls back to package.json-only when no lockfile exists', async () => {
     const appDir = path.join(rootDir, 'nolock-app')
     fs.mkdirSync(appDir, { recursive: true })
@@ -401,6 +842,65 @@ axios@^1.6.0:
     expect(scan.lockfile_type).toBeNull()
     expect(scan.total_packages).toBe(1)
     expect(scan.outdated_minor).toBe(1)
+  })
+
+  it('handles union (|) and wildcard (x/*) version specifiers in lockfile-less fallback scans', async () => {
+    const appDir = path.join(rootDir, 'semver-fallback-app')
+    fs.mkdirSync(appDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(appDir, 'package.json'),
+      JSON.stringify({
+        name: 'semver-fallback-app',
+        dependencies: {
+          chalk: '5.2.x',
+          zod: '^3.22.0 || ^4.0.0',
+          express: '4.*|5.*',
+          'pure-wildcard': '*',
+        },
+      }),
+    )
+
+    const target = createTarget(
+      projectId,
+      {
+        name: 'SemVer Fallback App',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: appDir,
+        schedule: 'manual',
+      },
+      [rootDir],
+    )
+
+    const scan = await runDependencyScan(target.id, 'manual', {
+      allowedRoots: [rootDir],
+      fetchImpl: createStubFetch({
+        npm: {
+          chalk: { 'dist-tags': { latest: '5.3.0' } },
+          zod: { 'dist-tags': { latest: '3.23.8' } },
+          express: { 'dist-tags': { latest: '4.21.0' } },
+        },
+      }),
+    })
+
+    expect(scan.status).toBe('success')
+    expect(scan.total_packages).toBe(3)
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.packages.find((p) => p.name === 'chalk')).toMatchObject({
+      current_version: '5.2.0',
+      latest_version: '5.3.0',
+      update_type: 'minor',
+    })
+    expect(snapshot.packages.find((p) => p.name === 'zod')).toMatchObject({
+      current_version: '3.22.0',
+      latest_version: '3.23.8',
+      update_type: 'minor',
+    })
+    expect(snapshot.packages.find((p) => p.name === 'express')).toMatchObject({
+      current_version: '4.0.0',
+      latest_version: '4.21.0',
+      update_type: 'minor',
+    })
   })
 
   it('preserves last successful snapshot when a subsequent scan fails and prunes history to 30 scans', async () => {

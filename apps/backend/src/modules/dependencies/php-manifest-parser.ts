@@ -46,9 +46,10 @@ export function parseComposerJson(content: string): ParsedPhpDirectDep[] {
 
   const addSection = (section: unknown, isDev: boolean) => {
     if (!section || typeof section !== 'object') return
-    for (const [name, spec] of Object.entries(section as Record<string, unknown>)) {
+    for (const [rawName, spec] of Object.entries(section as Record<string, unknown>)) {
       if (typeof spec !== 'string') continue
-      if (isPlatformPackage(name)) continue
+      if (isPlatformPackage(rawName)) continue
+      const name = rawName.trim().toLowerCase()
       if (deps.has(name) && isDev) continue
       deps.set(name, { name, spec, isDev })
     }
@@ -86,9 +87,10 @@ export function parseComposerLock(content: string): ParsedPhpLockedPackage[] {
       const pkg = entry as { name?: unknown; version?: unknown }
       if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') continue
       if (isPlatformPackage(pkg.name)) continue
+      const name = pkg.name.trim().toLowerCase()
       const version = stripVersionPrefix(pkg.version)
       if (!version) continue
-      results.push({ name: pkg.name, version, isDev })
+      results.push({ name, version, isDev })
     }
   }
 
@@ -102,18 +104,24 @@ export function mergePhpDependencies(
   directDeps: ParsedPhpDirectDep[],
   lockedPackages: ParsedPhpLockedPackage[] | null,
 ): MergedPhpDependency[] {
-  const directByName = new Map(directDeps.map((dep) => [dep.name, dep]))
+  const directByName = new Map(
+    directDeps.map((dep) => {
+      const name = dep.name.trim().toLowerCase()
+      return [name, { ...dep, name }]
+    }),
+  )
   const merged = new Map<string, MergedPhpDependency>()
 
   const upsert = (dep: MergedPhpDependency) => {
-    const key = `${dep.name}@${dep.currentVersion}`
+    const name = dep.name.trim().toLowerCase()
+    const key = `${name}@${dep.currentVersion}`
     const existing = merged.get(key)
     if (!existing) {
-      merged.set(key, dep)
+      merged.set(key, { ...dep, name })
       return
     }
     merged.set(key, {
-      name: dep.name,
+      name,
       currentVersion: dep.currentVersion,
       isDirect: existing.isDirect || dep.isDirect,
       isDev: existing.isDev && dep.isDev,
@@ -123,18 +131,19 @@ export function mergePhpDependencies(
   if (lockedPackages && lockedPackages.length > 0) {
     const seenDirect = new Set<string>()
     for (const pkg of lockedPackages) {
-      const direct = directByName.get(pkg.name)
+      const pkgName = pkg.name.trim().toLowerCase()
+      const direct = directByName.get(pkgName)
       if (direct) {
-        seenDirect.add(pkg.name)
+        seenDirect.add(pkgName)
         upsert({
-          name: pkg.name,
+          name: pkgName,
           currentVersion: pkg.version,
           isDirect: true,
           isDev: direct.isDev,
         })
       } else {
         upsert({
-          name: pkg.name,
+          name: pkgName,
           currentVersion: pkg.version,
           isDirect: false,
           isDev: pkg.isDev,
@@ -142,7 +151,7 @@ export function mergePhpDependencies(
       }
     }
 
-    for (const dep of directDeps) {
+    for (const dep of directByName.values()) {
       if (seenDirect.has(dep.name)) continue
       const normalized = normalizeVersionSpec(dep.spec)
       if (!normalized) continue
@@ -157,7 +166,7 @@ export function mergePhpDependencies(
     return Array.from(merged.values())
   }
 
-  for (const dep of directDeps) {
+  for (const dep of directByName.values()) {
     const normalized = normalizeVersionSpec(dep.spec)
     if (!normalized) continue
     upsert({

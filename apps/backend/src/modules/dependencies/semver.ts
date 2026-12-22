@@ -28,15 +28,12 @@ export function parseSemver(input: string): ParsedSemver | null {
   }
 }
 
-/**
- * Normalizes a package.json version specifier (e.g. "^4.18.2", "~1.2.0", ">=3.0.0")
- * to a concrete version string for fallback parsing when no lockfile exists.
- */
-export function normalizeVersionSpec(spec: string): string | null {
-  const trimmed = spec.trim()
+function normalizeSingleVersionSpec(raw: string): string | null {
+  const trimmed = raw.trim()
   if (
     !trimmed ||
     trimmed === '*' ||
+    trimmed.toLowerCase() === 'x' ||
     trimmed === 'latest' ||
     trimmed.startsWith('workspace:') ||
     trimmed.startsWith('file:') ||
@@ -53,9 +50,37 @@ export function normalizeVersionSpec(spec: string): string | null {
   if (!stripped) return null
   if (parseSemver(stripped)) return stripped.replace(/^v/i, '')
 
+  // Handle wildcard specs like "1.2.x", "1.x", "1.x.x", "1.2.*", "2.*"
+  const wildcardParts = stripped.split('.')
+  if (wildcardParts.length >= 2 && wildcardParts.length <= 3) {
+    const concrete: string[] = []
+    for (const part of wildcardParts) {
+      if (part === '*' || part.toLowerCase() === 'x') break
+      if (!/^\d+$/.test(part)) return null
+      concrete.push(part)
+    }
+    if (concrete.length === 0) return null
+    while (concrete.length < 3) concrete.push('0')
+    return concrete.join('.')
+  }
+
   // Handle partial specs like "4.18" -> "4.18.0" or "4" -> "4.0.0"
   if (/^\d+\.\d+$/.test(stripped)) return `${stripped}.0`
   if (/^\d+$/.test(stripped)) return `${stripped}.0.0`
+  return null
+}
+
+/**
+ * Normalizes a package.json or composer.json version specifier (e.g. "^4.18.2",
+ * "~1.2.0", ">=3.0.0", "1.2.x", "^10.0 || ^11.0", "4.*|5.*") to a concrete
+ * version string for fallback parsing when no lockfile exists.
+ */
+export function normalizeVersionSpec(spec: string): string | null {
+  const branches = spec.split(/\|\|?/)
+  for (const branch of branches) {
+    const normalized = normalizeSingleVersionSpec(branch)
+    if (normalized) return normalized
+  }
   return null
 }
 

@@ -58,32 +58,67 @@ interface ScannedDirectoryResult {
   osvPackages: Array<{ name: string; version: string; ecosystem: OsvEcosystem }>
 }
 
-function readNodeLockfile(dirPath: string): {
+function isOutsideBoundary(root: string, candidate: string): boolean {
+  const rel = path.relative(root, candidate)
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
+}
+
+function readNodeLockfile(
+  dirPath: string,
+  boundaryRoot: string,
+): {
   lockfileType: DependencyLockfileType | null
   packages: ParsedLockedPackage[] | null
 } {
-  const pnpmContent = tryReadRegularFileWithinRoot(dirPath, path.join(dirPath, 'pnpm-lock.yaml'))
-  if (pnpmContent !== null) {
-    return {
-      lockfileType: 'pnpm-lock.yaml',
-      packages: parsePnpmLockYaml(pnpmContent),
-    }
-  }
+  const resolvedStart = path.resolve(dirPath)
+  const resolvedBoundary = path.resolve(boundaryRoot)
+  const effectiveBoundary = isOutsideBoundary(resolvedBoundary, resolvedStart)
+    ? resolvedStart
+    : resolvedBoundary
 
-  const npmContent = tryReadRegularFileWithinRoot(dirPath, path.join(dirPath, 'package-lock.json'))
-  if (npmContent !== null) {
-    return {
-      lockfileType: 'package-lock.json',
-      packages: parsePackageLockJson(npmContent),
+  let currentDir = resolvedStart
+  while (true) {
+    const pnpmContent = tryReadRegularFileWithinRoot(
+      effectiveBoundary,
+      path.join(currentDir, 'pnpm-lock.yaml'),
+    )
+    if (pnpmContent !== null) {
+      return {
+        lockfileType: 'pnpm-lock.yaml',
+        packages: parsePnpmLockYaml(pnpmContent),
+      }
     }
-  }
 
-  const yarnContent = tryReadRegularFileWithinRoot(dirPath, path.join(dirPath, 'yarn.lock'))
-  if (yarnContent !== null) {
-    return {
-      lockfileType: 'yarn.lock',
-      packages: parseYarnLock(yarnContent),
+    const npmContent = tryReadRegularFileWithinRoot(
+      effectiveBoundary,
+      path.join(currentDir, 'package-lock.json'),
+    )
+    if (npmContent !== null) {
+      return {
+        lockfileType: 'package-lock.json',
+        packages: parsePackageLockJson(npmContent),
+      }
     }
+
+    const yarnContent = tryReadRegularFileWithinRoot(
+      effectiveBoundary,
+      path.join(currentDir, 'yarn.lock'),
+    )
+    if (yarnContent !== null) {
+      return {
+        lockfileType: 'yarn.lock',
+        packages: parseYarnLock(yarnContent),
+      }
+    }
+
+    if (currentDir === effectiveBoundary) {
+      break
+    }
+    const parentDir = path.dirname(currentDir)
+    if (parentDir === currentDir || isOutsideBoundary(effectiveBoundary, parentDir)) {
+      break
+    }
+    currentDir = parentDir
   }
 
   return { lockfileType: null, packages: null }
@@ -135,6 +170,7 @@ async function resolveEcosystemScan(
 async function scanNodeDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
+  boundaryRoot: string,
 ): Promise<ScannedDirectoryResult> {
   const packageJsonContent = tryReadRegularFileWithinRoot(
     resolvedDir,
@@ -145,7 +181,7 @@ async function scanNodeDirectory(
   }
 
   const directDeps = parsePackageJson(packageJsonContent)
-  const { lockfileType, packages: lockedPackages } = readNodeLockfile(resolvedDir)
+  const { lockfileType, packages: lockedPackages } = readNodeLockfile(resolvedDir, boundaryRoot)
   const mergedDeps = mergeNodeDependencies(directDeps, lockedPackages)
 
   return resolveEcosystemScan('node', 'npm', lockfileType, mergedDeps, fetchImpl)
@@ -228,6 +264,7 @@ export async function runDependencyScan(
 
   try {
     let resolvedDir: string
+    let boundaryRoot: string
     let commitSha: string | null = null
 
     if (target.source_type === 'git') {
@@ -253,9 +290,11 @@ export async function runDependencyScan(
         ssrfEnabled: options.ssrfEnabled ?? config.ssrfGuardEnabled,
       })
       resolvedDir = gitResult.directory
+      boundaryRoot = gitResult.rootDir ?? resolvedDir
       commitSha = gitResult.commitSha
       cleanupSource = gitResult.cleanup
     } else if (target.source_type === 'local' && target.local_path) {
+      boundaryRoot = resolveAndValidateLocalPath(target.local_path, null, allowedRoots)
       resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
     } else {
       throw new AppError('Dependency target source configuration is invalid', 400)
@@ -267,7 +306,7 @@ export async function runDependencyScan(
     } else if (target.ecosystem === 'php') {
       scanned = await scanPhpDirectory(resolvedDir, fetchImpl)
     } else {
-      scanned = await scanNodeDirectory(resolvedDir, fetchImpl)
+      scanned = await scanNodeDirectory(resolvedDir, fetchImpl, boundaryRoot)
     }
 
     const { lockfileType, packages: packageRows, osvPackages } = scanned

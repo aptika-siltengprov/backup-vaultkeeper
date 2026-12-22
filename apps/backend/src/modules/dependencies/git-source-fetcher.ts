@@ -32,6 +32,7 @@ export interface GitSourceFetchRequest {
 
 export interface GitSourceFetchResult {
   directory: string
+  rootDir?: string
   commitSha: string
   cleanup: () => void
 }
@@ -138,13 +139,19 @@ export function validateGitSubpath(subpath: string | null | undefined): string |
   return normalized
 }
 
+const NODE_ROOT_LOCKFILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock']
+
 export function getSparseCheckoutPatterns(
   ecosystem: DependencyEcosystem,
   subpath: string | null | undefined,
 ): string[] {
   const cleanSubpath = validateGitSubpath(subpath)
   const files = ECOSYSTEM_MANIFEST_FILES[ecosystem]
-  return files.map((file) => (cleanSubpath ? `/${cleanSubpath}/${file}` : `/${file}`))
+  const patterns = files.map((file) => (cleanSubpath ? `/${cleanSubpath}/${file}` : `/${file}`))
+  if (ecosystem === 'node' && cleanSubpath) {
+    patterns.push(...NODE_ROOT_LOCKFILES.map((file) => `/${file}`))
+  }
+  return patterns
 }
 
 export async function validateGitRepoUrlNotSSRF(
@@ -282,15 +289,15 @@ export async function fetchGitSource(
     const commitSha = await runGit(['-C', repoDir, 'rev-parse', 'HEAD'], env, request.signal)
 
     const directory = cleanSubpath ? safeJoin(repoDir, cleanSubpath) : repoDir
+    const realRepoDir = fs.realpathSync(repoDir)
     if (cleanSubpath && fs.existsSync(directory)) {
-      const realRepoDir = fs.realpathSync(repoDir)
       const realTargetDir = fs.realpathSync(directory)
       if (isOutsideRoot(realRepoDir, realTargetDir)) {
         throw new Error('Subpath resolves via symlink outside the repository root')
       }
-      return { directory: realTargetDir, commitSha, cleanup }
+      return { directory: realTargetDir, rootDir: realRepoDir, commitSha, cleanup }
     }
-    return { directory, commitSha, cleanup }
+    return { directory, rootDir: realRepoDir, commitSha, cleanup }
   } catch (err) {
     cleanup()
     const rawMsg =
