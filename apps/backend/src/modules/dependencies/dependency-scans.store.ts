@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { db } from '../../db.js'
 import { AppError } from '../../utils/app-error.js'
 import type {
@@ -259,25 +256,14 @@ export function completeScanFailure(
   })()
 }
 
-export interface ReconcileStaleScansOptions {
+export interface FailStaleRunningScansOptions {
   nowMs?: number
   staleTimeoutMs?: number
-  tempDir?: string
 }
 
-export interface ReconcileStaleScansResult {
-  failedScans: number
-  removedTempDirs: number
-}
-
-const TEMP_GIT_DIR_PREFIX = 'meeatwork-dep-git-'
-
-export function reconcileStaleDependencyScans(
-  options: ReconcileStaleScansOptions = {},
-): ReconcileStaleScansResult {
+export function failStaleRunningScans(options: FailStaleRunningScansOptions = {}): number {
   const nowMs = options.nowMs ?? Date.now()
   const staleTimeoutMs = options.staleTimeoutMs ?? STALE_SCAN_TIMEOUT_MS
-  const tempDir = options.tempDir ?? os.tmpdir()
   const nowIso = new Date(nowMs).toISOString()
   const staleBeforeIso = new Date(nowMs - staleTimeoutMs).toISOString()
 
@@ -291,31 +277,5 @@ export function reconcileStaleDependencyScans(
     )
     .run(nowIso, staleBeforeIso)
 
-  let removedTempDirs = 0
-  try {
-    const entries = fs.readdirSync(tempDir, { withFileTypes: true })
-    const cutoffMs = nowMs - staleTimeoutMs
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !entry.name.startsWith(TEMP_GIT_DIR_PREFIX)) {
-        continue
-      }
-      const fullPath = path.join(tempDir, entry.name)
-      try {
-        const stat = fs.statSync(fullPath)
-        if (stat.mtimeMs < cutoffMs) {
-          fs.rmSync(fullPath, { recursive: true, force: true })
-          removedTempDirs += 1
-        }
-      } catch {
-        // Ignore entries removed concurrently or inaccessible
-      }
-    }
-  } catch {
-    // Ignore unreadable temp directory
-  }
-
-  return {
-    failedScans: result.changes,
-    removedTempDirs,
-  }
+  return result.changes
 }

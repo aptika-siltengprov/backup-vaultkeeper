@@ -5,11 +5,8 @@ import path from 'node:path'
 import { db } from '../../db.js'
 import { createProject, updateProject } from '../projects/index.js'
 import { createTarget } from './dependency-targets.store.js'
-import {
-  createRunningScan,
-  reconcileStaleDependencyScans,
-  STALE_SCAN_TIMEOUT_MS,
-} from './dependency-scans.store.js'
+import { createRunningScan, STALE_SCAN_TIMEOUT_MS } from './dependency-scans.store.js'
+import { reconcileStaleDependencyScans } from './scanner.service.js'
 import {
   abortActiveDependencyScans,
   startDependencyScan,

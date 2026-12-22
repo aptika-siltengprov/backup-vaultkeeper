@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { hasControlChars } from './git-source-fetcher.js'
+
+export function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
 
 export const dependencySourceTypeSchema = z.enum(['local', 'git'])
 export const dependencyEcosystemSchema = z.enum(['node', 'go', 'php'])

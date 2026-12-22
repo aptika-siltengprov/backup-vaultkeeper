@@ -7,7 +7,7 @@ export interface ReadRegularFileOptions {
   maxBytes?: number
 }
 
-function isOutsideRoot(root: string, target: string): boolean {
+export function isOutsideRoot(root: string, target: string): boolean {
   const rel = path.relative(root, target)
   return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
 }

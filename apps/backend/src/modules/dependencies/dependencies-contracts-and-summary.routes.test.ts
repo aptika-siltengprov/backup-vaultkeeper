@@ -297,4 +297,34 @@ describe('Dependency API contracts & Project Hub worst-status aggregation (#7)',
     expect(byId.get(successVsNull)?.dependencies.last_scan_status).toBe('success')
     expect(byId.get(nullOnly)?.dependencies.last_scan_status).toBeNull()
   })
+
+  it('surfaces running status in Project Hub for a live running dependency_scans row', async () => {
+    const projectId = await createProject('LiveRunProj', 'LRP')
+    const targetId = seedTarget(projectId, 'Live Running Target')
+
+    // Previous completed scan left dependency_targets.last_scan_status = 'success'
+    seedScan({
+      targetId,
+      status: 'success',
+      startedAt: '2026-12-21T10:00:00.000Z',
+    })
+
+    // Live scan inserted directly with status = 'running' without updating target column
+    db.prepare(
+      `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
+       VALUES (?, 'running', 'manual', ?)`,
+    ).run(targetId, '2026-12-22T10:00:00.000Z')
+
+    const res = await request(app).get('/api/project-hub/summaries').set('Cookie', sessionCookie)
+    expect(res.status).toBe(200)
+
+    const summary = (
+      res.body.projects as Array<{
+        id: number
+        dependencies: { last_scan_status: string | null }
+      }>
+    ).find((p) => p.id === projectId)
+
+    expect(summary?.dependencies.last_scan_status).toBe('running')
+  })
 })

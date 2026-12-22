@@ -8,7 +8,8 @@ import { validateUrlNotSSRF } from '../../platform/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { safeJoin } from '../../utils/path-validator.js'
 import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
-import type { DependencyEcosystem } from './dependencies.schemas.js'
+import { hasControlChars, type DependencyEcosystem } from './dependencies.schemas.js'
+import { isOutsideRoot } from './safe-file-read.js'
 
 const execFileAsync = promisify(execFile)
 const GIT_TIMEOUT_MS = 60_000
@@ -45,12 +46,43 @@ const ECOSYSTEM_MANIFEST_FILES: Record<DependencyEcosystem, string[]> = {
   php: ['composer.json', 'composer.lock'],
 }
 
-export function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i)
-    if (code <= 0x1f || code === 0x7f) return true
+export const TEMP_GIT_DIR_PREFIX = 'meeatwork-dep-git-'
+
+export interface CleanupStaleGitTempDirsOptions {
+  nowMs?: number
+  staleTimeoutMs?: number
+  tempDir?: string
+}
+
+export function cleanupStaleGitTempDirs(options: CleanupStaleGitTempDirsOptions = {}): number {
+  const nowMs = options.nowMs ?? Date.now()
+  const staleTimeoutMs = options.staleTimeoutMs ?? 15 * 60 * 1000
+  const tempDir = options.tempDir ?? os.tmpdir()
+
+  let removedTempDirs = 0
+  try {
+    const entries = fs.readdirSync(tempDir, { withFileTypes: true })
+    const cutoffMs = nowMs - staleTimeoutMs
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !entry.name.startsWith(TEMP_GIT_DIR_PREFIX)) {
+        continue
+      }
+      const fullPath = path.join(tempDir, entry.name)
+      try {
+        const stat = fs.statSync(fullPath)
+        if (stat.mtimeMs < cutoffMs) {
+          fs.rmSync(fullPath, { recursive: true, force: true })
+          removedTempDirs += 1
+        }
+      } catch {
+        // Ignore entries removed concurrently or inaccessible
+      }
+    }
+  } catch {
+    // Ignore unreadable temp directory
   }
-  return false
+
+  return removedTempDirs
 }
 
 export function validateGitRepoUrl(rawUrl: string): string {
@@ -250,11 +282,6 @@ async function runGit(
   return stdout.trim()
 }
 
-function isOutsideRoot(root: string, target: string): boolean {
-  const rel = path.relative(root, target)
-  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
-}
-
 export async function fetchGitSource(
   request: GitSourceFetchRequest,
 ): Promise<GitSourceFetchResult> {
@@ -264,7 +291,7 @@ export async function fetchGitSource(
   const branch = validateGitBranch(request.branch)
   const patterns = getSparseCheckoutPatterns(request.ecosystem, cleanSubpath)
 
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-dep-git-'))
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), TEMP_GIT_DIR_PREFIX))
   const repoDir = path.join(tempDir, 'repo')
   const cleanup = () => {
     fs.rmSync(tempDir, { recursive: true, force: true })

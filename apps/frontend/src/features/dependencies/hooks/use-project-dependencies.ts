@@ -5,16 +5,14 @@ import {
   deleteDependencyTarget,
   fetchDependencySnapshot,
   fetchDependencyTargets,
-  triggerDependencyScan,
 } from '../api/dependencies-api'
+import { useScanPolling } from './use-scan-polling'
 import {
   buildPackageScopeMap,
   packageVersionKey,
   type DependencySnapshot,
   type DependencyTarget,
 } from '../types/dependency-types'
-
-const SNAPSHOT_POLL_INTERVAL_MS = 2000
 
 export function useProjectDependencies(projectId: number, initialTargetId?: number | null) {
   const router = useRouter()
@@ -30,10 +28,8 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
   const [snapshot, setSnapshot] = useState<DependencySnapshot | null>(null)
   const [loadingSnapshot, setLoadingSnapshot] = useState(false)
   const [snapshotError, setSnapshotError] = useState<string | null>(null)
-  const [scanningTargetIds, setScanningTargetIds] = useState<Set<number>>(() => new Set())
   const [deletingTarget, setDeletingTarget] = useState<DependencyTarget | null>(null)
   const [deleting, setDeleting] = useState(false)
-  const pollingTargetsRef = useRef<Set<number>>(new Set())
 
   const [ecosystemFilter, setEcosystemFilter] = useState('')
   const [search, setSearch] = useState('')
@@ -101,23 +97,30 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
     return filteredTargets[0].id
   }, [filteredTargets, selectedTargetId])
 
-  const addScanningTarget = (targetId: number) => {
-    setScanningTargetIds((prev) => {
-      if (prev.has(targetId)) return prev
-      const next = new Set(prev)
-      next.add(targetId)
-      return next
-    })
-  }
+  const effectiveSelectedTargetIdRef = useRef<number | null>(effectiveSelectedTargetId)
+  useEffect(() => {
+    effectiveSelectedTargetIdRef.current = effectiveSelectedTargetId
+  }, [effectiveSelectedTargetId])
 
-  const removeScanningTarget = (targetId: number) => {
-    setScanningTargetIds((prev) => {
-      if (!prev.has(targetId)) return prev
-      const next = new Set(prev)
-      next.delete(targetId)
-      return next
-    })
-  }
+  const { scanningTargetIds, ensurePolling, triggerScan } = useScanPolling({
+    formatSuccessMessage: (targetName) => `Scan completed for "${targetName}"`,
+    onScanStarted: () => {
+      setTargetsRefreshKey((k) => k + 1)
+      setSnapshotRefreshKey((k) => k + 1)
+    },
+    onScanSettled: (targetId, _status, polledSnapshot) => {
+      setTargetsRefreshKey((k) => k + 1)
+      if (polledSnapshot) {
+        if (effectiveSelectedTargetIdRef.current === targetId) {
+          setSnapshot(polledSnapshot)
+          setSnapshotError(null)
+        }
+      } else {
+        setSnapshotRefreshKey((k) => k + 1)
+      }
+      void routerRef.current.invalidate()
+    },
+  })
 
   useEffect(() => {
     if (effectiveSelectedTargetId === null) {
@@ -130,18 +133,7 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
         setSnapshot(data)
         setSnapshotError(null)
         if (data.latestScan?.status === 'running') {
-          pollingTargetsRef.current.add(data.target.id)
-          addScanningTarget(data.target.id)
-        } else if (pollingTargetsRef.current.has(data.target.id)) {
-          pollingTargetsRef.current.delete(data.target.id)
-          removeScanningTarget(data.target.id)
-          if (data.latestScan?.status === 'failed') {
-            toast.error(data.latestScan.errorMessage ?? 'Dependency scan failed')
-          } else if (data.latestScan?.status === 'success') {
-            toast.success(`Scan completed for "${data.target.name}"`)
-          }
-          setTargetsRefreshKey((k) => k + 1)
-          void routerRef.current.invalidate()
+          ensurePolling(data.target.id, data.target.name)
         }
       })
       .catch((err) => {
@@ -155,58 +147,13 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
     return () => {
       controller.abort()
     }
-  }, [effectiveSelectedTargetId, snapshotRefreshKey])
-
-  const isSelectedScanRunning =
-    effectiveSelectedTargetId !== null &&
-    snapshot?.target.id === effectiveSelectedTargetId &&
-    snapshot.latestScan?.status === 'running'
-
-  useEffect(() => {
-    if (!isSelectedScanRunning) {
-      return
-    }
-    const timer = setTimeout(() => {
-      setSnapshotRefreshKey((k) => k + 1)
-    }, SNAPSHOT_POLL_INTERVAL_MS)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [isSelectedScanRunning, snapshot])
+  }, [effectiveSelectedTargetId, snapshotRefreshKey, ensurePolling])
 
   const handleScan = async (target: DependencyTarget) => {
-    addScanningTarget(target.id)
-    const result = await triggerDependencyScan(target.id)
-
-    if (!result.success) {
-      removeScanningTarget(target.id)
-      toast.error(result.error)
-      return
-    }
-
-    if (result.data.status === 'running') {
-      pollingTargetsRef.current.add(target.id)
-      if (target.id !== selectedTargetId) {
-        selectTarget(target.id)
-      }
-      setTargetsRefreshKey((k) => k + 1)
-      setSnapshotRefreshKey((k) => k + 1)
-      return
-    }
-
-    removeScanningTarget(target.id)
-    if (result.data.status === 'failed') {
-      toast.error(result.data.errorMessage ?? 'Dependency scan failed')
-    } else {
-      toast.success(`Scan completed for "${target.name}"`)
-    }
-
     if (target.id !== selectedTargetId) {
       selectTarget(target.id)
     }
-    setTargetsRefreshKey((k) => k + 1)
-    setSnapshotRefreshKey((k) => k + 1)
-    void router.invalidate()
+    await triggerScan(target.id, target.name)
   }
 
   const handleConfirmDelete = async () => {
@@ -223,6 +170,7 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
     toast.success(`Dependency target "${deletingTarget.name}" deleted`)
     setDeletingTarget(null)
     setTargetsRefreshKey((k) => k + 1)
+    void router.invalidate()
   }
 
   const handleTargetSaved = (saved: DependencyTarget) => {

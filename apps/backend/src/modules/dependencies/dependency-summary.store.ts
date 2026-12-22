@@ -110,10 +110,9 @@ export function getDependenciesSummariesByProjectIds(
 
   if (targets.length === 0) return result
 
-  const latestSuccessMap = getLatestScanRowsByTargetIds(
-    targets.map((t) => t.id),
-    true,
-  )
+  const targetIds = targets.map((t) => t.id)
+  const latestScanMap = getLatestScanRowsByTargetIds(targetIds, false)
+  const latestSuccessMap = getLatestScanRowsByTargetIds(targetIds, true)
 
   for (const target of targets) {
     const entry = result.get(target.project_id)
@@ -130,7 +129,8 @@ export function getDependenciesSummariesByProjectIds(
     if (target.last_scan_at && (!entry.last_scan_at || target.last_scan_at > entry.last_scan_at)) {
       entry.last_scan_at = target.last_scan_at
     }
-    entry.last_scan_status = pickWorstScanStatus(entry.last_scan_status, target.last_scan_status)
+    const effectiveStatus = latestScanMap.get(target.id)?.status ?? target.last_scan_status
+    entry.last_scan_status = pickWorstScanStatus(entry.last_scan_status, effectiveStatus)
   }
 
   return result

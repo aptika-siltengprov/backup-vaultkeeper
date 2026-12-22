@@ -13,6 +13,8 @@ import {
   completeScanFailure,
   completeScanSuccess,
   createRunningScan,
+  failStaleRunningScans,
+  STALE_SCAN_TIMEOUT_MS,
   type PackageInsertInput,
   type ScanSuccessCounts,
 } from './dependency-scans.store.js'
@@ -23,6 +25,7 @@ import {
   parseComposerLock,
 } from './php-manifest-parser.js'
 import {
+  cleanupStaleGitTempDirs,
   fetchGitSource,
   type GitSourceCredentials,
   type GitSourceFetcher,
@@ -40,7 +43,7 @@ import {
 } from './node-manifest-parser.js'
 import { queryOsvVulnerabilities, type OsvEcosystem } from './osv-client.js'
 import { fetchLatestVersionsForPackages } from './registry-client.js'
-import { tryReadRegularFileWithinRoot } from './safe-file-read.js'
+import { isOutsideRoot, tryReadRegularFileWithinRoot } from './safe-file-read.js'
 import { classifyUpdate } from './semver.js'
 
 export interface ScanOptions {
@@ -55,6 +58,31 @@ export const MAX_CONCURRENT_SCANS = 2
 const activeTargetScans = new Set<number>()
 const activeScanControllers = new Map<number, AbortController>()
 
+export interface ReconcileStaleScansOptions {
+  nowMs?: number
+  staleTimeoutMs?: number
+  tempDir?: string
+}
+
+export interface ReconcileStaleScansResult {
+  failedScans: number
+  removedTempDirs: number
+}
+
+export function reconcileStaleDependencyScans(
+  options: ReconcileStaleScansOptions = {},
+): ReconcileStaleScansResult {
+  const nowMs = options.nowMs ?? Date.now()
+  const staleTimeoutMs = options.staleTimeoutMs ?? STALE_SCAN_TIMEOUT_MS
+  const failedScans = failStaleRunningScans({ nowMs, staleTimeoutMs })
+  const removedTempDirs = cleanupStaleGitTempDirs({
+    nowMs,
+    staleTimeoutMs,
+    tempDir: options.tempDir,
+  })
+  return { failedScans, removedTempDirs }
+}
+
 export function abortActiveDependencyScans(): void {
   for (const controller of activeScanControllers.values()) {
     controller.abort()
@@ -67,11 +95,6 @@ interface ScannedDirectoryResult {
   osvPackages: Array<{ name: string; version: string; ecosystem: OsvEcosystem }>
 }
 
-function isOutsideBoundary(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate)
-  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
-}
-
 function readNodeLockfile(
   dirPath: string,
   boundaryRoot: string,
@@ -81,7 +104,7 @@ function readNodeLockfile(
 } {
   const resolvedStart = path.resolve(dirPath)
   const resolvedBoundary = path.resolve(boundaryRoot)
-  const effectiveBoundary = isOutsideBoundary(resolvedBoundary, resolvedStart)
+  const effectiveBoundary = isOutsideRoot(resolvedBoundary, resolvedStart)
     ? resolvedStart
     : resolvedBoundary
 
@@ -124,7 +147,7 @@ function readNodeLockfile(
       break
     }
     const parentDir = path.dirname(currentDir)
-    if (parentDir === currentDir || isOutsideBoundary(effectiveBoundary, parentDir)) {
+    if (parentDir === currentDir || isOutsideRoot(effectiveBoundary, parentDir)) {
       break
     }
     currentDir = parentDir

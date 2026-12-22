@@ -7,8 +7,7 @@ import type {
   DependencyScanStatus,
   DependencySchedule,
 } from './dependencies.schemas.js'
-import { reconcileStaleDependencyScans } from './dependency-scans.store.js'
-import { runDependencyScan } from './scanner.service.js'
+import { reconcileStaleDependencyScans, runDependencyScan } from './scanner.service.js'
 
 const FAILED_RETRY_BACKOFF_MS = 6 * 60 * 60 * 1000
 const DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000

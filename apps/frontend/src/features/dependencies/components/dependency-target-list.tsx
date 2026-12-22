@@ -41,7 +41,7 @@ export function DependencyTargetList({
       {targets.map((target) => {
         const isSelected = target.id === selectedTargetId
         const isScanning = scanningTargetIds.has(target.id)
-        const scan = target.latestScan
+        const scan = target.latestSuccessScan
         const totalVulns = scan
           ? scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow + scan.vulnUnknown
           : 0
