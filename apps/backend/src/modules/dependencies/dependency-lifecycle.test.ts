@@ -7,14 +7,13 @@ import type { Express } from 'express'
 import { db } from '../../db.js'
 import { buildApp } from '../../test-utils/build-app.js'
 import { createProject } from '../projects/index.js'
-import { createTarget } from './dependency-targets.store.js'
+import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
 import {
   completeScanFailure,
   completeScanSuccess,
   createRunningScan,
   MAX_SCAN_HISTORY_PER_TARGET,
 } from './dependency-scans.store.js'
-import { getTargetSnapshot } from './dependency-snapshot.store.js'
 import { runDependencyScan } from './scanner.service.js'
 
 const EMPTY_COUNTS = {
@@ -379,5 +378,35 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
     expect(snapshot.vulnerabilities).toHaveLength(0)
     expect(snapshot.target.last_scan_at).toBeNull()
     expect(snapshot.target.last_scan_status).toBeNull()
+  })
+
+  it('preserves matching target and snapshot latest_success_scan when older than scan history limit', () => {
+    const project = createProject({ name: 'Older Success Fallback', key: 'OSFB' })
+    const repo = createLocalRepo('older-success-fallback')
+    const target = makeLocalTarget(project.id, 'Older Success Fallback', repo)
+
+    const firstSuccess = createRunningScan(target.id, 'manual')
+    completeScanSuccess(
+      target.id,
+      firstSuccess.id,
+      { ...EMPTY_COUNTS, lockfile_type: 'pnpm-lock.yaml', total_packages: 5, direct_packages: 2 },
+      [],
+      [],
+    )
+
+    let latestFailedId = firstSuccess.id
+    for (let i = 0; i < MAX_SCAN_HISTORY_PER_TARGET; i += 1) {
+      const failed = createRunningScan(target.id, 'scheduled')
+      completeScanFailure(target.id, failed.id, `Failure #${i}`)
+      latestFailedId = failed.id
+    }
+
+    const snapshot = getTargetSnapshot(target.id)
+    expect(snapshot.scans).toHaveLength(MAX_SCAN_HISTORY_PER_TARGET)
+    expect(snapshot.scans.some((scan) => scan.id === firstSuccess.id)).toBe(false)
+    expect(snapshot.latest_scan?.id).toBe(latestFailedId)
+    expect(snapshot.target.latest_scan?.id).toBe(latestFailedId)
+    expect(snapshot.latest_success_scan?.id).toBe(firstSuccess.id)
+    expect(snapshot.target.latest_success_scan?.id).toBe(firstSuccess.id)
   })
 })

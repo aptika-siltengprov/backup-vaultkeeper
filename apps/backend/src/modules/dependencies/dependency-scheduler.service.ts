@@ -1,25 +1,13 @@
-import { db } from '../../db.js'
 import { AppError } from '../../utils/app-error.js'
 import { logger } from '../../utils/logger.js'
 import { getProjectById, listProjects } from '../projects/index.js'
-import type {
-  DependencyScanRecord,
-  DependencyScanStatus,
-  DependencySchedule,
-} from './dependencies.schemas.js'
+import type { DependencyScanRecord } from './dependencies.schemas.js'
+import { listScheduledTargets, type ScheduledDependencyTarget } from './dependency-targets.store.js'
 import { reconcileStaleDependencyScans, runDependencyScan } from './scanner.service.js'
 
 const FAILED_RETRY_BACKOFF_MS = 6 * 60 * 60 * 1000
 const DAILY_INTERVAL_MS = 24 * 60 * 60 * 1000
 const WEEKLY_INTERVAL_MS = 7 * DAILY_INTERVAL_MS
-
-interface ScheduledTargetRow {
-  id: number
-  project_id: number
-  schedule: Exclude<DependencySchedule, 'manual'>
-  last_scan_at: string | null
-  last_scan_status: DependencyScanStatus | null
-}
 
 export interface DependencySchedulerTickOptions {
   now?: Date
@@ -37,7 +25,7 @@ export function resetDependencySchedulerState(): void {
   isTickInFlight = false
 }
 
-function isTargetDue(target: ScheduledTargetRow, nowMs: number): boolean {
+function isTargetDue(target: ScheduledDependencyTarget, nowMs: number): boolean {
   if (target.last_scan_at === null) {
     return true
   }
@@ -54,23 +42,14 @@ function isTargetDue(target: ScheduledTargetRow, nowMs: number): boolean {
   return nowMs - lastScanMs >= intervalMs
 }
 
-function listDueTargets(now: Date): ScheduledTargetRow[] {
-  const activeProjectIds = new Set(listProjects(false).map((p) => p.id))
-  if (activeProjectIds.size === 0) {
+function listDueTargets(now: Date): ScheduledDependencyTarget[] {
+  const activeProjectIds = listProjects(false).map((p) => p.id)
+  if (activeProjectIds.length === 0) {
     return []
   }
 
-  const rows = db
-    .prepare(
-      `SELECT id, project_id, schedule, last_scan_at, last_scan_status
-       FROM dependency_targets
-       WHERE schedule IN ('daily', 'weekly')
-       ORDER BY id ASC`,
-    )
-    .all() as ScheduledTargetRow[]
-
   const nowMs = now.getTime()
-  return rows.filter((row) => activeProjectIds.has(row.project_id) && isTargetDue(row, nowMs))
+  return listScheduledTargets(activeProjectIds).filter((target) => isTargetDue(target, nowMs))
 }
 
 function isProjectStillActive(projectId: number): boolean {

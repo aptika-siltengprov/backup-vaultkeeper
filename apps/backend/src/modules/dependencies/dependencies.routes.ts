@@ -14,10 +14,10 @@ import {
   createTarget,
   deleteTarget,
   getTargetById,
+  getTargetSnapshot,
   listTargetsByProject,
   updateTarget,
 } from './dependency-targets.store.js'
-import { getTargetSnapshot } from './dependency-snapshot.store.js'
 import { listGlobalDependencyTargets } from './dependency-summary.store.js'
 import { validateGitRepoUrlNotSSRF } from './git-source-fetcher.js'
 import { startDependencyScan } from './scanner.service.js'

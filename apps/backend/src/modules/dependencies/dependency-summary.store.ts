@@ -1,19 +1,14 @@
-import { db } from '../../db.js'
 import { listProjects } from '../projects/index.js'
 import type {
   DependenciesProjectSummary,
   DependencyScanStatus,
+  DependencyScanSummary,
   GlobalDependenciesOverviewResponse,
   GlobalDependenciesQuery,
   GlobalDependenciesTotals,
   GlobalDependencyTargetRecord,
 } from './dependencies.schemas.js'
-import {
-  getLatestScanRowsByTargetIds,
-  toScanSummary,
-  type ScanCountRow,
-  type TargetRow,
-} from './dependency-targets.store.js'
+import { listTargetsByProjectIds } from './dependency-targets.store.js'
 
 const SCAN_STATUS_RANK: Record<DependencyScanStatus, number> = {
   failed: 3,
@@ -94,25 +89,8 @@ export function getDependenciesSummariesByProjectIds(
     result.set(id, createEmptyProjectSummary())
   }
 
-  const placeholders = projectIds.map(() => '?').join(', ')
-  const targets = db
-    .prepare(
-      `SELECT id, project_id, last_scan_at, last_scan_status
-       FROM dependency_targets
-       WHERE project_id IN (${placeholders})`,
-    )
-    .all(...projectIds) as Array<{
-    id: number
-    project_id: number
-    last_scan_at: string | null
-    last_scan_status: DependencyScanStatus | null
-  }>
-
+  const targets = listTargetsByProjectIds(projectIds)
   if (targets.length === 0) return result
-
-  const targetIds = targets.map((t) => t.id)
-  const latestScanMap = getLatestScanRowsByTargetIds(targetIds, false)
-  const latestSuccessMap = getLatestScanRowsByTargetIds(targetIds, true)
 
   for (const target of targets) {
     const entry = result.get(target.project_id)
@@ -121,7 +99,7 @@ export function getDependenciesSummariesByProjectIds(
     entry.configured = true
     entry.target_count += 1
 
-    const goodScan = latestSuccessMap.get(target.id)
+    const goodScan = target.latest_success_scan
     if (goodScan) {
       addScanCounts(entry, goodScan)
     }
@@ -129,7 +107,7 @@ export function getDependenciesSummariesByProjectIds(
     if (target.last_scan_at && (!entry.last_scan_at || target.last_scan_at > entry.last_scan_at)) {
       entry.last_scan_at = target.last_scan_at
     }
-    const effectiveStatus = latestScanMap.get(target.id)?.status ?? target.last_scan_status
+    const effectiveStatus = target.latest_scan?.status ?? target.last_scan_status
     entry.last_scan_status = pickWorstScanStatus(entry.last_scan_status, effectiveStatus)
   }
 
@@ -137,7 +115,7 @@ export function getDependenciesSummariesByProjectIds(
 }
 
 function matchesSeverityFilter(
-  scan: ScanCountRow | undefined,
+  scan: DependencyScanSummary | null,
   severity: GlobalDependenciesQuery['severity'],
 ): boolean {
   if (!severity) return true
@@ -190,18 +168,7 @@ export function listGlobalDependencyTargets(
     return { targets: [], totals: createEmptyTotals(), projects: activeProjects }
   }
 
-  const placeholders = candidateProjectIds.map(() => '?').join(', ')
-  const rows = db
-    .prepare(
-      `SELECT * FROM dependency_targets
-       WHERE project_id IN (${placeholders})
-       ORDER BY name ASC, id ASC`,
-    )
-    .all(...candidateProjectIds) as TargetRow[]
-
-  const targetIds = rows.map((r) => r.id)
-  const latestScanMap = getLatestScanRowsByTargetIds(targetIds, false)
-  const latestSuccessMap = getLatestScanRowsByTargetIds(targetIds, true)
+  const rows = listTargetsByProjectIds(candidateProjectIds)
   const searchLower = query.search?.trim().toLowerCase() ?? ''
 
   const targets: GlobalDependencyTargetRecord[] = []
@@ -213,7 +180,7 @@ export function listGlobalDependencyTargets(
     const project = projectMap.get(row.project_id)
     if (!project) continue
 
-    const goodScan = latestSuccessMap.get(row.id)
+    const goodScan = row.latest_success_scan
     if (!matchesSeverityFilter(goodScan, query.severity)) continue
 
     if (searchLower) {
@@ -229,13 +196,10 @@ export function listGlobalDependencyTargets(
       if (!haystack.includes(searchLower)) continue
     }
 
-    const latestScan = latestScanMap.get(row.id)
     targets.push({
       ...row,
       project_name: project.name,
       project_key: project.key,
-      latest_scan: latestScan ? toScanSummary(latestScan) : null,
-      latest_success_scan: goodScan ? toScanSummary(goodScan) : null,
       outdated_major: goodScan?.outdated_major ?? 0,
       outdated_minor: goodScan?.outdated_minor ?? 0,
       outdated_patch: goodScan?.outdated_patch ?? 0,

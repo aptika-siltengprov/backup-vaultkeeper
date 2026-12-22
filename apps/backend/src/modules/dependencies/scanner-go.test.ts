@@ -3,8 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
-import { createTarget } from './dependency-targets.store.js'
-import { getTargetSnapshot } from './dependency-snapshot.store.js'
+import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
 import { runDependencyScan } from './scanner.service.js'
 
 function createJsonResponse(body: unknown, status = 200): Response {

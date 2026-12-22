@@ -33,7 +33,6 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   let dbModule: typeof import('../../db.js')
   let configModule: typeof import('../../config/index.js')
   let targetsModule: typeof import('./dependency-targets.store.js')
-  let snapshotModule: typeof import('./dependency-snapshot.store.js')
   let scannerModule: typeof import('./scanner.service.js')
   let gitFetcherModule: typeof import('./git-source-fetcher.js')
   let gitCredsModule: typeof import('./git-credentials.store.js')
@@ -45,7 +44,6 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     dbModule = await import('../../db.js')
     configModule = await import('../../config/index.js')
     targetsModule = await import('./dependency-targets.store.js')
-    snapshotModule = await import('./dependency-snapshot.store.js')
     scannerModule = await import('./scanner.service.js')
     gitFetcherModule = await import('./git-source-fetcher.js')
     gitCredsModule = await import('./git-credentials.store.js')
@@ -339,7 +337,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     })
     expect(cleanup).toHaveBeenCalledTimes(1)
 
-    const snapshot = snapshotModule.getTargetSnapshot(target.id)
+    const snapshot = targetsModule.getTargetSnapshot(target.id)
     expect(snapshot.latest_scan?.commit_sha).toBe('abc1234567890def')
     expect(snapshot.packages).toHaveLength(1)
   })
@@ -403,7 +401,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(failScan.status).toBe('failed')
     expect(failCleanup).toHaveBeenCalledTimes(1)
 
-    const snapshot = snapshotModule.getTargetSnapshot(target.id)
+    const snapshot = targetsModule.getTargetSnapshot(target.id)
     expect(snapshot.packages).toHaveLength(1)
     expect(snapshot.packages[0].name).toBe('express')
     expect(snapshot.latest_scan?.status).toBe('failed')

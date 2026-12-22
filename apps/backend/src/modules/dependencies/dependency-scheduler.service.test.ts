@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
 import { createProject, updateProject } from '../projects/index.js'
-import { createTarget } from './dependency-targets.store.js'
+import { createTarget, listScheduledTargets } from './dependency-targets.store.js'
 import {
   completeScanFailure,
   completeScanSuccess,
@@ -367,5 +367,52 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
 
     expect(rows).toHaveLength(MAX_SCAN_HISTORY_PER_TARGET)
     expect(rows.map((r) => r.id)).toEqual(createdIds.slice(-MAX_SCAN_HISTORY_PER_TARGET).reverse())
+  })
+
+  it('listScheduledTargets excludes manual targets and honors optional projectIds filter', () => {
+    const projectA = createProject({ name: 'Sched A', key: 'SA' })
+    const projectB = createProject({ name: 'Sched B', key: 'SB' })
+    const repoA = path.join(allowedRoot, 'sched-a')
+    const repoB = path.join(allowedRoot, 'sched-b')
+    fs.mkdirSync(repoA, { recursive: true })
+    fs.mkdirSync(repoB, { recursive: true })
+
+    createTarget(
+      projectA.id,
+      {
+        name: 'Manual A',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: repoA,
+        schedule: 'manual',
+      },
+      [allowedRoot],
+    )
+    const dailyA = createTarget(
+      projectA.id,
+      {
+        name: 'Daily A',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: repoA,
+        schedule: 'daily',
+      },
+      [allowedRoot],
+    )
+    const weeklyB = createTarget(
+      projectB.id,
+      {
+        name: 'Weekly B',
+        source_type: 'local',
+        ecosystem: 'node',
+        local_path: repoB,
+        schedule: 'weekly',
+      },
+      [allowedRoot],
+    )
+
+    expect(listScheduledTargets().map((t) => t.id)).toEqual([dailyA.id, weeklyB.id])
+    expect(listScheduledTargets([projectA.id]).map((t) => t.id)).toEqual([dailyA.id])
+    expect(listScheduledTargets([])).toEqual([])
   })
 })
