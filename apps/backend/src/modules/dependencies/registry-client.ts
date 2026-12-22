@@ -1,74 +1,16 @@
 import { logger } from '../../utils/logger.js'
 import type { DependencyEcosystem } from './dependencies.schemas.js'
+import {
+  createRequestSignal,
+  isTransientHttpStatus,
+  mapWithConcurrency,
+  readResponseTextWithLimit,
+} from './http-utils.js'
 import { isPrerelease, parseSemver, pickLatestVersion } from './semver.js'
 
 const REQUEST_TIMEOUT_MS = 10_000
 export const DEFAULT_REGISTRY_CONCURRENCY = 3
 export const MAX_REGISTRY_RESPONSE_BYTES = 10 * 1024 * 1024
-
-export async function readResponseTextWithLimit(
-  res: Response,
-  maxBytes: number,
-  label: string,
-): Promise<string> {
-  const contentLengthHeader = res.headers.get('content-length')
-  if (contentLengthHeader !== null) {
-    const declaredLength = Number(contentLengthHeader)
-    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-      await res.body?.cancel().catch(() => undefined)
-      throw new Error(`${label} exceeds maximum allowed size (${maxBytes} bytes)`)
-    }
-  }
-
-  if (res.body && typeof res.body.getReader === 'function') {
-    const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
-    let totalBytes = 0
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (!value) continue
-        totalBytes += value.byteLength
-        if (totalBytes > maxBytes) {
-          await reader.cancel().catch(() => undefined)
-          throw new Error(`${label} exceeds maximum allowed size (${maxBytes} bytes)`)
-        }
-        chunks.push(value)
-      }
-    } finally {
-      reader.releaseLock()
-    }
-
-    return Buffer.concat(chunks, totalBytes).toString('utf8')
-  }
-
-  const text = await res.text()
-  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-    throw new Error(`${label} exceeds maximum allowed size (${maxBytes} bytes)`)
-  }
-  return text
-}
-
-export async function mapWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length)
-  let nextIndex = 0
-
-  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (nextIndex < items.length) {
-      const idx = nextIndex++
-      results[idx] = await worker(items[idx])
-    }
-  })
-
-  await Promise.all(runners)
-  return results
-}
 
 interface NpmRegistryMetadata {
   'dist-tags'?: { latest?: string }
@@ -80,14 +22,18 @@ interface RegistryLookupResult {
   transientError: boolean
 }
 
-export function isTransientHttpStatus(status: number): boolean {
-  return status === 429 || status >= 500
-}
+type RegistryLookupFn = (
+  packageName: string,
+  currentVersion: string,
+  fetchImpl: typeof fetch,
+  signal?: AbortSignal,
+) => Promise<RegistryLookupResult>
 
 async function fetchNpmLatestVersionResult(
   packageName: string,
   currentVersion: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<RegistryLookupResult> {
   const encodedName = encodeURIComponent(packageName)
   const url = `https://registry.npmjs.org/${encodedName}`
@@ -95,7 +41,7 @@ async function fetchNpmLatestVersionResult(
   try {
     const res = await fetchImpl(url, {
       headers: { Accept: 'application/vnd.npm.install-v1+json' },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: createRequestSignal(REQUEST_TIMEOUT_MS, signal),
     })
 
     if (!res.ok) {
@@ -117,6 +63,9 @@ async function fetchNpmLatestVersionResult(
       transientError: false,
     }
   } catch (err) {
+    if (signal?.aborted) {
+      throw err
+    }
     logger.warn(
       `Failed to fetch npm registry metadata for ${packageName}: ${
         err instanceof Error ? err.message : String(err)
@@ -124,15 +73,6 @@ async function fetchNpmLatestVersionResult(
     )
     return { version: null, transientError: true }
   }
-}
-
-export async function fetchNpmLatestVersion(
-  packageName: string,
-  currentVersion: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
-  const result = await fetchNpmLatestVersionResult(packageName, currentVersion, fetchImpl)
-  return result.version
 }
 
 const GO_MODULE_PATH_REGEX = /^[A-Za-z0-9._~/-]+$/
@@ -164,6 +104,7 @@ async function fetchGoLatestVersionResult(
   modulePath: string,
   currentVersion: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<RegistryLookupResult> {
   if (!isValidGoModulePath(modulePath)) {
     logger.warn('Skipping Go proxy lookup for invalid module path')
@@ -176,7 +117,7 @@ async function fetchGoLatestVersionResult(
   try {
     const res = await fetchImpl(latestUrl, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: createRequestSignal(REQUEST_TIMEOUT_MS, signal),
     })
 
     if (res.ok) {
@@ -198,7 +139,7 @@ async function fetchGoLatestVersionResult(
     }
 
     const listRes = await fetchImpl(`https://proxy.golang.org/${encoded}/@v/list`, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: createRequestSignal(REQUEST_TIMEOUT_MS, signal),
     })
     if (!listRes.ok) {
       return {
@@ -220,6 +161,9 @@ async function fetchGoLatestVersionResult(
       transientError: false,
     }
   } catch (err) {
+    if (signal?.aborted) {
+      throw err
+    }
     logger.warn(
       `Failed to fetch Go proxy metadata for ${modulePath}: ${
         err instanceof Error ? err.message : String(err)
@@ -229,19 +173,11 @@ async function fetchGoLatestVersionResult(
   }
 }
 
-export async function fetchGoLatestVersion(
-  modulePath: string,
-  currentVersion: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
-  const result = await fetchGoLatestVersionResult(modulePath, currentVersion, fetchImpl)
-  return result.version
-}
-
 async function fetchPackagistLatestVersionResult(
   packageName: string,
   currentVersion: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<RegistryLookupResult> {
   const normalizedName = packageName.trim().toLowerCase()
   if (!isValidPackagistPackageName(normalizedName)) {
@@ -253,7 +189,7 @@ async function fetchPackagistLatestVersionResult(
   try {
     const res = await fetchImpl(url, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: createRequestSignal(REQUEST_TIMEOUT_MS, signal),
     })
 
     if (!res.ok) {
@@ -280,6 +216,9 @@ async function fetchPackagistLatestVersionResult(
       transientError: false,
     }
   } catch (err) {
+    if (signal?.aborted) {
+      throw err
+    }
     logger.warn(
       `Failed to fetch Packagist metadata for ${packageName}: ${
         err instanceof Error ? err.message : String(err)
@@ -289,39 +228,38 @@ async function fetchPackagistLatestVersionResult(
   }
 }
 
-export async function fetchPackagistLatestVersion(
-  packageName: string,
-  currentVersion: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
-  const result = await fetchPackagistLatestVersionResult(packageName, currentVersion, fetchImpl)
-  return result.version
+const REGISTRY_LOOKUP_BY_ECOSYSTEM: Record<DependencyEcosystem, RegistryLookupFn> = {
+  node: fetchNpmLatestVersionResult,
+  go: fetchGoLatestVersionResult,
+  php: fetchPackagistLatestVersionResult,
 }
 
 export async function fetchLatestVersionsForPackages(
   packages: Array<{ name: string; currentVersion: string }>,
   fetchImpl: typeof fetch = fetch,
   ecosystem: DependencyEcosystem = 'node',
+  signal?: AbortSignal,
 ): Promise<Map<string, string | null>> {
+  signal?.throwIfAborted()
   const map = new Map<string, string | null>()
   if (packages.length === 0) return map
 
-  const entries = await mapWithConcurrency(packages, DEFAULT_REGISTRY_CONCURRENCY, async (pkg) => {
-    let result: RegistryLookupResult
-    if (ecosystem === 'go') {
-      result = await fetchGoLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)
-    } else if (ecosystem === 'php') {
-      result = await fetchPackagistLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)
-    } else {
-      result = await fetchNpmLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)
-    }
-    return {
-      key: `${pkg.name}@${pkg.currentVersion}`,
-      latest: result.version,
-      transientError: result.transientError,
-    }
-  })
+  const lookupFn = REGISTRY_LOOKUP_BY_ECOSYSTEM[ecosystem]
+  const entries = await mapWithConcurrency(
+    packages,
+    DEFAULT_REGISTRY_CONCURRENCY,
+    async (pkg) => {
+      const result = await lookupFn(pkg.name, pkg.currentVersion, fetchImpl, signal)
+      return {
+        key: `${pkg.name}@${pkg.currentVersion}`,
+        latest: result.version,
+        transientError: result.transientError,
+      }
+    },
+    signal,
+  )
 
+  signal?.throwIfAborted()
   const transientFailures = entries.filter((entry) => entry.transientError).length
   if (transientFailures / packages.length >= 0.5) {
     throw new Error(

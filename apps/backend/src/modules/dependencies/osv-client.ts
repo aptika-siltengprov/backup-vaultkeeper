@@ -1,13 +1,16 @@
+import { CVSS30, CVSS31, CVSS40 } from '@pandatix/js-cvss'
 import { logger } from '../../utils/logger.js'
-import { resolveSeverityFromEntries, type OsvSeverityEntry } from './cvss-severity.js'
 import type { DependencySeverity } from './dependencies.schemas.js'
-import type { VulnerabilityInsertInput } from './dependency-scans.store.js'
+import { isCaseInsensitiveOsvEcosystem, type OsvEcosystem } from './ecosystems.js'
 import {
+  createRequestSignal,
   isTransientHttpStatus,
   mapWithConcurrency,
   readResponseTextWithLimit,
-} from './registry-client.js'
+} from './http-utils.js'
 import { compareSemver, parseSemver, type ParsedSemver } from './semver.js'
+
+export type { OsvEcosystem } from './ecosystems.js'
 
 const OSV_BATCH_URL = 'https://api.osv.dev/v1/querybatch'
 const OSV_VULN_URL = 'https://api.osv.dev/v1/vulns/'
@@ -15,6 +18,22 @@ const BATCH_CHUNK_SIZE = 500
 const DETAIL_CONCURRENCY = 6
 const REQUEST_TIMEOUT_MS = 15_000
 export const MAX_OSV_RESPONSE_BYTES = 10 * 1024 * 1024
+
+export interface OsvVulnerabilityFinding {
+  package_name: string
+  installed_version: string
+  advisory_id: string
+  aliases: string[]
+  severity: DependencySeverity
+  fixed_version: string | null
+  summary: string | null
+  reference_url: string | null
+}
+
+interface OsvSeverityEntry {
+  type?: string
+  score?: string
+}
 
 interface OsvBatchResponse {
   results?: Array<{ vulns?: Array<{ id?: string }> }>
@@ -36,6 +55,60 @@ interface OsvVulnDetail {
     }>
   }>
   references?: Array<{ type?: string; url?: string }>
+}
+
+function scoreToSeverity(score: number): DependencySeverity {
+  if (score >= 9.0) return 'critical'
+  if (score >= 7.0) return 'high'
+  if (score >= 4.0) return 'medium'
+  if (score > 0) return 'low'
+  return 'unknown'
+}
+
+function scoreCvssVector(vector: string): number | null {
+  try {
+    if (vector.startsWith('CVSS:3.0/')) {
+      return new CVSS30(vector).BaseScore()
+    }
+    if (vector.startsWith('CVSS:3.1/')) {
+      return new CVSS31(vector).BaseScore()
+    }
+    if (vector.startsWith('CVSS:4.0/')) {
+      return new CVSS40(vector).Score()
+    }
+    if (/^\d+(?:\.\d+)?$/.test(vector)) {
+      const numeric = Number(vector)
+      if (Number.isFinite(numeric) && numeric >= 0 && numeric <= 10) {
+        return numeric
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+function severityFromCvssVector(vector: string): DependencySeverity {
+  const score = scoreCvssVector(vector.trim())
+  return score !== null ? scoreToSeverity(score) : 'unknown'
+}
+
+function resolveSeverityFromEntries(entries: OsvSeverityEntry[] | undefined): DependencySeverity {
+  if (!entries || entries.length === 0) return 'unknown'
+  const rank: Record<DependencySeverity, number> = {
+    critical: 4,
+    high: 3,
+    medium: 2,
+    low: 1,
+    unknown: 0,
+  }
+  let best: DependencySeverity = 'unknown'
+  for (const entry of entries) {
+    if (!entry.score) continue
+    const candidate = severityFromCvssVector(entry.score)
+    if (rank[candidate] > rank[best]) best = candidate
+  }
+  return best
 }
 
 function resolveDetailSeverity(
@@ -90,7 +163,7 @@ function matchesAffectedPackage(
     return false
   }
   if (!affectedPkg?.name) return true
-  if (ecosystem === 'Packagist') {
+  if (isCaseInsensitiveOsvEcosystem(ecosystem)) {
     return affectedPkg.name.toLowerCase() === packageName.toLowerCase()
   }
   return affectedPkg.name === packageName
@@ -154,11 +227,12 @@ interface OsvDetailLookupResult {
 async function fetchVulnDetail(
   id: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<OsvDetailLookupResult> {
   try {
     const res = await fetchImpl(`${OSV_VULN_URL}${encodeURIComponent(id)}`, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: createRequestSignal(REQUEST_TIMEOUT_MS, signal),
     })
     if (!res.ok) {
       if (res.status !== 404) {
@@ -173,6 +247,9 @@ async function fetchVulnDetail(
     )
     return { detail: JSON.parse(rawText) as OsvVulnDetail, transientError: false }
   } catch (err) {
+    if (signal?.aborted) {
+      throw err
+    }
     logger.warn(
       `Failed to fetch OSV advisory ${id}: ${err instanceof Error ? err.message : String(err)}`,
     )
@@ -180,12 +257,12 @@ async function fetchVulnDetail(
   }
 }
 
-export type OsvEcosystem = 'npm' | 'Go' | 'Packagist'
-
 export async function queryOsvVulnerabilities(
   packages: Array<{ name: string; version: string; ecosystem: OsvEcosystem }>,
   fetchImpl: typeof fetch = fetch,
-): Promise<VulnerabilityInsertInput[]> {
+  signal?: AbortSignal,
+): Promise<OsvVulnerabilityFinding[]> {
+  signal?.throwIfAborted()
   if (packages.length === 0) return []
 
   const matches: Array<{
@@ -195,6 +272,7 @@ export async function queryOsvVulnerabilities(
   const uniqueVulnIds = new Set<string>()
 
   for (let i = 0; i < packages.length; i += BATCH_CHUNK_SIZE) {
+    signal?.throwIfAborted()
     const chunk = packages.slice(i, i + BATCH_CHUNK_SIZE)
     const res = await fetchImpl(OSV_BATCH_URL, {
       method: 'POST',
@@ -205,7 +283,7 @@ export async function queryOsvVulnerabilities(
           version: pkg.version,
         })),
       }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: createRequestSignal(REQUEST_TIMEOUT_MS, signal),
     })
 
     if (!res.ok) {
@@ -235,8 +313,10 @@ export async function queryOsvVulnerabilities(
   const detailEntries = await mapWithConcurrency(
     Array.from(uniqueVulnIds),
     DETAIL_CONCURRENCY,
-    async (id) => ({ id, ...(await fetchVulnDetail(id, fetchImpl)) }),
+    async (id) => ({ id, ...(await fetchVulnDetail(id, fetchImpl, signal)) }),
+    signal,
   )
+  signal?.throwIfAborted()
   const transientDetailFailures = detailEntries.filter((entry) => entry.transientError).length
   if (uniqueVulnIds.size > 0 && transientDetailFailures / uniqueVulnIds.size >= 0.5) {
     throw new Error(
@@ -260,14 +340,15 @@ export async function queryOsvVulnerabilities(
       return resolveDetailSeverity(detailsById.get(firstAlias), packageName, ecosystem)
     }
     if (!aliasDetailCache.has(firstAlias)) {
-      const aliasResult = await fetchVulnDetail(firstAlias, fetchImpl)
+      signal?.throwIfAborted()
+      const aliasResult = await fetchVulnDetail(firstAlias, fetchImpl, signal)
       aliasDetailCache.set(firstAlias, aliasResult.detail)
     }
     return resolveDetailSeverity(aliasDetailCache.get(firstAlias), packageName, ecosystem)
   }
 
   const seen = new Set<string>()
-  const findings: VulnerabilityInsertInput[] = []
+  const findings: OsvVulnerabilityFinding[] = []
 
   for (const match of matches) {
     const dedupeKey = `${match.pkg.name}@${match.pkg.version}:${match.vulnId}`

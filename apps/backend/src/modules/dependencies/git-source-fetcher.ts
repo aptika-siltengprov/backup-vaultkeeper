@@ -9,6 +9,7 @@ import { AppError } from '../../utils/app-error.js'
 import { safeJoin } from '../../utils/path-validator.js'
 import { assertGitCredentialMatchesRepoUrl } from './git-origin.js'
 import { hasControlChars, type DependencyEcosystem } from './dependencies.schemas.js'
+import { ECOSYSTEM_DEFINITIONS, getEcosystemManifestFiles } from './ecosystems.js'
 import { isOutsideRoot } from './safe-file-read.js'
 
 const execFileAsync = promisify(execFile)
@@ -39,12 +40,6 @@ export interface GitSourceFetchResult {
 }
 
 export type GitSourceFetcher = (request: GitSourceFetchRequest) => Promise<GitSourceFetchResult>
-
-const ECOSYSTEM_MANIFEST_FILES: Record<DependencyEcosystem, string[]> = {
-  node: ['package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'],
-  go: ['go.mod', 'go.sum'],
-  php: ['composer.json', 'composer.lock'],
-}
 
 export const TEMP_GIT_DIR_PREFIX = 'meeatwork-dep-git-'
 
@@ -171,17 +166,16 @@ export function validateGitSubpath(subpath: string | null | undefined): string |
   return normalized
 }
 
-const NODE_ROOT_LOCKFILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock']
-
 export function getSparseCheckoutPatterns(
   ecosystem: DependencyEcosystem,
   subpath: string | null | undefined,
 ): string[] {
   const cleanSubpath = validateGitSubpath(subpath)
-  const files = ECOSYSTEM_MANIFEST_FILES[ecosystem]
+  const def = ECOSYSTEM_DEFINITIONS[ecosystem]
+  const files = getEcosystemManifestFiles(ecosystem)
   const patterns = files.map((file) => (cleanSubpath ? `/${cleanSubpath}/${file}` : `/${file}`))
-  if (ecosystem === 'node' && cleanSubpath) {
-    patterns.push(...NODE_ROOT_LOCKFILES.map((file) => `/${file}`))
+  if (def.allowAncestorLockfile && cleanSubpath) {
+    patterns.push(...def.lockfiles.map((file) => `/${file}`))
   }
   return patterns
 }

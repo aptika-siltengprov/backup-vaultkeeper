@@ -45,7 +45,8 @@ import {
   parseYarnLock,
   type ParsedLockedPackage,
 } from './node-manifest-parser.js'
-import { queryOsvVulnerabilities, type OsvEcosystem } from './osv-client.js'
+import { ECOSYSTEM_DEFINITIONS, type OsvEcosystem } from './ecosystems.js'
+import { queryOsvVulnerabilities } from './osv-client.js'
 import { fetchLatestVersionsForPackages } from './registry-client.js'
 import { classifyUpdate } from './semver.js'
 
@@ -111,42 +112,27 @@ function readNodeLockfile(
     ? resolvedStart
     : resolvedBoundary
 
+  const nodeDef = ECOSYSTEM_DEFINITIONS.node
   let currentDir = resolvedStart
   while (true) {
-    const pnpmContent = tryReadRegularFileWithinRoot(
-      effectiveBoundary,
-      path.join(currentDir, 'pnpm-lock.yaml'),
-    )
-    if (pnpmContent !== null) {
-      return {
-        lockfileType: 'pnpm-lock.yaml',
-        packages: parsePnpmLockYaml(pnpmContent),
+    for (const lockfile of nodeDef.lockfiles) {
+      const content = tryReadRegularFileWithinRoot(
+        effectiveBoundary,
+        path.join(currentDir, lockfile),
+      )
+      if (content === null) continue
+      if (lockfile === 'pnpm-lock.yaml') {
+        return { lockfileType: lockfile, packages: parsePnpmLockYaml(content) }
+      }
+      if (lockfile === 'package-lock.json') {
+        return { lockfileType: lockfile, packages: parsePackageLockJson(content) }
+      }
+      if (lockfile === 'yarn.lock') {
+        return { lockfileType: lockfile, packages: parseYarnLock(content) }
       }
     }
 
-    const npmContent = tryReadRegularFileWithinRoot(
-      effectiveBoundary,
-      path.join(currentDir, 'package-lock.json'),
-    )
-    if (npmContent !== null) {
-      return {
-        lockfileType: 'package-lock.json',
-        packages: parsePackageLockJson(npmContent),
-      }
-    }
-
-    const yarnContent = tryReadRegularFileWithinRoot(
-      effectiveBoundary,
-      path.join(currentDir, 'yarn.lock'),
-    )
-    if (yarnContent !== null) {
-      return {
-        lockfileType: 'yarn.lock',
-        packages: parseYarnLock(yarnContent),
-      }
-    }
-
-    if (currentDir === effectiveBoundary) {
+    if (!nodeDef.allowAncestorLockfile || currentDir === effectiveBoundary) {
       break
     }
     const parentDir = path.dirname(currentDir)
@@ -168,13 +154,19 @@ interface MergedEcosystemDep {
 
 async function resolveEcosystemScan(
   ecosystem: DependencyEcosystem,
-  osvEcosystem: OsvEcosystem,
   lockfileType: DependencyLockfileType | null,
   mergedDeps: MergedEcosystemDep[],
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<ScannedDirectoryResult> {
+  const { osvEcosystem } = ECOSYSTEM_DEFINITIONS[ecosystem]
   const directMerged = mergedDeps.filter((dep) => dep.isDirect)
-  const latestVersions = await fetchLatestVersionsForPackages(directMerged, fetchImpl, ecosystem)
+  const latestVersions = await fetchLatestVersionsForPackages(
+    directMerged,
+    fetchImpl,
+    ecosystem,
+    signal,
+  )
 
   const packages: PackageInsertInput[] = mergedDeps.map((dep) => {
     const latest = dep.isDirect
@@ -206,56 +198,67 @@ async function scanNodeDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
   boundaryRoot: string,
+  signal?: AbortSignal,
 ): Promise<ScannedDirectoryResult> {
+  const manifestFile = ECOSYSTEM_DEFINITIONS.node.manifestFile
   const packageJsonContent = tryReadRegularFileWithinRoot(
     resolvedDir,
-    path.join(resolvedDir, 'package.json'),
+    path.join(resolvedDir, manifestFile),
   )
   if (packageJsonContent === null) {
-    throw new Error('package.json not found in target directory')
+    throw new Error(`${manifestFile} not found in target directory`)
   }
 
   const directDeps = parsePackageJson(packageJsonContent)
   const { lockfileType, packages: lockedPackages } = readNodeLockfile(resolvedDir, boundaryRoot)
   const mergedDeps = mergeNodeDependencies(directDeps, lockedPackages)
 
-  return resolveEcosystemScan('node', 'npm', lockfileType, mergedDeps, fetchImpl)
+  return resolveEcosystemScan('node', lockfileType, mergedDeps, fetchImpl, signal)
 }
 
 async function scanGoDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<ScannedDirectoryResult> {
-  const goModContent = tryReadRegularFileWithinRoot(resolvedDir, path.join(resolvedDir, 'go.mod'))
+  const { manifestFile, lockfiles } = ECOSYSTEM_DEFINITIONS.go
+  const lockfile = lockfiles[0]
+  const goModContent = tryReadRegularFileWithinRoot(
+    resolvedDir,
+    path.join(resolvedDir, manifestFile),
+  )
   if (goModContent === null) {
-    throw new Error('go.mod not found in target directory')
+    throw new Error(`${manifestFile} not found in target directory`)
   }
 
   const modEntries = parseGoMod(goModContent)
-  const goSumContent = tryReadRegularFileWithinRoot(resolvedDir, path.join(resolvedDir, 'go.sum'))
+  const goSumContent = tryReadRegularFileWithinRoot(resolvedDir, path.join(resolvedDir, lockfile))
   const hasGoSum = goSumContent !== null
   const sumEntries = hasGoSum ? parseGoSum(goSumContent) : null
   const mergedDeps = mergeGoDependencies(modEntries, sumEntries)
 
-  return resolveEcosystemScan('go', 'Go', hasGoSum ? 'go.sum' : null, mergedDeps, fetchImpl)
+  return resolveEcosystemScan('go', hasGoSum ? lockfile : null, mergedDeps, fetchImpl, signal)
 }
 
 async function scanPhpDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
+  signal?: AbortSignal,
 ): Promise<ScannedDirectoryResult> {
+  const { manifestFile, lockfiles } = ECOSYSTEM_DEFINITIONS.php
+  const lockfile = lockfiles[0]
   const composerJsonContent = tryReadRegularFileWithinRoot(
     resolvedDir,
-    path.join(resolvedDir, 'composer.json'),
+    path.join(resolvedDir, manifestFile),
   )
   if (composerJsonContent === null) {
-    throw new Error('composer.json not found in target directory')
+    throw new Error(`${manifestFile} not found in target directory`)
   }
 
   const directDeps = parseComposerJson(composerJsonContent)
   const composerLockContent = tryReadRegularFileWithinRoot(
     resolvedDir,
-    path.join(resolvedDir, 'composer.lock'),
+    path.join(resolvedDir, lockfile),
   )
   const hasComposerLock = composerLockContent !== null
   const lockedPackages = hasComposerLock ? parseComposerLock(composerLockContent) : null
@@ -263,10 +266,10 @@ async function scanPhpDirectory(
 
   return resolveEcosystemScan(
     'php',
-    'Packagist',
-    hasComposerLock ? 'composer.lock' : null,
+    hasComposerLock ? lockfile : null,
     mergedDeps,
     fetchImpl,
+    signal,
   )
 }
 
@@ -366,15 +369,15 @@ export function startDependencyScan(
 
       let scanned: ScannedDirectoryResult
       if (target.ecosystem === 'go') {
-        scanned = await scanGoDirectory(resolvedDir, fetchImpl)
+        scanned = await scanGoDirectory(resolvedDir, fetchImpl, signal)
       } else if (target.ecosystem === 'php') {
-        scanned = await scanPhpDirectory(resolvedDir, fetchImpl)
+        scanned = await scanPhpDirectory(resolvedDir, fetchImpl, signal)
       } else {
-        scanned = await scanNodeDirectory(resolvedDir, fetchImpl, boundaryRoot)
+        scanned = await scanNodeDirectory(resolvedDir, fetchImpl, boundaryRoot, signal)
       }
 
       const { lockfileType, packages: packageRows, osvPackages } = scanned
-      const vulnerabilities = await queryOsvVulnerabilities(osvPackages, fetchImpl)
+      const vulnerabilities = await queryOsvVulnerabilities(osvPackages, fetchImpl, signal)
 
       if (signal.aborted) {
         throw new Error('Scan aborted due to shutdown')

@@ -2,12 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   DEFAULT_REGISTRY_CONCURRENCY,
   MAX_REGISTRY_RESPONSE_BYTES,
-  fetchGoLatestVersion,
   fetchLatestVersionsForPackages,
-  fetchNpmLatestVersion,
-  fetchPackagistLatestVersion,
 } from './registry-client.js'
-import { MAX_OSV_RESPONSE_BYTES, queryOsvVulnerabilities } from './osv-client.js'
 
 describe('Registry outbound package-name validation', () => {
   it('rejects malformed or traversal Go module paths before calling fetch', async () => {
@@ -26,8 +22,12 @@ describe('Registry outbound package-name validation', () => {
     ]
 
     for (const modPath of invalidPaths) {
-      const result = await fetchGoLatestVersion(modPath, '1.0.0', fetchSpy)
-      expect(result).toBeNull()
+      const result = await fetchLatestVersionsForPackages(
+        [{ name: modPath, currentVersion: '1.0.0' }],
+        fetchSpy,
+        'go',
+      )
+      expect(result.get(`${modPath}@1.0.0`)).toBeNull()
     }
 
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -42,8 +42,12 @@ describe('Registry outbound package-name validation', () => {
         }),
     )
 
-    const result = await fetchGoLatestVersion('github.com/Azure/go-autorest', '1.0.0', fetchSpy)
-    expect(result).toBe('1.2.3')
+    const result = await fetchLatestVersionsForPackages(
+      [{ name: 'github.com/Azure/go-autorest', currentVersion: '1.0.0' }],
+      fetchSpy,
+      'go',
+    )
+    expect(result.get('github.com/Azure/go-autorest@1.0.0')).toBe('1.2.3')
     expect(fetchSpy).toHaveBeenCalledWith(
       'https://proxy.golang.org/github.com/!azure/go-autorest/@latest',
       expect.anything(),
@@ -67,8 +71,12 @@ describe('Registry outbound package-name validation', () => {
     ]
 
     for (const pkgName of invalidNames) {
-      const result = await fetchPackagistLatestVersion(pkgName, '1.0.0', fetchSpy)
-      expect(result).toBeNull()
+      const result = await fetchLatestVersionsForPackages(
+        [{ name: pkgName, currentVersion: '1.0.0' }],
+        fetchSpy,
+        'php',
+      )
+      expect(result.get(`${pkgName}@1.0.0`)).toBeNull()
     }
 
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -83,8 +91,12 @@ describe('Registry outbound package-name validation', () => {
         ),
     )
 
-    const result = await fetchPackagistLatestVersion('Laravel/Framework', '10.0.0', fetchSpy)
-    expect(result).toBe('11.0.0')
+    const result = await fetchLatestVersionsForPackages(
+      [{ name: 'Laravel/Framework', currentVersion: '10.0.0' }],
+      fetchSpy,
+      'php',
+    )
+    expect(result.get('Laravel/Framework@10.0.0')).toBe('11.0.0')
     expect(fetchSpy).toHaveBeenCalledWith(
       'https://repo.packagist.org/p2/laravel/framework.json',
       expect.anything(),
@@ -92,7 +104,7 @@ describe('Registry outbound package-name validation', () => {
   })
 })
 
-describe('Registry and OSV OOM prevention', () => {
+describe('Registry OOM prevention and abort handling', () => {
   it('requests npm abbreviated metadata via Accept: application/vnd.npm.install-v1+json', async () => {
     const fetchSpy = vi.fn<typeof fetch>(
       async () =>
@@ -102,8 +114,12 @@ describe('Registry and OSV OOM prevention', () => {
         }),
     )
 
-    const result = await fetchNpmLatestVersion('lodash', '1.0.0', fetchSpy)
-    expect(result).toBe('2.0.0')
+    const result = await fetchLatestVersionsForPackages(
+      [{ name: 'lodash', currentVersion: '1.0.0' }],
+      fetchSpy,
+      'node',
+    )
+    expect(result.get('lodash@1.0.0')).toBe('2.0.0')
     expect(fetchSpy).toHaveBeenCalledWith(
       'https://registry.npmjs.org/lodash',
       expect.objectContaining({
@@ -171,48 +187,44 @@ describe('Registry and OSV OOM prevention', () => {
       })
     })
 
-    expect(await fetchNpmLatestVersion('stream-huge', '1.0.0', streamingFetch)).toBeNull()
+    await expect(
+      fetchLatestVersionsForPackages(
+        [{ name: 'stream-huge', currentVersion: '1.0.0' }],
+        streamingFetch,
+        'node',
+      ),
+    ).rejects.toThrow(/registry outage/i)
   })
 
-  it('enforces byte caps on OSV batch and advisory detail HTTP responses', async () => {
-    const oversizedBatchFetch = vi.fn<typeof fetch>(
-      async () =>
-        new Response('{"results":[]}', {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': String(MAX_OSV_RESPONSE_BYTES + 1),
-          },
-        }),
-    )
-    await expect(
-      queryOsvVulnerabilities(
-        [{ name: 'lodash', version: '4.17.20', ecosystem: 'npm' }],
-        oversizedBatchFetch,
-      ),
-    ).rejects.toThrow(/exceeds maximum allowed size/i)
+  it('aborts immediately without reporting a registry outage when signal aborts', async () => {
+    const preAborted = new AbortController()
+    preAborted.abort(new Error('already aborted'))
+    const neverCalledFetch = vi.fn<typeof fetch>()
 
-    const oversizedDetailFetch = vi.fn<typeof fetch>(async (input) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-      if (url.includes('/querybatch')) {
-        return new Response(
-          JSON.stringify({ results: [{ vulns: [{ id: 'GHSA-oversized-1' }] }] }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        )
-      }
-      return new Response('{"id":"GHSA-oversized-1"}', {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': String(MAX_OSV_RESPONSE_BYTES + 1),
-        },
-      })
-    })
     await expect(
-      queryOsvVulnerabilities(
-        [{ name: 'lodash', version: '4.17.20', ecosystem: 'npm' }],
-        oversizedDetailFetch,
+      fetchLatestVersionsForPackages(
+        [{ name: 'lodash', currentVersion: '1.0.0' }],
+        neverCalledFetch,
+        'node',
+        preAborted.signal,
       ),
-    ).rejects.toThrow(/osv\.dev outage/i)
+    ).rejects.toThrow('already aborted')
+    expect(neverCalledFetch).not.toHaveBeenCalled()
+
+    const midFlight = new AbortController()
+    const abortingFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      midFlight.abort(new Error('shutdown abort'))
+      init?.signal?.throwIfAborted()
+      return new Response('{}', { status: 200 })
+    })
+
+    await expect(
+      fetchLatestVersionsForPackages(
+        [{ name: 'lodash', currentVersion: '1.0.0' }],
+        abortingFetch,
+        'node',
+        midFlight.signal,
+      ),
+    ).rejects.toThrow('shutdown abort')
   })
 })

@@ -253,11 +253,11 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   it('builds ecosystem-specific sparse checkout patterns with optional subpath', () => {
     expect(gitFetcherModule.getSparseCheckoutPatterns('node', 'apps/web')).toEqual([
       '/apps/web/package.json',
-      '/apps/web/package-lock.json',
       '/apps/web/pnpm-lock.yaml',
+      '/apps/web/package-lock.json',
       '/apps/web/yarn.lock',
-      '/package-lock.json',
       '/pnpm-lock.yaml',
+      '/package-lock.json',
       '/yarn.lock',
     ])
     expect(gitFetcherModule.getSparseCheckoutPatterns('go', null)).toEqual(['/go.mod', '/go.sum'])
