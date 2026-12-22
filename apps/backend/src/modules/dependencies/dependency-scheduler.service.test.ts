@@ -4,7 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
 import { createProject, updateProject } from '../projects/index.js'
-import { createTarget, listScheduledTargets } from './dependency-targets.store.js'
+import { listScheduledTargets } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import {
   completeScanFailure,
   completeScanSuccess,
@@ -67,13 +68,13 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     }
   }
 
-  function makeTarget(
+  async function makeTarget(
     projectId: number,
     name: string,
     schedule: 'daily' | 'weekly' | 'manual',
     lastScanAt: string | null,
   ) {
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name,
@@ -82,7 +83,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
         local_path: path.join(allowedRoot, name.toLowerCase().replaceAll(/\s+/g, '-')),
         schedule,
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
     if (lastScanAt !== null) {
       db.prepare('UPDATE dependency_targets SET last_scan_at = ? WHERE id = ?').run(
@@ -97,33 +98,33 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     const project = createProject({ name: 'Scheduler App', key: 'SCHED' })
     const now = new Date('2026-12-21T12:00:00.000Z')
 
-    const dailyNever = makeTarget(project.id, 'Daily Never', 'daily', null)
-    const dailyDue = makeTarget(
+    const dailyNever = await makeTarget(project.id, 'Daily Never', 'daily', null)
+    const dailyDue = await makeTarget(
       project.id,
       'Daily Due',
       'daily',
       new Date(now.getTime() - DAY_MS).toISOString(),
     )
-    const dailyRecent = makeTarget(
+    const dailyRecent = await makeTarget(
       project.id,
       'Daily Recent',
       'daily',
       new Date(now.getTime() - (DAY_MS - 60_000)).toISOString(),
     )
-    const weeklyNever = makeTarget(project.id, 'Weekly Never', 'weekly', null)
-    const weeklyDue = makeTarget(
+    const weeklyNever = await makeTarget(project.id, 'Weekly Never', 'weekly', null)
+    const weeklyDue = await makeTarget(
       project.id,
       'Weekly Due',
       'weekly',
       new Date(now.getTime() - WEEK_MS).toISOString(),
     )
-    const weeklyRecent = makeTarget(
+    const weeklyRecent = await makeTarget(
       project.id,
       'Weekly Recent',
       'weekly',
       new Date(now.getTime() - (WEEK_MS - 60_000)).toISOString(),
     )
-    const manualNever = makeTarget(project.id, 'Manual Never', 'manual', null)
+    const manualNever = await makeTarget(project.id, 'Manual Never', 'manual', null)
 
     const scanRunner = vi.fn(async (targetId: number) => makeFakeScan(targetId))
 
@@ -147,8 +148,8 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     const archivedProject = createProject({ name: 'Archived', key: 'ARC' })
     const now = new Date('2026-12-21T12:00:00.000Z')
 
-    const activeTarget = makeTarget(activeProject.id, 'Active Target', 'daily', null)
-    const archivedTarget = makeTarget(archivedProject.id, 'Archived Target', 'daily', null)
+    const activeTarget = await makeTarget(activeProject.id, 'Active Target', 'daily', null)
+    const archivedTarget = await makeTarget(archivedProject.id, 'Archived Target', 'daily', null)
 
     updateProject(archivedProject.id, { archived: true })
 
@@ -170,7 +171,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
 
   it('skips overlapping scheduler ticks while a previous tick is still in flight', async () => {
     const project = createProject({ name: 'Overlap App', key: 'OVL' })
-    const target = makeTarget(project.id, 'Slow Target', 'daily', null)
+    const target = await makeTarget(project.id, 'Slow Target', 'daily', null)
 
     let releaseScan!: () => void
     const scanStarted = new Promise<void>((resolve) => {
@@ -215,7 +216,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
       JSON.stringify({ name: 'concurrent-app', dependencies: { express: '4.18.2' } }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       project.id,
       {
         name: 'Concurrent Target',
@@ -224,9 +225,9 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
         local_path: repoDir,
         schedule: 'daily',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
-    const otherTarget = makeTarget(project.id, 'Other Target', 'daily', null)
+    const otherTarget = await makeTarget(project.id, 'Other Target', 'daily', null)
 
     let markFetchEntered!: () => void
     const fetchEntered = new Promise<void>((resolve) => {
@@ -277,14 +278,14 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
 
   it('skips a target with a pre-existing running scan row in SQLite without aborting other due targets', async () => {
     const project = createProject({ name: 'Cross-Process App', key: 'XPC' })
-    const busyTarget = makeTarget(project.id, 'Busy Target', 'daily', null)
+    const busyTarget = await makeTarget(project.id, 'Busy Target', 'daily', null)
     const freeRepoDir = path.join(allowedRoot, 'free-target-repo')
     fs.mkdirSync(freeRepoDir, { recursive: true })
     fs.writeFileSync(
       path.join(freeRepoDir, 'package.json'),
       JSON.stringify({ name: 'free-app', dependencies: { express: '4.18.2' } }),
     )
-    const freeTarget = createTarget(
+    const freeTarget = await createTarget(
       project.id,
       {
         name: 'Free Target',
@@ -293,7 +294,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
         local_path: freeRepoDir,
         schedule: 'daily',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
 
     // Simulate an in-flight scan started by the separate API process
@@ -328,9 +329,9 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     expect(busyRow.status).toBe('running')
   })
 
-  it('prunes scan history to retain only the most recent 30 scans per target on completion', () => {
+  it('prunes scan history to retain only the most recent 30 scans per target on completion', async () => {
     const project = createProject({ name: 'Prune App', key: 'PRN' })
-    const target = makeTarget(project.id, 'Pruned Target', 'daily', null)
+    const target = await makeTarget(project.id, 'Pruned Target', 'daily', null)
 
     const createdIds: number[] = []
     for (let i = 1; i <= 35; i++) {
@@ -369,7 +370,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     expect(rows.map((r) => r.id)).toEqual(createdIds.slice(-MAX_SCAN_HISTORY_PER_TARGET).reverse())
   })
 
-  it('listScheduledTargets excludes manual targets and honors optional projectIds filter', () => {
+  it('listScheduledTargets excludes manual targets and honors optional projectIds filter', async () => {
     const projectA = createProject({ name: 'Sched A', key: 'SA' })
     const projectB = createProject({ name: 'Sched B', key: 'SB' })
     const repoA = path.join(allowedRoot, 'sched-a')
@@ -377,7 +378,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
     fs.mkdirSync(repoA, { recursive: true })
     fs.mkdirSync(repoB, { recursive: true })
 
-    createTarget(
+    await createTarget(
       projectA.id,
       {
         name: 'Manual A',
@@ -386,9 +387,9 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
         local_path: repoA,
         schedule: 'manual',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
-    const dailyA = createTarget(
+    const dailyA = await createTarget(
       projectA.id,
       {
         name: 'Daily A',
@@ -397,9 +398,9 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
         local_path: repoA,
         schedule: 'daily',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
-    const weeklyB = createTarget(
+    const weeklyB = await createTarget(
       projectB.id,
       {
         name: 'Weekly B',
@@ -408,7 +409,7 @@ describe('Dependency Scheduler Tick (real SQLite seam)', () => {
         local_path: repoB,
         schedule: 'weekly',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
 
     expect(listScheduledTargets().map((t) => t.id)).toEqual([dailyA.id, weeklyB.id])

@@ -7,7 +7,8 @@ import type { Express } from 'express'
 import { db } from '../../db.js'
 import { buildApp } from '../../test-utils/build-app.js'
 import { createProject } from '../projects/index.js'
-import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import {
   completeScanFailure,
   completeScanSuccess,
@@ -76,8 +77,8 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
     return dir
   }
 
-  function makeLocalTarget(projectId: number, name: string, dir: string) {
-    return createTarget(
+  async function makeLocalTarget(projectId: number, name: string, dir: string) {
+    return await createTarget(
       projectId,
       {
         name,
@@ -86,13 +87,17 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
         local_path: dir,
         schedule: 'manual',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
   }
 
-  it('retains the latest success scan across 30 consecutive failures during pruning', () => {
+  it('retains the latest success scan across 30 consecutive failures during pruning', async () => {
     const project = createProject({ name: 'Prune Retain', key: 'PRET' })
-    const target = makeLocalTarget(project.id, 'Retained Target', createLocalRepo('prune-retain'))
+    const target = await makeLocalTarget(
+      project.id,
+      'Retained Target',
+      createLocalRepo('prune-retain'),
+    )
 
     const initial = createRunningScan(target.id, 'manual')
     const savedSuccess = completeScanSuccess(
@@ -152,9 +157,9 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
     expect(snapshot.target.latest_success_scan?.vuln_critical).toBe(1)
   })
 
-  it('enforces at most one running scan per target via a partial unique index in SQLite', () => {
+  it('enforces at most one running scan per target via a partial unique index in SQLite', async () => {
     const project = createProject({ name: 'Unique Index', key: 'UNIQ' })
-    const target = makeLocalTarget(project.id, 'Unique Target', createLocalRepo('unique-idx'))
+    const target = await makeLocalTarget(project.id, 'Unique Target', createLocalRepo('unique-idx'))
 
     createRunningScan(target.id, 'manual')
 
@@ -166,9 +171,9 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
     }).toThrow(/UNIQUE constraint failed/)
   })
 
-  it('guards scan completion on status = running so late completion after stale timeout cannot overwrite a newer scan', () => {
+  it('guards scan completion on status = running so late completion after stale timeout cannot overwrite a newer scan', async () => {
     const project = createProject({ name: 'Stale Guard', key: 'STLG' })
-    const target = makeLocalTarget(project.id, 'Stale Target', createLocalRepo('stale-guard'))
+    const target = await makeLocalTarget(project.id, 'Stale Target', createLocalRepo('stale-guard'))
 
     const oldScan = createRunningScan(target.id, 'manual')
     const staleStartedAt = new Date(Date.now() - 20 * 60 * 1000).toISOString()
@@ -254,7 +259,7 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
   it('aborts persistence cleanly when a target is deleted mid-scan without FK errors', async () => {
     const project = createProject({ name: 'Mid-Delete', key: 'MDEL' })
     const repoDir = createLocalRepo('mid-delete')
-    const target = makeLocalTarget(project.id, 'Deleted Target', repoDir)
+    const target = await makeLocalTarget(project.id, 'Deleted Target', repoDir)
 
     let releaseFetch!: () => void
     const fetchGate = new Promise<void>((resolve) => {
@@ -304,7 +309,7 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
     const project = createProject({ name: 'Edit Guard', key: 'EDTG' })
     const repoA = createLocalRepo('edit-a')
     const repoB = createLocalRepo('edit-b')
-    const target = makeLocalTarget(project.id, 'Editable Target', repoA)
+    const target = await makeLocalTarget(project.id, 'Editable Target', repoA)
 
     const initial = createRunningScan(target.id, 'manual')
     completeScanSuccess(
@@ -380,10 +385,10 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
     expect(snapshot.target.last_scan_status).toBeNull()
   })
 
-  it('preserves matching target and snapshot latest_success_scan when older than scan history limit', () => {
+  it('preserves matching target and snapshot latest_success_scan when older than scan history limit', async () => {
     const project = createProject({ name: 'Older Success Fallback', key: 'OSFB' })
     const repo = createLocalRepo('older-success-fallback')
-    const target = makeLocalTarget(project.id, 'Older Success Fallback', repo)
+    const target = await makeLocalTarget(project.id, 'Older Success Fallback', repo)
 
     const firstSuccess = createRunningScan(target.id, 'manual')
     completeScanSuccess(

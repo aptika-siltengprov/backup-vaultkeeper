@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
-import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import { runDependencyScan } from './scanner.service.js'
 
 function createJsonResponse(body: unknown, status = 200): Response {
@@ -101,7 +102,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'pkg-v4': '1.0.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'CVSS App',
@@ -110,7 +111,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const fetchImpl = createNpmAndOsvFetch({
@@ -196,7 +197,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'no-loop-pkg': '1.0.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Alias Fallback App',
@@ -205,7 +206,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const requestedVulnIds: string[] = []
@@ -274,7 +275,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'sha-only-pkg': '1.2.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Fixed Version App',
@@ -283,7 +284,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const fetchImpl = createNpmAndOsvFetch({
@@ -375,7 +376,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'mixed-ref-pkg': '1.0.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Reference URL App',
@@ -384,7 +385,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const fetchImpl = createNpmAndOsvFetch({
@@ -435,7 +436,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'private-pkg-b': '1.0.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: '404 Tolerance App',
@@ -444,7 +445,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const fetchImpl = createNpmAndOsvFetch({
@@ -474,7 +475,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'pkg-b': '1.0.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Registry Outage App',
@@ -483,7 +484,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     // Initial good scan with 1 minor outdated package
@@ -528,7 +529,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
       'vuln-b': '1.0.0',
     })
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'OSV Outage App',
@@ -537,7 +538,7 @@ describe('OSV severity, fixed-version, reference URL, and outage resilience', ()
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const goodScan = await runDependencyScan(target.id, 'manual', {

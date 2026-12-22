@@ -33,6 +33,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   let dbModule: typeof import('../../db.js')
   let configModule: typeof import('../../config/index.js')
   let targetsModule: typeof import('./dependency-targets.store.js')
+  let targetsWriteModule: typeof import('./dependency-targets.write.js')
   let scannerModule: typeof import('./scanner.service.js')
   let gitFetcherModule: typeof import('./git-source-fetcher.js')
   let gitCredsModule: typeof import('./git-credentials.store.js')
@@ -44,6 +45,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     dbModule = await import('../../db.js')
     configModule = await import('../../config/index.js')
     targetsModule = await import('./dependency-targets.store.js')
+    targetsWriteModule = await import('./dependency-targets.write.js')
     scannerModule = await import('./scanner.service.js')
     gitFetcherModule = await import('./git-source-fetcher.js')
     gitCredsModule = await import('./git-credentials.store.js')
@@ -226,13 +228,17 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       expect(res.status).toBe(400)
       expect(res.body.message).toMatch(/blocked network range/i)
 
-      const valid = targetsModule.createTarget(projectId, {
-        name: 'Public Git',
-        source_type: 'git',
-        ecosystem: 'node',
-        repo_url: 'https://github.com/acme/public.git',
-        schedule: 'manual',
-      })
+      const valid = await targetsWriteModule.createTarget(
+        projectId,
+        {
+          name: 'Public Git',
+          source_type: 'git',
+          ecosystem: 'node',
+          repo_url: 'https://github.com/acme/public.git',
+          schedule: 'manual',
+        },
+        { validateRepoUrlNotSSRF: async () => undefined },
+      )
       const updateRes = await request(app)
         .put(`/api/dependencies/targets/${valid.id}`)
         .set(authed())
@@ -310,13 +316,17 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       }
     }
 
-    const target = targetsModule.createTarget(projectId, {
-      name: 'Default HEAD Repo',
-      source_type: 'git',
-      ecosystem: 'node',
-      repo_url: 'https://github.com/acme/default-head.git',
-      schedule: 'manual',
-    })
+    const target = await targetsWriteModule.createTarget(
+      projectId,
+      {
+        name: 'Default HEAD Repo',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://github.com/acme/default-head.git',
+        schedule: 'manual',
+      },
+      { validateRepoUrlNotSSRF: async () => undefined },
+    )
 
     const scan = await scannerModule.runDependencyScan(target.id, 'manual', {
       fetchImpl: createStubFetch(),
@@ -351,16 +361,20 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
       token: 'ghp_ultra_secret_value',
     })
 
-    const target = targetsModule.createTarget(projectId, {
-      name: 'Private Repo',
-      source_type: 'git',
-      ecosystem: 'node',
-      repo_url: 'https://github.com/acme/private.git',
-      branch: 'main',
-      subpath: 'packages/web',
-      git_credential_id: cred.id,
-      schedule: 'manual',
-    })
+    const target = await targetsWriteModule.createTarget(
+      projectId,
+      {
+        name: 'Private Repo',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://github.com/acme/private.git',
+        branch: 'main',
+        subpath: 'packages/web',
+        git_credential_id: cred.id,
+        schedule: 'manual',
+      },
+      { validateRepoUrlNotSSRF: async () => undefined },
+    )
 
     const firstCleanup = vi.fn()
     const captured: GitSourceFetchRequest[] = []
@@ -469,14 +483,18 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(legacyTarget.body.message).toMatch(/allowed_origin/i)
 
     // Updating a valid target to a mismatched repo URL also fails with 400
-    const valid = targetsModule.createTarget(projectId, {
-      name: 'Valid GH Repo',
-      source_type: 'git',
-      ecosystem: 'node',
-      repo_url: 'https://github.com/acme/repo.git',
-      git_credential_id: ghCredRes.body.id,
-      schedule: 'manual',
-    })
+    const valid = await targetsWriteModule.createTarget(
+      projectId,
+      {
+        name: 'Valid GH Repo',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://github.com/acme/repo.git',
+        git_credential_id: ghCredRes.body.id,
+        schedule: 'manual',
+      },
+      { validateRepoUrlNotSSRF: async () => undefined },
+    )
     const badUpdate = await request(app)
       .put(`/api/dependencies/targets/${valid.id}`)
       .set(authed())

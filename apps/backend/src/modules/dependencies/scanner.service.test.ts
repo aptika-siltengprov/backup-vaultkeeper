@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
-import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import { runDependencyScan } from './scanner.service.js'
 
 function createJsonResponse(body: unknown, status = 200): Response {
@@ -118,7 +119,7 @@ describe('Dependency Scan execution (real SQLite + fixture dirs + stubbed fetch)
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'NPM App',
@@ -127,7 +128,7 @@ describe('Dependency Scan execution (real SQLite + fixture dirs + stubbed fetch)
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const stubFetch = createStubFetch({
@@ -266,7 +267,7 @@ packages:
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'PNPM App',
@@ -275,7 +276,7 @@ packages:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -365,7 +366,7 @@ packages:
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'PNPM v12 App',
@@ -374,7 +375,7 @@ packages:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -445,7 +446,7 @@ packages:
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'PNPM v5 App',
@@ -454,7 +455,7 @@ packages:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -517,7 +518,7 @@ packages:
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Monorepo Web',
@@ -527,7 +528,7 @@ packages:
         subpath: 'apps/web',
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -560,7 +561,7 @@ packages:
       path.join(outsideApp, 'package.json'),
       JSON.stringify({ name: 'api', dependencies: { chalk: '^5.2.0' } }),
     )
-    const boundedTarget = createTarget(
+    const boundedTarget = await createTarget(
       projectId,
       {
         name: 'Bounded Web',
@@ -570,7 +571,7 @@ packages:
         subpath: 'apps/api',
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
     const boundedScan = await runDependencyScan(boundedTarget.id, 'manual', {
       allowedRoots: [rootDir],
@@ -607,7 +608,7 @@ axios@^1.6.0:
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Yarn App',
@@ -616,7 +617,7 @@ axios@^1.6.0:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -677,7 +678,7 @@ axios@^1.6.0:
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'NPM Nested & Alias',
@@ -686,7 +687,7 @@ axios@^1.6.0:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -773,7 +774,7 @@ axios@^1.6.0:
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Yarn Berry App',
@@ -782,7 +783,7 @@ axios@^1.6.0:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -818,7 +819,7 @@ axios@^1.6.0:
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'NoLock App',
@@ -827,7 +828,7 @@ axios@^1.6.0:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -859,7 +860,7 @@ axios@^1.6.0:
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'SemVer Fallback App',
@@ -868,7 +869,7 @@ axios@^1.6.0:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const scan = await runDependencyScan(target.id, 'manual', {
@@ -910,7 +911,7 @@ axios@^1.6.0:
       JSON.stringify({ name: 'resilient-app', dependencies: { lodash: '4.17.20' } }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Resilient',
@@ -919,7 +920,7 @@ axios@^1.6.0:
         local_path: appDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const firstScan = await runDependencyScan(target.id, 'manual', {

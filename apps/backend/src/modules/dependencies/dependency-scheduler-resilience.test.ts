@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
 import { createProject, updateProject } from '../projects/index.js'
-import { createTarget } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import { createRunningScan, STALE_SCAN_TIMEOUT_MS } from './dependency-scans.store.js'
 import { reconcileStaleDependencyScans } from './scanner.service.js'
 import {
@@ -68,14 +68,14 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
     }
   }
 
-  function makeTarget(
+  async function makeTarget(
     projectId: number,
     name: string,
     schedule: 'daily' | 'weekly',
     lastScanAt: string | null,
     lastScanStatus: 'success' | 'failed' | 'running' | null = null,
   ) {
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name,
@@ -84,7 +84,7 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
         local_path: path.join(allowedRoot, name.toLowerCase().replaceAll(/\s+/g, '-')),
         schedule,
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot] },
     )
     if (lastScanAt !== null || lastScanStatus !== null) {
       db.prepare(
@@ -98,56 +98,56 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
     const project = createProject({ name: 'Backoff App', key: 'BKOF' })
     const now = new Date('2026-12-22T12:00:00.000Z')
 
-    const failedDailyTooSoon = makeTarget(
+    const failedDailyTooSoon = await makeTarget(
       project.id,
       'Failed Daily Soon',
       'daily',
       new Date(now.getTime() - (6 * HOUR_MS - 60_000)).toISOString(),
       'failed',
     )
-    const failedDailyDue = makeTarget(
+    const failedDailyDue = await makeTarget(
       project.id,
       'Failed Daily Due',
       'daily',
       new Date(now.getTime() - 6 * HOUR_MS).toISOString(),
       'failed',
     )
-    const failedWeeklyTooSoon = makeTarget(
+    const failedWeeklyTooSoon = await makeTarget(
       project.id,
       'Failed Weekly Soon',
       'weekly',
       new Date(now.getTime() - (6 * HOUR_MS - 60_000)).toISOString(),
       'failed',
     )
-    const failedWeeklyDue = makeTarget(
+    const failedWeeklyDue = await makeTarget(
       project.id,
       'Failed Weekly Due',
       'weekly',
       new Date(now.getTime() - 6 * HOUR_MS).toISOString(),
       'failed',
     )
-    const successDailyWait = makeTarget(
+    const successDailyWait = await makeTarget(
       project.id,
       'Success Daily Wait',
       'daily',
       new Date(now.getTime() - 12 * HOUR_MS).toISOString(),
       'success',
     )
-    const successWeeklyWait = makeTarget(
+    const successWeeklyWait = await makeTarget(
       project.id,
       'Success Weekly Wait',
       'weekly',
       new Date(now.getTime() - 2 * DAY_MS).toISOString(),
       'success',
     )
-    const successDailyDue = makeTarget(
+    const successDailyDue = await makeTarget(
       project.id,
       'Success Daily Due',
       'daily',
       new Date(now.getTime() - DAY_MS).toISOString(),
       'success',
     )
-    const successWeeklyDue = makeTarget(
+    const successWeeklyDue = await makeTarget(
       project.id,
       'Success Weekly Due',
       'weekly',
@@ -176,8 +176,8 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
     const p2 = createProject({ name: 'Project Two', key: 'PTWO' })
     const now = new Date('2026-12-22T12:00:00.000Z')
 
-    const t1 = makeTarget(p1.id, 'Target One', 'daily', null)
-    const t2 = makeTarget(p2.id, 'Target Two', 'daily', null)
+    const t1 = await makeTarget(p1.id, 'Target One', 'daily', null)
+    const t2 = await makeTarget(p2.id, 'Target Two', 'daily', null)
 
     const scanRunner = vi.fn(async (targetId: number) => {
       if (targetId === t1.id) {
@@ -197,7 +197,7 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
 
   it('aborts in-flight scans via AbortSignal on shutdown so git terminates and temp dirs clean up', async () => {
     const project = createProject({ name: 'Shutdown App', key: 'SHUT' })
-    const target = createTarget(
+    const target = await createTarget(
       project.id,
       {
         name: 'Git Target',
@@ -206,7 +206,7 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
         repo_url: 'https://github.com/example/repo.git',
         schedule: 'manual',
       },
-      [allowedRoot],
+      { allowedRoots: [allowedRoot], validateRepoUrlNotSSRF: async () => undefined },
     )
 
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-dep-git-abort-'))
@@ -252,10 +252,10 @@ describe('Dependency scheduler resilience, reconciliation, and shutdown cancella
     expect(scan.error_message).toMatch(/abort/i)
   })
 
-  it('reconciles orphaned stale running scans and removes stale temp git directories while preserving fresh ones', () => {
+  it('reconciles orphaned stale running scans and removes stale temp git directories while preserving fresh ones', async () => {
     const project = createProject({ name: 'Reconcile App', key: 'RCNL' })
-    const staleTarget = makeTarget(project.id, 'Stale Scan Target', 'daily', null)
-    const freshTarget = makeTarget(project.id, 'Fresh Scan Target', 'daily', null)
+    const staleTarget = await makeTarget(project.id, 'Stale Scan Target', 'daily', null)
+    const freshTarget = await makeTarget(project.id, 'Fresh Scan Target', 'daily', null)
 
     const staleScan = createRunningScan(staleTarget.id, 'manual')
     const freshScan = createRunningScan(freshTarget.id, 'manual')

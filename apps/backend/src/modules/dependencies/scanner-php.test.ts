@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
-import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import { runDependencyScan } from './scanner.service.js'
 import { parseComposerLock } from './php-manifest-parser.js'
 
@@ -121,7 +122,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'PHP API',
@@ -130,7 +131,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
         local_path: phpDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const { fetchImpl, osvEcosystems } = createPhpStubFetch({
@@ -231,7 +232,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'PHP Lib',
@@ -240,7 +241,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
         local_path: phpDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const { fetchImpl } = createPhpStubFetch({
@@ -288,7 +289,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
       }),
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'PHP Mixed Case',
@@ -297,7 +298,7 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
         local_path: phpDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const requestedUrls: string[] = []

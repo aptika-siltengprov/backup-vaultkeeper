@@ -10,16 +10,12 @@ import {
   updateDependencyTargetSchema,
 } from './dependencies.schemas.js'
 import {
-  assertProjectModifiable,
-  createTarget,
-  deleteTarget,
   getTargetById,
   getTargetSnapshot,
   listTargetsByProject,
-  updateTarget,
 } from './dependency-targets.store.js'
+import { createTarget, deleteTarget, updateTarget } from './dependency-targets.write.js'
 import { listGlobalDependencyTargets } from './dependency-summary.store.js'
-import { validateGitRepoUrlNotSSRF } from './git-source-fetcher.js'
 import { startDependencyScan } from './scanner.service.js'
 
 const manualScanLimiter = rateLimit({
@@ -53,11 +49,7 @@ dependenciesRouter.get(
 dependenciesRouter.post('/projects/:projectId/targets', async (req, res) => {
   const projectId = parseId(req.params.projectId, 'Project ID')
   const input = parseOrThrow(createDependencyTargetSchema, req.body)
-  assertProjectModifiable(projectId)
-  if (input.source_type === 'git' && input.repo_url) {
-    await validateGitRepoUrlNotSSRF(input.repo_url)
-  }
-  res.status(201).json(createTarget(projectId, input))
+  res.status(201).json(await createTarget(projectId, input))
 })
 
 dependenciesRouter.get(
@@ -71,15 +63,7 @@ dependenciesRouter.get(
 dependenciesRouter.put('/targets/:targetId', async (req, res) => {
   const targetId = parseId(req.params.targetId, 'Dependency Target ID')
   const input = parseOrThrow(updateDependencyTargetSchema, req.body)
-  const existing = getTargetById(targetId)
-  const nextSourceType = input.source_type ?? existing.source_type
-  const nextRepoUrl = input.repo_url !== undefined ? input.repo_url : existing.repo_url
-  const switchingToGit = existing.source_type !== 'git' && nextSourceType === 'git'
-  const repoUrlChanged = input.repo_url !== undefined && input.repo_url !== existing.repo_url
-  if (nextSourceType === 'git' && nextRepoUrl && (switchingToGit || repoUrlChanged)) {
-    await validateGitRepoUrlNotSSRF(nextRepoUrl)
-  }
-  res.json(updateTarget(targetId, input))
+  res.json(await updateTarget(targetId, input))
 })
 
 dependenciesRouter.delete(

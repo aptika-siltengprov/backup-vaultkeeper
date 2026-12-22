@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { db } from '../../db.js'
-import { createTarget, getTargetSnapshot } from './dependency-targets.store.js'
+import { getTargetSnapshot } from './dependency-targets.store.js'
+import { createTarget } from './dependency-targets.write.js'
 import { runDependencyScan } from './scanner.service.js'
 
 function createJsonResponse(body: unknown, status = 200): Response {
@@ -131,7 +132,7 @@ golang.org/x/text v0.13.0 h1:pqr=
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Go API',
@@ -140,7 +141,7 @@ golang.org/x/text v0.13.0 h1:pqr=
         local_path: goDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const { fetchImpl, osvEcosystems } = createGoStubFetch({
@@ -232,7 +233,7 @@ require (
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Go No Sum',
@@ -241,7 +242,7 @@ require (
         local_path: goDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const { fetchImpl } = createGoStubFetch({
@@ -307,7 +308,7 @@ golang.org/x/text v0.14.0/go.mod h1:onlygomod=
 `,
     )
 
-    const target = createTarget(
+    const target = await createTarget(
       projectId,
       {
         name: 'Go MVS',
@@ -316,7 +317,7 @@ golang.org/x/text v0.14.0/go.mod h1:onlygomod=
         local_path: goDir,
         schedule: 'manual',
       },
-      [rootDir],
+      { allowedRoots: [rootDir] },
     )
 
     const { fetchImpl } = createGoStubFetch({

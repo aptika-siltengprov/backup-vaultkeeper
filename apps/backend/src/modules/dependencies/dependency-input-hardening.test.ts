@@ -14,7 +14,8 @@ describe('Dependency Target input validation, DNS ordering & error sanitization'
   let sessionCookie: string
   let dbModule: typeof import('../../db.js')
   let configModule: typeof import('../../config/index.js')
-  let gitFetcherModule: typeof import('./git-source-fetcher.js')
+  let targetsWriteModule: typeof import('./dependency-targets.write.js')
+  let gitCredsModule: typeof import('./git-credentials.store.js')
   let scannerModule: typeof import('./scanner.service.js')
   let projectId: number
   let allowedRoot: string
@@ -24,7 +25,8 @@ describe('Dependency Target input validation, DNS ordering & error sanitization'
     app = await buildApp('full')
     dbModule = await import('../../db.js')
     configModule = await import('../../config/index.js')
-    gitFetcherModule = await import('./git-source-fetcher.js')
+    targetsWriteModule = await import('./dependency-targets.write.js')
+    gitCredsModule = await import('./git-credentials.store.js')
     scannerModule = await import('./scanner.service.js')
 
     const testEmail = `dep-input-hardening-${Date.now()}@mail.local`
@@ -48,6 +50,7 @@ describe('Dependency Target input validation, DNS ordering & error sanitization'
     dbModule.db.prepare('DELETE FROM dependency_packages').run()
     dbModule.db.prepare('DELETE FROM dependency_scans').run()
     dbModule.db.prepare('DELETE FROM dependency_targets').run()
+    dbModule.db.prepare('DELETE FROM git_credentials').run()
     dbModule.db.prepare('DELETE FROM projects').run()
 
     allowedRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'meeatwork-dep-input-'))
@@ -131,13 +134,28 @@ describe('Dependency Target input validation, DNS ordering & error sanitization'
     expect(badBranchRes.status).toBe(400)
   })
 
-  it('checks Project modifiability before running DNS/SSRF validation on POST', async () => {
+  it('checks Project modifiability before running DNS/SSRF validation on createTarget and POST', async () => {
     const archivedAt = new Date().toISOString()
     dbModule.db
       .prepare('UPDATE projects SET archived_at = ? WHERE id = ?')
       .run(archivedAt, projectId)
 
-    const ssrfSpy = vi.spyOn(gitFetcherModule, 'validateGitRepoUrlNotSSRF')
+    const ssrfValidator = vi.fn<(repoUrl: string) => Promise<void>>().mockResolvedValue(undefined)
+
+    await expect(
+      targetsWriteModule.createTarget(
+        projectId,
+        {
+          name: 'Archived Git Target',
+          source_type: 'git',
+          ecosystem: 'node',
+          repo_url: 'https://github.com/org/repo.git',
+          schedule: 'daily',
+        },
+        { validateRepoUrlNotSSRF: ssrfValidator },
+      ),
+    ).rejects.toThrow(/archived/i)
+    expect(ssrfValidator).not.toHaveBeenCalled()
 
     const res = await request(app)
       .post(`/api/dependencies/projects/${projectId}/targets`)
@@ -151,79 +169,129 @@ describe('Dependency Target input validation, DNS ordering & error sanitization'
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/archived/i)
-    expect(ssrfSpy).not.toHaveBeenCalled()
   })
 
-  it('skips live DNS/SSRF validation on PUT when repo_url is unchanged and stays git', async () => {
-    const ssrfSpy = vi
-      .spyOn(gitFetcherModule, 'validateGitRepoUrlNotSSRF')
-      .mockResolvedValue(undefined)
+  it('checks Project modifiability and credential origin before DNS/SSRF validation on updateTarget', async () => {
+    const ssrfValidator = vi.fn<(repoUrl: string) => Promise<void>>().mockResolvedValue(undefined)
+    const cred = gitCredsModule.createGitCredential({
+      label: 'GitHub Only',
+      allowed_origin: 'https://github.com',
+      token: 'ghp_test_origin_check',
+    })
 
-    const createRes = await request(app)
-      .post(`/api/dependencies/projects/${projectId}/targets`)
-      .set(authed())
-      .send({
+    const created = await targetsWriteModule.createTarget(
+      projectId,
+      {
+        name: 'Git Target',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://github.com/org/repo.git',
+        git_credential_id: cred.id,
+        schedule: 'daily',
+      },
+      { validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    ssrfValidator.mockClear()
+
+    // Mismatched origin fails fast before SSRF check
+    await expect(
+      targetsWriteModule.updateTarget(
+        created.id,
+        { repo_url: 'https://gitlab.com/org/repo.git' },
+        { validateRepoUrlNotSSRF: ssrfValidator },
+      ),
+    ).rejects.toThrow(/origin/i)
+    expect(ssrfValidator).not.toHaveBeenCalled()
+
+    // Archived project fails fast before SSRF check
+    dbModule.db
+      .prepare('UPDATE projects SET archived_at = ? WHERE id = ?')
+      .run(new Date().toISOString(), projectId)
+
+    await expect(
+      targetsWriteModule.updateTarget(
+        created.id,
+        { repo_url: 'https://github.com/org/new-repo.git' },
+        { validateRepoUrlNotSSRF: ssrfValidator },
+      ),
+    ).rejects.toThrow(/archived/i)
+    expect(ssrfValidator).not.toHaveBeenCalled()
+  })
+
+  it('skips live DNS/SSRF validation on updateTarget when repo_url is unchanged and stays git', async () => {
+    const ssrfValidator = vi.fn<(repoUrl: string) => Promise<void>>().mockResolvedValue(undefined)
+
+    const created = await targetsWriteModule.createTarget(
+      projectId,
+      {
         name: 'Git Target',
         source_type: 'git',
         ecosystem: 'node',
         repo_url: 'https://github.com/org/repo.git',
         schedule: 'daily',
-      })
-    expect(createRes.status).toBe(201)
-    expect(ssrfSpy).toHaveBeenCalledTimes(1)
-    ssrfSpy.mockClear()
+      },
+      { validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    expect(ssrfValidator).toHaveBeenCalledTimes(1)
+    expect(ssrfValidator).toHaveBeenCalledWith('https://github.com/org/repo.git')
+    ssrfValidator.mockClear()
 
     // Non-URL update skips DNS/SSRF check
-    const pauseRes = await request(app)
-      .put(`/api/dependencies/targets/${createRes.body.id}`)
-      .set(authed())
-      .send({ schedule: 'manual', name: 'Paused Git Target' })
-    expect(pauseRes.status).toBe(200)
-    expect(ssrfSpy).not.toHaveBeenCalled()
+    const paused = await targetsWriteModule.updateTarget(
+      created.id,
+      { schedule: 'manual', name: 'Paused Git Target' },
+      { validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    expect(paused.schedule).toBe('manual')
+    expect(ssrfValidator).not.toHaveBeenCalled()
 
     // Same repo_url explicitly resent still skips DNS/SSRF check
-    const sameUrlRes = await request(app)
-      .put(`/api/dependencies/targets/${createRes.body.id}`)
-      .set(authed())
-      .send({ repo_url: 'https://github.com/org/repo.git', branch: 'main' })
-    expect(sameUrlRes.status).toBe(200)
-    expect(ssrfSpy).not.toHaveBeenCalled()
+    const sameUrl = await targetsWriteModule.updateTarget(
+      created.id,
+      { repo_url: 'https://github.com/org/repo.git', branch: 'main' },
+      { validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    expect(sameUrl.branch).toBe('main')
+    expect(ssrfValidator).not.toHaveBeenCalled()
 
     // Changing repo_url triggers DNS/SSRF check
-    const newUrlRes = await request(app)
-      .put(`/api/dependencies/targets/${createRes.body.id}`)
-      .set(authed())
-      .send({ repo_url: 'https://github.com/org/other-repo.git' })
-    expect(newUrlRes.status).toBe(200)
-    expect(ssrfSpy).toHaveBeenCalledTimes(1)
+    const newUrl = await targetsWriteModule.updateTarget(
+      created.id,
+      { repo_url: 'https://github.com/org/other-repo.git' },
+      { validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    expect(newUrl.repo_url).toBe('https://github.com/org/other-repo.git')
+    expect(ssrfValidator).toHaveBeenCalledTimes(1)
+    expect(ssrfValidator).toHaveBeenCalledWith('https://github.com/org/other-repo.git')
   })
 
-  it('runs DNS/SSRF validation when PUT switches source_type from local to git', async () => {
-    const ssrfSpy = vi
-      .spyOn(gitFetcherModule, 'validateGitRepoUrlNotSSRF')
-      .mockResolvedValue(undefined)
+  it('runs DNS/SSRF validation when updateTarget switches source_type from local to git', async () => {
+    const ssrfValidator = vi.fn<(repoUrl: string) => Promise<void>>().mockResolvedValue(undefined)
 
-    const createRes = await request(app)
-      .post(`/api/dependencies/projects/${projectId}/targets`)
-      .set(authed())
-      .send({
+    const created = await targetsWriteModule.createTarget(
+      projectId,
+      {
         name: 'Local Target',
         source_type: 'local',
         ecosystem: 'node',
         local_path: path.join(allowedRoot, 'app'),
-      })
-    expect(createRes.status).toBe(201)
-    ssrfSpy.mockClear()
+        schedule: 'daily',
+      },
+      { allowedRoots: [allowedRoot], validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    expect(ssrfValidator).not.toHaveBeenCalled()
 
-    const switchRes = await request(app)
-      .put(`/api/dependencies/targets/${createRes.body.id}`)
-      .set(authed())
-      .send({
+    const switched = await targetsWriteModule.updateTarget(
+      created.id,
+      {
         source_type: 'git',
         repo_url: 'https://github.com/org/migrated.git',
-      })
-    expect(switchRes.status).toBe(200)
-    expect(ssrfSpy).toHaveBeenCalledTimes(1)
+      },
+      { allowedRoots: [allowedRoot], validateRepoUrlNotSSRF: ssrfValidator },
+    )
+    expect(switched.source_type).toBe('git')
+    expect(ssrfValidator).toHaveBeenCalledTimes(1)
+    expect(ssrfValidator).toHaveBeenCalledWith('https://github.com/org/migrated.git')
   })
 
   it('sanitizes malformed JSON parse errors without leaking file snippets', () => {
