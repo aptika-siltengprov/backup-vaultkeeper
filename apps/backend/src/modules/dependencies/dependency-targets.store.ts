@@ -2,10 +2,10 @@ import { db } from '../../db.js'
 import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { getProjectById } from '../projects/index.js'
-import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
+import { assertGitCredentialMatchesRepoUrl } from './git-origin.js'
 import { getGitCredentialById } from './git-credentials.store.js'
 import { validateGitBranch, validateGitRepoUrl, validateGitSubpath } from './git-source-fetcher.js'
-import { resolveAndValidateLocalPath } from './local-path.js'
+import { resolveAndValidateLocalPath } from './safe-file-read.js'
 import type {
   CreateDependencyTargetInput,
   DependencyEcosystem,

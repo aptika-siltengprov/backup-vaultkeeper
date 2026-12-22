@@ -30,9 +30,13 @@ import {
   type GitSourceCredentials,
   type GitSourceFetcher,
 } from './git-source-fetcher.js'
-import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
+import { assertGitCredentialMatchesRepoUrl } from './git-origin.js'
 import { getDecryptedGitCredentialToken } from './git-credentials.store.js'
-import { resolveAndValidateLocalPath } from './local-path.js'
+import {
+  isOutsideRoot,
+  resolveAndValidateLocalPath,
+  tryReadRegularFileWithinRoot,
+} from './safe-file-read.js'
 import {
   mergeNodeDependencies,
   parsePackageJson,
@@ -43,7 +47,6 @@ import {
 } from './node-manifest-parser.js'
 import { queryOsvVulnerabilities, type OsvEcosystem } from './osv-client.js'
 import { fetchLatestVersionsForPackages } from './registry-client.js'
-import { isOutsideRoot, tryReadRegularFileWithinRoot } from './safe-file-read.js'
 import { classifyUpdate } from './semver.js'
 
 export interface ScanOptions {

@@ -5,12 +5,12 @@ import { decrypt, encrypt } from '../../utils/encryption.js'
 import {
   GIT_CREDENTIAL_SECRET_MASK,
   isMaskedGitCredentialToken,
-  normalizeGitCredentialOrigin,
   type CreateGitCredentialInput,
   type DecryptedGitCredential,
   type GitCredentialRecord,
   type UpdateGitCredentialInput,
 } from './git-credentials.schemas.js'
+import { normalizeGitCredentialOrigin, parseHttpsOrigin } from './git-origin.js'
 
 interface GitCredentialRow {
   id: number
@@ -104,16 +104,7 @@ function countMismatchedLinkedTargets(credentialId: number, allowedOrigin: strin
 
   let mismatches = 0
   for (const target of targets) {
-    if (!target.repo_url) {
-      mismatches += 1
-      continue
-    }
-    try {
-      const parsed = new URL(target.repo_url.trim())
-      if (parsed.protocol !== 'https:' || parsed.origin !== allowedOrigin) {
-        mismatches += 1
-      }
-    } catch {
+    if (parseHttpsOrigin(target.repo_url) !== allowedOrigin) {
       mismatches += 1
     }
   }
@@ -123,12 +114,7 @@ function countMismatchedLinkedTargets(credentialId: number, allowedOrigin: strin
 export function createGitCredential(input: CreateGitCredentialInput): GitCredentialRecord {
   const now = new Date().toISOString()
   const encryptedToken = encrypt(input.token, config.betterAuthSecret)
-  let allowedOrigin: string
-  try {
-    allowedOrigin = normalizeGitCredentialOrigin(input.allowed_origin)
-  } catch (err) {
-    throw new AppError(err instanceof Error ? err.message : 'Invalid allowed origin', 400)
-  }
+  const allowedOrigin = normalizeGitCredentialOrigin(input.allowed_origin)
 
   try {
     const result = db
@@ -169,11 +155,7 @@ export function updateGitCredential(
 
   let nextAllowedOrigin: string | null = existing.allowed_origin
   if (input.allowed_origin !== undefined) {
-    try {
-      nextAllowedOrigin = normalizeGitCredentialOrigin(input.allowed_origin)
-    } catch (err) {
-      throw new AppError(err instanceof Error ? err.message : 'Invalid allowed origin', 400)
-    }
+    nextAllowedOrigin = normalizeGitCredentialOrigin(input.allowed_origin)
   } else if (existing.allowed_origin === null) {
     throw new AppError(
       'allowed_origin is required for legacy Git credentials that do not have one configured yet',

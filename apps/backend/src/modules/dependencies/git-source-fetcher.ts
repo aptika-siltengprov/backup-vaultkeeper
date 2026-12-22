@@ -7,7 +7,7 @@ import { config } from '../../config/index.js'
 import { validateUrlNotSSRF } from '../../platform/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { safeJoin } from '../../utils/path-validator.js'
-import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
+import { assertGitCredentialMatchesRepoUrl } from './git-origin.js'
 import { hasControlChars, type DependencyEcosystem } from './dependencies.schemas.js'
 import { isOutsideRoot } from './safe-file-read.js'
 
@@ -243,8 +243,7 @@ export function buildGitEnv(
   }
 
   if (credentials?.token) {
-    assertGitCredentialMatchesRepoUrl(repoUrl, credentials.allowedOrigin)
-    const origin = new URL(repoUrl).origin
+    const origin = assertGitCredentialMatchesRepoUrl(repoUrl, credentials.allowedOrigin)
     const username = credentials.username?.trim() || 'x-access-token'
     const encoded = Buffer.from(`${username}:${credentials.token}`, 'utf8').toString('base64')
     env.GIT_CONFIG_COUNT = '1'

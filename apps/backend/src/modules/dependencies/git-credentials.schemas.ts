@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { AppError } from '../../utils/app-error.js'
-import { hasControlChars } from './dependencies.schemas.js'
+import { normalizeGitCredentialOrigin } from './git-origin.js'
 
 export const GIT_CREDENTIAL_SECRET_MASK = '••••••••'
 
@@ -8,83 +7,6 @@ export function isMaskedGitCredentialToken(value: string): boolean {
   const trimmed = value.trim()
   if (trimmed === GIT_CREDENTIAL_SECRET_MASK) return true
   return /^[•*]+$/.test(trimmed)
-}
-
-export function normalizeGitCredentialOrigin(raw: string): string {
-  if (hasControlChars(raw)) {
-    throw new Error('Allowed origin must not contain control characters')
-  }
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    throw new Error('Allowed origin is required')
-  }
-  if (trimmed.includes('\\')) {
-    throw new Error('Allowed origin must not contain backslashes')
-  }
-  if (trimmed.includes('@')) {
-    throw new Error('Allowed origin must not contain embedded credentials')
-  }
-
-  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
-  let parsed: URL
-  try {
-    parsed = new URL(hasScheme ? trimmed : `https://${trimmed}`)
-  } catch {
-    throw new Error(
-      'Allowed origin must be a valid HTTPS origin or hostname (e.g. github.com or https://git.internal:8443)',
-    )
-  }
-
-  if (parsed.protocol !== 'https:') {
-    throw new Error('Allowed origin must use the https:// scheme')
-  }
-  if (parsed.username || parsed.password) {
-    throw new Error('Allowed origin must not contain embedded credentials')
-  }
-  if (parsed.pathname && parsed.pathname !== '/') {
-    throw new Error('Allowed origin must not contain a path')
-  }
-  if (parsed.search || parsed.hash) {
-    throw new Error('Allowed origin must not contain query parameters or fragments')
-  }
-  if (!parsed.hostname) {
-    throw new Error('Allowed origin must include a valid hostname')
-  }
-
-  return parsed.origin
-}
-
-export function assertGitCredentialMatchesRepoUrl(
-  repoUrl: string,
-  allowedOrigin: string | null | undefined,
-): void {
-  let parsed: URL
-  try {
-    parsed = new URL(repoUrl.trim())
-  } catch {
-    throw new AppError('Repository URL must be a valid HTTPS URL when using a Git credential', 400)
-  }
-
-  if (parsed.protocol !== 'https:') {
-    throw new AppError(
-      'Git credentials can only be used with https:// repository URLs (plaintext http:// is rejected)',
-      400,
-    )
-  }
-
-  if (!allowedOrigin) {
-    throw new AppError(
-      'Git credential has no allowed_origin configured. Edit the credential to set its HTTPS allowed_origin before using it.',
-      400,
-    )
-  }
-
-  if (parsed.origin !== allowedOrigin) {
-    throw new AppError(
-      `Repository origin ${parsed.origin} does not match Git credential allowed_origin ${allowedOrigin}`,
-      400,
-    )
-  }
 }
 
 const allowedOriginSchema = z

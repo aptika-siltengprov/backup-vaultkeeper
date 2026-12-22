@@ -2,6 +2,7 @@ import { db } from './db.js'
 import { logger } from './utils/logger.js'
 import { config } from './config/index.js'
 import { encrypt, isEncrypted } from './utils/encryption.js'
+import { parseHttpsOrigin } from './modules/dependencies/index.js'
 
 export function initDatabase(): void {
   try {
@@ -787,21 +788,12 @@ function backfillGitCredentialAllowedOrigins(): void {
     const origins = new Set<string>()
     let valid = true
     for (const target of targets) {
-      if (!target.repo_url) {
+      const origin = parseHttpsOrigin(target.repo_url)
+      if (!origin) {
         valid = false
         break
       }
-      try {
-        const parsed = new URL(target.repo_url.trim())
-        if (parsed.protocol !== 'https:') {
-          valid = false
-          break
-        }
-        origins.add(parsed.origin)
-      } catch {
-        valid = false
-        break
-      }
+      origins.add(origin)
     }
 
     if (valid && origins.size === 1) {
