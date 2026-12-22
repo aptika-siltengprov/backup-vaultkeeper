@@ -408,8 +408,9 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(snapshot.packages[0].name).toBe('express')
     expect(snapshot.latest_scan?.status).toBe('failed')
     expect(snapshot.target.last_scan_status).toBe('failed')
-    expect(snapshot.target.latest_scan?.status).toBe('success')
-    expect(snapshot.target.latest_scan?.total_packages).toBe(1)
+    expect(snapshot.target.latest_scan?.status).toBe('failed')
+    expect(snapshot.target.latest_success_scan?.status).toBe('success')
+    expect(snapshot.target.latest_success_scan?.total_packages).toBe(1)
     expect(snapshot.scans).toHaveLength(2)
   })
 

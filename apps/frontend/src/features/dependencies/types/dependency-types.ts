@@ -393,3 +393,17 @@ export function mapGlobalDependenciesOverviewResponse(
     projects: raw.projects,
   }
 }
+
+export function packageVersionKey(packageName: string, version: string): string {
+  return `${packageName}@${version}`
+}
+
+export function buildPackageScopeMap(packages: DependencyPackage[]): Map<string, boolean> {
+  const map = new Map<string, boolean>()
+  for (const pkg of packages) {
+    const key = packageVersionKey(pkg.name, pkg.currentVersion)
+    const existing = map.get(key)
+    map.set(key, existing === false ? false : pkg.isDev)
+  }
+  return map
+}

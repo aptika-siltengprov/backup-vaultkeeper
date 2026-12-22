@@ -10,7 +10,7 @@ import { ECOSYSTEM_LABELS, type GlobalDependencyTarget } from '../types/dependen
 
 interface GlobalDependenciesTableProps {
   targets: GlobalDependencyTarget[]
-  scanningTargetId: number | null
+  scanningTargetIds: Set<number>
   onScan: (target: GlobalDependencyTarget) => void
 }
 
@@ -65,7 +65,7 @@ function formatOutdated(target: GlobalDependencyTarget): string {
 
 export function GlobalDependenciesTable({
   targets,
-  scanningTargetId,
+  scanningTargetIds,
   onScan,
 }: GlobalDependenciesTableProps) {
   const columns = useMemo<ColumnDef<GlobalDependencyTarget>[]>(
@@ -162,7 +162,7 @@ export function GlobalDependenciesTable({
         enableSorting: false,
         cell: ({ row }) => {
           const target = row.original
-          const isScanning = scanningTargetId === target.id
+          const isScanning = scanningTargetIds.has(target.id)
           return (
             <Button
               type="button"
@@ -183,7 +183,7 @@ export function GlobalDependenciesTable({
         },
       },
     ],
-    [scanningTargetId, onScan],
+    [scanningTargetIds, onScan],
   )
 
   return <DataTable columns={columns} data={targets} actionMode="normal" />

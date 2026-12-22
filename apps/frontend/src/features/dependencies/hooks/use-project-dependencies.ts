@@ -7,7 +7,12 @@ import {
   fetchDependencyTargets,
   triggerDependencyScan,
 } from '../api/dependencies-api'
-import type { DependencySnapshot, DependencyTarget } from '../types/dependency-types'
+import {
+  buildPackageScopeMap,
+  packageVersionKey,
+  type DependencySnapshot,
+  type DependencyTarget,
+} from '../types/dependency-types'
 
 const SNAPSHOT_POLL_INTERVAL_MS = 2000
 
@@ -252,22 +257,19 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
     })
   }, [currentSnapshot, search, updateFilter, scopeFilter])
 
-  const packageScopeMap = useMemo(() => {
-    const map = new Map<string, boolean>()
-    for (const pkg of currentSnapshot?.packages ?? []) {
-      const key = `${pkg.name}@${pkg.currentVersion}`
-      const existing = map.get(key)
-      map.set(key, existing === false ? false : pkg.isDev)
-    }
-    return map
-  }, [currentSnapshot])
+  const packageScopeMap = useMemo(
+    () => buildPackageScopeMap(currentSnapshot?.packages ?? []),
+    [currentSnapshot],
+  )
 
   const filteredVulnerabilities = useMemo(() => {
     const query = search.trim().toLowerCase()
     return (currentSnapshot?.vulnerabilities ?? []).filter((vuln) => {
       if (severityFilter.length > 0 && !severityFilter.includes(vuln.severity)) return false
       if (scopeFilter === 'dev' || scopeFilter === 'runtime') {
-        const isDev = packageScopeMap.get(`${vuln.packageName}@${vuln.installedVersion}`)
+        const isDev = packageScopeMap.get(
+          packageVersionKey(vuln.packageName, vuln.installedVersion),
+        )
         if (isDev !== undefined) {
           if (scopeFilter === 'dev' && !isDev) return false
           if (scopeFilter === 'runtime' && isDev) return false

@@ -148,8 +148,9 @@ describe('Dependency scan lifecycle (store, scanner, target routes)', () => {
 
     const snapshot = getTargetSnapshot(target.id)
     expect(snapshot.latest_scan?.status).toBe('failed')
-    expect(snapshot.target.latest_scan?.status).toBe('success')
-    expect(snapshot.target.latest_scan?.vuln_critical).toBe(1)
+    expect(snapshot.target.latest_scan?.status).toBe('failed')
+    expect(snapshot.target.latest_success_scan?.status).toBe('success')
+    expect(snapshot.target.latest_success_scan?.vuln_critical).toBe(1)
   })
 
   it('enforces at most one running scan per target via a partial unique index in SQLite', () => {

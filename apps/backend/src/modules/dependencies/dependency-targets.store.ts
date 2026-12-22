@@ -314,32 +314,15 @@ export function updateTarget(
 
       db.prepare('DELETE FROM dependency_packages WHERE target_id = ?').run(targetId)
       db.prepare('DELETE FROM dependency_vulnerabilities WHERE target_id = ?').run(targetId)
-      db.prepare(
-        `UPDATE dependency_targets
-         SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
-             git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?,
-             last_scan_at = NULL, last_scan_status = NULL, updated_at = ?
-         WHERE id = ?`,
-      ).run(
-        input.name ?? current.name,
-        nextSourceType,
-        nextEcosystem,
-        normalized.repo_url,
-        normalized.branch,
-        normalized.git_credential_id,
-        normalized.local_path,
-        normalized.subpath,
-        input.schedule ?? current.schedule,
-        now,
-        targetId,
-      )
-      return
     }
 
     db.prepare(
       `UPDATE dependency_targets
        SET name = ?, source_type = ?, ecosystem = ?, repo_url = ?, branch = ?,
-           git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?, updated_at = ?
+           git_credential_id = ?, local_path = ?, subpath = ?, schedule = ?,
+           last_scan_at = CASE WHEN ? THEN NULL ELSE last_scan_at END,
+           last_scan_status = CASE WHEN ? THEN NULL ELSE last_scan_status END,
+           updated_at = ?
        WHERE id = ?`,
     ).run(
       input.name ?? current.name,
@@ -351,6 +334,8 @@ export function updateTarget(
       normalized.local_path,
       normalized.subpath,
       input.schedule ?? current.schedule,
+      sourceOrEcosystemChanged ? 1 : 0,
+      sourceOrEcosystemChanged ? 1 : 0,
       now,
       targetId,
     )

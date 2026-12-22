@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { RiKey2Line } from '@remixicon/react'
+import { useRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/placeholder-states'
 import { PageWrapper } from '@/components/shared/page-wrapper'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePageHeader } from '@/hooks/use-page-header'
-import { fetchGlobalDependenciesOverview, triggerDependencyScan } from '../api/dependencies-api'
+import {
+  fetchDependencySnapshot,
+  fetchGlobalDependenciesOverview,
+  triggerDependencyScan,
+} from '../api/dependencies-api'
 import type {
   GlobalDependenciesFilter,
   GlobalDependenciesOverview,
@@ -16,6 +21,7 @@ import { GlobalDependenciesFilters } from './global-dependencies-filters'
 import { GlobalDependenciesTable } from './global-dependencies-table'
 
 const SEARCH_DEBOUNCE_MS = 250
+const SNAPSHOT_POLL_INTERVAL_MS = 2000
 
 interface GlobalDependenciesPageProps {
   initialOverviewPromise?: Promise<GlobalDependenciesOverview>
@@ -26,16 +32,42 @@ function isEmptyFilter(filter: GlobalDependenciesFilter): boolean {
 }
 
 export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDependenciesPageProps) {
+  const router = useRouter()
+  const routerRef = useRef(router)
+  useEffect(() => {
+    routerRef.current = router
+  }, [router])
+
   const [filter, setFilter] = useState<GlobalDependenciesFilter>({})
   const [debouncedSearch, setDebouncedSearch] = useState<string | undefined>(undefined)
   const [overview, setOverview] = useState<GlobalDependenciesOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [scanningTargetId, setScanningTargetId] = useState<number | null>(null)
+  const [scanningTargetIds, setScanningTargetIds] = useState<Set<number>>(() => new Set())
   const [credentialsOpen, setCredentialsOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
   const initialPromiseRef = useRef(initialOverviewPromise)
   const hasFetchedLiveRef = useRef(false)
+  const pollTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
+  const pollControllersRef = useRef<Map<number, AbortController>>(new Map())
+  const unmountedRef = useRef(false)
+
+  useEffect(() => {
+    unmountedRef.current = false
+    const timers = pollTimersRef.current
+    const controllers = pollControllersRef.current
+    return () => {
+      unmountedRef.current = true
+      for (const timer of timers.values()) {
+        clearTimeout(timer)
+      }
+      timers.clear()
+      for (const controller of controllers.values()) {
+        controller.abort()
+      }
+      controllers.clear()
+    }
+  }, [])
 
   useEffect(() => {
     const nextSearch = filter.search?.trim() || undefined
@@ -95,20 +127,104 @@ export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDepende
     return () => controller.abort()
   }, [filter.ecosystem, filter.projectId, filter.severity, debouncedSearch, refreshKey])
 
+  const addScanningTarget = (targetId: number) => {
+    setScanningTargetIds((prev) => {
+      if (prev.has(targetId)) return prev
+      const next = new Set(prev)
+      next.add(targetId)
+      return next
+    })
+  }
+
+  const removeScanningTarget = (targetId: number) => {
+    setScanningTargetIds((prev) => {
+      if (!prev.has(targetId)) return prev
+      const next = new Set(prev)
+      next.delete(targetId)
+      return next
+    })
+  }
+
+  const clearTargetPolling = (targetId: number) => {
+    const existingTimer = pollTimersRef.current.get(targetId)
+    if (existingTimer !== undefined) {
+      clearTimeout(existingTimer)
+      pollTimersRef.current.delete(targetId)
+    }
+    const existingController = pollControllersRef.current.get(targetId)
+    if (existingController) {
+      existingController.abort()
+      pollControllersRef.current.delete(targetId)
+    }
+  }
+
+  const pollTargetSnapshot = (target: GlobalDependencyTarget) => {
+    if (unmountedRef.current) return
+    clearTargetPolling(target.id)
+    const controller = new AbortController()
+    pollControllersRef.current.set(target.id, controller)
+
+    fetchDependencySnapshot(target.id, controller.signal)
+      .then((snapshot) => {
+        if (unmountedRef.current || controller.signal.aborted) return
+        pollControllersRef.current.delete(target.id)
+
+        if (snapshot.latestScan?.status === 'running') {
+          const timer = setTimeout(() => {
+            pollTimersRef.current.delete(target.id)
+            pollTargetSnapshot(target)
+          }, SNAPSHOT_POLL_INTERVAL_MS)
+          pollTimersRef.current.set(target.id, timer)
+          return
+        }
+
+        removeScanningTarget(target.id)
+        if (snapshot.latestScan?.status === 'failed') {
+          toast.error(snapshot.latestScan.errorMessage ?? 'Dependency scan failed')
+        } else if (snapshot.latestScan?.status === 'success') {
+          toast.success(`Scanned ${target.name}`)
+        }
+        setRefreshKey((k) => k + 1)
+        void routerRef.current.invalidate()
+      })
+      .catch((err: unknown) => {
+        if (unmountedRef.current || controller.signal.aborted) return
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        pollControllersRef.current.delete(target.id)
+        removeScanningTarget(target.id)
+        toast.error(err instanceof Error ? err.message : 'Failed to check dependency scan status')
+      })
+  }
+
   const handleScan = async (target: GlobalDependencyTarget) => {
-    setScanningTargetId(target.id)
+    addScanningTarget(target.id)
     const result = await triggerDependencyScan(target.id)
-    setScanningTargetId(null)
+    if (unmountedRef.current) return
+
     if (!result.success) {
+      removeScanningTarget(target.id)
       toast.error(result.error)
       return
     }
+
+    if (result.data.status === 'running') {
+      clearTargetPolling(target.id)
+      const timer = setTimeout(() => {
+        pollTimersRef.current.delete(target.id)
+        pollTargetSnapshot(target)
+      }, SNAPSHOT_POLL_INTERVAL_MS)
+      pollTimersRef.current.set(target.id, timer)
+      return
+    }
+
+    removeScanningTarget(target.id)
     if (result.data.status === 'failed') {
       toast.error(result.data.errorMessage ?? 'Dependency scan failed')
     } else {
       toast.success(`Scanned ${target.name}`)
     }
     setRefreshKey((k) => k + 1)
+    void routerRef.current.invalidate()
   }
 
   const totals = overview?.totals
@@ -194,7 +310,7 @@ export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDepende
       ) : (
         <GlobalDependenciesTable
           targets={overview.targets}
-          scanningTargetId={scanningTargetId}
+          scanningTargetIds={scanningTargetIds}
           onScan={(target) => void handleScan(target)}
         />
       )}

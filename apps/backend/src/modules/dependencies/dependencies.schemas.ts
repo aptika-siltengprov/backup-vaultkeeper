@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { hasControlChars } from './git-source-fetcher.js'
 
 export const dependencySourceTypeSchema = z.enum(['local', 'git'])
 export const dependencyEcosystemSchema = z.enum(['node', 'go', 'php'])
@@ -23,14 +24,6 @@ export type DependencySeverity = z.infer<typeof dependencySeveritySchema>
 export type DependencyScanStatus = z.infer<typeof dependencyScanStatusSchema>
 export type DependencyTriggerType = z.infer<typeof dependencyTriggerTypeSchema>
 export type DependencyLockfileType = z.infer<typeof dependencyLockfileTypeSchema>
-
-function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i)
-    if (code <= 0x1f || code === 0x7f) return true
-  }
-  return false
-}
 
 const optionalNoControlText = (maxLen: number, message: string, controlMessage: string) =>
   z

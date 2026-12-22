@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalDependenciesOverview } from '../types/dependency-types'
 
 const fetchOverviewMock = vi.fn()
+const fetchSnapshotMock = vi.fn()
 const triggerScanMock = vi.fn()
 const listGitCredentialsMock = vi.fn()
 const toastSuccessMock = vi.fn()
 const toastErrorMock = vi.fn()
 const usePageHeaderMock = vi.fn()
+const routerInvalidateMock = vi.fn()
 
 vi.mock('sonner', () => ({
   toast: {
@@ -18,6 +20,7 @@ vi.mock('sonner', () => ({
 
 vi.mock('../api/dependencies-api', () => ({
   fetchGlobalDependenciesOverview: (...args: unknown[]) => fetchOverviewMock(...args),
+  fetchDependencySnapshot: (...args: unknown[]) => fetchSnapshotMock(...args),
   triggerDependencyScan: (...args: unknown[]) => triggerScanMock(...args),
 }))
 
@@ -29,6 +32,7 @@ vi.mock('../api/git-credentials-api', () => ({
 }))
 
 vi.mock('@tanstack/react-router', () => ({
+  useRouter: () => ({ invalidate: routerInvalidateMock }),
   Link: ({
     to,
     params,
@@ -149,8 +153,13 @@ describe('GlobalDependenciesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     fetchOverviewMock.mockResolvedValue(sampleOverview)
+    fetchSnapshotMock.mockReset()
     listGitCredentialsMock.mockResolvedValue([])
     triggerScanMock.mockResolvedValue({ success: true, data: { id: 99, status: 'success' } })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('renders aggregate counters, targets, and project Dependencies tab links', async () => {
@@ -280,5 +289,178 @@ describe('GlobalDependenciesPage', () => {
 
     render(<GlobalDependenciesPage />)
     expect(await screen.findByText(/no dependency targets found/i)).toBeInTheDocument()
+  })
+
+  it('does not show premature toast on 202 running response and polls every 2s until success', async () => {
+    vi.useFakeTimers()
+    triggerScanMock.mockResolvedValue({ success: true, data: { id: 201, status: 'running' } })
+    fetchSnapshotMock
+      .mockResolvedValueOnce({
+        target: sampleOverview.targets[0],
+        latestScan: { id: 201, status: 'running', errorMessage: null },
+        latestSuccessScan: null,
+        packages: [],
+        vulnerabilities: [],
+        scans: [],
+      })
+      .mockResolvedValueOnce({
+        target: sampleOverview.targets[0],
+        latestScan: { id: 201, status: 'success', errorMessage: null },
+        latestSuccessScan: { id: 201, status: 'success', errorMessage: null },
+        packages: [],
+        vulnerabilities: [],
+        scans: [],
+      })
+
+    render(<GlobalDependenciesPage />)
+    await act(async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+    })
+
+    const scanWebBtn = screen.getByRole('button', { name: /scan web app/i })
+    const callsBefore = fetchOverviewMock.mock.calls.length
+
+    fireEvent.click(scanWebBtn)
+    await act(async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+    })
+
+    expect(triggerScanMock).toHaveBeenCalledWith(10)
+    expect(toastSuccessMock).not.toHaveBeenCalled()
+    expect(toastErrorMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /scan web app/i })).toBeDisabled()
+    expect(fetchSnapshotMock).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(fetchSnapshotMock).toHaveBeenCalledTimes(1)
+    expect(fetchSnapshotMock).toHaveBeenLastCalledWith(10, expect.any(AbortSignal))
+    expect(toastSuccessMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /scan web app/i })).toBeDisabled()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(fetchSnapshotMock).toHaveBeenCalledTimes(2)
+    expect(toastSuccessMock).toHaveBeenCalledWith('Scanned Web App')
+    expect(routerInvalidateMock).toHaveBeenCalledTimes(1)
+    expect(fetchOverviewMock.mock.calls.length).toBeGreaterThan(callsBefore)
+    expect(screen.getByRole('button', { name: /scan web app/i })).not.toBeDisabled()
+  })
+
+  it('shows failure toast and refreshes when polled scan finishes with failed status', async () => {
+    vi.useFakeTimers()
+    triggerScanMock.mockResolvedValue({ success: true, data: { id: 202, status: 'running' } })
+    fetchSnapshotMock.mockResolvedValueOnce({
+      target: sampleOverview.targets[0],
+      latestScan: { id: 202, status: 'failed', errorMessage: 'OSV timeout' },
+      latestSuccessScan: null,
+      packages: [],
+      vulnerabilities: [],
+      scans: [],
+    })
+
+    render(<GlobalDependenciesPage />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const scanWebBtn = screen.getByRole('button', { name: /scan web app/i })
+    const callsBefore = fetchOverviewMock.mock.calls.length
+
+    await act(async () => {
+      fireEvent.click(scanWebBtn)
+      await Promise.resolve()
+    })
+
+    expect(toastErrorMock).not.toHaveBeenCalled()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+
+    expect(toastErrorMock).toHaveBeenCalledWith('OSV timeout')
+    expect(toastSuccessMock).not.toHaveBeenCalled()
+    expect(routerInvalidateMock).toHaveBeenCalledTimes(1)
+    expect(fetchOverviewMock.mock.calls.length).toBeGreaterThan(callsBefore)
+    expect(scanWebBtn).not.toBeDisabled()
+  })
+
+  it('tracks independent concurrent scanning states per target', async () => {
+    vi.useFakeTimers()
+    triggerScanMock.mockImplementation((targetId: number) =>
+      Promise.resolve({ success: true, data: { id: 300 + targetId, status: 'running' } }),
+    )
+    fetchSnapshotMock.mockImplementation((targetId: number) =>
+      Promise.resolve({
+        target: targetId === 10 ? sampleOverview.targets[0] : sampleOverview.targets[1],
+        latestScan: {
+          id: 300 + targetId,
+          status: targetId === 10 ? 'success' : 'running',
+          errorMessage: null,
+        },
+        latestSuccessScan: null,
+        packages: [],
+        vulnerabilities: [],
+        scans: [],
+      }),
+    )
+
+    render(<GlobalDependenciesPage />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /scan web app/i }))
+    fireEvent.click(screen.getByRole('button', { name: /scan api service/i }))
+    await act(async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+    })
+
+    expect(screen.getByRole('button', { name: /scan web app/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /scan api service/i })).toBeDisabled()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+
+    expect(toastSuccessMock).toHaveBeenCalledWith('Scanned Web App')
+    expect(toastSuccessMock).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /scan web app/i })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: /scan api service/i })).toBeDisabled()
+  })
+
+  it('stops polling and aborts pending requests on unmount', async () => {
+    vi.useFakeTimers()
+    triggerScanMock.mockResolvedValue({ success: true, data: { id: 203, status: 'running' } })
+    let capturedSignal: AbortSignal | undefined
+    fetchSnapshotMock.mockImplementation((_targetId: number, signal?: AbortSignal) => {
+      capturedSignal = signal
+      return new Promise(() => {})
+    })
+
+    const { unmount } = render(<GlobalDependenciesPage />)
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /scan web app/i }))
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(fetchSnapshotMock).toHaveBeenCalledTimes(1)
+    expect(capturedSignal?.aborted).toBe(false)
+
+    unmount()
+    expect(capturedSignal?.aborted).toBe(true)
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000)
+    })
+    expect(fetchSnapshotMock).toHaveBeenCalledTimes(1)
   })
 })

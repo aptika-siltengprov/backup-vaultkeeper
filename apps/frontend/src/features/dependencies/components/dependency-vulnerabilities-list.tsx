@@ -3,10 +3,12 @@ import { EmptyState } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { RiExternalLinkLine } from '@remixicon/react'
-import type {
-  DependencyPackage,
-  DependencySeverity,
-  DependencyVulnerability,
+import {
+  buildPackageScopeMap,
+  packageVersionKey,
+  type DependencyPackage,
+  type DependencySeverity,
+  type DependencyVulnerability,
 } from '../types/dependency-types'
 
 interface DependencyVulnerabilitiesListProps {
@@ -24,15 +26,7 @@ export function DependencyVulnerabilitiesList({
   vulnerabilities,
   packages = [],
 }: DependencyVulnerabilitiesListProps) {
-  const scopeByPackageVersion = useMemo(() => {
-    const map = new Map<string, boolean>()
-    for (const pkg of packages) {
-      const key = `${pkg.name}@${pkg.currentVersion}`
-      const existing = map.get(key)
-      map.set(key, existing === false ? false : pkg.isDev)
-    }
-    return map
-  }, [packages])
+  const scopeByPackageVersion = useMemo(() => buildPackageScopeMap(packages), [packages])
 
   if (vulnerabilities.length === 0) {
     return (
@@ -43,7 +37,9 @@ export function DependencyVulnerabilitiesList({
   return (
     <div className="space-y-3">
       {vulnerabilities.map((vuln) => {
-        const isDev = scopeByPackageVersion.get(`${vuln.packageName}@${vuln.installedVersion}`)
+        const isDev = scopeByPackageVersion.get(
+          packageVersionKey(vuln.packageName, vuln.installedVersion),
+        )
         return (
           <Card key={vuln.id} className="space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -52,7 +48,7 @@ export function DependencyVulnerabilitiesList({
                   {vuln.severity}
                 </Badge>
                 {isDev !== undefined && (
-                  <Badge variant="outline" className="text-[11px]">
+                  <Badge variant="outline" className="text-xs">
                     {isDev ? 'dev' : 'runtime'}
                   </Badge>
                 )}
