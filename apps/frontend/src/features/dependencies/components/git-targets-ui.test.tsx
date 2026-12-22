@@ -11,6 +11,10 @@ const mockDeleteTarget = vi.fn()
 const mockTriggerScan = vi.fn()
 const mockFetchGitCredentials = vi.fn()
 
+vi.mock('@tanstack/react-router', () => ({
+  useRouter: () => ({ invalidate: vi.fn().mockResolvedValue(undefined) }),
+}))
+
 vi.mock('../api/dependencies-api', () => ({
   fetchDependencyTargets: (...args: unknown[]) => mockFetchTargets(...args),
   fetchDependencySnapshot: (...args: unknown[]) => mockFetchSnapshot(...args),

@@ -3,7 +3,53 @@ import type { DependencyEcosystem } from './dependencies.schemas.js'
 import { isPrerelease, parseSemver, pickLatestVersion } from './semver.js'
 
 const REQUEST_TIMEOUT_MS = 10_000
-const DEFAULT_CONCURRENCY = 6
+export const DEFAULT_REGISTRY_CONCURRENCY = 3
+export const MAX_REGISTRY_RESPONSE_BYTES = 10 * 1024 * 1024
+
+export async function readResponseTextWithLimit(
+  res: Response,
+  maxBytes: number,
+  label: string,
+): Promise<string> {
+  const contentLengthHeader = res.headers.get('content-length')
+  if (contentLengthHeader !== null) {
+    const declaredLength = Number(contentLengthHeader)
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      await res.body?.cancel().catch(() => undefined)
+      throw new Error(`${label} exceeds maximum allowed size (${maxBytes} bytes)`)
+    }
+  }
+
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader()
+    const chunks: Uint8Array[] = []
+    let totalBytes = 0
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!value) continue
+        totalBytes += value.byteLength
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => undefined)
+          throw new Error(`${label} exceeds maximum allowed size (${maxBytes} bytes)`)
+        }
+        chunks.push(value)
+      }
+    } finally {
+      reader.releaseLock()
+    }
+
+    return Buffer.concat(chunks, totalBytes).toString('utf8')
+  }
+
+  const text = await res.text()
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    throw new Error(`${label} exceeds maximum allowed size (${maxBytes} bytes)`)
+  }
+  return text
+}
 
 export async function mapWithConcurrency<T, R>(
   items: T[],
@@ -48,7 +94,7 @@ async function fetchNpmLatestVersionResult(
 
   try {
     const res = await fetchImpl(url, {
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/vnd.npm.install-v1+json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
 
@@ -59,7 +105,12 @@ async function fetchNpmLatestVersionResult(
       return { version: null, transientError: isTransientHttpStatus(res.status) }
     }
 
-    const data = (await res.json()) as NpmRegistryMetadata
+    const rawText = await readResponseTextWithLimit(
+      res,
+      MAX_REGISTRY_RESPONSE_BYTES,
+      `npm registry response for ${packageName}`,
+    )
+    const data = JSON.parse(rawText) as NpmRegistryMetadata
     const versions = data.versions ? Object.keys(data.versions) : []
     return {
       version: pickLatestVersion(currentVersion, data['dist-tags']?.latest, versions),
@@ -129,7 +180,12 @@ async function fetchGoLatestVersionResult(
     })
 
     if (res.ok) {
-      const data = (await res.json()) as { Version?: string }
+      const rawLatest = await readResponseTextWithLimit(
+        res,
+        MAX_REGISTRY_RESPONSE_BYTES,
+        `Go proxy @latest response for ${modulePath}`,
+      )
+      const data = JSON.parse(rawLatest) as { Version?: string }
       if (data.Version) {
         const parsed = parseSemver(data.Version)
         if (parsed && (isPrerelease(currentVersion) || parsed.prerelease.length === 0)) {
@@ -150,7 +206,11 @@ async function fetchGoLatestVersionResult(
         transientError: latestTransient || isTransientHttpStatus(listRes.status),
       }
     }
-    const text = await listRes.text()
+    const text = await readResponseTextWithLimit(
+      listRes,
+      MAX_REGISTRY_RESPONSE_BYTES,
+      `Go proxy @v/list response for ${modulePath}`,
+    )
     const versions = text
       .split(/\r?\n/)
       .map((v) => v.trim())
@@ -203,7 +263,12 @@ async function fetchPackagistLatestVersionResult(
       return { version: null, transientError: isTransientHttpStatus(res.status) }
     }
 
-    const data = (await res.json()) as {
+    const rawText = await readResponseTextWithLimit(
+      res,
+      MAX_REGISTRY_RESPONSE_BYTES,
+      `Packagist response for ${normalizedName}`,
+    )
+    const data = JSON.parse(rawText) as {
       packages?: Record<string, Array<{ version?: string }>>
     }
     const entries = data.packages?.[normalizedName] ?? []
@@ -241,7 +306,7 @@ export async function fetchLatestVersionsForPackages(
   const map = new Map<string, string | null>()
   if (packages.length === 0) return map
 
-  const entries = await mapWithConcurrency(packages, DEFAULT_CONCURRENCY, async (pkg) => {
+  const entries = await mapWithConcurrency(packages, DEFAULT_REGISTRY_CONCURRENCY, async (pkg) => {
     let result: RegistryLookupResult
     if (ecosystem === 'go') {
       result = await fetchGoLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)

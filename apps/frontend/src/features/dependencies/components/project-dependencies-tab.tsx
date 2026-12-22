@@ -112,7 +112,7 @@ export function ProjectDependenciesTab({
             <DependencyTargetList
               targets={deps.filteredTargets}
               selectedTargetId={deps.selectedTargetId}
-              scanningTargetId={deps.scanningTargetId}
+              scanningTargetIds={deps.scanningTargetIds}
               isArchived={isArchived}
               onSelect={deps.selectTarget}
               onScan={(t) => void deps.handleScan(t)}

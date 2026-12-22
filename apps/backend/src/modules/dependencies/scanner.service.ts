@@ -50,6 +50,7 @@ export interface ScanOptions {
   ssrfEnabled?: boolean
 }
 
+export const MAX_CONCURRENT_SCANS = 2
 const activeTargetScans = new Set<number>()
 
 interface ScannedDirectoryResult {
@@ -235,11 +236,16 @@ async function scanPhpDirectory(
   )
 }
 
-export async function runDependencyScan(
+export interface StartedDependencyScan {
+  scan: DependencyScanRecord
+  completion: Promise<DependencyScanRecord>
+}
+
+export function startDependencyScan(
   targetId: number,
   triggerType: DependencyTriggerType = 'manual',
   options: ScanOptions = {},
-): Promise<DependencyScanRecord> {
+): StartedDependencyScan {
   const target = getTargetById(targetId)
   if (triggerType === 'manual') {
     assertProjectModifiable(target.project_id)
@@ -247,6 +253,13 @@ export async function runDependencyScan(
 
   if (activeTargetScans.has(targetId)) {
     throw new AppError('A dependency scan is already running for this target', 409)
+  }
+
+  if (activeTargetScans.size >= MAX_CONCURRENT_SCANS) {
+    throw new AppError(
+      `Maximum concurrent dependency scans (${MAX_CONCURRENT_SCANS}) reached. Please try again shortly.`,
+      429,
+    )
   }
 
   activeTargetScans.add(targetId)
@@ -257,84 +270,99 @@ export async function runDependencyScan(
     activeTargetScans.delete(targetId)
     throw err
   }
+
   const fetchImpl = options.fetchImpl ?? fetch
   const allowedRoots = options.allowedRoots ?? config.dependencyLocalRoots
   const gitFetcher = options.gitFetcher ?? fetchGitSource
-  let cleanupSource: (() => void) | null = null
 
-  try {
-    let resolvedDir: string
-    let boundaryRoot: string
-    let commitSha: string | null = null
+  const completion = (async (): Promise<DependencyScanRecord> => {
+    let cleanupSource: (() => void) | null = null
 
-    if (target.source_type === 'git') {
-      if (!target.repo_url) {
-        throw new AppError('Repository URL is missing for git dependency target', 400)
-      }
-      let credentials: GitSourceCredentials | null = null
-      if (target.git_credential_id !== null) {
-        const decrypted = getDecryptedGitCredentialToken(target.git_credential_id)
-        assertGitCredentialMatchesRepoUrl(target.repo_url, decrypted.allowed_origin)
-        credentials = {
-          username: decrypted.username,
-          allowedOrigin: decrypted.allowed_origin,
-          token: decrypted.token,
+    try {
+      let resolvedDir: string
+      let boundaryRoot: string
+      let commitSha: string | null = null
+
+      if (target.source_type === 'git') {
+        if (!target.repo_url) {
+          throw new AppError('Repository URL is missing for git dependency target', 400)
         }
+        let credentials: GitSourceCredentials | null = null
+        if (target.git_credential_id !== null) {
+          const decrypted = getDecryptedGitCredentialToken(target.git_credential_id)
+          assertGitCredentialMatchesRepoUrl(target.repo_url, decrypted.allowed_origin)
+          credentials = {
+            username: decrypted.username,
+            allowedOrigin: decrypted.allowed_origin,
+            token: decrypted.token,
+          }
+        }
+        const gitResult = await gitFetcher({
+          repoUrl: target.repo_url,
+          branch: target.branch,
+          subpath: target.subpath,
+          ecosystem: target.ecosystem,
+          credentials,
+          ssrfEnabled: options.ssrfEnabled ?? config.ssrfGuardEnabled,
+        })
+        resolvedDir = gitResult.directory
+        boundaryRoot = gitResult.rootDir ?? resolvedDir
+        commitSha = gitResult.commitSha
+        cleanupSource = gitResult.cleanup
+      } else if (target.source_type === 'local' && target.local_path) {
+        boundaryRoot = resolveAndValidateLocalPath(target.local_path, null, allowedRoots)
+        resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
+      } else {
+        throw new AppError('Dependency target source configuration is invalid', 400)
       }
-      const gitResult = await gitFetcher({
-        repoUrl: target.repo_url,
-        branch: target.branch,
-        subpath: target.subpath,
-        ecosystem: target.ecosystem,
-        credentials,
-        ssrfEnabled: options.ssrfEnabled ?? config.ssrfGuardEnabled,
-      })
-      resolvedDir = gitResult.directory
-      boundaryRoot = gitResult.rootDir ?? resolvedDir
-      commitSha = gitResult.commitSha
-      cleanupSource = gitResult.cleanup
-    } else if (target.source_type === 'local' && target.local_path) {
-      boundaryRoot = resolveAndValidateLocalPath(target.local_path, null, allowedRoots)
-      resolvedDir = resolveAndValidateLocalPath(target.local_path, target.subpath, allowedRoots)
-    } else {
-      throw new AppError('Dependency target source configuration is invalid', 400)
-    }
 
-    let scanned: ScannedDirectoryResult
-    if (target.ecosystem === 'go') {
-      scanned = await scanGoDirectory(resolvedDir, fetchImpl)
-    } else if (target.ecosystem === 'php') {
-      scanned = await scanPhpDirectory(resolvedDir, fetchImpl)
-    } else {
-      scanned = await scanNodeDirectory(resolvedDir, fetchImpl, boundaryRoot)
-    }
+      let scanned: ScannedDirectoryResult
+      if (target.ecosystem === 'go') {
+        scanned = await scanGoDirectory(resolvedDir, fetchImpl)
+      } else if (target.ecosystem === 'php') {
+        scanned = await scanPhpDirectory(resolvedDir, fetchImpl)
+      } else {
+        scanned = await scanNodeDirectory(resolvedDir, fetchImpl, boundaryRoot)
+      }
 
-    const { lockfileType, packages: packageRows, osvPackages } = scanned
-    const vulnerabilities = await queryOsvVulnerabilities(osvPackages, fetchImpl)
+      const { lockfileType, packages: packageRows, osvPackages } = scanned
+      const vulnerabilities = await queryOsvVulnerabilities(osvPackages, fetchImpl)
 
-    const counts: ScanSuccessCounts = {
-      lockfile_type: lockfileType,
-      total_packages: packageRows.length,
-      direct_packages: packageRows.filter((p) => p.is_direct).length,
-      outdated_major: packageRows.filter((p) => p.update_type === 'major').length,
-      outdated_minor: packageRows.filter((p) => p.update_type === 'minor').length,
-      outdated_patch: packageRows.filter((p) => p.update_type === 'patch').length,
-      vuln_critical: vulnerabilities.filter((v) => v.severity === 'critical').length,
-      vuln_high: vulnerabilities.filter((v) => v.severity === 'high').length,
-      vuln_medium: vulnerabilities.filter((v) => v.severity === 'medium').length,
-      vuln_low: vulnerabilities.filter((v) => v.severity === 'low').length,
-      vuln_unknown: vulnerabilities.filter((v) => v.severity === 'unknown').length,
-    }
+      const counts: ScanSuccessCounts = {
+        lockfile_type: lockfileType,
+        total_packages: packageRows.length,
+        direct_packages: packageRows.filter((p) => p.is_direct).length,
+        outdated_major: packageRows.filter((p) => p.update_type === 'major').length,
+        outdated_minor: packageRows.filter((p) => p.update_type === 'minor').length,
+        outdated_patch: packageRows.filter((p) => p.update_type === 'patch').length,
+        vuln_critical: vulnerabilities.filter((v) => v.severity === 'critical').length,
+        vuln_high: vulnerabilities.filter((v) => v.severity === 'high').length,
+        vuln_medium: vulnerabilities.filter((v) => v.severity === 'medium').length,
+        vuln_low: vulnerabilities.filter((v) => v.severity === 'low').length,
+        vuln_unknown: vulnerabilities.filter((v) => v.severity === 'unknown').length,
+      }
 
-    return completeScanSuccess(targetId, scan.id, counts, packageRows, vulnerabilities, commitSha)
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Dependency scan failed'
-    logger.warn(`Dependency scan ${scan.id} failed for target ${targetId}: ${message}`)
-    return completeScanFailure(targetId, scan.id, message)
-  } finally {
-    if (cleanupSource) {
-      cleanupSource()
+      return completeScanSuccess(targetId, scan.id, counts, packageRows, vulnerabilities, commitSha)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Dependency scan failed'
+      logger.warn(`Dependency scan ${scan.id} failed for target ${targetId}: ${message}`)
+      return completeScanFailure(targetId, scan.id, message)
+    } finally {
+      if (cleanupSource) {
+        cleanupSource()
+      }
+      activeTargetScans.delete(targetId)
     }
-    activeTargetScans.delete(targetId)
-  }
+  })()
+
+  return { scan, completion }
+}
+
+export async function runDependencyScan(
+  targetId: number,
+  triggerType: DependencyTriggerType = 'manual',
+  options: ScanOptions = {},
+): Promise<DependencyScanRecord> {
+  const { completion } = startDependencyScan(targetId, triggerType, options)
+  return completion
 }

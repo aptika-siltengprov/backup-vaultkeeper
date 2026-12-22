@@ -2,7 +2,7 @@ import { logger } from '../../utils/logger.js'
 import { resolveSeverityFromEntries, type OsvSeverityEntry } from './cvss-severity.js'
 import type { DependencySeverity } from './dependencies.schemas.js'
 import type { VulnerabilityInsertInput } from './dependency-scans.store.js'
-import { mapWithConcurrency } from './registry-client.js'
+import { mapWithConcurrency, readResponseTextWithLimit } from './registry-client.js'
 import { compareSemver, parseSemver, type ParsedSemver } from './semver.js'
 
 const OSV_BATCH_URL = 'https://api.osv.dev/v1/querybatch'
@@ -10,6 +10,7 @@ const OSV_VULN_URL = 'https://api.osv.dev/v1/vulns/'
 const BATCH_CHUNK_SIZE = 500
 const DETAIL_CONCURRENCY = 6
 const REQUEST_TIMEOUT_MS = 15_000
+export const MAX_OSV_RESPONSE_BYTES = 10 * 1024 * 1024
 
 interface OsvBatchResponse {
   results?: Array<{ vulns?: Array<{ id?: string }> }>
@@ -160,7 +161,12 @@ async function fetchVulnDetail(
       }
       return { detail: null, transientError: isTransientHttpStatus(res.status) }
     }
-    return { detail: (await res.json()) as OsvVulnDetail, transientError: false }
+    const rawText = await readResponseTextWithLimit(
+      res,
+      MAX_OSV_RESPONSE_BYTES,
+      `OSV advisory detail response for ${id}`,
+    )
+    return { detail: JSON.parse(rawText) as OsvVulnDetail, transientError: false }
   } catch (err) {
     logger.warn(
       `Failed to fetch OSV advisory ${id}: ${err instanceof Error ? err.message : String(err)}`,
@@ -201,7 +207,12 @@ export async function queryOsvVulnerabilities(
       throw new Error(`OSV.dev batch query failed with status ${res.status}`)
     }
 
-    const data = (await res.json()) as OsvBatchResponse
+    const rawText = await readResponseTextWithLimit(
+      res,
+      MAX_OSV_RESPONSE_BYTES,
+      'OSV batch query response',
+    )
+    const data = JSON.parse(rawText) as OsvBatchResponse
     const results = data.results ?? []
 
     for (let j = 0; j < chunk.length; j++) {

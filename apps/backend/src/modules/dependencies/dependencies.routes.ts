@@ -1,5 +1,7 @@
 import { Router } from 'express'
+import { rateLimit } from 'express-rate-limit'
 import { requireAuth } from '../../platform/index.js'
+import { logger } from '../../utils/logger.js'
 import { wrap } from '../../utils/wrap.js'
 import { parseId, parseOrThrow } from '../../utils/validation.js'
 import {
@@ -18,7 +20,15 @@ import {
 import { getTargetSnapshot } from './dependency-snapshot.store.js'
 import { listGlobalDependencyTargets } from './dependency-summary.store.js'
 import { validateGitRepoUrlNotSSRF } from './git-source-fetcher.js'
-import { runDependencyScan } from './scanner.service.js'
+import { startDependencyScan } from './scanner.service.js'
+
+const manualScanLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many manual scan requests, please try again later.' },
+})
 
 export const dependenciesRouter = Router()
 
@@ -81,11 +91,22 @@ dependenciesRouter.delete(
   }),
 )
 
-dependenciesRouter.post('/targets/:targetId/scan', async (req, res) => {
-  const targetId = parseId(req.params.targetId, 'Dependency Target ID')
-  const scan = await runDependencyScan(targetId, 'manual')
-  res.json(scan)
-})
+dependenciesRouter.post(
+  '/targets/:targetId/scan',
+  manualScanLimiter,
+  wrap((req, res) => {
+    const targetId = parseId(req.params.targetId, 'Dependency Target ID')
+    const { scan, completion } = startDependencyScan(targetId, 'manual')
+    void completion.catch((err: unknown) => {
+      logger.error(
+        `Unhandled error in background dependency scan ${scan.id}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      )
+    })
+    res.status(202).json(scan)
+  }),
+)
 
 dependenciesRouter.get(
   '/targets/:targetId/snapshot',

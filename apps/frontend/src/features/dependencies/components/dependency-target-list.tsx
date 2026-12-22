@@ -18,7 +18,7 @@ import { ECOSYSTEM_LABELS, SCHEDULE_LABELS, type DependencyTarget } from '../typ
 interface DependencyTargetListProps {
   targets: DependencyTarget[]
   selectedTargetId: number | null
-  scanningTargetId: number | null
+  scanningTargetIds: Set<number>
   isArchived: boolean
   onSelect: (targetId: number) => void
   onScan: (target: DependencyTarget) => void
@@ -29,7 +29,7 @@ interface DependencyTargetListProps {
 export function DependencyTargetList({
   targets,
   selectedTargetId,
-  scanningTargetId,
+  scanningTargetIds,
   isArchived,
   onSelect,
   onScan,
@@ -40,7 +40,7 @@ export function DependencyTargetList({
     <div className="grid gap-3 md:grid-cols-2">
       {targets.map((target) => {
         const isSelected = target.id === selectedTargetId
-        const isScanning = target.id === scanningTargetId
+        const isScanning = scanningTargetIds.has(target.id)
         const scan = target.latestScan
         const totalVulns = scan
           ? scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow + scan.vulnUnknown
