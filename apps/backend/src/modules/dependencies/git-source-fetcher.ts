@@ -25,6 +25,7 @@ export interface GitSourceFetchRequest {
   ecosystem: DependencyEcosystem
   credentials?: GitSourceCredentials | null
   ssrfEnabled?: boolean
+  signal?: AbortSignal
 }
 
 export interface GitSourceFetchResult {
@@ -41,7 +42,18 @@ const ECOSYSTEM_MANIFEST_FILES: Record<DependencyEcosystem, string[]> = {
   php: ['composer.json', 'composer.lock'],
 }
 
+export function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
 export function validateGitRepoUrl(rawUrl: string): string {
+  if (hasControlChars(rawUrl)) {
+    throw new AppError('Repository URL must not contain control characters', 400)
+  }
   const trimmed = rawUrl.trim()
   if (!trimmed || trimmed.startsWith('-')) {
     throw new AppError('Repository URL must be a valid HTTP or HTTPS URL', 400)
@@ -68,21 +80,32 @@ export function validateGitRepoUrl(rawUrl: string): string {
   return trimmed
 }
 
-function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i)
-    if (code <= 0x1f || code === 0x7f) return true
-  }
-  return false
-}
-
 export function validateGitBranch(branch: string | null | undefined): string | null {
   if (!branch) return null
+  if (hasControlChars(branch)) {
+    throw new AppError(
+      'Branch name must be a valid Git ref without leading "-", whitespace, or control characters',
+      400,
+    )
+  }
   const trimmed = branch.trim()
   if (!trimmed) return null
 
-  if (trimmed.startsWith('-') || hasControlChars(trimmed)) {
-    throw new AppError('Branch name must not start with "-" or contain control characters', 400)
+  if (
+    trimmed.startsWith('-') ||
+    trimmed.startsWith('/') ||
+    trimmed.endsWith('/') ||
+    trimmed.endsWith('.') ||
+    trimmed.endsWith('.lock') ||
+    trimmed.includes('..') ||
+    trimmed.includes('@{') ||
+    trimmed.includes('\\') ||
+    /\s/.test(trimmed)
+  ) {
+    throw new AppError(
+      'Branch name must be a valid Git ref without leading "-", whitespace, or control characters',
+      400,
+    )
   }
 
   return trimmed
@@ -90,10 +113,13 @@ export function validateGitBranch(branch: string | null | undefined): string | n
 
 export function validateGitSubpath(subpath: string | null | undefined): string | null {
   if (!subpath) return null
+  if (hasControlChars(subpath)) {
+    throw new AppError('Subpath must not contain control characters', 400)
+  }
   const trimmed = subpath.trim()
   if (!trimmed) return null
 
-  if (trimmed.includes('\0') || trimmed.startsWith('/') || path.isAbsolute(trimmed)) {
+  if (trimmed.startsWith('/') || path.isAbsolute(trimmed)) {
     throw new AppError('Subpath must be a relative path within the repository', 400)
   }
 
@@ -135,15 +161,44 @@ export async function validateGitRepoUrlNotSSRF(
   }
 }
 
-function buildGitEnv(
+const ALLOWED_GIT_ENV_KEYS = [
+  'PATH',
+  'TMPDIR',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'all_proxy',
+  'no_proxy',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'GIT_SSL_CAINFO',
+  'GIT_SSL_CAPATH',
+  'NODE_EXTRA_CA_CERTS',
+] as const
+
+const GIT_SAFETY_ARGS = ['-c', 'core.symlinks=false', '-c', 'http.followRedirects=false']
+
+export function buildGitEnv(
   repoUrl: string,
   credentials?: GitSourceCredentials | null,
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
-    ...process.env,
+    GIT_ALLOW_PROTOCOL: 'http:https',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_TERMINAL_PROMPT: '0',
     GIT_ASKPASS: 'echo',
     LC_ALL: 'C',
+  }
+
+  for (const key of ALLOWED_GIT_ENV_KEYS) {
+    const value = process.env[key]
+    if (value !== undefined) {
+      env[key] = value
+    }
   }
 
   if (credentials?.token) {
@@ -170,14 +225,24 @@ function sanitizeGitError(message: string, credentials?: GitSourceCredentials | 
   return sanitized
 }
 
-async function runGit(args: string[], env: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await execFileAsync('git', args, {
+async function runGit(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
+): Promise<string> {
+  const { stdout } = await execFileAsync('git', [...GIT_SAFETY_ARGS, ...args], {
     env,
+    signal,
     timeout: GIT_TIMEOUT_MS,
     maxBuffer: GIT_MAX_BUFFER,
     windowsHide: true,
   })
   return stdout.trim()
+}
+
+function isOutsideRoot(root: string, target: string): boolean {
+  const rel = path.relative(root, target)
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)
 }
 
 export async function fetchGitSource(
@@ -204,12 +269,24 @@ export async function fetchGitSource(
     }
     cloneArgs.push('--', repoUrl, repoDir)
 
-    await runGit(cloneArgs, env)
-    await runGit(['-C', repoDir, 'sparse-checkout', 'set', '--no-cone', ...patterns], env)
-    await runGit(['-C', repoDir, 'checkout'], env)
-    const commitSha = await runGit(['-C', repoDir, 'rev-parse', 'HEAD'], env)
+    await runGit(cloneArgs, env, request.signal)
+    await runGit(
+      ['-C', repoDir, 'sparse-checkout', 'set', '--no-cone', ...patterns],
+      env,
+      request.signal,
+    )
+    await runGit(['-C', repoDir, 'checkout'], env, request.signal)
+    const commitSha = await runGit(['-C', repoDir, 'rev-parse', 'HEAD'], env, request.signal)
 
     const directory = cleanSubpath ? safeJoin(repoDir, cleanSubpath) : repoDir
+    if (cleanSubpath && fs.existsSync(directory)) {
+      const realRepoDir = fs.realpathSync(repoDir)
+      const realTargetDir = fs.realpathSync(directory)
+      if (isOutsideRoot(realRepoDir, realTargetDir)) {
+        throw new Error('Subpath resolves via symlink outside the repository root')
+      }
+      return { directory: realTargetDir, commitSha, cleanup }
+    }
     return { directory, commitSha, cleanup }
   } catch (err) {
     cleanup()

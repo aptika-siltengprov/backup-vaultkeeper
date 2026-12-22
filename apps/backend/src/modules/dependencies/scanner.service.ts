@@ -1,4 +1,3 @@
-import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
@@ -40,6 +39,7 @@ import {
 } from './node-manifest-parser.js'
 import { queryOsvVulnerabilities, type OsvEcosystem } from './osv-client.js'
 import { fetchLatestVersionsForPackages } from './registry-client.js'
+import { tryReadRegularFileWithinRoot } from './safe-file-read.js'
 import { classifyUpdate } from './semver.js'
 
 export interface ScanOptions {
@@ -61,27 +61,27 @@ function readNodeLockfile(dirPath: string): {
   lockfileType: DependencyLockfileType | null
   packages: ParsedLockedPackage[] | null
 } {
-  const pnpmPath = path.join(dirPath, 'pnpm-lock.yaml')
-  if (fs.existsSync(pnpmPath)) {
+  const pnpmContent = tryReadRegularFileWithinRoot(dirPath, path.join(dirPath, 'pnpm-lock.yaml'))
+  if (pnpmContent !== null) {
     return {
       lockfileType: 'pnpm-lock.yaml',
-      packages: parsePnpmLockYaml(fs.readFileSync(pnpmPath, 'utf8')),
+      packages: parsePnpmLockYaml(pnpmContent),
     }
   }
 
-  const npmPath = path.join(dirPath, 'package-lock.json')
-  if (fs.existsSync(npmPath)) {
+  const npmContent = tryReadRegularFileWithinRoot(dirPath, path.join(dirPath, 'package-lock.json'))
+  if (npmContent !== null) {
     return {
       lockfileType: 'package-lock.json',
-      packages: parsePackageLockJson(fs.readFileSync(npmPath, 'utf8')),
+      packages: parsePackageLockJson(npmContent),
     }
   }
 
-  const yarnPath = path.join(dirPath, 'yarn.lock')
-  if (fs.existsSync(yarnPath)) {
+  const yarnContent = tryReadRegularFileWithinRoot(dirPath, path.join(dirPath, 'yarn.lock'))
+  if (yarnContent !== null) {
     return {
       lockfileType: 'yarn.lock',
-      packages: parseYarnLock(fs.readFileSync(yarnPath, 'utf8')),
+      packages: parseYarnLock(yarnContent),
     }
   }
 
@@ -135,12 +135,15 @@ async function scanNodeDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
 ): Promise<ScannedDirectoryResult> {
-  const packageJsonPath = path.join(resolvedDir, 'package.json')
-  if (!fs.existsSync(packageJsonPath)) {
-    throw new Error(`package.json not found in ${resolvedDir}`)
+  const packageJsonContent = tryReadRegularFileWithinRoot(
+    resolvedDir,
+    path.join(resolvedDir, 'package.json'),
+  )
+  if (packageJsonContent === null) {
+    throw new Error('package.json not found in target directory')
   }
 
-  const directDeps = parsePackageJson(fs.readFileSync(packageJsonPath, 'utf8'))
+  const directDeps = parsePackageJson(packageJsonContent)
   const { lockfileType, packages: lockedPackages } = readNodeLockfile(resolvedDir)
   const mergedDeps = mergeNodeDependencies(directDeps, lockedPackages)
 
@@ -151,15 +154,15 @@ async function scanGoDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
 ): Promise<ScannedDirectoryResult> {
-  const goModPath = path.join(resolvedDir, 'go.mod')
-  if (!fs.existsSync(goModPath)) {
-    throw new Error(`go.mod not found in ${resolvedDir}`)
+  const goModContent = tryReadRegularFileWithinRoot(resolvedDir, path.join(resolvedDir, 'go.mod'))
+  if (goModContent === null) {
+    throw new Error('go.mod not found in target directory')
   }
 
-  const modEntries = parseGoMod(fs.readFileSync(goModPath, 'utf8'))
-  const goSumPath = path.join(resolvedDir, 'go.sum')
-  const hasGoSum = fs.existsSync(goSumPath)
-  const sumEntries = hasGoSum ? parseGoSum(fs.readFileSync(goSumPath, 'utf8')) : null
+  const modEntries = parseGoMod(goModContent)
+  const goSumContent = tryReadRegularFileWithinRoot(resolvedDir, path.join(resolvedDir, 'go.sum'))
+  const hasGoSum = goSumContent !== null
+  const sumEntries = hasGoSum ? parseGoSum(goSumContent) : null
   const mergedDeps = mergeGoDependencies(modEntries, sumEntries)
 
   return resolveEcosystemScan('go', 'Go', hasGoSum ? 'go.sum' : null, mergedDeps, fetchImpl)
@@ -169,17 +172,21 @@ async function scanPhpDirectory(
   resolvedDir: string,
   fetchImpl: typeof fetch,
 ): Promise<ScannedDirectoryResult> {
-  const composerJsonPath = path.join(resolvedDir, 'composer.json')
-  if (!fs.existsSync(composerJsonPath)) {
-    throw new Error(`composer.json not found in ${resolvedDir}`)
+  const composerJsonContent = tryReadRegularFileWithinRoot(
+    resolvedDir,
+    path.join(resolvedDir, 'composer.json'),
+  )
+  if (composerJsonContent === null) {
+    throw new Error('composer.json not found in target directory')
   }
 
-  const directDeps = parseComposerJson(fs.readFileSync(composerJsonPath, 'utf8'))
-  const composerLockPath = path.join(resolvedDir, 'composer.lock')
-  const hasComposerLock = fs.existsSync(composerLockPath)
-  const lockedPackages = hasComposerLock
-    ? parseComposerLock(fs.readFileSync(composerLockPath, 'utf8'))
-    : null
+  const directDeps = parseComposerJson(composerJsonContent)
+  const composerLockContent = tryReadRegularFileWithinRoot(
+    resolvedDir,
+    path.join(resolvedDir, 'composer.lock'),
+  )
+  const hasComposerLock = composerLockContent !== null
+  const lockedPackages = hasComposerLock ? parseComposerLock(composerLockContent) : null
   const mergedDeps = mergePhpDependencies(directDeps, lockedPackages)
 
   return resolveEcosystemScan(

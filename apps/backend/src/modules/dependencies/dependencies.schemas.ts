@@ -24,16 +24,58 @@ export type DependencyScanStatus = z.infer<typeof dependencyScanStatusSchema>
 export type DependencyTriggerType = z.infer<typeof dependencyTriggerTypeSchema>
 export type DependencyLockfileType = z.infer<typeof dependencyLockfileTypeSchema>
 
-const optionalNullableText = (maxLen: number, message: string) =>
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+const optionalNoControlText = (maxLen: number, message: string, controlMessage: string) =>
   z
     .string()
-    .trim()
-    .max(maxLen, message)
-    .transform((val) => (val === '' ? null : val))
+    .refine((val) => !hasControlChars(val), controlMessage)
+    .transform((val) => val.trim())
+    .pipe(
+      z
+        .string()
+        .max(maxLen, message)
+        .transform((val) => (val === '' ? null : val)),
+    )
     .nullable()
     .optional()
 
-const optionalSubpathSchema = optionalNullableText(500, 'Subpath must be 500 characters or fewer')
+const optionalLocalPathSchema = z
+  .string()
+  .refine((val) => !val.includes('\0'), 'Local path must not contain NUL bytes')
+  .transform((val) => val.trim())
+  .pipe(
+    z
+      .string()
+      .max(1000, 'Local path must be 1000 characters or fewer')
+      .transform((val) => (val === '' ? null : val)),
+  )
+  .nullable()
+  .optional()
+
+const optionalRepoUrlSchema = optionalNoControlText(
+  2000,
+  'Repository URL must be 2000 characters or fewer',
+  'Repository URL must not contain control characters',
+)
+
+const optionalBranchSchema = optionalNoControlText(
+  255,
+  'Branch must be 255 characters or fewer',
+  'Branch must not contain control characters',
+)
+
+const optionalSubpathSchema = optionalNoControlText(
+  500,
+  'Subpath must be 500 characters or fewer',
+  'Subpath must not contain control characters',
+)
 
 export const createDependencyTargetSchema = z
   .object({
@@ -44,9 +86,9 @@ export const createDependencyTargetSchema = z
       .max(120, 'Name must be 120 characters or fewer'),
     source_type: dependencySourceTypeSchema.default('local'),
     ecosystem: dependencyEcosystemSchema.default('node'),
-    local_path: optionalNullableText(1000, 'Local path must be 1000 characters or fewer'),
-    repo_url: optionalNullableText(2000, 'Repository URL must be 2000 characters or fewer'),
-    branch: optionalNullableText(255, 'Branch must be 255 characters or fewer'),
+    local_path: optionalLocalPathSchema,
+    repo_url: optionalRepoUrlSchema,
+    branch: optionalBranchSchema,
     git_credential_id: z.number().int().positive().nullable().optional(),
     subpath: optionalSubpathSchema,
     schedule: dependencyScheduleSchema.default('daily'),
@@ -78,9 +120,9 @@ export const updateDependencyTargetSchema = z
       .optional(),
     source_type: dependencySourceTypeSchema.optional(),
     ecosystem: dependencyEcosystemSchema.optional(),
-    local_path: optionalNullableText(1000, 'Local path must be 1000 characters or fewer'),
-    repo_url: optionalNullableText(2000, 'Repository URL must be 2000 characters or fewer'),
-    branch: optionalNullableText(255, 'Branch must be 255 characters or fewer'),
+    local_path: optionalLocalPathSchema,
+    repo_url: optionalRepoUrlSchema,
+    branch: optionalBranchSchema,
     git_credential_id: z.number().int().positive().nullable().optional(),
     subpath: optionalSubpathSchema,
     schedule: dependencyScheduleSchema.optional(),

@@ -8,6 +8,7 @@ import {
   updateDependencyTargetSchema,
 } from './dependencies.schemas.js'
 import {
+  assertProjectModifiable,
   createTarget,
   deleteTarget,
   getTargetById,
@@ -42,6 +43,7 @@ dependenciesRouter.get(
 dependenciesRouter.post('/projects/:projectId/targets', async (req, res) => {
   const projectId = parseId(req.params.projectId, 'Project ID')
   const input = parseOrThrow(createDependencyTargetSchema, req.body)
+  assertProjectModifiable(projectId)
   if (input.source_type === 'git' && input.repo_url) {
     await validateGitRepoUrlNotSSRF(input.repo_url)
   }
@@ -62,7 +64,9 @@ dependenciesRouter.put('/targets/:targetId', async (req, res) => {
   const existing = getTargetById(targetId)
   const nextSourceType = input.source_type ?? existing.source_type
   const nextRepoUrl = input.repo_url !== undefined ? input.repo_url : existing.repo_url
-  if (nextSourceType === 'git' && nextRepoUrl) {
+  const switchingToGit = existing.source_type !== 'git' && nextSourceType === 'git'
+  const repoUrlChanged = input.repo_url !== undefined && input.repo_url !== existing.repo_url
+  if (nextSourceType === 'git' && nextRepoUrl && (switchingToGit || repoUrlChanged)) {
     await validateGitRepoUrlNotSSRF(nextRepoUrl)
   }
   res.json(updateTarget(targetId, input))

@@ -270,17 +270,18 @@ describe('PHP Dependency Scan execution (real SQLite + fixture dirs + stubbed fe
     })
   })
 
-  it('preserves the underlying JSON parse error message and cause in parseComposerLock', () => {
+  it('emits a sanitized generic error message for malformed JSON in parseComposerLock', () => {
     let caught: unknown
     try {
-      parseComposerLock('{ invalid json')
+      parseComposerLock('{ "SECRET_SNIPPET": ')
     } catch (err) {
       caught = err
     }
 
     expect(caught).toBeInstanceOf(Error)
     const err = caught as Error & { cause?: unknown }
-    expect(err.message).toMatch(/^Invalid composer\.lock: /)
-    expect(err.cause).toBeInstanceOf(SyntaxError)
+    expect(err.message).toBe('Invalid composer.lock: failed to parse JSON')
+    expect(err.message).not.toContain('SECRET_SNIPPET')
+    expect(err.cause).toBeUndefined()
   })
 })

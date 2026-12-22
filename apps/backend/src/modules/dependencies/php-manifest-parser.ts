@@ -33,11 +33,8 @@ export function parseComposerJson(content: string): ParsedPhpDirectDep[] {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
-  } catch (err) {
-    throw new Error(
-      `Invalid composer.json: ${err instanceof Error ? err.message : 'failed to parse JSON'}`,
-      { cause: err },
-    )
+  } catch {
+    throw new Error('Invalid composer.json: failed to parse JSON')
   }
 
   if (!parsed || typeof parsed !== 'object') {
@@ -67,11 +64,8 @@ export function parseComposerLock(content: string): ParsedPhpLockedPackage[] {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
-  } catch (err) {
-    throw new Error(
-      `Invalid composer.lock: ${err instanceof Error ? err.message : 'failed to parse JSON'}`,
-      { cause: err },
-    )
+  } catch {
+    throw new Error('Invalid composer.lock: failed to parse JSON')
   }
 
   if (!parsed || typeof parsed !== 'object') {

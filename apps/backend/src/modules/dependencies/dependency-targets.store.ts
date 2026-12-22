@@ -3,7 +3,7 @@ import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { getProjectById } from '../projects/index.js'
 import { getGitCredentialById } from './git-credentials.store.js'
-import { validateGitRepoUrl, validateGitSubpath } from './git-source-fetcher.js'
+import { validateGitBranch, validateGitRepoUrl, validateGitSubpath } from './git-source-fetcher.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
 import type {
   CreateDependencyTargetInput,
@@ -147,6 +147,7 @@ function validateTargetSourceFields(
     throw new AppError('Repository URL is required for git dependency targets', 400)
   }
   const validatedRepoUrl = validateGitRepoUrl(fields.repo_url)
+  const validatedBranch = validateGitBranch(fields.branch)
   const cleanSubpath = validateGitSubpath(fields.subpath)
   if (fields.git_credential_id !== null) {
     getGitCredentialById(fields.git_credential_id)
@@ -154,7 +155,7 @@ function validateTargetSourceFields(
   return {
     local_path: null,
     repo_url: validatedRepoUrl,
-    branch: fields.branch?.trim() || null,
+    branch: validatedBranch,
     git_credential_id: fields.git_credential_id,
     subpath: cleanSubpath,
   }

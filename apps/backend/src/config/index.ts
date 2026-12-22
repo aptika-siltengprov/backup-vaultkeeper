@@ -184,7 +184,7 @@ export const config: Config = {
     'BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS',
     getEnvVar('BACKUP_ALERT_OVERDUE_COOLDOWN_HOURS', '24'),
   ),
-  dependencyLocalRoots: parsePathListEnv(getEnvVar('DEPENDENCY_LOCAL_ROOTS', '')),
+  dependencyLocalRoots: parseAbsolutePathListEnv(getEnvVar('DEPENDENCY_LOCAL_ROOTS', '')),
 }
 
 export function parsePathListEnv(raw: string | undefined): string[] {
@@ -193,6 +193,18 @@ export function parsePathListEnv(raw: string | undefined): string[] {
     .split(',')
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0)
+}
+
+export function parseAbsolutePathListEnv(raw: string | undefined): string[] {
+  const entries = parsePathListEnv(raw)
+  for (const entry of entries) {
+    if (!path.isAbsolute(entry)) {
+      throw new Error(
+        `Invalid DEPENDENCY_LOCAL_ROOTS entry "${entry}": every entry must be an absolute path`,
+      )
+    }
+  }
+  return entries
 }
 
 export function parseOptionalStringEnv(raw: string | undefined): string | undefined {

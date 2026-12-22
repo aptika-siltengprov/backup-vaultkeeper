@@ -26,6 +26,10 @@ export function resolveAndValidateLocalPath(
     )
   }
 
+  if (localPath.includes('\0') || (subpath && subpath.includes('\0'))) {
+    throw new AppError('Local path and subpath must not contain NUL bytes', 400)
+  }
+
   const trimmedPath = localPath.trim()
   if (!trimmedPath || !path.isAbsolute(trimmedPath)) {
     throw new AppError('Local path must be an absolute path inside DEPENDENCY_LOCAL_ROOTS', 400)

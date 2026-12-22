@@ -23,11 +23,8 @@ export function parsePackageJson(content: string): ParsedDirectDep[] {
   let parsed: unknown
   try {
     parsed = JSON.parse(content)
-  } catch (err) {
-    throw new Error(
-      `Invalid package.json: ${err instanceof Error ? err.message : 'failed to parse JSON'}`,
-      { cause: err },
-    )
+  } catch {
+    throw new Error('Invalid package.json: failed to parse JSON')
   }
 
   if (!parsed || typeof parsed !== 'object') {
