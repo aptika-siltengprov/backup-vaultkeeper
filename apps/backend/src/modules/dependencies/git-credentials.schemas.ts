@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { AppError } from '../../utils/app-error.js'
+import { hasControlChars } from './dependencies.schemas.js'
 
 export const GIT_CREDENTIAL_SECRET_MASK = '••••••••'
 
@@ -7,14 +8,6 @@ export function isMaskedGitCredentialToken(value: string): boolean {
   const trimmed = value.trim()
   if (trimmed === GIT_CREDENTIAL_SECRET_MASK) return true
   return /^[•*]+$/.test(trimmed)
-}
-
-function hasControlChars(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i)
-    if (code <= 0x1f || code === 0x7f) return true
-  }
-  return false
 }
 
 export function normalizeGitCredentialOrigin(raw: string): string {

@@ -2,7 +2,11 @@ import { logger } from '../../utils/logger.js'
 import { resolveSeverityFromEntries, type OsvSeverityEntry } from './cvss-severity.js'
 import type { DependencySeverity } from './dependencies.schemas.js'
 import type { VulnerabilityInsertInput } from './dependency-scans.store.js'
-import { mapWithConcurrency, readResponseTextWithLimit } from './registry-client.js'
+import {
+  isTransientHttpStatus,
+  mapWithConcurrency,
+  readResponseTextWithLimit,
+} from './registry-client.js'
 import { compareSemver, parseSemver, type ParsedSemver } from './semver.js'
 
 const OSV_BATCH_URL = 'https://api.osv.dev/v1/querybatch'
@@ -37,6 +41,7 @@ interface OsvVulnDetail {
 function resolveDetailSeverity(
   detail: OsvVulnDetail | null | undefined,
   packageName?: string,
+  ecosystem?: OsvEcosystem,
 ): DependencySeverity {
   if (!detail) return 'unknown'
   const dbSeverity = normalizeSeverity(detail.database_specific?.severity)
@@ -46,7 +51,11 @@ function resolveDetailSeverity(
   if (topSeverity !== 'unknown') return topSeverity
 
   for (const affected of detail.affected ?? []) {
-    if (packageName && affected.package?.name && affected.package.name !== packageName) continue
+    if (packageName && ecosystem) {
+      if (!matchesAffectedPackage(affected.package, packageName, ecosystem)) continue
+    } else if (packageName && affected.package?.name && affected.package.name !== packageName) {
+      continue
+    }
     const affSeverity = resolveSeverityFromEntries(affected.severity)
     if (affSeverity !== 'unknown') return affSeverity
   }
@@ -140,10 +149,6 @@ function extractReferenceUrl(vuln: OsvVulnDetail): string {
 interface OsvDetailLookupResult {
   detail: OsvVulnDetail | null
   transientError: boolean
-}
-
-function isTransientHttpStatus(status: number): boolean {
-  return status === 429 || status >= 500
 }
 
 async function fetchVulnDetail(
@@ -244,19 +249,21 @@ export async function queryOsvVulnerabilities(
 
   const resolveAliasSeverity = async (
     detail: OsvVulnDetail | null | undefined,
+    packageName?: string,
+    ecosystem?: OsvEcosystem,
   ): Promise<DependencySeverity> => {
     const firstAlias = detail?.aliases?.find(
       (alias) => alias.startsWith('GHSA-') || alias.startsWith('CVE-'),
     )
     if (!firstAlias) return 'unknown'
     if (detailsById.has(firstAlias)) {
-      return resolveDetailSeverity(detailsById.get(firstAlias))
+      return resolveDetailSeverity(detailsById.get(firstAlias), packageName, ecosystem)
     }
     if (!aliasDetailCache.has(firstAlias)) {
       const aliasResult = await fetchVulnDetail(firstAlias, fetchImpl)
       aliasDetailCache.set(firstAlias, aliasResult.detail)
     }
-    return resolveDetailSeverity(aliasDetailCache.get(firstAlias))
+    return resolveDetailSeverity(aliasDetailCache.get(firstAlias), packageName, ecosystem)
   }
 
   const seen = new Set<string>()
@@ -268,9 +275,9 @@ export async function queryOsvVulnerabilities(
     seen.add(dedupeKey)
 
     const detail = detailsById.get(match.vulnId)
-    let severity = resolveDetailSeverity(detail, match.pkg.name)
+    let severity = resolveDetailSeverity(detail, match.pkg.name, match.pkg.ecosystem)
     if (severity === 'unknown' && detail) {
-      severity = await resolveAliasSeverity(detail)
+      severity = await resolveAliasSeverity(detail, match.pkg.name, match.pkg.ecosystem)
     }
     findings.push({
       package_name: match.pkg.name,

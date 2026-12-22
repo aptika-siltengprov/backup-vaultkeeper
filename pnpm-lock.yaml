@@ -178,6 +178,9 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1194.0
         version: 3.1194.0
+      '@pandatix/js-cvss':
+        specifier: ^0.4.4
+        version: 0.4.4
       '@smithy/node-http-handler':
         specifier: ^3.3.3
         version: 3.3.3
@@ -1371,6 +1374,9 @@ packages:
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
+
+  '@pandatix/js-cvss@0.4.4':
+    resolution: {integrity: sha512-hhBbQ7IKfoRoV3QKTP9hLKJT166/e0FkeiVSLZZIEVsO7DjxVmIWhJlPvbp+RXaM4w215xghtnXQv13Ebdlj/w==}
 
   '@paralleldrive/cuid2@2.3.1':
     resolution: {integrity: sha512-XO7cAxhnTZl0Yggq6jOgjiOHhbgcO4NqFqwSmQpjK3b6TEE6Uj/jfSk6wzYyemh3+I0sHirKSetjQwn5cZktFw==}
@@ -6234,6 +6240,8 @@ snapshots:
   '@opentelemetry/api@1.9.1': {}
 
   '@oxc-project/types@0.163.0': {}
+
+  '@pandatix/js-cvss@0.4.4': {}
 
   '@paralleldrive/cuid2@2.3.1':
     dependencies:

@@ -80,7 +80,7 @@ interface RegistryLookupResult {
   transientError: boolean
 }
 
-function isTransientHttpStatus(status: number): boolean {
+export function isTransientHttpStatus(status: number): boolean {
   return status === 429 || status >= 500
 }
 
