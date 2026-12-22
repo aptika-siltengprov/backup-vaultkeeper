@@ -13,6 +13,7 @@ import {
   RiLoader2Line,
   RiPlayLine,
 } from '@remixicon/react'
+import { getOutdatedTotal, getVulnerabilityTotal } from '../lib/dependency-metrics'
 import { ECOSYSTEM_LABELS, SCHEDULE_LABELS, type DependencyTarget } from '../types/dependency-types'
 
 interface DependencyTargetListProps {
@@ -42,12 +43,8 @@ export function DependencyTargetList({
         const isSelected = target.id === selectedTargetId
         const isScanning = scanningTargetIds.has(target.id)
         const scan = target.latestSuccessScan
-        const totalVulns = scan
-          ? scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow + scan.vulnUnknown
-          : 0
-        const totalOutdated = scan
-          ? scan.outdatedMajor + scan.outdatedMinor + scan.outdatedPatch
-          : 0
+        const totalVulns = scan ? getVulnerabilityTotal(scan) : 0
+        const totalOutdated = scan ? getOutdatedTotal(scan) : 0
 
         return (
           <Card

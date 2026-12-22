@@ -4,7 +4,10 @@ import { EmptyState, ErrorState, TableSkeleton } from '@/components/shared/place
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RiAddLine, RiBox3Line, RiHistoryLine, RiKey2Line, RiShieldLine } from '@remixicon/react'
+import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { deleteDependencyTarget } from '../api/dependencies-api'
 import { useProjectDependencies } from '../hooks/use-project-dependencies'
 import { ECOSYSTEM_OPTIONS, type DependencyTarget } from '../types/dependency-types'
 import { DependencyFiltersBar } from './dependency-filters-bar'
@@ -30,10 +33,30 @@ export function ProjectDependenciesTab({
   createDialogOpen,
   onCreateDialogOpenChange,
 }: ProjectDependenciesTabProps) {
+  const router = useRouter()
   const deps = useProjectDependencies(projectId, initialTargetId)
   const [internalDialogOpen, setInternalDialogOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState<DependencyTarget | null>(null)
+  const [deletingTarget, setDeletingTarget] = useState<DependencyTarget | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [credentialsDialogOpen, setCredentialsDialogOpen] = useState(false)
+
+  const handleConfirmDelete = async () => {
+    if (!deletingTarget) return
+    setDeleting(true)
+    const result = await deleteDependencyTarget(deletingTarget.id)
+    setDeleting(false)
+
+    if (!result.success) {
+      toast.error(result.error)
+      return
+    }
+
+    toast.success(`Dependency target "${deletingTarget.name}" deleted`)
+    setDeletingTarget(null)
+    deps.refreshTargets()
+    void router.invalidate()
+  }
 
   const dialogOpen = createDialogOpen ?? internalDialogOpen
   const setDialogOpen = (open: boolean) => {
@@ -122,7 +145,7 @@ export function ProjectDependenciesTab({
                 setEditingTarget(t)
                 setDialogOpen(true)
               }}
-              onDelete={deps.setDeletingTarget}
+              onDelete={setDeletingTarget}
             />
           )}
 
@@ -138,16 +161,7 @@ export function ProjectDependenciesTab({
                   </div>
                 )}
 
-              <DependencyFiltersBar
-                search={deps.search}
-                onSearchChange={deps.setSearch}
-                updateFilter={deps.updateFilter}
-                onUpdateFilterChange={deps.setUpdateFilter}
-                scopeFilter={deps.scopeFilter}
-                onScopeFilterChange={deps.setScopeFilter}
-                severityFilter={deps.severityFilter}
-                onSeverityFilterChange={deps.setSeverityFilter}
-              />
+              <DependencyFiltersBar filters={deps.filters} onChange={deps.setFilters} />
 
               {deps.loadingSnapshot ? (
                 <TableSkeleton />
@@ -173,7 +187,7 @@ export function ProjectDependenciesTab({
                   <TabsContent value="vulnerabilities">
                     <DependencyVulnerabilitiesList
                       vulnerabilities={deps.filteredVulnerabilities}
-                      packages={deps.snapshot?.packages}
+                      packageScopeMap={deps.packageScopeMap}
                     />
                   </TabsContent>
                   <TabsContent value="packages">
@@ -200,15 +214,15 @@ export function ProjectDependenciesTab({
       <GitCredentialsDialog open={credentialsDialogOpen} onOpenChange={setCredentialsDialogOpen} />
 
       <ConfirmDialog
-        open={Boolean(deps.deletingTarget)}
+        open={Boolean(deletingTarget)}
         onOpenChange={(open) => {
-          if (!open) deps.setDeletingTarget(null)
+          if (!open) setDeletingTarget(null)
         }}
         title="Delete Dependency Target"
-        description={`Delete "${deps.deletingTarget?.name ?? ''}" and its scan history?`}
+        description={`Delete "${deletingTarget?.name ?? ''}" and its scan history?`}
         confirmText="Delete"
-        loading={deps.deleting}
-        onConfirm={() => void deps.handleConfirmDelete()}
+        loading={deleting}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </div>
   )

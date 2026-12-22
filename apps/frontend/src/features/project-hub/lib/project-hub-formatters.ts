@@ -1,3 +1,4 @@
+import { getOutdatedTotal, getVulnerabilityTotal } from '@/features/dependencies'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 
 export function formatTasksSummary(tasks: ProjectHubSummaryItem['tasks']): string {
@@ -37,14 +38,8 @@ export function formatDependenciesSummary(
   dependencies: ProjectHubSummaryItem['dependencies'],
 ): string {
   if (!dependencies.configured) return 'Not configured'
-  const totalVulns =
-    dependencies.vulnCritical +
-    dependencies.vulnHigh +
-    dependencies.vulnMedium +
-    dependencies.vulnLow +
-    dependencies.vulnUnknown
-  const totalOutdated =
-    dependencies.outdatedMajor + dependencies.outdatedMinor + dependencies.outdatedPatch
+  const totalVulns = getVulnerabilityTotal(dependencies)
+  const totalOutdated = getOutdatedTotal(dependencies)
   const vulnPart = `${totalVulns} vuln${totalVulns === 1 ? '' : 's'}`
   const outdatedPart = totalOutdated > 0 ? `${totalOutdated} outdated` : 'up to date'
   return `${vulnPart} · ${outdatedPart}`

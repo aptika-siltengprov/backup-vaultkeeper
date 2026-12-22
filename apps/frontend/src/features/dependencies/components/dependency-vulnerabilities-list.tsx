@@ -5,28 +5,26 @@ import { Card } from '@/components/ui/card'
 import { RiExternalLinkLine } from '@remixicon/react'
 import {
   buildPackageScopeMap,
+  getSeverityBadgeVariant,
   packageVersionKey,
-  type DependencyPackage,
-  type DependencySeverity,
-  type DependencyVulnerability,
-} from '../types/dependency-types'
+} from '../lib/dependency-metrics'
+import type { DependencyPackage, DependencyVulnerability } from '../types/dependency-types'
 
 interface DependencyVulnerabilitiesListProps {
   vulnerabilities: DependencyVulnerability[]
   packages?: DependencyPackage[]
-}
-
-function severityVariant(severity: DependencySeverity): 'destructive' | 'secondary' | 'outline' {
-  if (severity === 'critical' || severity === 'high') return 'destructive'
-  if (severity === 'medium') return 'secondary'
-  return 'outline'
+  packageScopeMap?: Map<string, boolean>
 }
 
 export function DependencyVulnerabilitiesList({
   vulnerabilities,
   packages = [],
+  packageScopeMap,
 }: DependencyVulnerabilitiesListProps) {
-  const scopeByPackageVersion = useMemo(() => buildPackageScopeMap(packages), [packages])
+  const scopeByPackageVersion = useMemo(
+    () => packageScopeMap ?? buildPackageScopeMap(packages),
+    [packageScopeMap, packages],
+  )
 
   if (vulnerabilities.length === 0) {
     return (
@@ -44,7 +42,7 @@ export function DependencyVulnerabilitiesList({
           <Card key={vuln.id} className="space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={severityVariant(vuln.severity)} className="uppercase">
+                <Badge variant={getSeverityBadgeVariant(vuln.severity)} className="uppercase">
                   {vuln.severity}
                 </Badge>
                 {isDev !== undefined && (

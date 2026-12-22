@@ -463,4 +463,40 @@ describe('GlobalDependenciesPage', () => {
     })
     expect(fetchSnapshotMock).toHaveBeenCalledTimes(1)
   })
+
+  it('starts polling targets that are already running on initial load', async () => {
+    vi.useFakeTimers()
+    fetchOverviewMock.mockResolvedValue({
+      ...sampleOverview,
+      targets: [
+        { ...sampleOverview.targets[0], lastScanStatus: 'running' },
+        sampleOverview.targets[1],
+      ],
+    })
+    fetchSnapshotMock.mockResolvedValueOnce({
+      target: sampleOverview.targets[0],
+      latestScan: { id: 400, status: 'success', errorMessage: null },
+      latestSuccessScan: { id: 400, status: 'success', errorMessage: null },
+      packages: [],
+      vulnerabilities: [],
+      scans: [],
+    })
+
+    render(<GlobalDependenciesPage />)
+    await act(async () => {
+      for (let i = 0; i < 6; i += 1) await Promise.resolve()
+    })
+
+    expect(screen.getByRole('button', { name: /scan web app/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /scan api service/i })).not.toBeDisabled()
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+
+    expect(fetchSnapshotMock).toHaveBeenCalledTimes(1)
+    expect(fetchSnapshotMock).toHaveBeenCalledWith(10, expect.any(AbortSignal))
+    expect(toastSuccessMock).toHaveBeenCalledWith('Scanned Web App')
+    expect(routerInvalidateMock).toHaveBeenCalledTimes(1)
+  })
 })

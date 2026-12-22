@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import type { MutationResult } from '@/services/types'
 import { fetchDependencySnapshot, triggerDependencyScan } from '../api/dependencies-api'
-import type { DependencyScanStatus, DependencySnapshot } from '../types/dependency-types'
+import type {
+  DependencyScan,
+  DependencyScanStatus,
+  DependencySnapshot,
+} from '../types/dependency-types'
 
 export const SNAPSHOT_POLL_INTERVAL_MS = 2000
+
+export interface ScanPollingAdapters {
+  fetchSnapshot?: (targetId: number, signal?: AbortSignal) => Promise<DependencySnapshot>
+  triggerScan?: (targetId: number) => Promise<MutationResult<DependencyScan>>
+  notify?: {
+    success: (message: string) => void
+    error: (message: string) => void
+  }
+}
 
 interface UseScanPollingOptions {
   formatSuccessMessage: (targetName: string) => string
@@ -13,12 +27,25 @@ interface UseScanPollingOptions {
     snapshot?: DependencySnapshot,
   ) => void
   onScanStarted?: (targetId: number) => void
+  invalidateRouter?: () => void | Promise<unknown>
+  adapters?: ScanPollingAdapters
+}
+
+const DEFAULT_NOTIFY = {
+  success: (message: string) => {
+    toast.success(message)
+  },
+  error: (message: string) => {
+    toast.error(message)
+  },
 }
 
 export function useScanPolling({
   formatSuccessMessage,
   onScanSettled,
   onScanStarted,
+  invalidateRouter,
+  adapters,
 }: UseScanPollingOptions) {
   const [scanningTargetIds, setScanningTargetIds] = useState<Set<number>>(() => new Set())
   const pollTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map())
@@ -28,11 +55,15 @@ export function useScanPolling({
   const formatSuccessRef = useRef(formatSuccessMessage)
   const onScanSettledRef = useRef(onScanSettled)
   const onScanStartedRef = useRef(onScanStarted)
+  const invalidateRouterRef = useRef(invalidateRouter)
+  const adaptersRef = useRef(adapters)
   useEffect(() => {
     formatSuccessRef.current = formatSuccessMessage
     onScanSettledRef.current = onScanSettled
     onScanStartedRef.current = onScanStarted
-  }, [formatSuccessMessage, onScanSettled, onScanStarted])
+    invalidateRouterRef.current = invalidateRouter
+    adaptersRef.current = adapters
+  }, [formatSuccessMessage, onScanSettled, onScanStarted, invalidateRouter, adapters])
 
   useEffect(() => {
     unmountedRef.current = false
@@ -91,7 +122,10 @@ export function useScanPolling({
       const controller = new AbortController()
       pollControllersRef.current.set(targetId, controller)
 
-      fetchDependencySnapshot(targetId, controller.signal)
+      const fetchSnapshotFn = adaptersRef.current?.fetchSnapshot ?? fetchDependencySnapshot
+      const notify = adaptersRef.current?.notify ?? DEFAULT_NOTIFY
+
+      fetchSnapshotFn(targetId, controller.signal)
         .then((snapshot) => {
           if (unmountedRef.current || controller.signal.aborted) return
           pollControllersRef.current.delete(targetId)
@@ -103,18 +137,21 @@ export function useScanPolling({
 
           removeScanningTarget(targetId)
           if (snapshot.latestScan?.status === 'failed') {
-            toast.error(snapshot.latestScan.errorMessage ?? 'Dependency scan failed')
+            notify.error(snapshot.latestScan.errorMessage ?? 'Dependency scan failed')
           } else if (snapshot.latestScan?.status === 'success') {
-            toast.success(formatSuccessRef.current(targetName))
+            notify.success(formatSuccessRef.current(targetName))
           }
           onScanSettledRef.current(targetId, snapshot.latestScan?.status ?? null, snapshot)
+          void invalidateRouterRef.current?.()
         })
         .catch((err: unknown) => {
           if (unmountedRef.current || controller.signal.aborted) return
           if (err instanceof DOMException && err.name === 'AbortError') return
           pollControllersRef.current.delete(targetId)
           removeScanningTarget(targetId)
-          toast.error(err instanceof Error ? err.message : 'Failed to check dependency scan status')
+          notify.error(
+            err instanceof Error ? err.message : 'Failed to check dependency scan status',
+          )
         })
     },
     [clearTargetPolling, removeScanningTarget],
@@ -150,13 +187,16 @@ export function useScanPolling({
 
   const triggerScan = useCallback(
     async (targetId: number, targetName: string) => {
+      const triggerScanFn = adaptersRef.current?.triggerScan ?? triggerDependencyScan
+      const notify = adaptersRef.current?.notify ?? DEFAULT_NOTIFY
+
       addScanningTarget(targetId)
-      const result = await triggerDependencyScan(targetId)
+      const result = await triggerScanFn(targetId)
       if (unmountedRef.current) return
 
       if (!result.success) {
         removeScanningTarget(targetId)
-        toast.error(result.error)
+        notify.error(result.error)
         return
       }
 
@@ -168,11 +208,12 @@ export function useScanPolling({
 
       removeScanningTarget(targetId)
       if (result.data.status === 'failed') {
-        toast.error(result.data.errorMessage ?? 'Dependency scan failed')
+        notify.error(result.data.errorMessage ?? 'Dependency scan failed')
       } else {
-        toast.success(formatSuccessRef.current(targetName))
+        notify.success(formatSuccessRef.current(targetName))
       }
       onScanSettledRef.current(targetId, result.data.status)
+      void invalidateRouterRef.current?.()
     },
     [addScanningTarget, removeScanningTarget, schedulePoll],
   )

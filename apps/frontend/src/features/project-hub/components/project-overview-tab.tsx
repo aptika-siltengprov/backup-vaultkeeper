@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { getOutdatedTotal, getVulnerabilityTotal } from '@/features/dependencies'
 import { MarkdownEditor } from '@/features/tasks'
 import {
   RiArrowRightLine,
@@ -61,16 +62,8 @@ export function ProjectOverviewTab({
   onSaveOverview,
   onSelectTab,
 }: ProjectOverviewTabProps) {
-  const totalVulns =
-    summary.dependencies.vulnCritical +
-    summary.dependencies.vulnHigh +
-    summary.dependencies.vulnMedium +
-    summary.dependencies.vulnLow +
-    summary.dependencies.vulnUnknown
-  const totalOutdated =
-    summary.dependencies.outdatedMajor +
-    summary.dependencies.outdatedMinor +
-    summary.dependencies.outdatedPatch
+  const totalVulns = getVulnerabilityTotal(summary.dependencies)
+  const totalOutdated = getOutdatedTotal(summary.dependencies)
 
   return (
     <div className="space-y-6">

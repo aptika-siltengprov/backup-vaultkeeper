@@ -1,5 +1,6 @@
 import { FilterPill } from '@/components/shared/filter-pill'
 import { SearchFilterPill } from '@/components/shared/search-filter-pill'
+import type { DependencySnapshotFilters } from '../lib/dependency-metrics'
 
 const UPDATE_OPTIONS = [
   { value: 'outdated', label: 'Outdated only' },
@@ -23,53 +24,38 @@ const SEVERITY_OPTIONS = [
 ]
 
 interface DependencyFiltersBarProps {
-  search: string
-  onSearchChange: (value: string) => void
-  updateFilter: string
-  onUpdateFilterChange: (value: string) => void
-  scopeFilter: string
-  onScopeFilterChange: (value: string) => void
-  severityFilter: string[]
-  onSeverityFilterChange: (value: string[]) => void
+  filters: DependencySnapshotFilters
+  onChange: (filters: DependencySnapshotFilters) => void
 }
 
-export function DependencyFiltersBar({
-  search,
-  onSearchChange,
-  updateFilter,
-  onUpdateFilterChange,
-  scopeFilter,
-  onScopeFilterChange,
-  severityFilter,
-  onSeverityFilterChange,
-}: DependencyFiltersBarProps) {
+export function DependencyFiltersBar({ filters, onChange }: DependencyFiltersBarProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SearchFilterPill
-        value={search}
-        onChange={onSearchChange}
+        value={filters.search}
+        onChange={(search) => onChange({ ...filters, search })}
         placeholder="Search packages or advisories..."
       />
       <FilterPill
         mode="single"
         title="Update"
-        value={updateFilter}
-        onChange={onUpdateFilterChange}
+        value={filters.update}
+        onChange={(update) => onChange({ ...filters, update })}
         options={UPDATE_OPTIONS}
         searchable={false}
       />
       <FilterPill
         mode="single"
         title="Scope"
-        value={scopeFilter}
-        onChange={onScopeFilterChange}
+        value={filters.scope}
+        onChange={(scope) => onChange({ ...filters, scope })}
         options={SCOPE_OPTIONS}
         searchable={false}
       />
       <FilterPill
         title="Severity"
-        value={severityFilter}
-        onChange={onSeverityFilterChange}
+        value={filters.severity}
+        onChange={(severity) => onChange({ ...filters, severity })}
         options={SEVERITY_OPTIONS}
         searchable={false}
       />

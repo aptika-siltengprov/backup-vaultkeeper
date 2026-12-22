@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePageHeader } from '@/hooks/use-page-header'
 import { fetchGlobalDependenciesOverview } from '../api/dependencies-api'
 import { useScanPolling } from '../hooks/use-scan-polling'
+import { getOutdatedTotal, getVulnerabilityTotal } from '../lib/dependency-metrics'
 import type {
   GlobalDependenciesFilter,
   GlobalDependenciesOverview,
@@ -28,10 +29,6 @@ function isEmptyFilter(filter: GlobalDependenciesFilter): boolean {
 
 export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDependenciesPageProps) {
   const router = useRouter()
-  const routerRef = useRef(router)
-  useEffect(() => {
-    routerRef.current = router
-  }, [router])
 
   const [filter, setFilter] = useState<GlobalDependenciesFilter>({})
   const [debouncedSearch, setDebouncedSearch] = useState<string | undefined>(undefined)
@@ -43,13 +40,22 @@ export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDepende
   const initialPromiseRef = useRef(initialOverviewPromise)
   const hasFetchedLiveRef = useRef(false)
 
-  const { scanningTargetIds, triggerScan } = useScanPolling({
+  const { scanningTargetIds, ensurePolling, triggerScan } = useScanPolling({
     formatSuccessMessage: (targetName) => `Scanned ${targetName}`,
+    invalidateRouter: () => router.invalidate(),
     onScanSettled: () => {
       setRefreshKey((k) => k + 1)
-      void routerRef.current.invalidate()
     },
   })
+
+  useEffect(() => {
+    if (!overview) return
+    for (const target of overview.targets) {
+      if (target.lastScanStatus === 'running') {
+        ensurePolling(target.id, target.name)
+      }
+    }
+  }, [overview, ensurePolling])
 
   useEffect(() => {
     const nextSearch = filter.search?.trim() || undefined
@@ -114,16 +120,8 @@ export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDepende
   }
 
   const totals = overview?.totals
-  const totalVulns = totals
-    ? totals.vulnCritical +
-      totals.vulnHigh +
-      totals.vulnMedium +
-      totals.vulnLow +
-      totals.vulnUnknown
-    : 0
-  const totalOutdated = totals
-    ? totals.outdatedMajor + totals.outdatedMinor + totals.outdatedPatch
-    : 0
+  const totalVulns = totals ? getVulnerabilityTotal(totals) : 0
+  const totalOutdated = totals ? getOutdatedTotal(totals) : 0
 
   return (
     <PageWrapper>

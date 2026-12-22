@@ -1,11 +1,17 @@
 import { useMemo } from 'react'
-import { RiLoader4Line, RiPlayLine } from '@remixicon/react'
+import { RiLoader2Line, RiPlayLine } from '@remixicon/react'
 import { Link } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable } from '@/components/shared/data-table'
 import { DataTableColumnHeader } from '@/components/shared/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { formatRelativeTime } from '@/lib/date'
+import {
+  getOutdatedTotal,
+  getSeverityBadgeVariant,
+  getVulnerabilityTotal,
+} from '../lib/dependency-metrics'
 import { ECOSYSTEM_LABELS, type GlobalDependencyTarget } from '../types/dependency-types'
 
 interface GlobalDependenciesTableProps {
@@ -14,40 +20,34 @@ interface GlobalDependenciesTableProps {
   onScan: (target: GlobalDependencyTarget) => void
 }
 
-function getVulnTotal(target: GlobalDependencyTarget): number {
-  return (
-    target.vulnCritical + target.vulnHigh + target.vulnMedium + target.vulnLow + target.vulnUnknown
-  )
-}
-
 function renderVulnBadges(target: GlobalDependencyTarget) {
-  if (getVulnTotal(target) === 0) {
+  if (getVulnerabilityTotal(target) === 0) {
     return <span className="text-xs text-muted-foreground">Clean</span>
   }
   return (
     <div className="flex flex-wrap gap-1">
       {target.vulnCritical > 0 && (
-        <Badge variant="destructive" className="text-xs">
+        <Badge variant={getSeverityBadgeVariant('critical')} className="text-xs">
           {target.vulnCritical} critical
         </Badge>
       )}
       {target.vulnHigh > 0 && (
-        <Badge variant="destructive" className="text-xs">
+        <Badge variant={getSeverityBadgeVariant('high')} className="text-xs">
           {target.vulnHigh} high
         </Badge>
       )}
       {target.vulnMedium > 0 && (
-        <Badge variant="secondary" className="text-xs">
+        <Badge variant={getSeverityBadgeVariant('medium')} className="text-xs">
           {target.vulnMedium} medium
         </Badge>
       )}
       {target.vulnLow > 0 && (
-        <Badge variant="outline" className="text-xs">
+        <Badge variant={getSeverityBadgeVariant('low')} className="text-xs">
           {target.vulnLow} low
         </Badge>
       )}
       {target.vulnUnknown > 0 && (
-        <Badge variant="outline" className="text-xs">
+        <Badge variant={getSeverityBadgeVariant('unknown')} className="text-xs">
           {target.vulnUnknown} unknown
         </Badge>
       )}
@@ -124,13 +124,13 @@ export function GlobalDependenciesTable({
       },
       {
         id: 'vulnerabilities',
-        accessorFn: (row) => getVulnTotal(row),
+        accessorFn: (row) => getVulnerabilityTotal(row),
         header: ({ column }) => <DataTableColumnHeader column={column} title="Vulnerabilities" />,
         cell: ({ row }) => renderVulnBadges(row.original),
       },
       {
         id: 'outdated',
-        accessorFn: (row) => row.outdatedMajor + row.outdatedMinor + row.outdatedPatch,
+        accessorFn: (row) => getOutdatedTotal(row),
         header: ({ column }) => <DataTableColumnHeader column={column} title="Outdated" />,
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">{formatOutdated(row.original)}</span>
@@ -143,14 +143,14 @@ export function GlobalDependenciesTable({
           const target = row.original
           return target.lastScanAt ? (
             <span
+              title={target.lastScanAt}
               className={
                 target.lastScanStatus === 'failed'
                   ? 'text-xs text-destructive'
                   : 'text-xs text-muted-foreground'
               }
             >
-              {target.lastScanStatus ?? 'unknown'} ·{' '}
-              {new Date(target.lastScanAt).toLocaleDateString()}
+              {target.lastScanStatus ?? 'unknown'} · {formatRelativeTime(target.lastScanAt)}
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">Never scanned</span>
@@ -173,7 +173,7 @@ export function GlobalDependenciesTable({
               onClick={() => onScan(target)}
             >
               {isScanning ? (
-                <RiLoader4Line className="mr-2 size-3.5 animate-spin" />
+                <RiLoader2Line className="mr-2 size-3.5 animate-spin" />
               ) : (
                 <RiPlayLine className="mr-2 size-3.5" />
               )}

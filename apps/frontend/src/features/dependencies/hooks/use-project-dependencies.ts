@@ -1,25 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from '@tanstack/react-router'
-import { toast } from 'sonner'
-import {
-  deleteDependencyTarget,
-  fetchDependencySnapshot,
-  fetchDependencyTargets,
-} from '../api/dependencies-api'
-import { useScanPolling } from './use-scan-polling'
+import { fetchDependencySnapshot, fetchDependencyTargets } from '../api/dependencies-api'
 import {
   buildPackageScopeMap,
-  packageVersionKey,
-  type DependencySnapshot,
-  type DependencyTarget,
-} from '../types/dependency-types'
+  DEFAULT_SNAPSHOT_FILTERS,
+  filterPackages,
+  filterVulnerabilities,
+  type DependencySnapshotFilters,
+} from '../lib/dependency-metrics'
+import type { DependencySnapshot, DependencyTarget } from '../types/dependency-types'
+import { useScanPolling } from './use-scan-polling'
 
 export function useProjectDependencies(projectId: number, initialTargetId?: number | null) {
   const router = useRouter()
-  const routerRef = useRef(router)
-  useEffect(() => {
-    routerRef.current = router
-  }, [router])
   const [targets, setTargets] = useState<DependencyTarget[]>([])
   const [loadingTargets, setLoadingTargets] = useState(true)
   const [targetsError, setTargetsError] = useState<string | null>(null)
@@ -28,17 +21,16 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
   const [snapshot, setSnapshot] = useState<DependencySnapshot | null>(null)
   const [loadingSnapshot, setLoadingSnapshot] = useState(false)
   const [snapshotError, setSnapshotError] = useState<string | null>(null)
-  const [deletingTarget, setDeletingTarget] = useState<DependencyTarget | null>(null)
-  const [deleting, setDeleting] = useState(false)
 
   const [ecosystemFilter, setEcosystemFilter] = useState('')
-  const [search, setSearch] = useState('')
-  const [updateFilter, setUpdateFilter] = useState('')
-  const [scopeFilter, setScopeFilter] = useState('')
-  const [severityFilter, setSeverityFilter] = useState<string[]>([])
+  const [filters, setFilters] = useState<DependencySnapshotFilters>(DEFAULT_SNAPSHOT_FILTERS)
 
   const [targetsRefreshKey, setTargetsRefreshKey] = useState(0)
   const [snapshotRefreshKey, setSnapshotRefreshKey] = useState(0)
+
+  const refreshTargets = useCallback(() => {
+    setTargetsRefreshKey((k) => k + 1)
+  }, [])
 
   const selectTarget = (targetId: number) => {
     if (targetId === selectedTargetId) return
@@ -104,6 +96,7 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
 
   const { scanningTargetIds, ensurePolling, triggerScan } = useScanPolling({
     formatSuccessMessage: (targetName) => `Scan completed for "${targetName}"`,
+    invalidateRouter: () => router.invalidate(),
     onScanStarted: () => {
       setTargetsRefreshKey((k) => k + 1)
       setSnapshotRefreshKey((k) => k + 1)
@@ -118,7 +111,6 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
       } else {
         setSnapshotRefreshKey((k) => k + 1)
       }
-      void routerRef.current.invalidate()
     },
   })
 
@@ -156,23 +148,6 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
     await triggerScan(target.id, target.name)
   }
 
-  const handleConfirmDelete = async () => {
-    if (!deletingTarget) return
-    setDeleting(true)
-    const result = await deleteDependencyTarget(deletingTarget.id)
-    setDeleting(false)
-
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
-
-    toast.success(`Dependency target "${deletingTarget.name}" deleted`)
-    setDeletingTarget(null)
-    setTargetsRefreshKey((k) => k + 1)
-    void router.invalidate()
-  }
-
   const handleTargetSaved = (saved: DependencyTarget) => {
     selectTarget(saved.id)
     setTargetsRefreshKey((k) => k + 1)
@@ -191,49 +166,20 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
       ? snapshot
       : null
 
-  const filteredPackages = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    return (currentSnapshot?.packages ?? []).filter((pkg) => {
-      if (query && !pkg.name.toLowerCase().includes(query)) return false
-      if (updateFilter === 'outdated' && pkg.updateType === 'none') return false
-      if (updateFilter && updateFilter !== 'outdated' && pkg.updateType !== updateFilter) {
-        return false
-      }
-      if (scopeFilter === 'dev' && !pkg.isDev) return false
-      if (scopeFilter === 'runtime' && pkg.isDev) return false
-      return true
-    })
-  }, [currentSnapshot, search, updateFilter, scopeFilter])
+  const filteredPackages = useMemo(
+    () => filterPackages(currentSnapshot?.packages ?? [], filters),
+    [currentSnapshot, filters],
+  )
 
   const packageScopeMap = useMemo(
     () => buildPackageScopeMap(currentSnapshot?.packages ?? []),
     [currentSnapshot],
   )
 
-  const filteredVulnerabilities = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    return (currentSnapshot?.vulnerabilities ?? []).filter((vuln) => {
-      if (severityFilter.length > 0 && !severityFilter.includes(vuln.severity)) return false
-      if (scopeFilter === 'dev' || scopeFilter === 'runtime') {
-        const isDev = packageScopeMap.get(
-          packageVersionKey(vuln.packageName, vuln.installedVersion),
-        )
-        if (isDev !== undefined) {
-          if (scopeFilter === 'dev' && !isDev) return false
-          if (scopeFilter === 'runtime' && isDev) return false
-        }
-      }
-      if (
-        query &&
-        !vuln.packageName.toLowerCase().includes(query) &&
-        !vuln.advisoryId.toLowerCase().includes(query) &&
-        !(vuln.summary ?? '').toLowerCase().includes(query)
-      ) {
-        return false
-      }
-      return true
-    })
-  }, [currentSnapshot, search, severityFilter, scopeFilter, packageScopeMap])
+  const filteredVulnerabilities = useMemo(
+    () => filterVulnerabilities(currentSnapshot?.vulnerabilities ?? [], filters, packageScopeMap),
+    [currentSnapshot, filters, packageScopeMap],
+  )
 
   return {
     targets,
@@ -248,21 +194,13 @@ export function useProjectDependencies(projectId: number, initialTargetId?: numb
     loadingSnapshot: isSnapshotLoading,
     snapshotError,
     scanningTargetIds,
-    deletingTarget,
-    setDeletingTarget,
-    deleting,
-    search,
-    setSearch,
-    updateFilter,
-    setUpdateFilter,
-    scopeFilter,
-    setScopeFilter,
-    severityFilter,
-    setSeverityFilter,
+    filters,
+    setFilters,
+    packageScopeMap,
     filteredPackages,
     filteredVulnerabilities,
+    refreshTargets,
     handleScan,
-    handleConfirmDelete,
     handleTargetSaved,
   }
 }

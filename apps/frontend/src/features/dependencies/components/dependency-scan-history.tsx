@@ -2,6 +2,7 @@ import { EmptyState } from '@/components/shared/placeholder-states'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { formatRelativeTime } from '@/lib/date'
+import { getOutdatedTotal, getVulnerabilityTotal } from '../lib/dependency-metrics'
 import type { DependencyScan } from '../types/dependency-types'
 
 interface DependencyScanHistoryProps {
@@ -16,9 +17,8 @@ export function DependencyScanHistory({ scans }: DependencyScanHistoryProps) {
   return (
     <div className="space-y-2">
       {scans.map((scan) => {
-        const totalVulns =
-          scan.vulnCritical + scan.vulnHigh + scan.vulnMedium + scan.vulnLow + scan.vulnUnknown
-        const totalOutdated = scan.outdatedMajor + scan.outdatedMinor + scan.outdatedPatch
+        const totalVulns = getVulnerabilityTotal(scan)
+        const totalOutdated = getOutdatedTotal(scan)
 
         return (
           <Card key={scan.id} className="space-y-2 p-4">
