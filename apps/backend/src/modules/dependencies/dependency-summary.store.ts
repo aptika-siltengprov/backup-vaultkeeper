@@ -3,16 +3,31 @@ import { listProjects } from '../projects/index.js'
 import type {
   DependenciesProjectSummary,
   DependencyScanStatus,
-  DependencyScanSummary,
   GlobalDependenciesOverviewResponse,
   GlobalDependenciesQuery,
   GlobalDependenciesTotals,
   GlobalDependencyTargetRecord,
 } from './dependencies.schemas.js'
-import type { ScanSummaryRow, TargetRow } from './dependency-targets.store.js'
+import {
+  getLatestScanRowsByTargetIds,
+  toScanSummary,
+  type ScanCountRow,
+  type TargetRow,
+} from './dependency-targets.store.js'
 
-interface ScanCountRow extends ScanSummaryRow {
-  target_id: number
+const SCAN_STATUS_RANK: Record<DependencyScanStatus, number> = {
+  failed: 3,
+  running: 2,
+  success: 1,
+}
+
+function pickWorstScanStatus(
+  current: DependencyScanStatus | null,
+  next: DependencyScanStatus | null,
+): DependencyScanStatus | null {
+  if (next === null) return current
+  if (current === null) return next
+  return SCAN_STATUS_RANK[next] > SCAN_STATUS_RANK[current] ? next : current
 }
 
 interface ScanCounts {
@@ -69,59 +84,6 @@ function createEmptyTotals(): GlobalDependenciesTotals {
   }
 }
 
-function getLatestScansByTargetIds(
-  targetIds: number[],
-  onlySuccess: boolean,
-): Map<number, ScanCountRow> {
-  const result = new Map<number, ScanCountRow>()
-  if (targetIds.length === 0) return result
-
-  const placeholders = targetIds.map(() => '?').join(', ')
-  const statusClause = onlySuccess ? "AND status = 'success'" : ''
-  const rows = db
-    .prepare(
-      `SELECT id, target_id, status, trigger_type, commit_sha, lockfile_type,
-              total_packages, direct_packages,
-              outdated_major, outdated_minor, outdated_patch,
-              vuln_critical, vuln_high, vuln_medium, vuln_low, vuln_unknown,
-              error_message, started_at, finished_at
-       FROM dependency_scans
-       WHERE target_id IN (${placeholders}) ${statusClause}
-       ORDER BY id DESC`,
-    )
-    .all(...targetIds) as ScanCountRow[]
-
-  for (const row of rows) {
-    if (!result.has(row.target_id)) {
-      result.set(row.target_id, row)
-    }
-  }
-  return result
-}
-
-function toScanSummary(row: ScanCountRow): DependencyScanSummary {
-  return {
-    id: row.id,
-    status: row.status,
-    trigger_type: row.trigger_type,
-    commit_sha: row.commit_sha,
-    lockfile_type: row.lockfile_type,
-    total_packages: row.total_packages,
-    direct_packages: row.direct_packages,
-    outdated_major: row.outdated_major,
-    outdated_minor: row.outdated_minor,
-    outdated_patch: row.outdated_patch,
-    vuln_critical: row.vuln_critical,
-    vuln_high: row.vuln_high,
-    vuln_medium: row.vuln_medium,
-    vuln_low: row.vuln_low,
-    vuln_unknown: row.vuln_unknown,
-    error_message: row.error_message,
-    started_at: row.started_at,
-    finished_at: row.finished_at,
-  }
-}
-
 export function getDependenciesSummariesByProjectIds(
   projectIds: number[],
 ): Map<number, DependenciesProjectSummary> {
@@ -148,7 +110,7 @@ export function getDependenciesSummariesByProjectIds(
 
   if (targets.length === 0) return result
 
-  const latestSuccessMap = getLatestScansByTargetIds(
+  const latestSuccessMap = getLatestScanRowsByTargetIds(
     targets.map((t) => t.id),
     true,
   )
@@ -167,8 +129,8 @@ export function getDependenciesSummariesByProjectIds(
 
     if (target.last_scan_at && (!entry.last_scan_at || target.last_scan_at > entry.last_scan_at)) {
       entry.last_scan_at = target.last_scan_at
-      entry.last_scan_status = target.last_scan_status
     }
+    entry.last_scan_status = pickWorstScanStatus(entry.last_scan_status, target.last_scan_status)
   }
 
   return result
@@ -238,8 +200,8 @@ export function listGlobalDependencyTargets(
     .all(...candidateProjectIds) as TargetRow[]
 
   const targetIds = rows.map((r) => r.id)
-  const latestScanMap = getLatestScansByTargetIds(targetIds, false)
-  const latestSuccessMap = getLatestScansByTargetIds(targetIds, true)
+  const latestScanMap = getLatestScanRowsByTargetIds(targetIds, false)
+  const latestSuccessMap = getLatestScanRowsByTargetIds(targetIds, true)
   const searchLower = query.search?.trim().toLowerCase() ?? ''
 
   const targets: GlobalDependencyTargetRecord[] = []
@@ -273,6 +235,7 @@ export function listGlobalDependencyTargets(
       project_name: project.name,
       project_key: project.key,
       latest_scan: latestScan ? toScanSummary(latestScan) : null,
+      latest_success_scan: goodScan ? toScanSummary(goodScan) : null,
       outdated_major: goodScan?.outdated_major ?? 0,
       outdated_minor: goodScan?.outdated_minor ?? 0,
       outdated_patch: goodScan?.outdated_patch ?? 0,

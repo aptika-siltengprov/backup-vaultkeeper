@@ -172,6 +172,7 @@ export interface DependencyTargetRecord {
   created_at: string
   updated_at: string
   latest_scan: DependencyScanSummary | null
+  latest_success_scan: DependencyScanSummary | null
 }
 
 export interface DependencyScanRecord extends DependencyScanSummary {
@@ -207,6 +208,7 @@ export interface DependencyVulnerabilityRecord {
 export interface DependencySnapshotResponse {
   target: DependencyTargetRecord
   latest_scan: DependencyScanRecord | null
+  latest_success_scan: DependencyScanRecord | null
   packages: DependencyPackageRecord[]
   vulnerabilities: DependencyVulnerabilityRecord[]
   scans: DependencyScanRecord[]

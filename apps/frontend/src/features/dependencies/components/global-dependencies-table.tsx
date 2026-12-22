@@ -78,7 +78,14 @@ export function GlobalDependenciesTable({
           const sourceLabel = target.repoUrl ?? target.localPath ?? ''
           return (
             <div>
-              <div className="font-medium text-sm">{target.name}</div>
+              <Link
+                to="/projects/$projectId"
+                params={{ projectId: String(target.projectId) }}
+                search={{ tab: 'dependencies', targetId: target.id }}
+                className="font-medium text-sm hover:underline"
+              >
+                {target.name}
+              </Link>
               {sourceLabel ? (
                 <div className="text-xs text-muted-foreground truncate max-w-xs">{sourceLabel}</div>
               ) : null}

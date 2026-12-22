@@ -82,6 +82,7 @@ const gitTarget: DependencyTarget = {
     startedAt: '2026-12-20T10:00:00.000Z',
     finishedAt: '2026-12-20T10:00:05.000Z',
   },
+  latestSuccessScan: null,
 }
 
 const gitSnapshot: DependencySnapshot = {
@@ -91,6 +92,7 @@ const gitSnapshot: DependencySnapshot = {
     targetId: 21,
     commitSha: 'abc1234567890def',
   },
+  latestSuccessScan: null,
   packages: [],
   vulnerabilities: [],
   scans: [

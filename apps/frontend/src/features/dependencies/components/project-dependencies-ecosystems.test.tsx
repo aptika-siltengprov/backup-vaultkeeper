@@ -60,6 +60,7 @@ const nodeTarget: DependencyTarget = {
     startedAt: '2026-12-20T10:00:00.000Z',
     finishedAt: '2026-12-20T10:00:02.000Z',
   },
+  latestSuccessScan: null,
 }
 
 const goTarget: DependencyTarget = {
@@ -95,6 +96,7 @@ const phpTarget: DependencyTarget = {
 const goSnapshot: DependencySnapshot = {
   target: goTarget,
   latestScan: { ...goTarget.latestScan!, targetId: 2, commitSha: null },
+  latestSuccessScan: null,
   packages: [
     {
       id: 10,
@@ -128,6 +130,7 @@ const goSnapshot: DependencySnapshot = {
 const emptySnapshot = (target: DependencyTarget): DependencySnapshot => ({
   target,
   latestScan: { ...target.latestScan!, targetId: target.id, commitSha: null },
+  latestSuccessScan: null,
   packages: [],
   vulnerabilities: [],
   scans: [],

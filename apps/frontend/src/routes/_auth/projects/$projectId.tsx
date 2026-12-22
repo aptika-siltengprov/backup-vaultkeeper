@@ -34,6 +34,7 @@ const projectSearchSchema = z.object({
     .optional(),
   view: z.enum(['board', 'table', 'milestones', 'jobs', 'keys']).optional(),
   task: z.string().optional(),
+  targetId: z.coerce.number().int().positive().optional(),
 })
 
 function resolveTabAndView(
@@ -152,6 +153,7 @@ function ProjectDetailPage() {
               milestonesPromise={milestonesPromise}
               activeTab={activeTab}
               tasksView={tasksView}
+              initialTargetId={search.targetId}
               onTabChange={handleTabChange}
               onTasksViewChange={handleTasksViewChange}
               onSelectTask={handleSelectTask}

@@ -44,6 +44,7 @@ interface ProjectHubDetailContentProps {
   milestonesPromise?: Promise<MilestoneWithCounts[]>
   activeTab: ProjectHubTab
   tasksView: TasksSubView
+  initialTargetId?: number
   onTabChange: (tab: ProjectHubTab) => void
   onTasksViewChange: (view: TasksSubView) => void
   onSelectTask: (task: TaskRecord) => void
@@ -58,6 +59,7 @@ export function ProjectHubDetailContent({
   milestonesPromise,
   activeTab,
   tasksView,
+  initialTargetId,
   onTabChange,
   onTasksViewChange,
   onSelectTask,
@@ -290,6 +292,7 @@ export function ProjectHubDetailContent({
           <ProjectDependenciesTab
             projectId={project.id}
             isArchived={isArchived}
+            initialTargetId={initialTargetId}
             createDialogOpen={dependenciesAddTargetOpen}
             onCreateDialogOpenChange={setDependenciesAddTargetOpen}
           />

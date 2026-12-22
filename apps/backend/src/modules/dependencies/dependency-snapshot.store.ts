@@ -106,9 +106,19 @@ export function getTargetSnapshot(targetId: number): DependencySnapshotResponse 
     )
     .all(targetId) as VulnerabilityRow[]
 
+  const latestSuccessScan = db
+    .prepare(
+      `SELECT * FROM dependency_scans
+       WHERE target_id = ? AND status = 'success'
+       ORDER BY id DESC
+       LIMIT 1`,
+    )
+    .get(targetId) as DependencyScanRecord | undefined
+
   return {
     target,
     latest_scan: scans[0] ?? null,
+    latest_success_scan: latestSuccessScan ?? null,
     packages: pkgRows.map(mapPackageRow),
     vulnerabilities: vulnRows.map(mapVulnerabilityRow),
     scans,

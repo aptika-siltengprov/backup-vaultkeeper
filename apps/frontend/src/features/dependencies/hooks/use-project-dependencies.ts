@@ -11,7 +11,7 @@ import type { DependencySnapshot, DependencyTarget } from '../types/dependency-t
 
 const SNAPSHOT_POLL_INTERVAL_MS = 2000
 
-export function useProjectDependencies(projectId: number) {
+export function useProjectDependencies(projectId: number, initialTargetId?: number | null) {
   const router = useRouter()
   const routerRef = useRef(router)
   useEffect(() => {
@@ -20,7 +20,7 @@ export function useProjectDependencies(projectId: number) {
   const [targets, setTargets] = useState<DependencyTarget[]>([])
   const [loadingTargets, setLoadingTargets] = useState(true)
   const [targetsError, setTargetsError] = useState<string | null>(null)
-  const [selectedTargetId, setSelectedTargetId] = useState<number | null>(null)
+  const [selectedTargetId, setSelectedTargetId] = useState<number | null>(initialTargetId ?? null)
 
   const [snapshot, setSnapshot] = useState<DependencySnapshot | null>(null)
   const [loadingSnapshot, setLoadingSnapshot] = useState(false)
@@ -47,29 +47,41 @@ export function useProjectDependencies(projectId: number) {
     setLoadingSnapshot(true)
   }
 
+  const [prevInitialTargetId, setPrevInitialTargetId] = useState(initialTargetId)
+  if (initialTargetId !== prevInitialTargetId) {
+    setPrevInitialTargetId(initialTargetId)
+    if (initialTargetId !== undefined && initialTargetId !== null) {
+      setSelectedTargetId(initialTargetId)
+    }
+  }
+
   useEffect(() => {
-    let active = true
-    fetchDependencyTargets(projectId)
+    const controller = new AbortController()
+    fetchDependencyTargets(projectId, controller.signal)
       .then((items) => {
-        if (!active) return
+        if (controller.signal.aborted) return
         setTargets(items)
         setTargetsError(null)
         setSelectedTargetId((prev) => {
           if (prev && items.some((t) => t.id === prev)) return prev
+          if (initialTargetId && items.some((t) => t.id === initialTargetId)) {
+            return initialTargetId
+          }
           return items[0]?.id ?? null
         })
       })
       .catch((err) => {
-        if (!active) return
+        if (controller.signal.aborted) return
+        if (err instanceof DOMException && err.name === 'AbortError') return
         setTargetsError(err instanceof Error ? err.message : 'Failed to load dependency targets')
       })
       .finally(() => {
-        if (active) setLoadingTargets(false)
+        if (!controller.signal.aborted) setLoadingTargets(false)
       })
     return () => {
-      active = false
+      controller.abort()
     }
-  }, [projectId, targetsRefreshKey])
+  }, [projectId, targetsRefreshKey, initialTargetId])
 
   const filteredTargets = useMemo(() => {
     if (!ecosystemFilter) return targets
@@ -211,6 +223,8 @@ export function useProjectDependencies(projectId: number) {
   const handleTargetSaved = (saved: DependencyTarget) => {
     selectTarget(saved.id)
     setTargetsRefreshKey((k) => k + 1)
+    setSnapshotRefreshKey((k) => k + 1)
+    void router.invalidate()
   }
 
   const isSnapshotLoading =
@@ -241,8 +255,9 @@ export function useProjectDependencies(projectId: number) {
   const packageScopeMap = useMemo(() => {
     const map = new Map<string, boolean>()
     for (const pkg of currentSnapshot?.packages ?? []) {
-      const existing = map.get(pkg.name)
-      map.set(pkg.name, existing === false ? false : pkg.isDev)
+      const key = `${pkg.name}@${pkg.currentVersion}`
+      const existing = map.get(key)
+      map.set(key, existing === false ? false : pkg.isDev)
     }
     return map
   }, [currentSnapshot])
@@ -252,7 +267,7 @@ export function useProjectDependencies(projectId: number) {
     return (currentSnapshot?.vulnerabilities ?? []).filter((vuln) => {
       if (severityFilter.length > 0 && !severityFilter.includes(vuln.severity)) return false
       if (scopeFilter === 'dev' || scopeFilter === 'runtime') {
-        const isDev = packageScopeMap.get(vuln.packageName)
+        const isDev = packageScopeMap.get(`${vuln.packageName}@${vuln.installedVersion}`)
         if (isDev !== undefined) {
           if (scopeFilter === 'dev' && !isDev) return false
           if (scopeFilter === 'runtime' && isDev) return false

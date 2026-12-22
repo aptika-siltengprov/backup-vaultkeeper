@@ -18,6 +18,7 @@ import { GitCredentialsDialog } from './git-credentials-dialog'
 interface ProjectDependenciesTabProps {
   projectId: number
   isArchived?: boolean
+  initialTargetId?: number
   createDialogOpen?: boolean
   onCreateDialogOpenChange?: (open: boolean) => void
 }
@@ -25,10 +26,11 @@ interface ProjectDependenciesTabProps {
 export function ProjectDependenciesTab({
   projectId,
   isArchived = false,
+  initialTargetId,
   createDialogOpen,
   onCreateDialogOpenChange,
 }: ProjectDependenciesTabProps) {
-  const deps = useProjectDependencies(projectId)
+  const deps = useProjectDependencies(projectId, initialTargetId)
   const [internalDialogOpen, setInternalDialogOpen] = useState(false)
   const [editingTarget, setEditingTarget] = useState<DependencyTarget | null>(null)
   const [credentialsDialogOpen, setCredentialsDialogOpen] = useState(false)
@@ -169,7 +171,10 @@ export function ProjectDependenciesTab({
                   </TabsList>
 
                   <TabsContent value="vulnerabilities">
-                    <DependencyVulnerabilitiesList vulnerabilities={deps.filteredVulnerabilities} />
+                    <DependencyVulnerabilitiesList
+                      vulnerabilities={deps.filteredVulnerabilities}
+                      packages={deps.snapshot?.packages}
+                    />
                   </TabsContent>
                   <TabsContent value="packages">
                     <DependencyPackagesTable packages={deps.filteredPackages} />

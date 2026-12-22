@@ -57,28 +57,80 @@ export interface ScanSummaryRow {
   finished_at: string | null
 }
 
-function getLatestScanSummaryForTarget(targetId: number): DependencyScanSummary | null {
-  const row = db
+export interface ScanCountRow extends ScanSummaryRow {
+  target_id: number
+}
+
+export function getLatestScanRowsByTargetIds(
+  targetIds: number[],
+  onlySuccess: boolean,
+): Map<number, ScanCountRow> {
+  const result = new Map<number, ScanCountRow>()
+  if (targetIds.length === 0) return result
+
+  const placeholders = targetIds.map(() => '?').join(', ')
+  const statusClause = onlySuccess ? "AND status = 'success'" : ''
+  const rows = db
     .prepare(
-      `SELECT id, status, trigger_type, commit_sha, lockfile_type,
+      `SELECT id, target_id, status, trigger_type, commit_sha, lockfile_type,
               total_packages, direct_packages,
               outdated_major, outdated_minor, outdated_patch,
               vuln_critical, vuln_high, vuln_medium, vuln_low, vuln_unknown,
               error_message, started_at, finished_at
-       FROM dependency_scans
-       WHERE target_id = ? AND status = 'success'
-       ORDER BY id DESC
-       LIMIT 1`,
+       FROM (
+         SELECT id, target_id, status, trigger_type, commit_sha, lockfile_type,
+                total_packages, direct_packages,
+                outdated_major, outdated_minor, outdated_patch,
+                vuln_critical, vuln_high, vuln_medium, vuln_low, vuln_unknown,
+                error_message, started_at, finished_at,
+                ROW_NUMBER() OVER (PARTITION BY target_id ORDER BY id DESC) AS rn
+         FROM dependency_scans
+         WHERE target_id IN (${placeholders}) ${statusClause}
+       )
+       WHERE rn = 1`,
     )
-    .get(targetId) as ScanSummaryRow | undefined
+    .all(...targetIds) as ScanCountRow[]
 
-  return row ?? null
+  for (const row of rows) {
+    result.set(row.target_id, row)
+  }
+  return result
 }
 
-function mapTargetRow(row: TargetRow): DependencyTargetRecord {
+export function toScanSummary(row: ScanCountRow): DependencyScanSummary {
+  return {
+    id: row.id,
+    status: row.status,
+    trigger_type: row.trigger_type,
+    commit_sha: row.commit_sha,
+    lockfile_type: row.lockfile_type,
+    total_packages: row.total_packages,
+    direct_packages: row.direct_packages,
+    outdated_major: row.outdated_major,
+    outdated_minor: row.outdated_minor,
+    outdated_patch: row.outdated_patch,
+    vuln_critical: row.vuln_critical,
+    vuln_high: row.vuln_high,
+    vuln_medium: row.vuln_medium,
+    vuln_low: row.vuln_low,
+    vuln_unknown: row.vuln_unknown,
+    error_message: row.error_message,
+    started_at: row.started_at,
+    finished_at: row.finished_at,
+  }
+}
+
+function mapTargetRow(
+  row: TargetRow,
+  latestScanMap: Map<number, ScanCountRow>,
+  latestSuccessMap: Map<number, ScanCountRow>,
+): DependencyTargetRecord {
+  const latestScan = latestScanMap.get(row.id)
+  const latestSuccessScan = latestSuccessMap.get(row.id)
   return {
     ...row,
-    latest_scan: getLatestScanSummaryForTarget(row.id),
+    latest_scan: latestScan ? toScanSummary(latestScan) : null,
+    latest_success_scan: latestSuccessScan ? toScanSummary(latestSuccessScan) : null,
   }
 }
 
@@ -101,7 +153,10 @@ export function listTargetsByProject(projectId: number): DependencyTargetRecord[
       'SELECT * FROM dependency_targets WHERE project_id = ? ORDER BY created_at ASC, id ASC',
     )
     .all(projectId) as TargetRow[]
-  return rows.map(mapTargetRow)
+  const targetIds = rows.map((row) => row.id)
+  const latestScanMap = getLatestScanRowsByTargetIds(targetIds, false)
+  const latestSuccessMap = getLatestScanRowsByTargetIds(targetIds, true)
+  return rows.map((row) => mapTargetRow(row, latestScanMap, latestSuccessMap))
 }
 
 export function getTargetById(targetId: number): DependencyTargetRecord {
@@ -110,7 +165,9 @@ export function getTargetById(targetId: number): DependencyTargetRecord {
   if (!row) {
     throw new AppError('Dependency target not found', 404)
   }
-  return mapTargetRow(row)
+  const latestScanMap = getLatestScanRowsByTargetIds([row.id], false)
+  const latestSuccessMap = getLatestScanRowsByTargetIds([row.id], true)
+  return mapTargetRow(row, latestScanMap, latestSuccessMap)
 }
 
 function validateTargetSourceFields(

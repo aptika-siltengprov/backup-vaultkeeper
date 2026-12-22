@@ -1,7 +1,9 @@
 import { ErrorState } from '@/components/shared/placeholder-states'
-import { GlobalDependenciesPage } from '@/features/dependencies'
-import { fetchGlobalDependenciesOverview } from '@/features/dependencies/api/dependencies-api'
-import type { GlobalDependenciesOverview } from '@/features/dependencies/types/dependency-types'
+import {
+  fetchGlobalDependenciesOverview,
+  GlobalDependenciesPage,
+  type GlobalDependenciesOverview,
+} from '@/features/dependencies'
 import { createFileRoute, useLoaderData } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_auth/dependencies')({

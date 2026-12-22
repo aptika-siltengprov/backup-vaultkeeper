@@ -1,7 +1,13 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { MarkdownEditor } from '@/features/tasks'
-import { RiArrowRightLine, RiDatabase2Line, RiPulseLine, RiTaskLine } from '@remixicon/react'
+import {
+  RiArrowRightLine,
+  RiDatabase2Line,
+  RiPulseLine,
+  RiShieldLine,
+  RiTaskLine,
+} from '@remixicon/react'
 import type { ProjectHubSummaryItem } from '../types/project-hub'
 
 export type ProjectHubTab = 'overview' | 'tasks' | 'backups' | 'uptime' | 'dependencies'
@@ -55,9 +61,20 @@ export function ProjectOverviewTab({
   onSaveOverview,
   onSelectTab,
 }: ProjectOverviewTabProps) {
+  const totalVulns =
+    summary.dependencies.vulnCritical +
+    summary.dependencies.vulnHigh +
+    summary.dependencies.vulnMedium +
+    summary.dependencies.vulnLow +
+    summary.dependencies.vulnUnknown
+  const totalOutdated =
+    summary.dependencies.outdatedMajor +
+    summary.dependencies.outdatedMinor +
+    summary.dependencies.outdatedPatch
+
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryTile
           title="Tasks"
           icon={<RiTaskLine className="h-4 w-4 text-muted-foreground" />}
@@ -82,6 +99,21 @@ export function ProjectOverviewTab({
           primary={summary.uptime.health}
           secondary={`${summary.uptime.monitorsUp}/${summary.uptime.monitorsTotal} monitors up`}
           onOpen={() => onSelectTab('uptime')}
+        />
+        <SummaryTile
+          title="Dependencies"
+          icon={<RiShieldLine className="h-4 w-4 text-muted-foreground" />}
+          primary={
+            summary.dependencies.configured
+              ? `${totalVulns} vuln${totalVulns === 1 ? '' : 's'}`
+              : 'Not configured'
+          }
+          secondary={
+            summary.dependencies.configured
+              ? `${totalOutdated} outdated · ${summary.dependencies.targetCount} target${summary.dependencies.targetCount === 1 ? '' : 's'}`
+              : 'No targets configured'
+          }
+          onOpen={() => onSelectTab('dependencies')}
         />
       </div>
 

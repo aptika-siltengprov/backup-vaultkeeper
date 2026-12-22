@@ -15,19 +15,36 @@ import { GitCredentialsDialog } from './git-credentials-dialog'
 import { GlobalDependenciesFilters } from './global-dependencies-filters'
 import { GlobalDependenciesTable } from './global-dependencies-table'
 
+const SEARCH_DEBOUNCE_MS = 250
+
 interface GlobalDependenciesPageProps {
   initialOverviewPromise?: Promise<GlobalDependenciesOverview>
 }
 
+function isEmptyFilter(filter: GlobalDependenciesFilter): boolean {
+  return !filter.ecosystem && !filter.projectId && !filter.severity && !filter.search?.trim()
+}
+
 export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDependenciesPageProps) {
   const [filter, setFilter] = useState<GlobalDependenciesFilter>({})
+  const [debouncedSearch, setDebouncedSearch] = useState<string | undefined>(undefined)
   const [overview, setOverview] = useState<GlobalDependenciesOverview | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [scanningTargetId, setScanningTargetId] = useState<number | null>(null)
   const [credentialsOpen, setCredentialsOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
-  const consumedInitialRef = useRef(false)
+  const initialPromiseRef = useRef(initialOverviewPromise)
+  const hasFetchedLiveRef = useRef(false)
+
+  useEffect(() => {
+    const nextSearch = filter.search?.trim() || undefined
+    if (nextSearch === debouncedSearch) return
+    const timer = setTimeout(() => {
+      setDebouncedSearch(nextSearch)
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [filter.search, debouncedSearch])
 
   usePageHeader({
     title: 'Dependencies',
@@ -41,13 +58,24 @@ export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDepende
   })
 
   useEffect(() => {
+    const effectiveFilter: GlobalDependenciesFilter = {
+      ecosystem: filter.ecosystem,
+      projectId: filter.projectId,
+      severity: filter.severity,
+      search: debouncedSearch,
+    }
     const controller = new AbortController()
     let request: Promise<GlobalDependenciesOverview>
-    if (initialOverviewPromise && !consumedInitialRef.current && refreshKey === 0) {
-      consumedInitialRef.current = true
-      request = initialOverviewPromise
+    if (
+      initialPromiseRef.current &&
+      !hasFetchedLiveRef.current &&
+      refreshKey === 0 &&
+      isEmptyFilter(effectiveFilter)
+    ) {
+      request = initialPromiseRef.current
     } else {
-      request = fetchGlobalDependenciesOverview(filter, controller.signal)
+      hasFetchedLiveRef.current = true
+      request = fetchGlobalDependenciesOverview(effectiveFilter, controller.signal)
     }
 
     request
@@ -65,7 +93,7 @@ export function GlobalDependenciesPage({ initialOverviewPromise }: GlobalDepende
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [filter, refreshKey, initialOverviewPromise])
+  }, [filter.ecosystem, filter.projectId, filter.severity, debouncedSearch, refreshKey])
 
   const handleScan = async (target: GlobalDependencyTarget) => {
     setScanningTargetId(target.id)

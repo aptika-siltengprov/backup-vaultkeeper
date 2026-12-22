@@ -67,6 +67,7 @@ const scheduledTarget: DependencyTarget = {
     startedAt: '2026-12-20T10:00:00.000Z',
     finishedAt: '2026-12-20T10:00:04.000Z',
   },
+  latestSuccessScan: null,
 }
 
 const snapshotWithMixedTriggers: DependencySnapshot = {
@@ -75,6 +76,7 @@ const snapshotWithMixedTriggers: DependencySnapshot = {
     ...scheduledTarget.latestScan!,
     targetId: 30,
   },
+  latestSuccessScan: null,
   packages: [],
   vulnerabilities: [],
   scans: [

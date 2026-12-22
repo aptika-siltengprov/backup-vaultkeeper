@@ -70,6 +70,7 @@ export interface RawDependencyTargetResponse {
   created_at: string
   updated_at: string
   latest_scan: RawDependencyScanSummary | null
+  latest_success_scan?: RawDependencyScanSummary | null
 }
 
 export interface RawDependencyScanResponse extends RawDependencyScanSummary {
@@ -105,6 +106,7 @@ export interface RawDependencyVulnerabilityResponse {
 export interface RawDependencySnapshotResponse {
   target: RawDependencyTargetResponse
   latest_scan: RawDependencyScanResponse | null
+  latest_success_scan?: RawDependencyScanResponse | null
   packages: RawDependencyPackageResponse[]
   vulnerabilities: RawDependencyVulnerabilityResponse[]
   scans: RawDependencyScanResponse[]
@@ -148,6 +150,7 @@ export interface DependencyTarget {
   createdAt: string
   updatedAt: string
   latestScan: DependencyScanSummary | null
+  latestSuccessScan: DependencyScanSummary | null
 }
 
 export interface DependencyScan extends DependencyScanSummary {
@@ -183,6 +186,7 @@ export interface DependencyVulnerability {
 export interface DependencySnapshot {
   target: DependencyTarget
   latestScan: DependencyScan | null
+  latestSuccessScan: DependencyScan | null
   packages: DependencyPackage[]
   vulnerabilities: DependencyVulnerability[]
   scans: DependencyScan[]
@@ -237,6 +241,7 @@ export function mapTargetResponse(raw: RawDependencyTargetResponse): DependencyT
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
     latestScan: raw.latest_scan ? mapScanSummary(raw.latest_scan) : null,
+    latestSuccessScan: raw.latest_success_scan ? mapScanSummary(raw.latest_success_scan) : null,
   }
 }
 
@@ -275,6 +280,7 @@ export function mapSnapshotResponse(raw: RawDependencySnapshotResponse): Depende
   return {
     target: mapTargetResponse(raw.target),
     latestScan: raw.latest_scan ? mapScanResponse(raw.latest_scan) : null,
+    latestSuccessScan: raw.latest_success_scan ? mapScanResponse(raw.latest_success_scan) : null,
     packages: raw.packages.map(mapPackageResponse),
     vulnerabilities: raw.vulnerabilities.map(mapVulnerabilityResponse),
     scans: raw.scans.map(mapScanResponse),

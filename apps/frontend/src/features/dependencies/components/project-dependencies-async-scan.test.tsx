@@ -55,6 +55,7 @@ const makeTarget = (id: number, name: string): DependencyTarget => ({
   createdAt: '2026-12-20T09:00:00.000Z',
   updatedAt: '2026-12-20T09:00:00.000Z',
   latestScan: null,
+  latestSuccessScan: null,
 })
 
 const makeScan = (
@@ -87,6 +88,7 @@ const makeScan = (
 const makeSnapshot = (target: DependencyTarget, scan: DependencyScan): DependencySnapshot => ({
   target,
   latestScan: scan,
+  latestSuccessScan: scan.status === 'success' ? scan : null,
   packages: [],
   vulnerabilities: [],
   scans: [scan],

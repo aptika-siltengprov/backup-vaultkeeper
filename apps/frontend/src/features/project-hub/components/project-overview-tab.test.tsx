@@ -50,7 +50,7 @@ const sampleSummary: ProjectHubSummaryItem = {
 }
 
 describe('ProjectOverviewTab', () => {
-  it('renders three domain summary tiles and switches tabs on click', () => {
+  it('renders four domain summary tiles including Dependencies and switches tabs on click', () => {
     const onSelectTab = vi.fn()
 
     render(
@@ -66,6 +66,7 @@ describe('ProjectOverviewTab', () => {
     expect(screen.getByText(/4 active/i)).toBeInTheDocument()
     expect(screen.getByText(/completed/i)).toBeInTheDocument()
     expect(screen.getByText(/5\/5 monitors up/i)).toBeInTheDocument()
+    expect(screen.getByText(/not configured/i)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /open tasks/i }))
     expect(onSelectTab).toHaveBeenCalledWith('tasks')
@@ -75,6 +76,9 @@ describe('ProjectOverviewTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /open uptime/i }))
     expect(onSelectTab).toHaveBeenCalledWith('uptime')
+
+    fireEvent.click(screen.getByRole('button', { name: /open dependencies/i }))
+    expect(onSelectTab).toHaveBeenCalledWith('dependencies')
   })
 
   it('renders editable markdown note and calls onSaveOverview', () => {

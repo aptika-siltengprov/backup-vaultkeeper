@@ -61,7 +61,7 @@ export function DependencyTargetSourceFields({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldWrapper
-              label="Branch / ref (optional)"
+              label="Branch or tag (optional)"
               htmlFor="dep-target-branch"
               errors={errors.branch}
               invalid={errors.branch.length > 0}

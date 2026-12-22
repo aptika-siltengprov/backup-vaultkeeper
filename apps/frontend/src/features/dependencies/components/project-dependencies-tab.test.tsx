@@ -60,6 +60,7 @@ const baseTarget: DependencyTarget = {
     startedAt: '2026-12-20T10:00:00.000Z',
     finishedAt: '2026-12-20T10:00:05.000Z',
   },
+  latestSuccessScan: null,
 }
 
 const baseSnapshot: DependencySnapshot = {
@@ -69,6 +70,7 @@ const baseSnapshot: DependencySnapshot = {
     targetId: 10,
     commitSha: null,
   },
+  latestSuccessScan: null,
   packages: [
     {
       id: 1,
