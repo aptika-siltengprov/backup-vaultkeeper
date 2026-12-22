@@ -29,11 +29,20 @@ interface NpmRegistryMetadata {
   versions?: Record<string, unknown>
 }
 
-export async function fetchNpmLatestVersion(
+interface RegistryLookupResult {
+  version: string | null
+  transientError: boolean
+}
+
+function isTransientHttpStatus(status: number): boolean {
+  return status === 429 || status >= 500
+}
+
+async function fetchNpmLatestVersionResult(
   packageName: string,
   currentVersion: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
+  fetchImpl: typeof fetch,
+): Promise<RegistryLookupResult> {
   const encodedName = encodeURIComponent(packageName)
   const url = `https://registry.npmjs.org/${encodedName}`
 
@@ -47,20 +56,32 @@ export async function fetchNpmLatestVersion(
       if (res.status !== 404) {
         logger.warn(`npm registry returned ${res.status} for ${packageName}`)
       }
-      return null
+      return { version: null, transientError: isTransientHttpStatus(res.status) }
     }
 
     const data = (await res.json()) as NpmRegistryMetadata
     const versions = data.versions ? Object.keys(data.versions) : []
-    return pickLatestVersion(currentVersion, data['dist-tags']?.latest, versions)
+    return {
+      version: pickLatestVersion(currentVersion, data['dist-tags']?.latest, versions),
+      transientError: false,
+    }
   } catch (err) {
     logger.warn(
       `Failed to fetch npm registry metadata for ${packageName}: ${
         err instanceof Error ? err.message : String(err)
       }`,
     )
-    return null
+    return { version: null, transientError: true }
   }
+}
+
+export async function fetchNpmLatestVersion(
+  packageName: string,
+  currentVersion: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const result = await fetchNpmLatestVersionResult(packageName, currentVersion, fetchImpl)
+  return result.version
 }
 
 const GO_MODULE_PATH_REGEX = /^[A-Za-z0-9._~/-]+$/
@@ -88,17 +109,18 @@ export function encodeGoModulePath(modulePath: string): string {
   return modulePath.replace(/[A-Z]/g, (ch) => `!${ch.toLowerCase()}`)
 }
 
-export async function fetchGoLatestVersion(
+async function fetchGoLatestVersionResult(
   modulePath: string,
   currentVersion: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
+  fetchImpl: typeof fetch,
+): Promise<RegistryLookupResult> {
   if (!isValidGoModulePath(modulePath)) {
     logger.warn('Skipping Go proxy lookup for invalid module path')
-    return null
+    return { version: null, transientError: false }
   }
   const encoded = encodeGoModulePath(modulePath)
   const latestUrl = `https://proxy.golang.org/${encoded}/@latest`
+  let latestTransient = false
 
   try {
     const res = await fetchImpl(latestUrl, {
@@ -111,42 +133,60 @@ export async function fetchGoLatestVersion(
       if (data.Version) {
         const parsed = parseSemver(data.Version)
         if (parsed && (isPrerelease(currentVersion) || parsed.prerelease.length === 0)) {
-          return parsed.raw
+          return { version: parsed.raw, transientError: false }
         }
       }
     } else if (res.status !== 404) {
       logger.warn(`Go proxy @latest returned ${res.status} for ${modulePath}`)
+      latestTransient = isTransientHttpStatus(res.status)
     }
 
     const listRes = await fetchImpl(`https://proxy.golang.org/${encoded}/@v/list`, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
-    if (!listRes.ok) return null
+    if (!listRes.ok) {
+      return {
+        version: null,
+        transientError: latestTransient || isTransientHttpStatus(listRes.status),
+      }
+    }
     const text = await listRes.text()
     const versions = text
       .split(/\r?\n/)
       .map((v) => v.trim())
       .filter(Boolean)
-    return pickLatestVersion(currentVersion, undefined, versions)
+    return {
+      version: pickLatestVersion(currentVersion, undefined, versions),
+      transientError: false,
+    }
   } catch (err) {
     logger.warn(
       `Failed to fetch Go proxy metadata for ${modulePath}: ${
         err instanceof Error ? err.message : String(err)
       }`,
     )
-    return null
+    return { version: null, transientError: true }
   }
 }
 
-export async function fetchPackagistLatestVersion(
-  packageName: string,
+export async function fetchGoLatestVersion(
+  modulePath: string,
   currentVersion: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
+  const result = await fetchGoLatestVersionResult(modulePath, currentVersion, fetchImpl)
+  return result.version
+}
+
+async function fetchPackagistLatestVersionResult(
+  packageName: string,
+  currentVersion: string,
+  fetchImpl: typeof fetch,
+): Promise<RegistryLookupResult> {
   const normalizedName = packageName.trim().toLowerCase()
   if (!isValidPackagistPackageName(normalizedName)) {
     logger.warn('Skipping Packagist lookup for invalid package name')
-    return null
+    return { version: null, transientError: false }
   }
   const url = `https://repo.packagist.org/p2/${normalizedName}.json`
 
@@ -160,7 +200,7 @@ export async function fetchPackagistLatestVersion(
       if (res.status !== 404) {
         logger.warn(`Packagist returned ${res.status} for ${normalizedName}`)
       }
-      return null
+      return { version: null, transientError: isTransientHttpStatus(res.status) }
     }
 
     const data = (await res.json()) as {
@@ -170,15 +210,27 @@ export async function fetchPackagistLatestVersion(
     const versions = entries
       .map((entry) => entry.version)
       .filter((v): v is string => typeof v === 'string' && v.length > 0)
-    return pickLatestVersion(currentVersion, undefined, versions)
+    return {
+      version: pickLatestVersion(currentVersion, undefined, versions),
+      transientError: false,
+    }
   } catch (err) {
     logger.warn(
       `Failed to fetch Packagist metadata for ${packageName}: ${
         err instanceof Error ? err.message : String(err)
       }`,
     )
-    return null
+    return { version: null, transientError: true }
   }
+}
+
+export async function fetchPackagistLatestVersion(
+  packageName: string,
+  currentVersion: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  const result = await fetchPackagistLatestVersionResult(packageName, currentVersion, fetchImpl)
+  return result.version
 }
 
 export async function fetchLatestVersionsForPackages(
@@ -190,16 +242,27 @@ export async function fetchLatestVersionsForPackages(
   if (packages.length === 0) return map
 
   const entries = await mapWithConcurrency(packages, DEFAULT_CONCURRENCY, async (pkg) => {
-    let latest: string | null
+    let result: RegistryLookupResult
     if (ecosystem === 'go') {
-      latest = await fetchGoLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+      result = await fetchGoLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)
     } else if (ecosystem === 'php') {
-      latest = await fetchPackagistLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+      result = await fetchPackagistLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)
     } else {
-      latest = await fetchNpmLatestVersion(pkg.name, pkg.currentVersion, fetchImpl)
+      result = await fetchNpmLatestVersionResult(pkg.name, pkg.currentVersion, fetchImpl)
     }
-    return { key: `${pkg.name}@${pkg.currentVersion}`, latest }
+    return {
+      key: `${pkg.name}@${pkg.currentVersion}`,
+      latest: result.version,
+      transientError: result.transientError,
+    }
   })
+
+  const transientFailures = entries.filter((entry) => entry.transientError).length
+  if (transientFailures / packages.length >= 0.5) {
+    throw new Error(
+      `Registry outage: ${transientFailures}/${packages.length} direct-package lookups failed transiently`,
+    )
+  }
 
   for (const entry of entries) {
     map.set(entry.key, entry.latest)

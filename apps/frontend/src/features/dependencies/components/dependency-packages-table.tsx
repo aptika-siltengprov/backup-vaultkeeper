@@ -58,6 +58,8 @@ export function DependencyPackagesTable({ packages }: DependencyPackagesTablePro
                   <Badge variant={updateBadgeVariant(pkg.updateType)} className="capitalize">
                     {pkg.updateType}
                   </Badge>
+                ) : !pkg.isDirect || pkg.latestVersion === null ? (
+                  <span className="text-xs text-muted-foreground">—</span>
                 ) : (
                   <span className="text-xs text-muted-foreground">Up to date</span>
                 )}
