@@ -298,5 +298,5 @@ A single scheduled or manual evaluation of a Dependency Target that inspects its
 _Avoid_: Dependency check, audit run, vulnerability poll, scan job
 
 **Git Credential**:
-A reusable, encrypted HTTPS access token stored once and shared across one or more Git-backed Dependency Targets for authenticating against private repositories.
+A reusable, encrypted HTTPS access token bound to a single HTTPS origin and shared across one or more Git-backed Dependency Targets matching that origin for authenticating against private repositories.
 _Avoid_: Git token, repo secret, PAT entry, git key
