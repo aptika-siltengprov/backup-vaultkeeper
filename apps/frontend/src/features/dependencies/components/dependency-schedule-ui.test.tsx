@@ -141,8 +141,12 @@ describe('ProjectDependenciesTab — Schedule & history trigger types', () => {
     await waitFor(() => {
       expect(mockUpdateTarget).toHaveBeenCalledWith(30, {
         name: 'Scheduled API',
+        sourceType: 'local',
         ecosystem: 'node',
         schedule: 'weekly',
+        repoUrl: null,
+        branch: null,
+        gitCredentialId: null,
         localPath: '/workspace/api',
         subpath: null,
       })

@@ -213,8 +213,12 @@ describe('ProjectDependenciesTab — Go & PHP ecosystems', () => {
     await waitFor(() => {
       expect(mockCreateTarget).toHaveBeenCalledWith(1, {
         name: 'Billing PHP',
+        sourceType: 'local',
         ecosystem: 'php',
         schedule: 'daily',
+        repoUrl: null,
+        branch: null,
+        gitCredentialId: null,
         localPath: '/workspace/mono',
         subpath: 'services/billing',
       })
@@ -240,8 +244,12 @@ describe('ProjectDependenciesTab — Go & PHP ecosystems', () => {
     await waitFor(() => {
       expect(mockUpdateTarget).toHaveBeenCalledWith(1, {
         name: 'Web UI',
+        sourceType: 'local',
         ecosystem: 'go',
         schedule: 'manual',
+        repoUrl: null,
+        branch: null,
+        gitCredentialId: null,
         localPath: '/workspace/mono',
         subpath: 'apps/web',
       })

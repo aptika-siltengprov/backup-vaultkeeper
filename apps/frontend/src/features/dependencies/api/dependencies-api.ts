@@ -86,26 +86,56 @@ export async function fetchDependencySnapshot(
   return mapSnapshotResponse(raw)
 }
 
+function buildTargetRequestBody(
+  payload: CreateDependencyTargetPayload | UpdateDependencyTargetPayload,
+  { isCreate }: { isCreate: boolean },
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {}
+
+  if (payload.name !== undefined) body.name = payload.name
+  if (payload.ecosystem !== undefined) body.ecosystem = payload.ecosystem
+  if (isCreate) {
+    body.schedule = payload.schedule ?? 'daily'
+    body.subpath = payload.subpath?.trim() || null
+  } else {
+    if (payload.schedule !== undefined) body.schedule = payload.schedule
+    if (payload.subpath !== undefined) body.subpath = payload.subpath?.trim() || null
+  }
+
+  const effectiveSourceType = isCreate ? (payload.sourceType ?? 'local') : payload.sourceType
+
+  if (effectiveSourceType !== undefined) {
+    body.source_type = effectiveSourceType
+    if (effectiveSourceType === 'git') {
+      body.repo_url = payload.repoUrl?.trim() || null
+      body.branch = payload.branch?.trim() || null
+      body.git_credential_id = payload.gitCredentialId ?? null
+      body.local_path = null
+    } else {
+      body.repo_url = null
+      body.branch = null
+      body.git_credential_id = null
+      body.local_path = payload.localPath?.trim() || null
+    }
+  } else {
+    if (payload.repoUrl !== undefined) body.repo_url = payload.repoUrl?.trim() || null
+    if (payload.branch !== undefined) body.branch = payload.branch?.trim() || null
+    if (payload.gitCredentialId !== undefined) body.git_credential_id = payload.gitCredentialId
+    if (payload.localPath !== undefined) body.local_path = payload.localPath?.trim() || null
+  }
+
+  return body
+}
+
 export async function createDependencyTarget(
   projectId: number,
   payload: CreateDependencyTargetPayload,
 ): Promise<MutationResult<DependencyTarget>> {
-  const sourceType = payload.sourceType ?? 'local'
   return apiMutate<DependencyTarget, RawDependencyTargetResponse>(
     `/api/dependencies/projects/${projectId}/targets`,
     {
       method: 'POST',
-      body: {
-        name: payload.name,
-        source_type: sourceType,
-        ecosystem: payload.ecosystem,
-        repo_url: sourceType === 'git' ? payload.repoUrl?.trim() || null : null,
-        branch: sourceType === 'git' ? payload.branch?.trim() || null : null,
-        git_credential_id: sourceType === 'git' ? (payload.gitCredentialId ?? null) : null,
-        local_path: sourceType === 'local' ? payload.localPath?.trim() || null : null,
-        subpath: payload.subpath?.trim() || null,
-        schedule: payload.schedule ?? 'daily',
-      },
+      body: buildTargetRequestBody(payload, { isCreate: true }),
       fallbackError: 'Failed to create dependency target',
       transform: mapTargetResponse,
     },
@@ -116,22 +146,11 @@ export async function updateDependencyTarget(
   targetId: number,
   payload: UpdateDependencyTargetPayload,
 ): Promise<MutationResult<DependencyTarget>> {
-  const body: Record<string, unknown> = {}
-  if (payload.name !== undefined) body.name = payload.name
-  if (payload.sourceType !== undefined) body.source_type = payload.sourceType
-  if (payload.ecosystem !== undefined) body.ecosystem = payload.ecosystem
-  if (payload.schedule !== undefined) body.schedule = payload.schedule
-  if (payload.repoUrl !== undefined) body.repo_url = payload.repoUrl?.trim() || null
-  if (payload.branch !== undefined) body.branch = payload.branch?.trim() || null
-  if (payload.gitCredentialId !== undefined) body.git_credential_id = payload.gitCredentialId
-  if (payload.localPath !== undefined) body.local_path = payload.localPath?.trim() || null
-  if (payload.subpath !== undefined) body.subpath = payload.subpath?.trim() || null
-
   return apiMutate<DependencyTarget, RawDependencyTargetResponse>(
     `/api/dependencies/targets/${targetId}`,
     {
       method: 'PUT',
-      body,
+      body: buildTargetRequestBody(payload, { isCreate: false }),
       fallbackError: 'Failed to update dependency target',
       transform: mapTargetResponse,
     },

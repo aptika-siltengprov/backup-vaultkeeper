@@ -81,7 +81,7 @@ vi.mock('@/hooks/use-page-header', () => ({
   usePageHeader: (...args: unknown[]) => usePageHeaderMock(...args),
 }))
 
-import { DependencyTargetSourceFields } from './dependency-target-source-fields'
+import { DependencyTargetDialog } from './dependency-target-dialog'
 import { DependencyVulnerabilitiesList } from './dependency-vulnerabilities-list'
 import { GlobalDependenciesPage } from './global-dependencies-page'
 import { ProjectDependenciesTab } from './project-dependencies-tab'
@@ -290,29 +290,11 @@ describe('Dependencies UX polish (#7)', () => {
     expect(devCard).toHaveTextContent('dev')
   })
 
-  it('labels the Git ref input as "Branch or tag (optional)"', () => {
-    render(
-      <DependencyTargetSourceFields
-        sourceType="git"
-        repoUrl="https://github.com/org/repo.git"
-        branch=""
-        gitCredentialId=""
-        localPath=""
-        subpath=""
-        credentials={[]}
-        errors={{
-          repoUrl: [],
-          branch: [],
-          gitCredentialId: [],
-          localPath: [],
-          subpath: [],
-        }}
-        onChange={vi.fn()}
-        onBlur={vi.fn()}
-      />,
-    )
+  it('labels the Git ref input as "Branch or tag (optional)"', async () => {
+    render(<DependencyTargetDialog open projectId={7} onOpenChange={vi.fn()} onSaved={vi.fn()} />)
 
-    expect(screen.getByLabelText('Branch or tag (optional)')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /^git$/i }))
+    expect(await screen.findByLabelText('Branch or tag (optional)')).toBeInTheDocument()
   })
 
   it('refreshes snapshot and invalidates router when editing the currently selected target', async () => {

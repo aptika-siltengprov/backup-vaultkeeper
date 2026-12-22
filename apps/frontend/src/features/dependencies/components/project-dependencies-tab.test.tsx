@@ -193,8 +193,12 @@ describe('ProjectDependenciesTab', () => {
     await waitFor(() => {
       expect(mockCreateTarget).toHaveBeenCalledWith(1, {
         name: 'Frontend',
+        sourceType: 'local',
         ecosystem: 'node',
         schedule: 'daily',
+        repoUrl: null,
+        branch: null,
+        gitCredentialId: null,
         localPath: '/workspace/app',
         subpath: 'apps/web',
       })
@@ -234,8 +238,12 @@ describe('ProjectDependenciesTab', () => {
     await waitFor(() => {
       expect(mockUpdateTarget).toHaveBeenCalledWith(10, {
         name: 'Web UI',
+        sourceType: 'local',
         ecosystem: 'node',
         schedule: 'manual',
+        repoUrl: null,
+        branch: null,
+        gitCredentialId: null,
         localPath: '/workspace/app',
         subpath: 'apps/web',
       })
