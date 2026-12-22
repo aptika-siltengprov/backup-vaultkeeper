@@ -20,6 +20,7 @@ const sampleCredential: GitCredential = {
   id: 1,
   label: 'GitHub Personal',
   username: 'octocat',
+  allowedOrigin: 'https://github.com',
   hasToken: true,
   tokenMasked: '••••••••',
   createdAt: '2026-12-20T09:00:00.000Z',
@@ -43,6 +44,7 @@ describe('GitCredentialsDialog', () => {
     rerender(<GitCredentialsDialog open onOpenChange={vi.fn()} />)
 
     expect(await screen.findByText('GitHub Personal')).toBeInTheDocument()
+    expect(screen.getByText(/https:\/\/github\.com/)).toBeInTheDocument()
     expect(screen.getByText(/octocat/)).toBeInTheDocument()
     expect(screen.getByText('••••••••')).toBeInTheDocument()
   })
@@ -59,12 +61,18 @@ describe('GitCredentialsDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /add credential/i }))
 
+    expect(screen.getByText(/normalized to https:\/\//i)).toBeInTheDocument()
+
     fireEvent.click(screen.getByRole('button', { name: /save credential/i }))
     expect(await screen.findByText('Label is required')).toBeInTheDocument()
+    expect(screen.getByText('Allowed origin is required')).toBeInTheDocument()
     expect(screen.getByText('Token is required')).toBeInTheDocument()
     expect(mockCreateGitCredential).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText(/label/i), { target: { value: 'GitHub Personal' } })
+    fireEvent.change(screen.getByLabelText(/allowed origin/i), {
+      target: { value: 'github.com' },
+    })
     fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'octocat' } })
     fireEvent.change(screen.getByLabelText(/access token/i), {
       target: { value: 'ghp_secret123' },
@@ -75,6 +83,7 @@ describe('GitCredentialsDialog', () => {
     await waitFor(() => {
       expect(mockCreateGitCredential).toHaveBeenCalledWith({
         label: 'GitHub Personal',
+        allowedOrigin: 'github.com',
         username: 'octocat',
         token: 'ghp_secret123',
       })
@@ -109,6 +118,7 @@ describe('GitCredentialsDialog', () => {
     await waitFor(() => {
       expect(mockUpdateGitCredential).toHaveBeenCalledWith(1, {
         label: 'GitHub Work',
+        allowedOrigin: 'https://github.com',
         username: 'octocat',
         token: 'ghp_rotated_456',
       })
@@ -152,6 +162,9 @@ describe('GitCredentialsDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /add credential/i }))
     fireEvent.change(screen.getByLabelText(/label/i), { target: { value: 'GitHub Personal' } })
+    fireEvent.change(screen.getByLabelText(/allowed origin/i), {
+      target: { value: 'https://github.com' },
+    })
     fireEvent.change(screen.getByLabelText(/access token/i), {
       target: { value: 'ghp_duplicate_123' },
     })
@@ -159,5 +172,27 @@ describe('GitCredentialsDialog', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('A Git credential with that label already exists')
+  })
+
+  it('surfaces 409 origin-mismatch errors cleanly when editing allowed origin', async () => {
+    mockFetchGitCredentials.mockResolvedValueOnce([sampleCredential])
+    mockUpdateGitCredential.mockResolvedValueOnce({
+      success: false,
+      error:
+        'Cannot update allowed_origin to https://gitlab.com because 2 linked dependency target(s) have a different repository origin',
+    })
+
+    render(<GitCredentialsDialog open onOpenChange={vi.fn()} />)
+    await screen.findByText('GitHub Personal')
+
+    fireEvent.click(screen.getByRole('button', { name: /edit github personal/i }))
+    fireEvent.change(screen.getByLabelText(/allowed origin/i), {
+      target: { value: 'gitlab.com' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/2 linked dependency target/i)
+    expect(alert).toHaveTextContent('https://gitlab.com')
   })
 })

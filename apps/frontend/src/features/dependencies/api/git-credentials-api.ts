@@ -9,12 +9,14 @@ import {
 export interface CreateGitCredentialPayload {
   label: string
   username?: string | null
+  allowedOrigin: string
   token: string
 }
 
 export interface UpdateGitCredentialPayload {
   label?: string
   username?: string | null
+  allowedOrigin?: string
   token?: string
 }
 
@@ -35,6 +37,7 @@ export async function createGitCredential(
     body: {
       label: payload.label,
       username: payload.username?.trim() || null,
+      allowed_origin: payload.allowedOrigin.trim(),
       token: payload.token,
     },
     fallbackError: 'Failed to create Git credential',
@@ -49,6 +52,7 @@ export async function updateGitCredential(
   const body: Record<string, unknown> = {}
   if (payload.label !== undefined) body.label = payload.label
   if (payload.username !== undefined) body.username = payload.username?.trim() || null
+  if (payload.allowedOrigin !== undefined) body.allowed_origin = payload.allowedOrigin.trim()
   if (payload.token !== undefined && payload.token.trim() !== '') body.token = payload.token.trim()
 
   return apiMutate<GitCredential, RawGitCredentialResponse>(

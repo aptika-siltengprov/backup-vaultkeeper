@@ -2,6 +2,7 @@ import { db } from '../../db.js'
 import { config } from '../../config/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { getProjectById } from '../projects/index.js'
+import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
 import { getGitCredentialById } from './git-credentials.store.js'
 import { validateGitBranch, validateGitRepoUrl, validateGitSubpath } from './git-source-fetcher.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
@@ -150,7 +151,8 @@ function validateTargetSourceFields(
   const validatedBranch = validateGitBranch(fields.branch)
   const cleanSubpath = validateGitSubpath(fields.subpath)
   if (fields.git_credential_id !== null) {
-    getGitCredentialById(fields.git_credential_id)
+    const credential = getGitCredentialById(fields.git_credential_id)
+    assertGitCredentialMatchesRepoUrl(validatedRepoUrl, credential.allowed_origin)
   }
   return {
     local_path: null,

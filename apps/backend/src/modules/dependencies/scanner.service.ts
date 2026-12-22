@@ -27,6 +27,7 @@ import {
   type GitSourceCredentials,
   type GitSourceFetcher,
 } from './git-source-fetcher.js'
+import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
 import { getDecryptedGitCredentialToken } from './git-credentials.store.js'
 import { resolveAndValidateLocalPath } from './local-path.js'
 import {
@@ -236,7 +237,12 @@ export async function runDependencyScan(
       let credentials: GitSourceCredentials | null = null
       if (target.git_credential_id !== null) {
         const decrypted = getDecryptedGitCredentialToken(target.git_credential_id)
-        credentials = { username: decrypted.username, token: decrypted.token }
+        assertGitCredentialMatchesRepoUrl(target.repo_url, decrypted.allowed_origin)
+        credentials = {
+          username: decrypted.username,
+          allowedOrigin: decrypted.allowed_origin,
+          token: decrypted.token,
+        }
       }
       const gitResult = await gitFetcher({
         repoUrl: target.repo_url,

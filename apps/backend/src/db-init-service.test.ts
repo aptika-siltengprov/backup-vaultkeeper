@@ -150,4 +150,146 @@ describe('Task & Project Manager DB Schema', () => {
       .all(projectId)
     expect(remaining).toHaveLength(0)
   })
+
+  it('adds allowed_origin to git_credentials and backfills only unambiguous HTTPS origins', () => {
+    const now = new Date().toISOString()
+    const cols = db.prepare('PRAGMA table_info(git_credentials)').all() as Array<{
+      name: string
+      notnull: number
+    }>
+    const allowedOriginCol = cols.find((c) => c.name === 'allowed_origin')
+    expect(allowedOriginCol).toBeDefined()
+    expect(allowedOriginCol?.notnull).toBe(0)
+
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(`CredBackfillProj-${Date.now()}`, `CB${Date.now() % 10000}`, now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    const insertCred = db.prepare(
+      `INSERT INTO git_credentials (label, username, token_encrypted, allowed_origin, created_at, updated_at)
+       VALUES (?, NULL, 'enc:tok', NULL, ?, ?)`,
+    )
+    const singleOriginId = Number(insertCred.run(`Single-${Date.now()}`, now, now).lastInsertRowid)
+    const multiOriginId = Number(insertCred.run(`Multi-${Date.now()}`, now, now).lastInsertRowid)
+    const httpMixedId = Number(insertCred.run(`HttpMix-${Date.now()}`, now, now).lastInsertRowid)
+    const unlinkedId = Number(insertCred.run(`Unlinked-${Date.now()}`, now, now).lastInsertRowid)
+
+    const insertTarget = db.prepare(
+      `INSERT INTO dependency_targets (project_id, name, source_type, ecosystem, repo_url, git_credential_id, schedule, created_at, updated_at)
+       VALUES (?, ?, 'git', 'node', ?, ?, 'manual', ?, ?)`,
+    )
+    insertTarget.run(projectId, 'GH 1', 'https://github.com/acme/one.git', singleOriginId, now, now)
+    insertTarget.run(
+      projectId,
+      'GH 2',
+      'https://GITHUB.COM:443/acme/two.git',
+      singleOriginId,
+      now,
+      now,
+    )
+    insertTarget.run(
+      projectId,
+      'Multi 1',
+      'https://github.com/acme/one.git',
+      multiOriginId,
+      now,
+      now,
+    )
+    insertTarget.run(
+      projectId,
+      'Multi 2',
+      'https://gitlab.com/acme/two.git',
+      multiOriginId,
+      now,
+      now,
+    )
+    insertTarget.run(projectId, 'Http 1', 'http://git.internal/acme/one.git', httpMixedId, now, now)
+
+    initDatabase()
+
+    const getOrigin = (id: number) =>
+      (
+        db.prepare('SELECT allowed_origin FROM git_credentials WHERE id = ?').get(id) as {
+          allowed_origin: string | null
+        }
+      ).allowed_origin
+
+    expect(getOrigin(singleOriginId)).toBe('https://github.com')
+    expect(getOrigin(multiOriginId)).toBeNull()
+    expect(getOrigin(httpMixedId)).toBeNull()
+    expect(getOrigin(unlinkedId)).toBeNull()
+
+    db.prepare('DELETE FROM dependency_targets WHERE project_id = ?').run(projectId)
+    db.prepare('DELETE FROM git_credentials WHERE id IN (?, ?, ?, ?)').run(
+      singleOriginId,
+      multiOriginId,
+      httpMixedId,
+      unlinkedId,
+    )
+    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+  })
+
+  it('enforces enum CHECK constraints on dependency tables for fresh databases', () => {
+    const now = new Date().toISOString()
+    const projRes = db
+      .prepare('INSERT INTO projects (name, key, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(`DepCheckProj-${Date.now()}`, `DC${Date.now() % 10000}`, now, now)
+    const projectId = Number(projRes.lastInsertRowid)
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO dependency_targets (project_id, name, source_type, ecosystem, schedule, created_at, updated_at)
+           VALUES (?, 'Bad Source', 'ftp', 'node', 'manual', ?, ?)`,
+        )
+        .run(projectId, now, now),
+    ).toThrow(/CHECK constraint failed/i)
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO dependency_targets (project_id, name, source_type, ecosystem, schedule, created_at, updated_at)
+           VALUES (?, 'Bad Eco', 'local', 'rust', 'manual', ?, ?)`,
+        )
+        .run(projectId, now, now),
+    ).toThrow(/CHECK constraint failed/i)
+
+    const targetRes = db
+      .prepare(
+        `INSERT INTO dependency_targets (project_id, name, source_type, ecosystem, local_path, schedule, created_at, updated_at)
+         VALUES (?, 'Valid Target', 'local', 'node', '/tmp/ok', 'manual', ?, ?)`,
+      )
+      .run(projectId, now, now)
+    const targetId = Number(targetRes.lastInsertRowid)
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO dependency_scans (target_id, status, trigger_type, started_at)
+           VALUES (?, 'pending', 'manual', ?)`,
+        )
+        .run(targetId, now),
+    ).toThrow(/CHECK constraint failed/i)
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO dependency_packages (target_id, name, current_version, update_type, ecosystem)
+           VALUES (?, 'lodash', '4.17.21', 'breaking', 'node')`,
+        )
+        .run(targetId),
+    ).toThrow(/CHECK constraint failed/i)
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO dependency_vulnerabilities (target_id, package_name, installed_version, advisory_id, severity)
+           VALUES (?, 'lodash', '4.17.21', 'GHSA-test', 'extreme')`,
+        )
+        .run(targetId),
+    ).toThrow(/CHECK constraint failed/i)
+
+    db.prepare('DELETE FROM projects WHERE id = ?').run(projectId)
+  })
 })

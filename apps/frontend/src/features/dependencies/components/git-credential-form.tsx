@@ -28,6 +28,7 @@ export function GitCredentialForm({ credential, onSaved, onCancel }: GitCredenti
   const form = useForm({
     defaultValues: {
       label: credential?.label ?? '',
+      allowedOrigin: credential?.allowedOrigin ?? '',
       username: credential?.username ?? '',
       token: '',
     },
@@ -41,11 +42,13 @@ export function GitCredentialForm({ credential, onSaved, onCancel }: GitCredenti
       const result = credential
         ? await updateGitCredential(credential.id, {
             label: value.label,
+            allowedOrigin: value.allowedOrigin,
             username: value.username || null,
             token: value.token || undefined,
           })
         : await createGitCredential({
             label: value.label,
+            allowedOrigin: value.allowedOrigin,
             username: value.username || null,
             token: value.token,
           })
@@ -99,6 +102,32 @@ export function GitCredentialForm({ credential, onSaved, onCancel }: GitCredenti
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
               />
+            </FieldWrapper>
+          )
+        }}
+      </form.Field>
+
+      <form.Field name="allowedOrigin">
+        {(field) => {
+          const errors = mergeErrors(field.state.meta.errors, serverFieldErrors?.allowed_origin)
+          return (
+            <FieldWrapper
+              label="Allowed Origin"
+              htmlFor="git-cred-allowed-origin"
+              errors={errors}
+              invalid={errors.length > 0}
+            >
+              <Input
+                id="git-cred-allowed-origin"
+                placeholder="https://github.com"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Enter a hostname (e.g. github.com or git.internal:8443) or HTTPS origin; bare
+                hostnames are normalized to https://&lt;host&gt;[:port].
+              </p>
             </FieldWrapper>
           )
         }}

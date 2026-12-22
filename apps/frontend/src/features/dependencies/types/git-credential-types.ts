@@ -4,6 +4,7 @@ export interface RawGitCredentialResponse {
   id: number
   label: string
   username: string | null
+  allowed_origin: string | null
   has_token: boolean
   token_masked: string
   created_at: string
@@ -14,6 +15,7 @@ export interface GitCredential {
   id: number
   label: string
   username: string | null
+  allowedOrigin: string | null
   hasToken: boolean
   tokenMasked: string
   createdAt: string
@@ -25,6 +27,7 @@ export function mapGitCredentialResponse(raw: RawGitCredentialResponse): GitCred
     id: raw.id,
     label: raw.label,
     username: raw.username,
+    allowedOrigin: raw.allowed_origin,
     hasToken: raw.has_token,
     tokenMasked: raw.token_masked,
     createdAt: raw.created_at,

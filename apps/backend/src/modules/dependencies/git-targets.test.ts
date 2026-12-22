@@ -124,10 +124,12 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   }
 
   it('creates and edits git targets with optional branch, subpath, and git credential', async () => {
-    const credRes = await request(app)
-      .post('/api/git-credentials')
-      .set(authed())
-      .send({ label: 'GitHub PAT', username: 'octocat', token: 'ghp_secret_token_123' })
+    const credRes = await request(app).post('/api/git-credentials').set(authed()).send({
+      label: 'GitHub PAT',
+      username: 'octocat',
+      allowed_origin: 'https://github.com',
+      token: 'ghp_secret_token_123',
+    })
     expect(credRes.status).toBe(201)
 
     const createRes = await request(app)
@@ -259,10 +261,11 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
   })
 
   it('blocks deleting a git credential referenced by targets with 409 naming the targets', async () => {
-    const credRes = await request(app)
-      .post('/api/git-credentials')
-      .set(authed())
-      .send({ label: 'Shared Token', token: 'ghp_shared_token' })
+    const credRes = await request(app).post('/api/git-credentials').set(authed()).send({
+      label: 'Shared Token',
+      allowed_origin: 'github.com',
+      token: 'ghp_shared_token',
+    })
     expect(credRes.status).toBe(201)
 
     const targetRes = await request(app)
@@ -343,6 +346,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     const cred = gitCredsModule.createGitCredential({
       label: 'Private Token',
       username: 'bot-user',
+      allowed_origin: 'https://github.com',
       token: 'ghp_ultra_secret_value',
     })
 
@@ -374,6 +378,7 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(captured[0].subpath).toBe('packages/web')
     expect(captured[0].credentials).toEqual({
       username: 'bot-user',
+      allowedOrigin: 'https://github.com',
       token: 'ghp_ultra_secret_value',
     })
     expect(firstCleanup).toHaveBeenCalledTimes(1)
@@ -403,5 +408,143 @@ describe('Git-backed Dependency Targets (HTTP + SQLite + gitFetcher seam)', () =
     expect(snapshot.target.latest_scan?.status).toBe('success')
     expect(snapshot.target.latest_scan?.total_packages).toBe(1)
     expect(snapshot.scans).toHaveLength(2)
+  })
+
+  it('rejects plaintext http://, unbound NULL legacy credentials, and origin mismatches on target attach', async () => {
+    const ghCredRes = await request(app).post('/api/git-credentials').set(authed()).send({
+      label: 'GitHub Only',
+      allowed_origin: 'github.com',
+      token: 'ghp_only_gh',
+    })
+    expect(ghCredRes.status).toBe(201)
+
+    const httpTarget = await request(app)
+      .post(`/api/dependencies/projects/${projectId}/targets`)
+      .set(authed())
+      .send({
+        name: 'Plaintext HTTP Repo',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'http://github.com/acme/repo.git',
+        git_credential_id: ghCredRes.body.id,
+      })
+    expect(httpTarget.status).toBe(400)
+    expect(httpTarget.body.message).toMatch(/https/i)
+
+    const mismatchTarget = await request(app)
+      .post(`/api/dependencies/projects/${projectId}/targets`)
+      .set(authed())
+      .send({
+        name: 'Wrong Host Repo',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://gitlab.com/acme/repo.git',
+        git_credential_id: ghCredRes.body.id,
+      })
+    expect(mismatchTarget.status).toBe(400)
+    expect(mismatchTarget.body.message).toMatch(/origin/i)
+
+    const now = new Date().toISOString()
+    const legacyInfo = dbModule.db
+      .prepare(
+        `INSERT INTO git_credentials (label, username, token_encrypted, allowed_origin, created_at, updated_at)
+         VALUES ('Unbound Legacy', NULL, 'enc:legacy', NULL, ?, ?)`,
+      )
+      .run(now, now)
+    const legacyId = Number(legacyInfo.lastInsertRowid)
+
+    const legacyTarget = await request(app)
+      .post(`/api/dependencies/projects/${projectId}/targets`)
+      .set(authed())
+      .send({
+        name: 'Legacy Cred Repo',
+        source_type: 'git',
+        ecosystem: 'node',
+        repo_url: 'https://github.com/acme/repo.git',
+        git_credential_id: legacyId,
+      })
+    expect(legacyTarget.status).toBe(400)
+    expect(legacyTarget.body.message).toMatch(/allowed_origin/i)
+
+    // Updating a valid target to a mismatched repo URL also fails with 400
+    const valid = targetsModule.createTarget(projectId, {
+      name: 'Valid GH Repo',
+      source_type: 'git',
+      ecosystem: 'node',
+      repo_url: 'https://github.com/acme/repo.git',
+      git_credential_id: ghCredRes.body.id,
+      schedule: 'manual',
+    })
+    const badUpdate = await request(app)
+      .put(`/api/dependencies/targets/${valid.id}`)
+      .set(authed())
+      .send({ repo_url: 'https://evil.example/acme/repo.git' })
+    expect(badUpdate.status).toBe(400)
+    expect(badUpdate.body.message).toMatch(/origin/i)
+  })
+
+  it('rejects plaintext http://, unbound NULL credentials, and origin mismatches during scan and buildGitEnv', async () => {
+    const { encrypt } = await import('../../utils/encryption.js')
+    const now = new Date().toISOString()
+    const encryptedTok = encrypt('ghp_never_leak', configModule.config.betterAuthSecret)
+    const legacyCredId = Number(
+      dbModule.db
+        .prepare(
+          `INSERT INTO git_credentials (label, username, token_encrypted, allowed_origin, created_at, updated_at)
+           VALUES ('Scan Legacy', 'bot', ?, NULL, ?, ?)`,
+        )
+        .run(encryptedTok, now, now).lastInsertRowid,
+    )
+    const targetId = Number(
+      dbModule.db
+        .prepare(
+          `INSERT INTO dependency_targets (project_id, name, source_type, ecosystem, repo_url, git_credential_id, schedule, created_at, updated_at)
+           VALUES (?, 'Legacy Scan Target', 'git', 'node', 'https://github.com/acme/repo.git', ?, 'manual', ?, ?)`,
+        )
+        .run(projectId, legacyCredId, now, now).lastInsertRowid,
+    )
+
+    const gitFetcher = vi.fn<GitSourceFetcher>()
+    const scan = await scannerModule.runDependencyScan(targetId, 'manual', {
+      fetchImpl: createStubFetch(),
+      gitFetcher,
+      ssrfEnabled: false,
+    })
+
+    expect(scan.status).toBe('failed')
+    expect(scan.error_message).toMatch(/allowed_origin/i)
+    expect(gitFetcher).not.toHaveBeenCalled()
+
+    // Direct buildGitEnv enforcement
+    expect(() =>
+      gitFetcherModule.buildGitEnv('http://github.com/acme/repo.git', {
+        username: 'bot',
+        allowedOrigin: 'https://github.com',
+        token: 'ghp_secret',
+      }),
+    ).toThrow(/https/i)
+
+    expect(() =>
+      gitFetcherModule.buildGitEnv('https://github.com/acme/repo.git', {
+        username: 'bot',
+        allowedOrigin: null,
+        token: 'ghp_secret',
+      }),
+    ).toThrow(/allowed_origin/i)
+
+    expect(() =>
+      gitFetcherModule.buildGitEnv('https://evil.example/acme/repo.git', {
+        username: 'bot',
+        allowedOrigin: 'https://github.com',
+        token: 'ghp_secret',
+      }),
+    ).toThrow(/origin/i)
+
+    const okEnv = gitFetcherModule.buildGitEnv('https://github.com/acme/repo.git', {
+      username: 'bot',
+      allowedOrigin: 'https://github.com',
+      token: 'ghp_secret',
+    })
+    expect(okEnv.GIT_CONFIG_KEY_0).toBe('http.https://github.com.extraHeader')
   })
 })

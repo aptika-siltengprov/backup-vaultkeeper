@@ -7,6 +7,7 @@ import { config } from '../../config/index.js'
 import { validateUrlNotSSRF } from '../../platform/index.js'
 import { AppError } from '../../utils/app-error.js'
 import { safeJoin } from '../../utils/path-validator.js'
+import { assertGitCredentialMatchesRepoUrl } from './git-credentials.schemas.js'
 import type { DependencyEcosystem } from './dependencies.schemas.js'
 
 const execFileAsync = promisify(execFile)
@@ -15,6 +16,7 @@ const GIT_MAX_BUFFER = 4 * 1024 * 1024
 
 export interface GitSourceCredentials {
   username: string | null
+  allowedOrigin: string | null
   token: string
 }
 
@@ -202,6 +204,7 @@ export function buildGitEnv(
   }
 
   if (credentials?.token) {
+    assertGitCredentialMatchesRepoUrl(repoUrl, credentials.allowedOrigin)
     const origin = new URL(repoUrl).origin
     const username = credentials.username?.trim() || 'x-access-token'
     const encoded = Buffer.from(`${username}:${credentials.token}`, 'utf8').toString('base64')

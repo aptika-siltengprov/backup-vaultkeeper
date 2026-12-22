@@ -143,6 +143,12 @@ function GitCredentialsDialogBody() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{cred.label}</p>
                   <p className="text-xs text-muted-foreground">
+                    {cred.allowedOrigin ? (
+                      <span className="font-mono">{cred.allowedOrigin}</span>
+                    ) : (
+                      <span className="text-destructive">Origin not configured</span>
+                    )}
+                    {' · '}
                     {cred.username ? `${cred.username} · ` : ''}
                     <span className="font-mono">{cred.tokenMasked}</span>
                   </p>

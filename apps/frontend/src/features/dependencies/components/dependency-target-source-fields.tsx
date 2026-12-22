@@ -94,7 +94,7 @@ export function DependencyTargetSourceFields({
                   <SelectItem value={NO_CREDENTIAL_VALUE}>None (public repo)</SelectItem>
                   {credentials.map((cred) => (
                     <SelectItem key={cred.id} value={String(cred.id)}>
-                      {cred.label}
+                      {cred.label} ({cred.allowedOrigin ?? 'origin not set'})
                     </SelectItem>
                   ))}
                 </SelectContent>

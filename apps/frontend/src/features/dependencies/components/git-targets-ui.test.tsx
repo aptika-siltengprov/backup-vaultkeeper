@@ -34,6 +34,7 @@ const sampleCredentials: GitCredential[] = [
     id: 5,
     label: 'GitHub PAT',
     username: 'octocat',
+    allowedOrigin: 'https://github.com',
     hasToken: true,
     tokenMasked: '••••••••',
     createdAt: '2026-12-20T08:00:00.000Z',
@@ -160,7 +161,7 @@ describe('ProjectDependenciesTab — Git targets', () => {
 
     // Select GitHub PAT from Git Credential dropdown
     fireEvent.click(screen.getByLabelText('Git Credential'))
-    fireEvent.click(await screen.findByRole('option', { name: 'GitHub PAT' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'GitHub PAT (https://github.com)' }))
 
     fireEvent.click(screen.getByRole('button', { name: /^Add Target$/i }))
 

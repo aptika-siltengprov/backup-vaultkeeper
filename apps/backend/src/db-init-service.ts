@@ -644,6 +644,7 @@ export function initDatabase(): void {
         label TEXT NOT NULL UNIQUE,
         username TEXT,
         token_encrypted TEXT NOT NULL,
+        allowed_origin TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
       );
@@ -652,16 +653,16 @@ export function initDatabase(): void {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         project_id INTEGER NOT NULL,
         name TEXT NOT NULL,
-        source_type TEXT NOT NULL,
-        ecosystem TEXT NOT NULL,
+        source_type TEXT NOT NULL CHECK (source_type IN ('local', 'git')),
+        ecosystem TEXT NOT NULL CHECK (ecosystem IN ('node', 'go', 'php')),
         repo_url TEXT,
         branch TEXT,
         git_credential_id INTEGER,
         local_path TEXT,
         subpath TEXT,
-        schedule TEXT NOT NULL DEFAULT 'daily',
+        schedule TEXT NOT NULL DEFAULT 'daily' CHECK (schedule IN ('manual', 'daily', 'weekly')),
         last_scan_at TEXT,
-        last_scan_status TEXT,
+        last_scan_status TEXT CHECK (last_scan_status IS NULL OR last_scan_status IN ('running', 'success', 'failed')),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
@@ -674,8 +675,8 @@ export function initDatabase(): void {
       CREATE TABLE IF NOT EXISTS dependency_scans (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         target_id INTEGER NOT NULL,
-        status TEXT NOT NULL,
-        trigger_type TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('running', 'success', 'failed')),
+        trigger_type TEXT NOT NULL CHECK (trigger_type IN ('manual', 'scheduled')),
         commit_sha TEXT,
         lockfile_type TEXT,
         total_packages INTEGER NOT NULL DEFAULT 0,
@@ -703,10 +704,10 @@ export function initDatabase(): void {
         name TEXT NOT NULL,
         current_version TEXT NOT NULL,
         latest_version TEXT,
-        update_type TEXT NOT NULL DEFAULT 'none',
+        update_type TEXT NOT NULL DEFAULT 'none' CHECK (update_type IN ('none', 'patch', 'minor', 'major')),
         is_direct INTEGER NOT NULL DEFAULT 0,
         is_dev INTEGER NOT NULL DEFAULT 0,
-        ecosystem TEXT NOT NULL,
+        ecosystem TEXT NOT NULL CHECK (ecosystem IN ('node', 'go', 'php')),
         FOREIGN KEY (target_id) REFERENCES dependency_targets(id) ON DELETE CASCADE
       );
 
@@ -720,7 +721,7 @@ export function initDatabase(): void {
         installed_version TEXT NOT NULL,
         advisory_id TEXT NOT NULL,
         aliases_json TEXT NOT NULL DEFAULT '[]',
-        severity TEXT NOT NULL DEFAULT 'unknown',
+        severity TEXT NOT NULL DEFAULT 'unknown' CHECK (severity IN ('critical', 'high', 'medium', 'low', 'unknown')),
         fixed_version TEXT,
         summary TEXT,
         reference_url TEXT,
@@ -745,11 +746,67 @@ export function initDatabase(): void {
       db.exec('ALTER TABLE dependency_scans ADD COLUMN vuln_unknown INTEGER NOT NULL DEFAULT 0')
     }
 
+    const gitCredentialCols = (
+      db.prepare('PRAGMA table_info(git_credentials)').all() as Array<{ name: string }>
+    ).map((c) => c.name)
+    if (!gitCredentialCols.includes('allowed_origin')) {
+      db.exec('ALTER TABLE git_credentials ADD COLUMN allowed_origin TEXT')
+    }
+    backfillGitCredentialAllowedOrigins()
+
     logger.info('SQLite database schema initialized successfully')
     migrateStorageSecrets()
   } catch (error) {
     logger.error('Failed to initialize database schema', error)
     throw error
+  }
+}
+
+function backfillGitCredentialAllowedOrigins(): void {
+  const unbound = db
+    .prepare('SELECT id FROM git_credentials WHERE allowed_origin IS NULL')
+    .all() as Array<{ id: number }>
+  if (unbound.length === 0) return
+
+  const selectTargets = db.prepare(
+    'SELECT repo_url FROM dependency_targets WHERE git_credential_id = ?',
+  )
+  const updateOrigin = db.prepare('UPDATE git_credentials SET allowed_origin = ? WHERE id = ?')
+
+  let updated = 0
+  for (const cred of unbound) {
+    const targets = selectTargets.all(cred.id) as Array<{ repo_url: string | null }>
+    if (targets.length === 0) continue
+
+    const origins = new Set<string>()
+    let valid = true
+    for (const target of targets) {
+      if (!target.repo_url) {
+        valid = false
+        break
+      }
+      try {
+        const parsed = new URL(target.repo_url.trim())
+        if (parsed.protocol !== 'https:') {
+          valid = false
+          break
+        }
+        origins.add(parsed.origin)
+      } catch {
+        valid = false
+        break
+      }
+    }
+
+    if (valid && origins.size === 1) {
+      const [origin] = origins
+      updateOrigin.run(origin, cred.id)
+      updated += 1
+    }
+  }
+
+  if (updated > 0) {
+    logger.info(`Backfilled allowed_origin for ${updated} legacy git credential(s)`)
   }
 }
 
