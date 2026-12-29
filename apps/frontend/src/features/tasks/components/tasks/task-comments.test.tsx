@@ -143,7 +143,7 @@ describe('TaskComments', () => {
     expect(mockCreateTaskComment).not.toHaveBeenCalled()
 
     // Inline edit validation
-    fireEvent.click(screen.getByRole('button', { name: /edit comment/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /edit comment/i }))
     const editBox = screen.getByLabelText('Edit comment')
     fireEvent.change(editBox, { target: { value: '   ' } })
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
@@ -166,7 +166,7 @@ describe('TaskComments', () => {
     render(<TaskComments taskId={42} comments={[comment]} readOnly={false} onChanged={onChanged} />)
 
     // Edit inline
-    fireEvent.click(screen.getByRole('button', { name: /edit comment/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /edit comment/i }))
     const editBox = screen.getByLabelText('Edit comment')
     fireEvent.change(editBox, { target: { value: 'Updated text' } })
     fireEvent.click(screen.getByRole('button', { name: /^save$/i }))
@@ -187,6 +187,16 @@ describe('TaskComments', () => {
     })
   })
 
+  it('hides edit/delete controls until auth mode resolves', () => {
+    mockFetchAuthMode.mockReturnValue(new Promise(() => {}))
+    const comments = [makeComment({ id: 1, authorUserId: 'user-1', bodyMarkdown: 'Pending auth' })]
+
+    render(<TaskComments taskId={42} comments={comments} readOnly={false} />)
+
+    expect(screen.queryByRole('button', { name: /edit comment/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete comment/i })).not.toBeInTheDocument()
+  })
+
   it('hides edit/delete controls for non-authors in full Auth Mode', async () => {
     mockFetchAuthMode.mockResolvedValue('full')
     mockUseSession.mockReturnValue({ data: { user: { id: 'user-1' } }, isPending: false })
@@ -199,13 +209,12 @@ describe('TaskComments', () => {
     render(<TaskComments taskId={42} comments={comments} readOnly={false} />)
 
     const items = screen.getAllByTestId(/^task-comment-\d+$/)
-    await waitFor(() => {
-      expect(within(items[1]).queryByRole('button', { name: /edit comment/i })).toBeNull()
-      expect(within(items[1]).queryByRole('button', { name: /delete comment/i })).toBeNull()
-    })
-
-    expect(within(items[0]).getByRole('button', { name: /edit comment/i })).toBeInTheDocument()
+    expect(
+      await within(items[0]).findByRole('button', { name: /edit comment/i }),
+    ).toBeInTheDocument()
     expect(within(items[0]).getByRole('button', { name: /delete comment/i })).toBeInTheDocument()
+    expect(within(items[1]).queryByRole('button', { name: /edit comment/i })).toBeNull()
+    expect(within(items[1]).queryByRole('button', { name: /delete comment/i })).toBeNull()
   })
 
   it('hides composer and edit/delete controls in read-only mode', () => {

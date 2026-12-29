@@ -127,6 +127,7 @@ describe('Task Comments API (auth & Agent Keys)', () => {
     expect(postRes.status).toBe(201)
     expect(postRes.body).toMatchObject({
       authorUserId: user1Id,
+      authorName: 'Alice Operator',
       agentKeyId: agentKey.id,
       agentKeyLabel: 'CI Reviewer',
       bodyMarkdown: 'Tests passed in CI',

@@ -78,7 +78,11 @@ export function requireTasksAuth(req: Request, res: Response, next: NextFunction
       }
 
       req.agentKey = result.context
-      res.locals.user = { id: result.context.userId }
+      res.locals.user = {
+        id: result.context.userId,
+        name: result.context.userName,
+        email: result.context.userEmail,
+      }
 
       const max = result.context.rateLimitMax ?? config.agentKeyRateLimitMaxRequests
       const windowMs =

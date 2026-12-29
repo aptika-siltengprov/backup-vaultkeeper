@@ -35,7 +35,7 @@ export function TaskComments({ taskId, comments, readOnly, onChanged }: TaskComm
   }, [readOnly])
 
   const canModifyComment = (comment: TaskCommentRecord): boolean => {
-    if (readOnly) return false
+    if (readOnly || authMode === null) return false
     if (authMode === 'full') {
       return Boolean(currentUserId && comment.authorUserId === currentUserId)
     }

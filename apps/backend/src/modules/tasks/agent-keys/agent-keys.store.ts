@@ -25,6 +25,8 @@ interface AgentKeyRow {
 export interface AgentKeyAuthContext {
   keyId: number
   userId: string
+  userName: string | null
+  userEmail: string | null
   label: string
   projectIds: number[] | null
   rateLimitMax: number | null
@@ -191,9 +193,19 @@ export function authenticateAgentKey(rawKey: string): AgentKeyAuthResult {
   const row = db
     .prepare(
       `
-    SELECT id, user_id, label, project_ids_json, rate_limit_max, rate_limit_window_seconds, expires_at
-    FROM agent_keys
-    WHERE key_hash = ? AND revoked_at IS NULL
+    SELECT
+      ak.id,
+      ak.user_id,
+      ak.label,
+      ak.project_ids_json,
+      ak.rate_limit_max,
+      ak.rate_limit_window_seconds,
+      ak.expires_at,
+      u.name AS user_name,
+      u.email AS user_email
+    FROM agent_keys ak
+    LEFT JOIN user u ON u.id = ak.user_id
+    WHERE ak.key_hash = ? AND ak.revoked_at IS NULL
   `,
     )
     .get(keyHash) as
@@ -205,6 +217,8 @@ export function authenticateAgentKey(rawKey: string): AgentKeyAuthResult {
         rate_limit_max: number | null
         rate_limit_window_seconds: number | null
         expires_at: string
+        user_name: string | null
+        user_email: string | null
       }
     | undefined
 
@@ -224,6 +238,8 @@ export function authenticateAgentKey(rawKey: string): AgentKeyAuthResult {
     context: {
       keyId: row.id,
       userId: row.user_id,
+      userName: row.user_name,
+      userEmail: row.user_email,
       label: row.label,
       projectIds: parseProjectIdsJson(row.project_ids_json),
       rateLimitMax: row.rate_limit_max,
