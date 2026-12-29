@@ -178,12 +178,12 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1194.0
         version: 3.1194.0
-      '@pandatix/js-cvss':
-        specifier: ^0.4.4
-        version: 0.4.4
       '@smithy/node-http-handler':
         specifier: ^3.3.3
         version: 3.3.3
+      ae-cvss-calculator:
+        specifier: ^1.0.13
+        version: 1.0.13
       bcryptjs:
         specifier: ^3.0.3
         version: 3.0.3
@@ -1374,9 +1374,6 @@ packages:
 
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
-
-  '@pandatix/js-cvss@0.4.4':
-    resolution: {integrity: sha512-hhBbQ7IKfoRoV3QKTP9hLKJT166/e0FkeiVSLZZIEVsO7DjxVmIWhJlPvbp+RXaM4w215xghtnXQv13Ebdlj/w==}
 
   '@paralleldrive/cuid2@2.3.1':
     resolution: {integrity: sha512-XO7cAxhnTZl0Yggq6jOgjiOHhbgcO4NqFqwSmQpjK3b6TEE6Uj/jfSk6wzYyemh3+I0sHirKSetjQwn5cZktFw==}
@@ -2722,6 +2719,9 @@ packages:
     resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
     engines: {node: '>=0.4.0'}
     hasBin: true
+
+  ae-cvss-calculator@1.0.13:
+    resolution: {integrity: sha512-QnPO1O5gZ/1NM+X4fbfqN/y5rImEZ8CSkbSk7Arv4RrmxPzxLXr9RSLmsQJykDtXFUXn9wHLxC0/fe/pO78t3w==}
 
   ajv-formats@2.1.1:
     resolution: {integrity: sha512-Wx0Kx52hxE7C18hkMEggYlEifqWZtYaRgouJor+WMdPnQyEK13vgEWyVNup7SoeeoLMsr4kf5h6dOW11I15MUA==}
@@ -6241,8 +6241,6 @@ snapshots:
 
   '@oxc-project/types@0.163.0': {}
 
-  '@pandatix/js-cvss@0.4.4': {}
-
   '@paralleldrive/cuid2@2.3.1':
     dependencies:
       '@noble/hashes': 1.8.2
@@ -7782,6 +7780,8 @@ snapshots:
       acorn: 8.19.2
 
   acorn@8.19.2: {}
+
+  ae-cvss-calculator@1.0.13: {}
 
   ajv-formats@2.1.1:
     dependencies:

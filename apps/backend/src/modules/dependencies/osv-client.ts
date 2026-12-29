@@ -1,5 +1,7 @@
-import { CVSS30, CVSS31, CVSS40 } from '@pandatix/js-cvss'
+import aeCvss from 'ae-cvss-calculator'
 import { logger } from '../../utils/logger.js'
+
+const { Cvss3P0, Cvss3P1, Cvss4P0 } = aeCvss
 import type { DependencySeverity } from './dependencies.schemas.js'
 import { isCaseInsensitiveOsvEcosystem, type OsvEcosystem } from './ecosystems.js'
 import {
@@ -68,13 +70,22 @@ function scoreToSeverity(score: number): DependencySeverity {
 function scoreCvssVector(vector: string): number | null {
   try {
     if (vector.startsWith('CVSS:3.0/')) {
-      return new CVSS30(vector).BaseScore()
+      const parsed = new Cvss3P0(vector)
+      if (!parsed.isBaseFullyDefined()) return null
+      const score = parsed.calculateScores().base
+      return typeof score === 'number' && Number.isFinite(score) ? score : null
     }
     if (vector.startsWith('CVSS:3.1/')) {
-      return new CVSS31(vector).BaseScore()
+      const parsed = new Cvss3P1(vector)
+      if (!parsed.isBaseFullyDefined()) return null
+      const score = parsed.calculateScores().base
+      return typeof score === 'number' && Number.isFinite(score) ? score : null
     }
     if (vector.startsWith('CVSS:4.0/')) {
-      return new CVSS40(vector).Score()
+      const parsed = new Cvss4P0(vector)
+      if (!parsed.isBaseFullyDefined()) return null
+      const score = parsed.calculateScores().overall
+      return typeof score === 'number' && Number.isFinite(score) ? score : null
     }
     if (/^\d+(?:\.\d+)?$/.test(vector)) {
       const numeric = Number(vector)
