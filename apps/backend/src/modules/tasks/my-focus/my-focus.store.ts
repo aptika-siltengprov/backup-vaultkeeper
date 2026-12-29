@@ -1,5 +1,6 @@
 import { db } from '../../../db.js'
 import type { TaskWithProjectRow } from '../tasks/tasks.domain.js'
+import { getCommentCountsByTaskIds } from '../tasks/comments.store.js'
 import type { MyFocusResponse } from './my-focus.schemas.js'
 import { partitionMyFocusTasks } from './my-focus.domain.js'
 
@@ -33,5 +34,6 @@ export function getMyFocus(today: string): MyFocusResponse {
     )
     .all() as TaskWithProjectRow[]
 
-  return partitionMyFocusTasks(today, rows)
+  const commentCounts = getCommentCountsByTaskIds(rows.map((row) => row.id))
+  return partitionMyFocusTasks(today, rows, commentCounts)
 }

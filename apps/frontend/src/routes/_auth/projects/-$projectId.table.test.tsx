@@ -66,6 +66,7 @@ function makeTask(overrides: Partial<TaskRecord> & { id: number; taskNumber: num
     labels: [],
     milestone: null,
     subtaskCounts: { completed: 0, total: 0 },
+    commentCount: 0,
     ...overrides,
   }
 }
@@ -268,6 +269,7 @@ describe('Project Table View', () => {
             JSON.stringify({
               ...found,
               subtasks: [],
+              comments: [],
               project: {
                 id: activeProject.id,
                 name: activeProject.name,

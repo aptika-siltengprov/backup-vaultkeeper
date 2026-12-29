@@ -16,6 +16,7 @@ const mockTask = {
   milestone: null,
   labels: [],
   subtaskCounts: { total: 0, completed: 0 },
+  commentCount: 0,
   position: 0,
   archivedAt: null,
   createdAt: '2026-11-12T00:00:00Z',

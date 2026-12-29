@@ -233,6 +233,10 @@ _Avoid_: Issue type, kind, category
 A lightweight checklist item inside a Task consisting of a title and completion state. Displayed in the Task detail view and summarized as a completion ratio on the parent Task, never as a standalone card on the Board.
 _Avoid_: Child task, sub-issue, checklist item
 
+**Task Comment**:
+A Markdown note attached to a Task for progress updates or discussion, authored by a User or via an Agent Key. Displayed chronologically in the Task detail view, summarized as a count on Board cards, and removed on Permanent Delete.
+_Avoid_: Note, reply, activity entry, task command
+
 **Task Label**:
 A global, color-coded descriptor created inline and attachable to Tasks across any Project. Distinct from a Backup Key Label and a Tag.
 _Avoid_: Task tag, category, badge

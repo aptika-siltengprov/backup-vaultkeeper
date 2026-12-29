@@ -7,6 +7,8 @@ import {
 } from '../agent-keys/agent-key-auth.js'
 import { parseId, parseOrThrow } from '../../../utils/validation.js'
 import { createSubtaskSchema, updateTaskSchema } from './tasks.schemas.js'
+import { createTaskCommentSchema } from './comments.schemas.js'
+import { createTaskComment, listTaskComments } from './comments.store.js'
 import { calendarQuerySchema } from './calendar.schemas.js'
 import { getCalendarItems } from './calendar.store.js'
 import { deleteTask, getTaskByIdOrKey, updateTask } from './tasks.store.js'
@@ -95,6 +97,35 @@ router.post(
     const input = parseOrThrow(createSubtaskSchema, req.body)
     const subtask = createSubtask(taskId, input)
     res.status(201).json(subtask)
+  }),
+)
+
+router.get(
+  '/:taskId/comments',
+  wrap((req, res) => {
+    const taskId = parseId(req.params.taskId, 'Task ID')
+    const existing = getTaskByIdOrKey(String(taskId))
+    assertAgentProjectAccess(req, existing.projectId)
+    res.json(listTaskComments(taskId))
+  }),
+)
+
+router.post(
+  '/:taskId/comments',
+  wrap((req, res) => {
+    const taskId = parseId(req.params.taskId, 'Task ID')
+    const existing = getTaskByIdOrKey(String(taskId))
+    assertAgentProjectAccess(req, existing.projectId)
+    const input = parseOrThrow(createTaskCommentSchema, req.body)
+    const user = res.locals.user as { id?: string; name?: string | null; email?: string | null }
+    const authorName = user?.name?.trim() || user?.email?.trim() || req.agentKey?.label || 'User'
+    const comment = createTaskComment(taskId, input, {
+      userId: user?.id ?? null,
+      authorName,
+      agentKeyId: req.agentKey?.keyId ?? null,
+      agentKeyLabel: req.agentKey?.label ?? null,
+    })
+    res.status(201).json(comment)
   }),
 )
 

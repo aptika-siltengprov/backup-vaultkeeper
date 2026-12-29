@@ -45,7 +45,7 @@ function getPerKeyLimiter(max: number, windowMs: number): RateLimitRequestHandle
 }
 
 const TASKS_AGENT_PATHS =
-  /^\/api\/(?:tasks|subtasks|milestones|task-labels|my-focus|projects)(?:\/.*)?$/
+  /^\/api\/(?:tasks|subtasks|comments|milestones|task-labels|my-focus|projects)(?:\/.*)?$/
 
 export function isTasksAgentPath(path: string): boolean {
   return TASKS_AGENT_PATHS.test(path)

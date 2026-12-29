@@ -6,6 +6,7 @@ import {
   getProjectMeta,
   assertProjectNotArchived,
 } from './tasks.store.js'
+import { getCommentCountsByTaskIds } from './comments.store.js'
 
 export function archiveDoneTasks(projectId: number): { archivedCount: number } {
   const project = getProjectMeta(projectId)
@@ -50,5 +51,6 @@ export function listArchivedTasks(projectId?: number): TaskWithProjectRecord[] {
     )
     .all(...params) as TaskWithProjectRow[]
 
-  return rows.map(hydrateTaskWithProjectRecord)
+  const commentCounts = getCommentCountsByTaskIds(rows.map((row) => row.id))
+  return rows.map((row) => hydrateTaskWithProjectRecord(row, commentCounts.get(row.id) ?? 0))
 }

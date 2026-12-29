@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { calendarDateRegex, isValidCalendarDate } from '../../../utils/validation.js'
+import type { TaskCommentRecord } from './comments.schemas.js'
 
 export { isValidCalendarDate }
 
@@ -121,10 +122,12 @@ export interface TaskRecord {
   labels: TaskLabelSummary[]
   milestone: TaskMilestoneSummary | null
   subtaskCounts: SubtaskCounts
+  commentCount: number
 }
 
 export interface TaskDetailRecord extends TaskRecord {
   subtasks: SubtaskRecord[]
+  comments: TaskCommentRecord[]
   project: TaskProjectSummary
 }
 

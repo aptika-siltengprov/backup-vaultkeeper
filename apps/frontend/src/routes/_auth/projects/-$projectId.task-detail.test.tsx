@@ -35,9 +35,10 @@ vi.mock(
         signOut: vi.fn(),
       },
       useSession: () => ({
-        data: { user: { name: 'Operator', email: 'op@mail.local' } },
+        data: { user: { id: 'user-1', name: 'Operator', email: 'op@mail.local' } },
         isPending: false,
       }),
+      fetchAuthMode: vi.fn().mockResolvedValue('password'),
     }) as unknown as Partial<typeof import('@/lib/auth-client')>,
 )
 
@@ -74,6 +75,7 @@ function makeTask(overrides: Partial<TaskRecord> & { id: number; taskNumber: num
     labels: [],
     milestone: null,
     subtaskCounts: { completed: 0, total: 0 },
+    commentCount: 0,
     ...overrides,
   }
 }
@@ -335,6 +337,7 @@ describe('Task Detail Side Panel & Full Page', () => {
           const detail: TaskDetailRecord = {
             ...task,
             subtasks: subtasksByTaskId[task.id] ?? [],
+            comments: [],
             project: {
               id: activeProject.id,
               name: activeProject.name,
@@ -680,7 +683,8 @@ describe('Task Detail Side Panel & Full Page', () => {
 
     fireEvent.change(textarea, { target: { value: '## Updated Spec\n\nWith **bold** text' } })
 
-    const previewTab = within(dialog).getByRole('tab', { name: /preview/i })
+    const descriptionSection = textarea.closest('section')!
+    const previewTab = within(descriptionSection).getByRole('tab', { name: /preview/i })
     fireEvent.mouseDown(previewTab)
     fireEvent.click(previewTab)
 
@@ -768,6 +772,7 @@ describe('Task Detail Side Panel & Full Page', () => {
           title: 'Second task',
           project: { id: 1, name: 'Task Manager', keyPrefix: 'TM', archivedAt: null },
           subtasks: [],
+          comments: [],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),

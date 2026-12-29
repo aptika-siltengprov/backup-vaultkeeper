@@ -411,6 +411,23 @@ export function initDatabase(): void {
         updated_at TEXT NOT NULL,
         FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
       );
+
+      CREATE TABLE IF NOT EXISTS task_comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id INTEGER NOT NULL,
+        author_user_id TEXT,
+        author_name TEXT NOT NULL,
+        agent_key_id INTEGER,
+        agent_key_label TEXT,
+        body_markdown TEXT NOT NULL CHECK (length(trim(body_markdown)) > 0),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+        FOREIGN KEY (agent_key_id) REFERENCES agent_keys(id) ON DELETE SET NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_task_comments_task_created_id
+        ON task_comments (task_id, created_at, id);
     `)
 
     // ==========================================

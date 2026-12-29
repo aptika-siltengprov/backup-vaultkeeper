@@ -20,6 +20,26 @@ export interface SubtaskRecord {
   updatedAt: string
 }
 
+export interface TaskCommentRecord {
+  id: number
+  taskId: number
+  authorUserId: string | null
+  authorName: string
+  agentKeyId: number | null
+  agentKeyLabel: string | null
+  bodyMarkdown: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreateTaskCommentInput {
+  bodyMarkdown: string
+}
+
+export interface UpdateTaskCommentInput {
+  bodyMarkdown: string
+}
+
 export interface TaskProjectSummary {
   id: number
   name: string
@@ -48,6 +68,7 @@ export interface TaskRecord {
   labels: TaskLabelSummary[]
   milestone: TaskMilestoneSummary | null
   subtaskCounts: SubtaskCounts
+  commentCount: number
 }
 
 export interface CreateTaskInput {
@@ -93,6 +114,7 @@ export interface UpdateSubtaskInput {
 
 export interface TaskDetailRecord extends TaskRecord {
   subtasks: SubtaskRecord[]
+  comments: TaskCommentRecord[]
   project: TaskProjectSummary
 }
 

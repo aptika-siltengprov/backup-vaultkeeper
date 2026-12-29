@@ -11,6 +11,7 @@ import {
 import { projectsRouter } from '../modules/projects/index.js'
 import {
   agentKeysRouter,
+  commentsRouter,
   milestonesRouter,
   tasksRouter,
   subtasksRouter,
@@ -36,6 +37,7 @@ router.use('/agent-keys', agentKeysRouter)
 router.use('/milestones', milestonesRouter)
 router.use('/tasks', tasksRouter)
 router.use('/subtasks', subtasksRouter)
+router.use('/comments', commentsRouter)
 router.use('/task-labels', taskLabelsRouter)
 router.use('/my-focus', myFocusRouter)
 router.use('/uptime', uptimeRouter)

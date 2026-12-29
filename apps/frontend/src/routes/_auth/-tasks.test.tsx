@@ -73,6 +73,7 @@ function makeTask(overrides: Partial<TaskWithProjectRecord> = {}): TaskWithProje
     labels: [],
     milestone: null,
     subtaskCounts: { completed: 0, total: 0 },
+    commentCount: 0,
     project: {
       id: 10,
       name: 'Alpha',
@@ -268,6 +269,7 @@ describe('/tasks route (All Tasks)', () => {
     const detail: TaskDetailRecord = {
       ...sampleTasks[0],
       subtasks: [],
+      comments: [],
     }
     vi.mocked(fetchTask).mockResolvedValue(detail)
 

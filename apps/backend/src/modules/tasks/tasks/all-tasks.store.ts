@@ -2,6 +2,7 @@ import { db } from '../../../db.js'
 import type { TaskWithProjectRow } from './tasks.domain.js'
 import type { TaskWithProjectRecord } from './tasks.schemas.js'
 import { hydrateTaskWithProjectRecord } from './tasks.store.js'
+import { getCommentCountsByTaskIds } from './comments.store.js'
 
 export function listAllActiveTasks(): TaskWithProjectRecord[] {
   const rows = db
@@ -32,5 +33,6 @@ export function listAllActiveTasks(): TaskWithProjectRecord[] {
     )
     .all() as TaskWithProjectRow[]
 
-  return rows.map(hydrateTaskWithProjectRecord)
+  const commentCounts = getCommentCountsByTaskIds(rows.map((row) => row.id))
+  return rows.map((row) => hydrateTaskWithProjectRecord(row, commentCounts.get(row.id) ?? 0))
 }

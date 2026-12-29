@@ -98,6 +98,7 @@ const archivedTask1: TaskWithProjectRecord = {
   labels: [],
   milestone: null,
   subtaskCounts: { completed: 0, total: 0 },
+  commentCount: 0,
   project: {
     id: 1,
     name: 'App Core',

@@ -15,18 +15,21 @@ export * from './task-labels/task-labels.schemas.js'
 export * from './task-labels/task-labels.store.js'
 export { taskLabelsRouter } from './task-labels/task-labels.routes.js'
 
-// Tasks & Subtasks
+// Tasks, Subtasks & Comments
 export * from './tasks/tasks.schemas.js'
+export * from './tasks/comments.schemas.js'
 export * from './tasks/calendar.schemas.js'
 export * from './tasks/calendar.store.js'
 export * from './tasks/tasks.domain.js'
 export * from './tasks/tasks.store.js'
 export * from './tasks/subtasks.store.js'
+export * from './tasks/comments.store.js'
 export * from './tasks/task-reorder.js'
 export * from './tasks/archived-tasks.store.js'
 export * from './tasks/all-tasks.store.js'
 export { tasksRouter } from './tasks/tasks.routes.js'
 export { subtasksRouter } from './tasks/subtasks.routes.js'
+export { commentsRouter } from './tasks/comments.routes.js'
 
 // My Focus
 export * from './my-focus/my-focus.schemas.js'

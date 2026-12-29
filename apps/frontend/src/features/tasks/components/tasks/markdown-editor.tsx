@@ -3,8 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { RiCheckLine, RiEditLine, RiEyeLine, RiSaveLine } from '@remixicon/react'
 import { useState } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { MarkdownContent } from './markdown-content'
 
 interface MarkdownEditorProps {
   value: string
@@ -111,74 +110,7 @@ export function MarkdownEditor({
       <TabsContent value="preview">
         <div className="min-h-64 rounded-xl border bg-card p-6 text-sm/relaxed">
           {draft.trim() ? (
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                h1: ({ children }) => (
-                  <h1 className="mb-3 mt-4 first:mt-0 text-xl font-bold tracking-tight">
-                    {children}
-                  </h1>
-                ),
-                h2: ({ children }) => (
-                  <h2 className="mb-2 mt-4 first:mt-0 text-lg font-semibold tracking-tight">
-                    {children}
-                  </h2>
-                ),
-                h3: ({ children }) => (
-                  <h3 className="mb-2 mt-3 first:mt-0 text-base font-semibold">{children}</h3>
-                ),
-                p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
-                ul: ({ children }) => <ul className="mb-3 list-disc pl-5 space-y-1">{children}</ul>,
-                ol: ({ children }) => (
-                  <ol className="mb-3 list-decimal pl-5 space-y-1">{children}</ol>
-                ),
-                li: ({ children }) => <li>{children}</li>,
-                a: ({ href, children }) => (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary underline underline-offset-4 hover:opacity-80"
-                  >
-                    {children}
-                  </a>
-                ),
-                code: ({ className, children }) => {
-                  const isBlock = Boolean(className)
-                  if (isBlock) {
-                    return (
-                      <code className="block overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs">
-                        {children}
-                      </code>
-                    )
-                  }
-                  return (
-                    <code className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs">
-                      {children}
-                    </code>
-                  )
-                },
-                pre: ({ children }) => <pre className="mb-3 overflow-x-auto">{children}</pre>,
-                blockquote: ({ children }) => (
-                  <blockquote className="mb-3 rounded-r-md border-l-2 border-border pl-4 text-muted-foreground italic">
-                    {children}
-                  </blockquote>
-                ),
-                table: ({ children }) => (
-                  <div className="mb-3 overflow-x-auto rounded-md border">
-                    <table className="w-full border-collapse text-xs">{children}</table>
-                  </div>
-                ),
-                th: ({ children }) => (
-                  <th className="border-b bg-muted px-3 py-1.5 text-left font-medium">
-                    {children}
-                  </th>
-                ),
-                td: ({ children }) => <td className="border-b px-3 py-1.5">{children}</td>,
-              }}
-            >
-              {draft}
-            </ReactMarkdown>
+            <MarkdownContent>{draft}</MarkdownContent>
           ) : (
             <p className="text-muted-foreground italic">{emptyPreviewText}</p>
           )}

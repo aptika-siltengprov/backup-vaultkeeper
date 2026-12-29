@@ -21,6 +21,11 @@ import {
   mapSubtaskRow,
   buildSubtaskCounts,
 } from './tasks.domain.js'
+import {
+  getCommentCountForTask,
+  getCommentCountsByTaskIds,
+  listTaskComments,
+} from './comments.store.js'
 
 export { type TaskRow, type ProjectMetaRow, type TaskWithProjectRow }
 
@@ -85,7 +90,11 @@ export function validateLabels(labelIds: number[]): TaskLabelSummary[] {
   return rows
 }
 
-export function hydrateTaskRecord(row: TaskRow, projectKey: string): TaskRecord {
+export function hydrateTaskRecord(
+  row: TaskRow,
+  projectKey: string,
+  commentCount?: number,
+): TaskRecord {
   const labels = db
     .prepare(
       `
@@ -146,12 +155,16 @@ export function hydrateTaskRecord(row: TaskRow, projectKey: string): TaskRecord 
     labels,
     milestone,
     subtaskCounts: buildSubtaskCounts(counts),
+    commentCount: commentCount ?? getCommentCountForTask(row.id),
   }
 }
 
-export function hydrateTaskWithProjectRecord(row: TaskWithProjectRow): TaskWithProjectRecord {
+export function hydrateTaskWithProjectRecord(
+  row: TaskWithProjectRow,
+  commentCount?: number,
+): TaskWithProjectRecord {
   return {
-    ...hydrateTaskRecord(row, row.p_key),
+    ...hydrateTaskRecord(row, row.p_key, commentCount),
     project: {
       id: row.p_id,
       name: row.p_name,
@@ -256,7 +269,8 @@ export function listTasksForProject(projectId: number, archived = false): TaskRe
     )
     .all(projectId) as TaskRow[]
 
-  return rows.map((row) => hydrateTaskRecord(row, project.key))
+  const commentCounts = getCommentCountsByTaskIds(rows.map((row) => row.id))
+  return rows.map((row) => hydrateTaskRecord(row, project.key, commentCounts.get(row.id) ?? 0))
 }
 
 export function getTaskByIdOrKey(taskIdOrKey: string): TaskDetailRecord {
@@ -301,10 +315,12 @@ export function getTaskByIdOrKey(taskIdOrKey: string): TaskDetailRecord {
   const subtaskRows = db
     .prepare('SELECT * FROM subtasks WHERE task_id = ? ORDER BY position ASC, id ASC')
     .all(row.id) as SubtaskRow[]
+  const comments = listTaskComments(row.id)
 
   return {
     ...base,
     subtasks: subtaskRows.map(mapSubtaskRow),
+    comments,
     project: {
       id: project.id,
       name: project.name,

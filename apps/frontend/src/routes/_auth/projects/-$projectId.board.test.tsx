@@ -66,6 +66,7 @@ function makeTask(overrides: Partial<TaskRecord> & { id: number; taskNumber: num
     labels: [],
     milestone: null,
     subtaskCounts: { completed: 0, total: 0 },
+    commentCount: 0,
     ...overrides,
   }
 }
@@ -158,6 +159,7 @@ describe('Project Board View', () => {
         type: 'chore',
         dueDate: '2099-12-31',
         subtaskCounts: { completed: 0, total: 0 },
+        commentCount: 0,
       }),
       makeTask({
         id: 3,

@@ -24,6 +24,7 @@ function makeTask(overrides: Partial<TaskWithProjectRecord> = {}): TaskWithProje
     labels: [],
     milestone: null,
     subtaskCounts: { completed: 0, total: 0 },
+    commentCount: 0,
     project: {
       id: 10,
       name: 'Alpha',

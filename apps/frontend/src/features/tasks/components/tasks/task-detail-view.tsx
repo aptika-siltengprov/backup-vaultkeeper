@@ -16,6 +16,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { MarkdownEditor } from './markdown-editor'
+import { TaskComments } from './task-comments'
 import { TaskProperties } from './task-properties'
 import { TaskSubtasks } from './task-subtasks'
 
@@ -230,6 +231,13 @@ export function TaskDetailView({
       <TaskSubtasks
         taskId={task.id}
         subtasks={task.subtasks}
+        readOnly={isReadOnly}
+        onChanged={onTaskUpdated}
+      />
+
+      <TaskComments
+        taskId={task.id}
+        comments={task.comments}
         readOnly={isReadOnly}
         onChanged={onTaskUpdated}
       />

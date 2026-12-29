@@ -13,6 +13,7 @@ import {
   RiBookmarkLine,
   RiBugLine,
   RiCalendarLine,
+  RiChat3Line,
   RiCheckboxMultipleLine,
   RiDraggable,
   RiToolsLine,
@@ -118,7 +119,7 @@ export function TaskBoardCard({
         </div>
       )}
 
-      {(task.dueDate || task.subtaskCounts.total > 0) && (
+      {(task.dueDate || task.subtaskCounts.total > 0 || task.commentCount > 0) && (
         <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
           {task.dueDate ? (
             <span
@@ -135,12 +136,24 @@ export function TaskBoardCard({
             <span />
           )}
 
-          {task.subtaskCounts.total > 0 && (
-            <span className="inline-flex items-center gap-1 font-mono text-[11px]">
-              <RiCheckboxMultipleLine className="size-3.5" aria-hidden="true" />
-              {task.subtaskCounts.completed}/{task.subtaskCounts.total}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {task.subtaskCounts.total > 0 && (
+              <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+                <RiCheckboxMultipleLine className="size-3.5" aria-hidden="true" />
+                {task.subtaskCounts.completed}/{task.subtaskCounts.total}
+              </span>
+            )}
+            {task.commentCount > 0 && (
+              <span
+                data-testid={`task-comment-count-${task.taskKey}`}
+                aria-label={`${task.commentCount} comments`}
+                className="inline-flex items-center gap-1 font-mono text-[11px]"
+              >
+                <RiChat3Line className="size-3.5" aria-hidden="true" />
+                {task.commentCount}
+              </span>
+            )}
+          </div>
         </div>
       )}
     </article>
