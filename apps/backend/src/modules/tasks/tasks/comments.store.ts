@@ -6,7 +6,7 @@ import type {
   TaskCommentRecord,
   UpdateTaskCommentInput,
 } from './comments.schemas.js'
-import { assertProjectNotArchived, getProjectMeta } from './tasks.store.js'
+import { assertProjectNotArchived, getProjectMeta } from './project-guards.store.js'
 
 export interface TaskCommentRow {
   id: number

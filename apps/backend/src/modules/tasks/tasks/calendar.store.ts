@@ -5,8 +5,7 @@ import type {
   CalendarResponse,
 } from './calendar.schemas.js'
 import type { TaskWithProjectRow } from './tasks.domain.js'
-import { hydrateTaskWithProjectRecord } from './tasks.store.js'
-import { getCommentCountsByTaskIds } from './comments.store.js'
+import { hydrateTaskWithProjectRecords } from './tasks.store.js'
 
 interface MilestoneWithProjectRow {
   id: number
@@ -102,10 +101,8 @@ export function getCalendarItems(query: CalendarQuery): CalendarResponse {
     )
     .all(...milestoneParams) as MilestoneWithProjectRow[]
 
-  const commentCounts = getCommentCountsByTaskIds(taskRows.map((row) => row.id))
-
   return {
-    tasks: taskRows.map((row) => hydrateTaskWithProjectRecord(row, commentCounts.get(row.id) ?? 0)),
+    tasks: hydrateTaskWithProjectRecords(taskRows),
     milestones: milestoneRows.map((row): CalendarMilestoneRecord => ({
       id: row.id,
       projectId: row.project_id,

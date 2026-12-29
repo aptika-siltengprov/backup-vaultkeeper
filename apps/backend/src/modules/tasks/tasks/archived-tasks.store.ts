@@ -2,11 +2,10 @@ import { db } from '../../../db.js'
 import type { TaskWithProjectRecord } from './tasks.schemas.js'
 import {
   type TaskWithProjectRow,
-  hydrateTaskWithProjectRecord,
+  hydrateTaskWithProjectRecords,
   getProjectMeta,
   assertProjectNotArchived,
 } from './tasks.store.js'
-import { getCommentCountsByTaskIds } from './comments.store.js'
 
 export function archiveDoneTasks(projectId: number): { archivedCount: number } {
   const project = getProjectMeta(projectId)
@@ -51,6 +50,5 @@ export function listArchivedTasks(projectId?: number): TaskWithProjectRecord[] {
     )
     .all(...params) as TaskWithProjectRow[]
 
-  const commentCounts = getCommentCountsByTaskIds(rows.map((row) => row.id))
-  return rows.map((row) => hydrateTaskWithProjectRecord(row, commentCounts.get(row.id) ?? 0))
+  return hydrateTaskWithProjectRecords(rows)
 }

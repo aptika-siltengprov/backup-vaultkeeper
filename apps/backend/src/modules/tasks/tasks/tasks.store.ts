@@ -26,23 +26,14 @@ import {
   getCommentCountsByTaskIds,
   listTaskComments,
 } from './comments.store.js'
+import { assertProjectNotArchived, getProjectMeta } from './project-guards.store.js'
 
-export { type TaskRow, type ProjectMetaRow, type TaskWithProjectRow }
-
-export function getProjectMeta(projectId: number): ProjectMetaRow {
-  const row = db
-    .prepare('SELECT id, name, key, emoji, archived_at FROM projects WHERE id = ?')
-    .get(projectId) as ProjectMetaRow | undefined
-  if (!row) {
-    throw new AppError('Project not found', 404)
-  }
-  return row
-}
-
-export function assertProjectNotArchived(project: ProjectMetaRow, message: string): void {
-  if (project.archived_at !== null) {
-    throw new AppError(message, 400)
-  }
+export {
+  type TaskRow,
+  type ProjectMetaRow,
+  type TaskWithProjectRow,
+  getProjectMeta,
+  assertProjectNotArchived,
 }
 
 export function validateMilestoneForProject(
@@ -173,6 +164,11 @@ export function hydrateTaskWithProjectRecord(
       archivedAt: row.p_archived_at,
     },
   }
+}
+
+export function hydrateTaskWithProjectRecords(rows: TaskWithProjectRow[]): TaskWithProjectRecord[] {
+  const commentCounts = getCommentCountsByTaskIds(rows.map((row) => row.id))
+  return rows.map((row) => hydrateTaskWithProjectRecord(row, commentCounts.get(row.id) ?? 0))
 }
 
 export function createTask(projectId: number, input: CreateTaskInput): TaskRecord {

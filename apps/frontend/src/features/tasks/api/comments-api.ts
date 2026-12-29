@@ -22,15 +22,6 @@ async function parseErrorResponse(
   }
 }
 
-export async function fetchTaskComments(
-  taskId: number,
-  signal?: AbortSignal,
-): Promise<TaskCommentRecord[]> {
-  const res = await fetch(`/api/tasks/${taskId}/comments`, { signal })
-  if (!res.ok) throw new Error('Failed to fetch task comments')
-  return (await res.json()) as TaskCommentRecord[]
-}
-
 export async function createTaskComment(
   taskId: number,
   input: CreateTaskCommentInput,
