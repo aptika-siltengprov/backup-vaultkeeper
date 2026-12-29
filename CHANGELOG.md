@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1](https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.4.0...v0.4.1) - 2026-12-29
+
+### Fixes
+
+- Replace `@pandatix/js-cvss` with `ae-cvss-calculator` in Dependency Tracking to fix Node.js 24 `ERR_MODULE_NOT_FOUND` errors in production containers and guard partial or invalid CVSS vectors.
+
 ## [0.4.0](https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.3.0...v0.4.0) - 2026-12-29
 
 ### Features
