@@ -1,60 +1,11 @@
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { createTask } from '../../api/tasks-api'
 import type { TaskRecord, TaskStatus } from '../../types/task'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { RiArchiveLine } from '@remixicon/react'
-import { useState, type FormEvent } from 'react'
-import { toast } from 'sonner'
 import { TaskBoardCard } from '../tasks/task-board-card'
-import { getColumnId, type BoardColumnLimit } from './board-utils'
-
-function ColumnQuickAdd({
-  projectId,
-  status,
-  label,
-  onCreated,
-}: {
-  projectId: number
-  status: TaskStatus
-  label: string
-  onCreated: (task: TaskRecord) => void
-}) {
-  const [title, setTitle] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault()
-    const trimmed = title.trim()
-    if (!trimmed || isSubmitting) return
-
-    setIsSubmitting(true)
-    const result = await createTask(projectId, { title: trimmed, status })
-    setIsSubmitting(false)
-
-    if (!result.success) {
-      toast.error(result.error)
-      return
-    }
-
-    setTitle('')
-    onCreated(result.data)
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="mt-2 pt-1">
-      <Input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="+ Add task"
-        aria-label={`Add task to ${label}`}
-        disabled={isSubmitting}
-        className="h-8 border-dashed bg-background/60 text-xs placeholder:text-muted-foreground/80"
-      />
-    </form>
-  )
-}
+import { getColumnId, getShowMoreStep, type BoardColumnLimit } from './board-utils'
+import { ColumnQuickAdd } from './column-quick-add'
 
 export interface BoardColumnProps {
   projectId: number
@@ -95,7 +46,7 @@ export function BoardColumn({
 
   const visibleTasks = stepSize === 'all' ? columnTasks : columnTasks.slice(0, visibleCount)
   const remaining = columnTasks.length - visibleTasks.length
-  const showMoreStep = stepSize === 'all' ? 0 : Math.min(stepSize, remaining)
+  const showMoreStep = getShowMoreStep(stepSize, remaining)
   const canShowMore = stepSize !== 'all' && remaining > 0
   const canShowLess = stepSize !== 'all' && visibleCount > stepSize && columnTasks.length > stepSize
 

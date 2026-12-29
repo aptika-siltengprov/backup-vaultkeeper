@@ -63,13 +63,18 @@ export function applyPositions(
   })
 }
 
+export function getShowMoreStep(stepSize: BoardColumnLimit, remaining: number): number {
+  if (stepSize === 'all' || remaining <= 0) return 0
+  return Math.min(stepSize, remaining)
+}
+
 export function getInsertIndex(
   col: TaskRecord[],
   overItem: TaskRecord | undefined,
-  visibleCount?: number,
+  visibleCount: number,
 ): number {
   if (!overItem) {
-    return visibleCount !== undefined ? Math.min(visibleCount, col.length) : col.length
+    return Math.min(visibleCount, col.length)
   }
   const idx = col.findIndex((t) => t.id === overItem.id)
   return idx >= 0 ? idx : col.length

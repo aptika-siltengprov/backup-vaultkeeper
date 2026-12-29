@@ -1,6 +1,11 @@
 import type { TaskStatus } from '../../types/task'
 import { useState } from 'react'
-import { readStoredColumnLimit, writeStoredColumnLimit, type BoardColumnLimit } from './board-utils'
+import {
+  getShowMoreStep,
+  readStoredColumnLimit,
+  writeStoredColumnLimit,
+  type BoardColumnLimit,
+} from './board-utils'
 
 interface ExpansionState {
   projectId: number
@@ -37,11 +42,10 @@ export function useBoardColumnLimit(projectId: number) {
     setExpansionState((prev) => {
       const counts = getProjectCounts(prev, projectId)
       const current = counts[status] ?? columnLimit
-      const remaining = total - current
-      const step = Math.min(columnLimit, remaining)
+      const step = getShowMoreStep(columnLimit, total - current)
       return {
         projectId,
-        counts: { ...counts, [status]: current + Math.max(0, step) },
+        counts: { ...counts, [status]: current + step },
       }
     })
   }
@@ -56,7 +60,7 @@ export function useBoardColumnLimit(projectId: number) {
     })
   }
 
-  const expandColumnForCount = (status: TaskStatus, count: number) => {
+  const ensureVisibleCount = (status: TaskStatus, count: number) => {
     if (columnLimit === 'all') return
     setExpansionState((prev) => {
       const counts = getProjectCounts(prev, projectId)
@@ -75,6 +79,6 @@ export function useBoardColumnLimit(projectId: number) {
     handleLimitChange,
     handleShowMore,
     handleShowLess,
-    expandColumnForCount,
+    ensureVisibleCount,
   }
 }

@@ -1,20 +1,7 @@
-import { fetchProjectHubSummaries } from '@/features/project-hub'
-import { fetchProjectMilestones } from '@/features/tasks'
-import { fetchProject } from '@/services/fetch-project'
-import { fetchProjectTasks } from '@/services/fetch-tasks'
-import type { ProjectDetails, TaskRecord } from '@/types'
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { TaskRecord } from '@/types'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { Route as authLayoutRoute, RootLayout } from '../../_auth'
-import { Route as projectRouteConfig } from './$projectId'
+import { makeColumnTasks, makeProject, makeTask, renderBoardApp } from './-board-limit-test-utils'
 
 const mockGetSession = vi.fn()
 const mockCollisionOverride = vi.hoisted(() => ({ targetId: null as string | null }))
@@ -52,59 +39,6 @@ interface ReorderPayload {
   taskIds: number[]
   sourceStatus?: string
   sourceTaskIds?: number[]
-}
-
-function makeProject(overrides: Partial<ProjectDetails> = {}): ProjectDetails {
-  return {
-    id: 1,
-    name: 'Task Manager',
-    key: 'TM',
-    emoji: '📦',
-    overviewMarkdown: '',
-    taskSeq: 30,
-    archivedAt: null,
-    createdAt: '2026-11-12T00:00:00.000Z',
-    updatedAt: '2026-11-12T00:00:00.000Z',
-    activeTaskCount: 15,
-    archivedTaskCount: 0,
-    ...overrides,
-  }
-}
-
-function makeTask(overrides: Partial<TaskRecord> & { id: number; taskNumber: number }): TaskRecord {
-  return {
-    projectId: 1,
-    taskKey: `TM-${overrides.taskNumber}`,
-    title: `Task ${overrides.taskNumber}`,
-    descriptionMarkdown: '',
-    status: 'backlog',
-    priority: 'none',
-    type: 'feature',
-    dueDate: null,
-    milestoneId: null,
-    link: '',
-    position: 0,
-    archivedAt: null,
-    createdAt: '2026-11-12T00:00:00.000Z',
-    updatedAt: '2026-11-12T00:00:00.000Z',
-    labels: [],
-    milestone: null,
-    subtaskCounts: { completed: 0, total: 0 },
-    commentCount: 0,
-    ...overrides,
-  }
-}
-
-function makeColumnTasks(count: number, status: TaskRecord['status'], startId = 1): TaskRecord[] {
-  return Array.from({ length: count }, (_, idx) =>
-    makeTask({
-      id: startId + idx,
-      taskNumber: startId + idx,
-      title: `${status} task ${idx + 1}`,
-      status,
-      position: idx,
-    }),
-  )
 }
 
 function setRect(el: Element, left: number, top: number, width: number, height: number) {
@@ -182,37 +116,6 @@ function dragPointer(
   })
 }
 
-function renderBoardApp() {
-  const rootRoute = createRootRoute({ component: Outlet })
-  const authRoute = createRoute({
-    getParentRoute: () => rootRoute,
-    id: '_auth',
-    beforeLoad: authLayoutRoute.options.beforeLoad,
-    component: RootLayout,
-  })
-  const projectRoute = createRoute({
-    getParentRoute: () => authRoute,
-    path: '/projects/$projectId',
-    validateSearch: projectRouteConfig.options.validateSearch,
-    staticData: projectRouteConfig.options.staticData,
-    loader: async ({ params }: { params: { projectId: string } }) => ({
-      projectPromise: fetchProject(Number(params.projectId)),
-      tasksPromise: fetchProjectTasks(Number(params.projectId)),
-      milestonesPromise: fetchProjectMilestones(Number(params.projectId)).catch(() => []),
-      summariesPromise: fetchProjectHubSummaries().catch(() => []),
-    }),
-    component: projectRouteConfig.options.component,
-    errorComponent: projectRouteConfig.options.errorComponent,
-  })
-
-  const routeTree = rootRoute.addChildren([authRoute.addChildren([projectRoute])])
-  const router = createRouter({
-    routeTree,
-    history: createMemoryHistory({ initialEntries: ['/projects/1?tab=board'] }),
-  })
-  return { router, ...render(<RouterProvider router={router} />) }
-}
-
 describe('Project Board Column Limit DnD', () => {
   let tasks: TaskRecord[]
   let reorderPayloads: ReorderPayload[]
@@ -226,7 +129,7 @@ describe('Project Board Column Limit DnD', () => {
       data: { session: { id: 'sess-1' }, user: { name: 'Operator', email: 'op@mail.local' } },
     })
 
-    const backlogTasks = makeColumnTasks(14, 'backlog', 1) // ids 1..14, pos 0..13
+    const backlogTasks = makeColumnTasks(14, 'backlog', 1, 1) // ids 1..14, pos 0..13
     const todoTask = makeTask({
       id: 100,
       taskNumber: 100,
@@ -349,10 +252,13 @@ describe('Project Board Column Limit DnD', () => {
       sourceTaskIds: [],
       taskIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 100, 11, 12, 13, 14],
     })
+    await waitFor(() => {
+      expect(within(backlogCol).getByTestId('task-card-TM-100')).toBeInTheDocument()
+    })
   })
 
   it('hides Show less once tasks leave an expanded column so count is within the limit', async () => {
-    tasks = makeColumnTasks(11, 'backlog', 1)
+    tasks = makeColumnTasks(11, 'backlog', 1, 1)
     renderBoardApp()
 
     const backlogCol = await screen.findByTestId('board-column-backlog')
