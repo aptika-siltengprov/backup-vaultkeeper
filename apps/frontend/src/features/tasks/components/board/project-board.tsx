@@ -19,7 +19,9 @@ import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { TaskBoardCard } from '../tasks/task-board-card'
 import { BoardColumn } from './board-column'
+import { BoardColumnLimitToolbar } from './board-column-limit-toolbar'
 import { applyPositions, getInsertIndex, getSortedColumn, resolveOverTarget } from './board-utils'
+import { useBoardColumnLimit } from './use-board-column-limit'
 
 interface ProjectBoardProps {
   projectId: number
@@ -41,6 +43,15 @@ export function ProjectBoard({
   const [activeTaskId, setActiveTaskId] = useState<number | null>(null)
   const dragOriginStatusRef = useRef<TaskStatus | null>(null)
   const optimisticVersionRef = useRef(0)
+
+  const {
+    columnLimit,
+    getVisibleCount,
+    handleLimitChange,
+    handleShowMore,
+    handleShowLess,
+    expandColumnForCount,
+  } = useBoardColumnLimit(projectId)
 
   const commitOptimistic = (next: TaskRecord[] | ((prev: TaskRecord[] | null) => TaskRecord[])) => {
     optimisticVersionRef.current += 1
@@ -94,6 +105,8 @@ export function ProjectBoard({
 
   const handleTaskCreated = (created: TaskRecord) => {
     const nextTasks = [...(optimisticTasks ?? tasks), created]
+    const nextColCount = nextTasks.filter((t) => t.status === created.status).length
+    expandColumnForCount(created.status, nextColCount)
     const version = commitOptimistic(nextTasks)
     commitOrInvalidate(version, nextTasks)
   }
@@ -142,7 +155,7 @@ export function ProjectBoard({
     const sourceCol = getSortedColumn(current, activeItem.status, activeId)
     const targetCol = getSortedColumn(current, targetStatus, activeId)
 
-    const insertAt = getInsertIndex(targetCol, overItem)
+    const insertAt = getInsertIndex(targetCol, overItem, getVisibleCount(targetStatus))
     targetCol.splice(insertAt, 0, { ...activeItem, status: targetStatus })
 
     const updatedPositions = new Map<number, { status: TaskStatus; position: number }>()
@@ -190,7 +203,7 @@ export function ProjectBoard({
       }
     } else {
       const targetCol = getSortedColumn(current, targetStatus, activeId)
-      const insertAt = getInsertIndex(targetCol, overItem)
+      const insertAt = getInsertIndex(targetCol, overItem, getVisibleCount(targetStatus))
       reorderedTargetIds = targetCol.map((t) => t.id)
       reorderedTargetIds.splice(insertAt, 0, activeId)
     }
@@ -245,31 +258,44 @@ export function ProjectBoard({
   }
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCorners}
-      onDragStart={handleDragStart}
-      onDragOver={handleDragOver}
-      onDragEnd={handleDragEnd}
-    >
-      <div className="flex gap-4 overflow-x-auto pb-4">
-        {TASK_STATUSES.map(({ value, label }) => (
-          <BoardColumn
-            key={value}
-            projectId={projectId}
-            status={value}
-            label={label}
-            columnTasks={tasksByStatus.get(value) ?? []}
-            isArchived={isArchived}
-            onSelectTask={onSelectTask}
-            onStatusChange={handleStatusChange}
-            onTaskCreated={handleTaskCreated}
-            onArchiveDone={value === 'done' ? handleArchiveDone : undefined}
-          />
-        ))}
-      </div>
+    <div className="space-y-3">
+      <BoardColumnLimitToolbar columnLimit={columnLimit} onChange={handleLimitChange} />
 
-      <DragOverlay>{activeTask ? <TaskBoardCard task={activeTask} isOverlay /> : null}</DragOverlay>
-    </DndContext>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCorners}
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="flex gap-4 overflow-x-auto pb-4">
+          {TASK_STATUSES.map(({ value, label }) => {
+            const columnTasks = tasksByStatus.get(value) ?? []
+            return (
+              <BoardColumn
+                key={value}
+                projectId={projectId}
+                status={value}
+                label={label}
+                columnTasks={columnTasks}
+                visibleCount={getVisibleCount(value)}
+                stepSize={columnLimit}
+                isArchived={isArchived}
+                onSelectTask={onSelectTask}
+                onStatusChange={handleStatusChange}
+                onTaskCreated={handleTaskCreated}
+                onShowMore={() => handleShowMore(value, columnTasks.length)}
+                onShowLess={() => handleShowLess(value)}
+                onArchiveDone={value === 'done' ? handleArchiveDone : undefined}
+              />
+            )
+          })}
+        </div>
+
+        <DragOverlay>
+          {activeTask ? <TaskBoardCard task={activeTask} isOverlay /> : null}
+        </DragOverlay>
+      </DndContext>
+    </div>
   )
 }

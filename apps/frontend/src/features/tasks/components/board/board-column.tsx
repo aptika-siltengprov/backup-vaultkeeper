@@ -8,7 +8,7 @@ import { RiArchiveLine } from '@remixicon/react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { TaskBoardCard } from '../tasks/task-board-card'
-import { getColumnId } from './board-utils'
+import { getColumnId, type BoardColumnLimit } from './board-utils'
 
 function ColumnQuickAdd({
   projectId,
@@ -61,10 +61,14 @@ export interface BoardColumnProps {
   status: TaskStatus
   label: string
   columnTasks: TaskRecord[]
+  visibleCount: number
+  stepSize: BoardColumnLimit
   isArchived: boolean
   onSelectTask?: (task: TaskRecord) => void
   onStatusChange: (task: TaskRecord, nextStatus: TaskStatus) => void
   onTaskCreated: (task: TaskRecord) => void
+  onShowMore: () => void
+  onShowLess: () => void
   onArchiveDone?: () => void
 }
 
@@ -73,10 +77,14 @@ export function BoardColumn({
   status,
   label,
   columnTasks,
+  visibleCount,
+  stepSize,
   isArchived,
   onSelectTask,
   onStatusChange,
   onTaskCreated,
+  onShowMore,
+  onShowLess,
   onArchiveDone,
 }: BoardColumnProps) {
   const { setNodeRef } = useDroppable({
@@ -84,6 +92,12 @@ export function BoardColumn({
     data: { type: 'column', status },
     disabled: isArchived,
   })
+
+  const visibleTasks = stepSize === 'all' ? columnTasks : columnTasks.slice(0, visibleCount)
+  const remaining = columnTasks.length - visibleTasks.length
+  const showMoreStep = stepSize === 'all' ? 0 : Math.min(stepSize, remaining)
+  const canShowMore = stepSize !== 'all' && remaining > 0
+  const canShowLess = stepSize !== 'all' && visibleCount > stepSize && columnTasks.length > stepSize
 
   return (
     <section
@@ -111,9 +125,9 @@ export function BoardColumn({
         )}
       </header>
 
-      <SortableContext items={columnTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext items={visibleTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
         <div className="flex flex-1 flex-col gap-2">
-          {columnTasks.map((task) => (
+          {visibleTasks.map((task) => (
             <TaskBoardCard
               key={task.id}
               task={task}
@@ -124,6 +138,33 @@ export function BoardColumn({
           ))}
         </div>
       </SortableContext>
+
+      {(canShowMore || canShowLess) && (
+        <div className="mt-2 flex flex-col gap-1">
+          {canShowMore && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onShowMore}
+              className="w-full text-muted-foreground hover:text-foreground"
+            >
+              Show {showMoreStep} more ({remaining} remaining)
+            </Button>
+          )}
+          {canShowLess && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={onShowLess}
+              className="w-full text-muted-foreground/80 hover:text-foreground"
+            >
+              Show less
+            </Button>
+          )}
+        </div>
+      )}
 
       {!isArchived && (
         <ColumnQuickAdd
