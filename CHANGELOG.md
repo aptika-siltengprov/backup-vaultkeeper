@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.4.0](https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.3.0...v0.4.0) - 2026-12-29
+
+### Features
+
+- Add Markdown Task Comments with Owner and Agent Key author support.
+- Add per-column display limits and "Show more" controls to the Task board.
+- Move manual Dependency Scans to async `202` polling and reduce memory usage to prevent OOM failures.
+- Unify Dependency Scan contracts, Project Hub status summaries, and Dependency Tracking UX polish.
+
+### Fixes
+
+- Reveal container-dropped Task cards when moved across columns at or past the column display limit.
+- Fail closed on Auth Mode checks and properly resolve Agent Key authors for Task Comments.
+- Use official CVSS scoring for vulnerability severity and fix Packagist severity lookups.
+- Improve ecosystem parsers, monorepo lockfile handling, and SemVer comparison accuracy.
+- Improve OSV severity parsing, outage resilience, and package status UI.
+- Harden Dependency Scan lifecycle, history pruning, graceful shutdown, and retry backoff.
+- Resolve review findings across summaries, polling, and module boundaries.
+- Update the Git target frontend test fixture to populate `latestSuccessScan` to match the target card contract.
+
+### Security
+
+- Enforce origin-scoped Git Credentials end-to-end (`allowed_origin` validation and binding).
+- Harden SSRF guards, Git subprocess execution, and local file containment for Dependency Targets.
+
+### Migrations
+
+- Automatically create the `task_comments` table and index on startup.
+- Add `allowed_origin` to `git_credentials` and backfill legacy credentials bound to a single HTTPS origin.
+- Enforce `CHECK` constraints on new Dependency Tracking tables and add a partial unique index ensuring at most one running scan per Dependency Target.
+
 ## [0.3.0](https://github.com/aptika-siltengprov/backup-vaultkeeper/compare/v0.2.0...v0.3.0) - 2026-12-21
 
 ### Features
