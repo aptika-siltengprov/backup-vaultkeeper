@@ -27,9 +27,10 @@ vi.mock(
         signOut: vi.fn(),
       },
       useSession: () => ({
-        data: { user: { name: 'Operator', email: 'op@mail.local' } },
+        data: { user: { id: 'user-1', name: 'Operator', email: 'op@mail.local' } },
         isPending: false,
       }),
+      fetchAuthMode: vi.fn().mockResolvedValue('password'),
     }) as unknown as Partial<typeof import('@/lib/auth-client')>,
 )
 
