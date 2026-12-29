@@ -46,6 +46,27 @@ const sampleCredentials: GitCredential[] = [
   },
 ]
 
+const sampleLatestScan: NonNullable<DependencyTarget['latestScan']> = {
+  id: 4,
+  status: 'success',
+  triggerType: 'manual',
+  commitSha: 'abc1234567890def',
+  lockfileType: 'package-lock.json',
+  totalPackages: 10,
+  directPackages: 4,
+  outdatedMajor: 1,
+  outdatedMinor: 0,
+  outdatedPatch: 0,
+  vulnCritical: 0,
+  vulnHigh: 0,
+  vulnMedium: 0,
+  vulnLow: 0,
+  vulnUnknown: 0,
+  errorMessage: null,
+  startedAt: '2026-12-20T10:00:00.000Z',
+  finishedAt: '2026-12-20T10:00:05.000Z',
+}
+
 const gitTarget: DependencyTarget = {
   id: 21,
   projectId: 1,
@@ -62,44 +83,26 @@ const gitTarget: DependencyTarget = {
   lastScanStatus: 'success',
   createdAt: '2026-12-20T09:00:00.000Z',
   updatedAt: '2026-12-20T10:00:00.000Z',
-  latestScan: {
-    id: 4,
-    status: 'success',
-    triggerType: 'manual',
-    commitSha: 'abc1234567890def',
-    lockfileType: 'package-lock.json',
-    totalPackages: 10,
-    directPackages: 4,
-    outdatedMajor: 1,
-    outdatedMinor: 0,
-    outdatedPatch: 0,
-    vulnCritical: 0,
-    vulnHigh: 0,
-    vulnMedium: 0,
-    vulnLow: 0,
-    vulnUnknown: 0,
-    errorMessage: null,
-    startedAt: '2026-12-20T10:00:00.000Z',
-    finishedAt: '2026-12-20T10:00:05.000Z',
-  },
-  latestSuccessScan: null,
+  latestScan: sampleLatestScan,
+  latestSuccessScan: sampleLatestScan,
 }
 
 const gitSnapshot: DependencySnapshot = {
   target: gitTarget,
   latestScan: {
-    ...gitTarget.latestScan!,
+    ...sampleLatestScan,
     targetId: 21,
-    commitSha: 'abc1234567890def',
   },
-  latestSuccessScan: null,
+  latestSuccessScan: {
+    ...sampleLatestScan,
+    targetId: 21,
+  },
   packages: [],
   vulnerabilities: [],
   scans: [
     {
-      ...gitTarget.latestScan!,
+      ...sampleLatestScan,
       targetId: 21,
-      commitSha: 'abc1234567890def',
     },
   ],
 }
